@@ -1,0 +1,424 @@
+import 'dart:io';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/core/errors/errors_handle.dart';
+import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/core/widgets/build_header.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_state.dart';
+import 'package:lottie/lottie.dart';
+import '../../../../core/utils/app_colors.dart';
+import '../../../../core/utils/app_images.dart';
+import '../../../../core/utils/app_regex.dart';
+import '../../../../core/utils/app_text_styles.dart';
+import '../../../../core/utils/app_texts.dart';
+import '../../../../core/utils/bloc_enum.dart';
+import '../../../../core/utils/enums.dart';
+import '../../../../core/utils/paddings.dart';
+import '../../../../core/widgets/custom_elevated_button.dart';
+import '../../../../core/widgets/custom_text_field.dart';
+import '../../../../core/widgets/section_title.dart';
+
+class Signup extends StatefulWidget {
+  const Signup({super.key});
+
+  @override
+  State<Signup> createState() => _SignupState();
+}
+
+class _SignupState extends State<Signup> {
+  final PageController _pageController = PageController();
+  int _currentStep = 0;
+
+  final TextEditingController email = TextEditingController();
+  final TextEditingController pass = TextEditingController();
+  final TextEditingController confirmPass = TextEditingController();
+  final TextEditingController username = TextEditingController();
+
+  UserType? _selectedUserType;
+  final Set<String> _selectedCategories = {};
+  File? _profileImage;
+
+  final GlobalKey<FormState> _formKeyStep1 = GlobalKey<FormState>();
+  final GlobalKey<FormState> _formKeyStep3 = GlobalKey<FormState>();
+  Type toasts = Toasts;
+
+  Future<void> _pickImage() async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? pickedFile = await picker.pickImage(
+      source: ImageSource.gallery,
+    );
+
+    if (pickedFile != null) {
+      setState(() {
+        _profileImage = File(pickedFile.path);
+      });
+    }
+  }
+
+  void _nextStep() {
+    if (_currentStep == 0) {
+      if (!_formKeyStep1.currentState!.validate()) return;
+    }
+    if (_currentStep == 1) {
+      if (_selectedUserType == null) {
+        Toasts.displayToast(AppTexts.select_role);
+        return;
+      }
+      if (_selectedCategories.isEmpty) {
+        Toasts.displayToast(AppTexts.select_cat);
+        return;
+      }
+    }
+    if (_currentStep == 2) {
+      if (!_formKeyStep3.currentState!.validate()) return;
+    }
+
+    if (_currentStep < 2) {
+      setState(() => _currentStep++);
+      _pageController.nextPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.ease,
+      );
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep > 0) {
+      setState(() => _currentStep--);
+      _pageController.previousPage(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.ease,
+      );
+    }
+  }
+
+  void _finishSignup() {
+    if (!_formKeyStep3.currentState!.validate()) return;
+
+    context.read<AuthBloc>().add(
+      SignupEvent(
+        userName: username.text.trim(),
+        email: email.text.trim(),
+        pass: pass.text,
+        confirmPass: confirmPass.text,
+        type: _selectedUserType!.name,
+        favouriteCategories: _selectedCategories.toList(),
+        image: _profileImage!.path,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stepTitles = [
+      AppTexts.welcome_signup,
+      AppTexts.choose_role_categories,
+      AppTexts.set_username_profile_image,
+    ];
+
+    return WillPopScope(
+      onWillPop: () async {
+        if (_currentStep > 0) {
+          _previousStep();
+          return false;
+        }
+        return true;
+      },
+      child: Scaffold(
+        body: PageView(
+          controller: _pageController,
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            Form(
+              key: _formKeyStep1,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppPadding.medium),
+                child: Column(
+                  spacing: AppPadding.small,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    BuildHeader(
+                      title: stepTitles[0],
+                      waves: AppImages.wavesPurple,
+                    ),
+                    const SizedBox(height: AppPadding.medium),
+                    SectionTitle(text: AppTexts.enterCredentials),
+                    CustomTextField(
+                      controller: email,
+                      hintText: AppTexts.enterYourEmail,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return AppTexts.validator_email_required;
+                        }
+                        if (!AppRegex.email.hasMatch(value)) {
+                          return AppTexts.validator_email_invalid;
+                        }
+                        return null;
+                      },
+                      borderColor: AppColors.purple,
+                    ),
+                    const SizedBox(height: AppPadding.small),
+                    CustomTextField(
+                      controller: pass,
+                      hintText: AppTexts.enterYourPass,
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      obscureText: true,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return AppTexts.validator_pass_required;
+                        }
+                        if (!AppRegex.password.hasMatch(value)) {
+                          return AppTexts.validator_pass_invalid;
+                        }
+                        return null;
+                      },
+
+                      borderColor: AppColors.purple,
+                      eyeColor: AppColors.purple,
+                    ),
+
+                    const SizedBox(height: AppPadding.small),
+                    CustomTextField(
+                      controller: confirmPass,
+                      hintText: AppTexts.enterYourConfirmPass,
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      obscureText: true,
+                      validator: (value) {
+                        if (value != pass.text) {
+                          return AppTexts.passwords_do_not_match;
+                        }
+                        return null;
+                      },
+
+                      borderColor: AppColors.purple,
+                      eyeColor: AppColors.purple,
+                    ),
+                    const SizedBox(height: 30),
+                    SizedBox(
+                      width: MediaQuery.sizeOf(context).width * 0.9,
+                      child: CustomElevatedButton(
+                        text: AppTexts.next,
+                        onPressed: _nextStep,
+                        backgroundColor: AppColors.purple,
+                        textSize: 18,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            SingleChildScrollView(
+              padding: const EdgeInsets.all(AppPadding.medium),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  BuildHeader(
+                    title: stepTitles[1],
+                    waves: AppImages.wavesPurple,
+                  ),
+                  SizedBox(height: AppPadding.medium),
+                  const SizedBox(height: AppPadding.medium),
+                  SectionTitle(text: AppTexts.select_preferences),
+                  const SizedBox(height: AppPadding.small),
+                  Center(
+                    child: Wrap(
+                      spacing: 8,
+                      children: UserType.values.map((type) {
+                        return ChoiceChip(
+                          backgroundColor: Colors.white,
+                          showCheckmark: false,
+                          selectedColor: AppColors.purple,
+                          label: Text(
+                            type.name,
+                            style: (_selectedUserType == type)
+                                ? AppTextStyles.font14White
+                                : AppTextStyles.font14Black,
+                          ),
+                          selected: _selectedUserType == type,
+                          onSelected: (selected) {
+                            setState(() => _selectedUserType = type);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ListView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: ListeningCategory.values.map((cat) {
+                      return Container(
+                        margin: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: _selectedCategories.contains(cat.name)
+                              ? AppColors.purple.withOpacity(0.1)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _selectedCategories.contains(cat.name)
+                                ? AppColors.purple
+                                : Colors.grey.shade300,
+                            width: 1.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.05),
+                              blurRadius: 6,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: CheckboxListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          activeColor: AppColors.purple,
+                          checkColor: Colors.white,
+                          title: Text(
+                            cat.displayName,
+                            style: AppTextStyles.font16Black.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _selectedCategories.contains(cat.name)
+                                  ? AppColors.purple
+                                  : Colors.black87,
+                            ),
+                          ),
+                          subtitle: Text(
+                            cat.description,
+                            style: AppTextStyles.font14Black.copyWith(
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          value: _selectedCategories.contains(cat.name),
+                          onChanged: (selected) {
+                            setState(() {
+                              if (selected == true) {
+                                _selectedCategories.add(cat.name);
+                              } else {
+                                _selectedCategories.remove(cat.name);
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 30),
+                  SizedBox(
+                    width: MediaQuery.sizeOf(context).width * 0.9,
+                    child: CustomElevatedButton(
+                      text: AppTexts.next,
+                      onPressed: _nextStep,
+                      backgroundColor: AppColors.purple,
+                      textSize: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Form(
+              key: _formKeyStep3,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppPadding.medium),
+                child: Column(
+                  children: [
+                    BuildHeader(
+                      title: stepTitles[2],
+                      waves: AppImages.wavesPurple,
+                    ),
+                    const SizedBox(height: AppPadding.medium),
+                    SectionTitle(text: AppTexts.finalize_profile),
+                    const SizedBox(height: AppPadding.medium),
+
+                    GestureDetector(
+                      onTap: _pickImage,
+                      child: CircleAvatar(
+                        radius: 45,
+                        backgroundColor: Colors.grey.shade100,
+                        backgroundImage: _profileImage != null
+                            ? FileImage(_profileImage!)
+                            : null,
+                        child: _profileImage == null
+                            ? const Icon(
+                                Icons.camera_alt,
+                                size: 30,
+                                color: AppColors.purple,
+                              )
+                            : null,
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+
+                    CustomTextField(
+                      controller: username,
+                      hintText: AppTexts.enterYourUserName,
+                      prefixIcon: const Icon(Icons.person),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return AppTexts.validator_name_required;
+                        }
+                        if (!AppRegex.username.hasMatch(value)) {
+                          return AppTexts.validator_name_invalid;
+                        }
+                        return null;
+                      },
+                      borderColor: AppColors.purple,
+                    ),
+                    const SizedBox(height: 20),
+                    BlocConsumer<AuthBloc, AuthState>(
+                      listener: (context, state) {
+                        switch (state.requestState) {
+                          case RequestState.loaded:
+                            context.go(Routes.login);
+                            break;
+                          case RequestState.error:
+                            Toasts.displayToast(
+                              ErrorsHandle.getErrorMessage(
+                                context,
+                                state.error,
+                              ),
+                            );
+                            break;
+                          default:
+                            break;
+                        }
+                      },
+                      builder: (context, state) {
+                        if (state.requestState == RequestState.loading) {
+                          return SizedBox(
+                            width: MediaQuery.sizeOf(context).width,
+                            height: 125,
+                            child: Lottie.asset(AppImages.loading),
+                          );
+                        }
+
+                        return SizedBox(
+                          width: MediaQuery.sizeOf(context).width * 0.9,
+                          child: CustomElevatedButton(
+                            text: AppTexts.finish,
+                            onPressed: _finishSignup,
+                            backgroundColor: AppColors.purple,
+                            textSize: 18,
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

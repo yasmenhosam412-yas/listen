@@ -1,0 +1,153 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/forget_pass.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/login.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/signup.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
+import 'package:liste/screens/listener_flow/main_screen.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
+import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
+import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import '../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import '../../screens/on_boarding/splash_loading.dart';
+import '../services/service_locator.dart';
+import 'routes.dart';
+
+class AppRouter {
+  AppRouter._privateConstructor();
+
+  static final AppRouter instance = AppRouter._privateConstructor();
+
+  late final GoRouter router = GoRouter(
+    initialLocation: (FirebaseAuth.instance.currentUser != null)
+        ? Routes.splash
+        : Routes.onbording,
+    routes: [
+      GoRoute(
+        path: Routes.splash,
+        name: Routes.splash,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: BlocProvider(
+            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl()),
+            child: const SplashScreen(),
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
+      ),
+      GoRoute(
+        path: Routes.onbording,
+        name: Routes.onbording,
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child: const OnBoardingScreen(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
+      ),
+      GoRoute(
+        path: Routes.login,
+        name: Routes.login,
+        pageBuilder: (context, state) =>
+            _slideTransition(state, child: Login()),
+      ),
+      GoRoute(
+        path: Routes.signup,
+        name: Routes.signup,
+        pageBuilder: (context, state) => _slideTransition(
+          state,
+          child: BlocProvider(
+            create: (BuildContext context) =>
+                AuthBloc(sl(), sl(), sl(), sl(), sl()),
+            child: Signup(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: Routes.forgetPass,
+        name: Routes.forgetPass,
+        pageBuilder: (context, state) =>
+            _slideTransition(state, child: ForgetPass()),
+      ),
+      GoRoute(
+        path: Routes.listenerHome,
+        name: Routes.listenerHome,
+        pageBuilder: (context, state) {
+          final cat = state.extra as List<String>;
+
+          return _slideTransition(
+            state,
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<HomeBloc>(
+                  create: (context) => HomeBloc(
+                    getUserProfileUseCase: sl(),
+                    getPodcastPopularByCat: sl(),
+                    getLastListenUseCase: sl(),
+                    saveLastListenUseCase: sl(),
+                    getPodcastSearch: sl(),
+                  ),
+                ),
+                BlocProvider(
+                  create: (context) =>
+                      ProfileBloc(sl(), sl(), sl(), sl(), sl(),sl(),sl(),sl()),
+                ),
+              ],
+              child: MainScreenListener(categories: cat),
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: Routes.startPlan,
+        name: Routes.startPlan,
+        pageBuilder: (context, state) {
+          final plan = state.extra as Map<String, dynamic>;
+          return _slideTransition(
+            state,
+            child: BlocProvider(
+              create: (context) =>
+                  ProfileBloc(sl(), sl(), sl(), sl(), sl(),sl(),sl(),sl(),),
+              child: StartPlan(
+                total: plan["total"]!,
+                yearly: plan['yearly']!,
+                weekly: plan['weekly']!,
+                monthly: plan['monthly']!,
+                daily: plan['daily']!,
+                cats: plan['cats']!,
+              ),
+            ),
+          );
+        },
+      ),
+    ],
+  );
+
+  static CustomTransitionPage _slideTransition(
+    GoRouterState state, {
+    required Widget child,
+  }) {
+    return CustomTransitionPage(
+      key: state.pageKey,
+      child: child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.95, end: 1.0).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOut),
+            ),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}

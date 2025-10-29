@@ -1,0 +1,52 @@
+import 'package:equatable/equatable.dart';
+
+abstract class AuthEvent extends Equatable {
+  const AuthEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class SignupEvent extends AuthEvent {
+  final String userName;
+  final String email;
+  final String pass;
+  final String confirmPass;
+  final String type;
+  final String image;
+  final List<String> favouriteCategories;
+
+  const SignupEvent({
+    required this.userName,
+    required this.email,
+    required this.pass,
+    required this.confirmPass,
+    required this.type,
+    required this.image,
+    required this.favouriteCategories,
+  });
+}
+
+class LoginEvent extends AuthEvent {
+  final String email;
+  final String pass;
+
+  const LoginEvent({required this.email, required this.pass});
+}
+
+class ForgetPassEvent extends AuthEvent {
+  final String email;
+
+  const ForgetPassEvent({required this.email});
+}
+
+class UserAutoLoginEvent extends AuthEvent {
+  const UserAutoLoginEvent();
+}
+
+class SaveUserForAutoLoginEvent extends AuthEvent {
+  final String uid;
+  final String type;
+  final List<String> cats;
+  const SaveUserForAutoLoginEvent(this.uid, this.type,this.cats);
+}

@@ -1,0 +1,106 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
+import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/auth/domain/entities/forget_pass_entity.dart';
+import 'package:liste/screens/auth/domain/entities/login_entity.dart';
+import 'package:liste/screens/auth/domain/entities/signup_entity.dart';
+import 'package:liste/screens/auth/domain/entities/user_entity.dart';
+
+import '../../../../../core/helpers/save_image_cloudinary.dart';
+
+class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
+  final FirebaseAuth auth;
+  final FirebaseFirestore firestore;
+
+  AuthRemoteDataSourceImpl({required this.auth, required this.firestore});
+
+  @override
+  Future<void> forgetPassword(ForgetPassEntity forgetPassData) async {
+    await auth.sendPasswordResetEmail(email: forgetPassData.email);
+  }
+
+  @override
+  Future<UserModel> login(LoginEntity loginData) async {
+    try {
+      final result = await auth.signInWithEmailAndPassword(
+        email: loginData.email,
+        password: loginData.password,
+      );
+
+      if (result.user == null) throw Exception("Failed To Login");
+
+      final uid = result.user!.uid;
+
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+
+      if (!userDoc.exists) throw Exception("User data not found");
+
+      return UserModel(
+        id: userDoc.data()?['id'] ?? '',
+        username: userDoc.data()?['username'] ?? '',
+        email: userDoc.data()?['email'] ?? '',
+        image: userDoc.data()?['image'] ?? '',
+        type: userDoc.data()?['type'] ?? '',
+        listeningCategories: List<String>.from(
+          userDoc.data()?['categories'] ?? [],
+        ),
+      );
+    } catch (e) {
+      print("Login error: $e");
+      throw Exception("Unexpected error occurred: $e");
+    }
+  }
+
+  @override
+  Future<UserModel> signup(SignupEntity signupData) async {
+    final result = await auth.createUserWithEmailAndPassword(
+      email: signupData.email,
+      password: signupData.pass,
+    );
+
+    if (result.user == null) throw Exception("Failed To Signup");
+
+    await result.user!.updateDisplayName(signupData.username);
+
+    final imageUrl = await uploadImageToCloudinary(signupData.userImage);
+
+    final userData = UserEntity(
+      id: result.user!.uid,
+      username: signupData.username,
+      email: signupData.email,
+      image: imageUrl,
+      type: signupData.type,
+      listeningCategories: signupData.favouriteCategories,
+    );
+
+    return await saveUserData(userData);
+  }
+
+  @override
+  Future<UserModel> saveUserData(UserEntity userEntity) async {
+    final userMap = {
+      "uid": userEntity.id,
+      "email": userEntity.email,
+      "username": userEntity.username,
+      "type": userEntity.type,
+      "image": userEntity.image,
+      "categories": userEntity.listeningCategories,
+    };
+
+    await firestore.collection("users").doc(userEntity.id).set(userMap);
+
+    return UserModel(
+      id: userEntity.id,
+      email: userEntity.email,
+      username: userEntity.username,
+      type: userEntity.type,
+      image: userEntity.image,
+      listeningCategories: userEntity.listeningCategories,
+    );
+  }
+}

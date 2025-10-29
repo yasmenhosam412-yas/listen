@@ -1,0 +1,72 @@
+import '../../../user_home_tab/data/models/popular_content_model.dart';
+
+class FavModel {
+  final String uuid;
+  final String audioUrl;
+  final String imageUrl;
+  final String subtitle;
+  final List<EpisodeModel> podcastSeries;
+
+  FavModel({
+    required this.uuid,
+    required this.audioUrl,
+    required this.imageUrl,
+    required this.subtitle,
+    required this.podcastSeries,
+  });
+
+  factory FavModel.fromJson(Map<String, dynamic> json) {
+
+    List<EpisodeModel> episodes = [];
+
+    final podcastSeries = json['podcastSeries'];
+    if (podcastSeries is Map<String, dynamic>) {
+      final eps = podcastSeries['episodes'];
+      if (eps is List) {
+        episodes = eps
+            .whereType<Map<String, dynamic>>()
+            .map((e) => EpisodeModel.fromJson(e))
+            .toList();
+      }
+    } else if (podcastSeries is List) {
+      episodes = podcastSeries
+          .whereType<Map<String, dynamic>>()
+          .map((e) => EpisodeModel.fromJson(e))
+          .toList();
+    }
+
+    print('📦 Parsed ${episodes.length} episodes for FavModel');
+
+    return FavModel(
+      uuid: json['uuid'] ?? '',
+      audioUrl: json['audioUrl'] ?? '',
+      imageUrl: json['imageUrl'] ?? '',
+      subtitle: json['subtitle'] ?? '',
+      podcastSeries: episodes,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'uuid': uuid,
+      'audioUrl': audioUrl,
+      'imageUrl': imageUrl,
+      'podcastSeries': podcastSeries.map((e) => e.toJson()).toList(),
+    };
+  }
+
+  FavModel copyWith({
+    String? uuid,
+    String? audioUrl,
+    String? imageUrl,
+    List<EpisodeModel>? podcastSeries,
+  }) {
+    return FavModel(
+      uuid: uuid ?? this.uuid,
+      audioUrl: audioUrl ?? this.audioUrl,
+      imageUrl: imageUrl ?? this.imageUrl,
+      subtitle: subtitle ?? this.subtitle,
+      podcastSeries: podcastSeries ?? this.podcastSeries,
+    );
+  }
+}

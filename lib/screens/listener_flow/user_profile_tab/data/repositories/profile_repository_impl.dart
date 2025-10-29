@@ -1,0 +1,117 @@
+import 'package:dartz/dartz.dart';
+import 'package:liste/core/errors/failure.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_music_tab/data/models/user_progress_model.dart';
+import 'package:liste/screens/listener_flow/user_music_tab/domain/entity/user_progress.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse_impl.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
+
+class ProfileRepoImpl extends ProfileRepository {
+  final RemoteProfileDataSourse remoteProfileDataSourse;
+
+  ProfileRepoImpl({required this.remoteProfileDataSourse});
+
+  @override
+  Future<Either<Failure, UserModel>> getAllUserProfile(String uid) async {
+    try {
+      final response = await remoteProfileDataSourse.getAllUserProfile(uid);
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserPlan>> getUserPlan(String uid) async {
+    try {
+      final response = await remoteProfileDataSourse.getUserPlan(uid);
+      return Right(response!);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> saveUserPlan(
+    String uid,
+    UserPlan userPlan,
+  ) async {
+    try {
+      final response = await remoteProfileDataSourse.saveUserPlan(
+        userPlan,
+        uid,
+      );
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, PopularContentModel>> getPodcastbyCategory(
+    List<Genre> categoies,
+    String lang, {
+    int page = 1,
+    int limit = 10,
+  }) async {
+    try {
+      final response = await remoteProfileDataSourse
+          .getLastesPodcastsByCategory(
+            categoies,
+            lang,
+            limit: limit,
+            page: page,
+          );
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<UserProgressModel>>> getUserProgresses() async {
+    try {
+      final response = await remoteProfileDataSourse.getUserProgresses();
+      return Right(response);
+    } catch (e) {
+      print(e.toString());
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveUserProgresses(
+    UserProgressModel userProgress,
+  ) async {
+    try {
+      final response = await remoteProfileDataSourse.saveUserProgresses(userProgress);
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<UserProgressModel>>> getUserCompleted() async {
+    try {
+      final response = await remoteProfileDataSourse.getUserCompleted();
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> saveUserCompleted(UserProgressModel userProgressModle)async {
+    try {
+      final response = await remoteProfileDataSourse.saveUserCompleted(userProgressModle);
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+}

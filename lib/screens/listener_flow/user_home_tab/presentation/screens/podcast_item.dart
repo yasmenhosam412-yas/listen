@@ -1,0 +1,314 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_images.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
+import 'package:lottie/lottie.dart';
+import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
+import '../../../user_fav_tab/presentation/controller/fav_event.dart';
+import '../controller/home_state.dart';
+
+class PodcastGridItem extends StatelessWidget {
+  final EpisodeModel podcast;
+  final List<EpisodeModel> allEpisodes;
+  final Function(EpisodeModel podcast) onSelected;
+  final EpisodeModel? podcastSelected;
+  final List<String> favUUIDS;
+
+  const PodcastGridItem({
+    super.key,
+    required this.podcast,
+    required this.allEpisodes,
+    required this.onSelected,
+    required this.podcastSelected,
+    required this.favUUIDS,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isFav = favUUIDS.contains(podcast.uuid);
+    return GestureDetector(
+      onTap: () {
+        onSelected(podcast);
+      },
+      onDoubleTap: () {
+        context.read<FavBloc>().add(
+          ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
+        );
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 250),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: isFav
+              ? Border.all(color: AppColors.redBlood, width: 2)
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 6,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.vertical(
+                      top: const Radius.circular(14),
+                      bottom: (allEpisodes.isEmpty)
+                          ? const Radius.circular(14)
+                          : const Radius.circular(0),
+                    ),
+                    child: CachedNetworkImage(
+                      imageUrl: podcast.imageUrl,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: 500,
+                      placeholder: (context, url) =>
+                          Center(child: Lottie.asset(AppImages.loading)),
+                      errorWidget: (context, url, error) => Container(
+                        color: Colors.grey[300],
+                        child: const Icon(
+                          Icons.broken_image,
+                          size: 40,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (isFav)
+                    const Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Icon(
+                        Icons.favorite,
+                        color: Colors.redAccent,
+                        size: 24,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            (allEpisodes.isNotEmpty) ? Divider(height: 1) : SizedBox.shrink(),
+            (allEpisodes.isNotEmpty)
+                ? InkWell(
+                    onTap: () => _showEpisodesDialog(context),
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            AppTexts.allEpisodes,
+                            style: AppTextStyles.font14Black.copyWith(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.primary2,
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            size: 14,
+                            color: AppColors.primary2,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SizedBox.shrink(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showEpisodesDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 40,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(25),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.2),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppTexts.allEpisodes2,
+                        style: AppTextStyles.font14Black.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.black54),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(height: 1, color: Colors.grey[300]),
+                SizedBox(
+                  width: double.maxFinite,
+                  height: 380,
+                  child: GridView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: allEpisodes.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 0.82,
+                        ),
+                    itemBuilder: (context, index) {
+                      final episode = allEpisodes[index];
+                      final hasTitle = episode.title.trim().isNotEmpty;
+
+                      return GestureDetector(
+                        onTap: () {
+                          onSelected(episode);
+                          Navigator.pop(context);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          decoration: BoxDecoration(
+                            color: Colors.grey[100],
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.05),
+                                blurRadius: 6,
+                                offset: const Offset(2, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  flex: hasTitle ? 7 : 10,
+                                  child: CachedNetworkImage(
+                                    imageUrl: episode.imageUrl,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (context, url, error) =>
+                                        const Icon(
+                                          Icons.broken_image,
+                                          size: 40,
+                                        ),
+                                    placeholder: (context, url) => Center(
+                                      child: Lottie.asset(AppImages.loading),
+                                    ),
+                                  ),
+                                ),
+                                if (hasTitle)
+                                  Expanded(
+                                    flex: 3,
+                                    child: Container(
+                                      color: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        episode.title,
+                                        style: AppTextStyles.font14Black
+                                            .copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                              color: Colors.black87,
+                                            ),
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16, top: 8),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 30,
+                        vertical: 12,
+                      ),
+                      elevation: 4,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      AppTexts.close,
+                      style: AppTextStyles.font14Black.copyWith(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

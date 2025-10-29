@@ -1,0 +1,70 @@
+import 'package:equatable/equatable.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+
+abstract class HomeEvent extends Equatable {
+  const HomeEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+class GetProfileCategoriesEvent extends HomeEvent {
+  final String uid;
+
+  const GetProfileCategoriesEvent({required this.uid});
+}
+
+class GetPodcastPopular extends HomeEvent {
+  final List<Genre> category;
+  final String lang;
+  final int? page;
+  final int? limit;
+
+  const GetPodcastPopular({
+    required this.category,
+    required this.lang,
+    this.page = 1,
+    this.limit = 20,
+  });
+}
+
+class SaveLastListenEvent extends HomeEvent {
+  final EpisodeModel episodeModel;
+  final String uid;
+  final Duration progress;
+
+  const SaveLastListenEvent({
+    required this.episodeModel,
+    required this.uid,
+    required this.progress,
+  });
+}
+
+class GetLastListenEvent extends HomeEvent {
+  final String uid;
+
+  const GetLastListenEvent({required this.uid});
+}
+
+class GetPodcastSearchEvent extends HomeEvent {
+  final String query;
+  final String lang;
+
+  const GetPodcastSearchEvent(this.query, this.lang);
+}
+
+class LoadCategoriesAndPopularEvent extends HomeEvent {
+  final String uid;
+  final String lang;
+  final int page;
+  final int limit;
+
+  LoadCategoriesAndPopularEvent({
+    required this.uid,
+    required this.lang,
+    this.page = 1,
+    this.limit = 10,
+  });
+}
+
