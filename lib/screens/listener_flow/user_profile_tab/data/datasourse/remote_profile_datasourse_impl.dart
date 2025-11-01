@@ -6,13 +6,12 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/entity/user_progress.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import '../../../../../core/utils/api_consts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../user_home_tab/data/models/search_responce.dart';
-import '../../../user_music_tab/data/models/user_progress_model.dart';
+import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
   final FirebaseFirestore firebaseFirestore;

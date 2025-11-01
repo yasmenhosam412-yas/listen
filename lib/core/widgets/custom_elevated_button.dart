@@ -3,7 +3,7 @@ import 'package:liste/core/utils/app_text_styles.dart';
 
 class CustomElevatedButton extends StatelessWidget {
   final String text;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Color? backgroundColor;
   final Color? textColor;
   final double borderRadius;

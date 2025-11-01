@@ -8,4 +8,5 @@ class AppColors{
   static const Color amber = Color(0xffFFBF66);
   static const Color amberTwo = Color(0xffffb441);
   static const Color purple = Color(0xff767fad);
+  static const Color grey = Color(0xff8f8f8f);
 }

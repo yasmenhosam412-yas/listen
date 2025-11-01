@@ -10,6 +10,8 @@ class CustomTextField extends StatefulWidget {
   final String? Function(String?)? validator;
   final Color? borderColor;
   final Color? eyeColor;
+  final int? maxLines;
+  final bool? enabled;
 
   const CustomTextField({
     super.key,
@@ -18,7 +20,7 @@ class CustomTextField extends StatefulWidget {
     this.prefixIcon,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
-    this.validator,  this.borderColor, this.eyeColor,
+    this.validator,  this.borderColor, this.eyeColor, this.maxLines, this.enabled,
   });
 
   @override
@@ -41,6 +43,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
       obscureText: _obscureText,
       keyboardType: widget.keyboardType,
       validator: widget.validator,
+      maxLines: widget.maxLines ?? 1,
+      enabled: widget.enabled ?? true,
       cursorColor: AppColors.primary,
       decoration: InputDecoration(
         hintText: widget.hintText,

@@ -6,6 +6,8 @@ class EpisodeModel extends Equatable {
   final String description;
   final String audioUrl;
   final String imageUrl;
+  final String? source;
+  final String? userId;
 
   const EpisodeModel({
     required this.uuid,
@@ -13,6 +15,8 @@ class EpisodeModel extends Equatable {
     required this.description,
     required this.audioUrl,
     required this.imageUrl,
+    this.source,
+    this.userId,
   });
 
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
@@ -22,6 +26,9 @@ class EpisodeModel extends Equatable {
       description: json['description'] ?? "",
       audioUrl: json['audioUrl'] ?? "",
       imageUrl: json['imageUrl'] ?? "",
+      source: json['source'] ?? "",
+      userId: json['userId'] ?? "",
+
     );
   }
 
@@ -32,13 +39,14 @@ class EpisodeModel extends Equatable {
       'description': description,
       'audioUrl': audioUrl,
       'imageUrl': imageUrl,
+      "source" : source,
+      "userId" :userId ,
     };
   }
 
   @override
   List<Object?> get props => [uuid];
 }
-
 
 class PodcastSeriesModel {
   final String uuid;
@@ -81,7 +89,6 @@ class PodcastSeriesModel {
   }
 }
 
-
 class PopularContentModel {
   final String popularityRankId;
   final List<PodcastSeriesModel> podcastSeries;
@@ -93,8 +100,9 @@ class PopularContentModel {
 
   factory PopularContentModel.fromJson(Map<String, dynamic> json) {
     final seriesJson = json['podcastSeries'] as List? ?? [];
-    final seriesList =
-    seriesJson.map((e) => PodcastSeriesModel.fromJson(e)).toList();
+    final seriesList = seriesJson
+        .map((e) => PodcastSeriesModel.fromJson(e))
+        .toList();
 
     return PopularContentModel(
       popularityRankId: json['popularityRankId'] ?? "",

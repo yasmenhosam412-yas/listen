@@ -12,13 +12,17 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_state.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/models/user_progress_model.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/presentation/controller/music_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/profile_page.dart';
@@ -47,6 +51,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   Timer? _progressSaveTimer;
   double _dragOffset = 0;
+
+  String? currentSource;
 
   @override
   void initState() {
@@ -82,6 +88,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
           ),
         );
 
+        if (currentPodcast?.source == "Published") {
+          context.read<PublishBloc>().add(
+            StaticsEvent(
+              userId: currentPodcast?.userId ?? "",
+              uuid: currentPodcast!.uuid,
+              field: "completions",
+            ),
+          );
+        }
+
         setState(() {
           isPlaying = false;
         });
@@ -100,6 +116,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         child: PodcastHomePage(
           categories: widget.categories,
           onSelectNew: (episode, progress) {
+            currentSource = "Home";
             _onSelectNewPodcast(episode, progress);
             context.read<HomeBloc>().add(
               GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
@@ -108,11 +125,26 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ),
       ),
       MultiBlocProvider(
-        providers: [BlocProvider(create: (_) => MusicBloc(sl(), sl(), sl()))],
-        child: const SizedBox.shrink(),
+        providers: [
+          BlocProvider(
+            create: (context) =>
+                PublishBloc(sl(), sl())..add(GetAllPublishedEvent()),
+          ),
+        ],
+        child: PublishedTab(
+          onSelectNew: (episode, progress) {
+            currentSource = "Published";
+            _onSelectNewPodcast(episode, progress);
+            context.read<HomeBloc>().add(
+              GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
+            );
+          },
+          onComplete: (EpisodeModel episode, int progress) {},
+        ),
       ),
       FavScreen(
         onSelectNew: (episode, progress) {
+          currentSource = "Favs";
           _onSelectNewPodcast(episode, progress);
           context.read<HomeBloc>().add(
             GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
@@ -130,6 +162,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
               ..add(GetUserCompletedEvent()),
         child: ListenerProfilePage(
           onSelectNew: (episode, progress) {
+            currentSource = "Profile";
             _onSelectNewPodcast(episode, progress);
             context.read<HomeBloc>().add(
               GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),

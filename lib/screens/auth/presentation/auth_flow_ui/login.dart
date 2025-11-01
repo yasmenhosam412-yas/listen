@@ -226,6 +226,13 @@ class Login extends StatelessWidget {
             SaveUserForAutoLoginEvent(uid, type, cats),
           );
         }
+      case "talker" :{
+        context.go(Routes.talker_home, extra: cats);
+        context.read<AuthBloc>().add(
+          SaveUserForAutoLoginEvent(uid, type, cats),
+        );
+
+      }
     }
   }
 }

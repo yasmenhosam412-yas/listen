@@ -35,6 +35,9 @@ class _SplashScreenState extends State<SplashScreen> {
           if (state.userType == UserType.listener.name) {
             context.go(Routes.listenerHome, extra: state.categories);
           }
+          if (state.userType == UserType.talker.name) {
+            context.go(Routes.talker_home, extra: state.categories);
+          }
         },
         child: Center(child: Lottie.asset(AppImages.please_wait)),
       ),

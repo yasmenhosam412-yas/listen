@@ -1,0 +1,45 @@
+import 'package:liste/core/global/get_user_data_by_uid.dart';
+
+class ReviewModel {
+  final String comment;
+  final double rating;
+  final String userId;
+  final String username;
+
+  ReviewModel({
+    required this.comment,
+    required this.rating,
+    required this.userId,
+    required this.username,
+  });
+
+  factory ReviewModel.fromMap(Map<String, dynamic> map) {
+    return ReviewModel(
+      comment: map['comment'] ?? '',
+      rating: map['rating'] ?? '',
+      userId: map['userId'] ?? '',
+      username: map['username'] ?? ''
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'comment': comment,
+      'rating': rating,
+      'userId': userId,
+      'username': username,
+    };
+  }
+
+  static Future<ReviewModel> fromMapWithUser(Map<String, dynamic> map) async {
+    final userId = map['userId'] ?? '';
+    final username = await GetUserDataByUID(uid: userId).call();
+
+    return ReviewModel(
+      comment: map['comment'] ?? '',
+      rating: map['rating'] ?? '',
+      userId: userId,
+      username: username?.username ?? "Unknown",
+    );
+  }
+}

@@ -16,6 +16,13 @@ import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.d
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
+import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasource_published_impl.dart';
+import 'package:liste/screens/listener_flow/published_tab/data/repositories/published_repo_impl.dart';
+import 'package:liste/screens/listener_flow/published_tab/domain/repositories/publsihed_repo.dart';
+import 'package:liste/screens/listener_flow/published_tab/domain/use_cases/get_published_usecase.dart';
+import 'package:liste/screens/listener_flow/published_tab/domain/use_cases/statics_usecase.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/datasourse/remote_data_source_impl.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/datasourse/remote_datasourse_fav.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/repos/fav_repo_impl.dart';
@@ -34,14 +41,6 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_po
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/datasourse/data_source_remote_music.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/datasourse/remote_data_source_impl.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/repositories/music_repo_impl.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/repositiory/music_repo.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/usecases/delete_progress_usecase.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/usecases/get_pregresses_usecase.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/usecases/save_progresses_usecase.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/presentation/controller/music_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse_impl.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/repositories/profile_repository_impl.dart';
@@ -54,9 +53,21 @@ import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/sav
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/save_progress_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/save_user_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
+import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
+import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_talker_imple.dart';
+import 'package:liste/screens/talker_flow/home_tab/data/repositories/home_talker_repo_impl.dart';
+import 'package:liste/screens/talker_flow/home_tab/domain/repositories/home_talker_repo.dart';
+import 'package:liste/screens/talker_flow/home_tab/domain/use_cases/puplish_podast_usecase.dart';
+import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_data_source.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_data_source_impl.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/repositories/podacst_repo_impl.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/domain/repositories/podcast_repo.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/getPodcastByCategory.dart';
 import '../../screens/listener_flow/user_profile_tab/domain/usecases/get_user_progress.dart';
+import '../../screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 
 final sl = GetIt.instance;
 
@@ -78,19 +89,26 @@ class ServiceLocator {
     sl.registerLazySingleton<LocalDataSourceHome>(
       () => LocalDataSourseHomeImpl(firestore: sl()),
     );
+
+    sl.registerLazySingleton<RemoteDataSourceFav>(
+      () => RemoteDataSourceFavImpl(auth: sl(), dio: sl(), firestore: sl()),
+    );
     sl.registerLazySingleton<RemoteProfileDataSourse>(
       () => RemoteProfileDataSourseImple(firebaseFirestore: sl(), dio: sl()),
     );
-    sl.registerLazySingleton<RemoteDataSourceFav>(
-      () => RemoteDataSourceFavImpl(auth: sl(), dio: sl(), firestore: sl()),
+    sl.registerLazySingleton<DataSourceHomeTalker>(
+      () => DataSourceTalkerImpl(firebaseAuth: sl(), firebaseFirestore: sl()),
+    );
+    sl.registerLazySingleton<DataSourcePublished>(
+      () => DataSourcePublishImpl(firebaseFirestore: sl()),
     );
 
     final progressBox = Hive.isBoxOpen('audioProgress')
         ? Hive.box('audioProgress')
         : await Hive.openBox('audioProgress');
 
-    sl.registerLazySingleton<MusicRemoteDataSource>(
-      () => MusicDataSourceImpl(progressBox: progressBox),
+    sl.registerLazySingleton<TalkerDataSource>(
+      () => TalkerDataSourceImpl(firebaseAuth: sl(), firebaseFirestore: sl()),
     );
 
     sl.registerLazySingleton<UserRepository>(
@@ -102,11 +120,17 @@ class ServiceLocator {
     sl.registerLazySingleton<ProfileRepository>(
       () => ProfileRepoImpl(remoteProfileDataSourse: sl()),
     );
-    sl.registerLazySingleton<MusicRepository>(
-      () => MusicRepoImpl(musicRemoteDataSource: sl()),
-    );
     sl.registerLazySingleton<FavRepo>(
       () => FavRepoImpl(remoteDataSourceFav: sl()),
+    );
+    sl.registerLazySingleton<HomeTalkerRepo>(
+      () => HomeTalkerRepoImpl(dataSourceHomeTalker: sl()),
+    );
+    sl.registerLazySingleton<PodcastRepo>(
+      () => PodcastRepoImpl(talkerDataSource: sl()),
+    );
+    sl.registerLazySingleton<PublishedRepo>(
+      () => PublishedRepoImpl(dataSourcePublished: sl()),
     );
 
     sl.registerLazySingleton(() => ToggleFavUseCase(favRepo: sl()));
@@ -145,13 +169,10 @@ class ServiceLocator {
     );
     sl.registerLazySingleton(() => GetUserPlanUseCase(profileRepository: sl()));
     sl.registerLazySingleton(() => GetUserProgress(profileRepository: sl()));
-    sl.registerLazySingleton(
-      () => SaveProgressesUrlUseCase(musicRepositroy: sl()),
-    );
-    sl.registerLazySingleton(() => GetProgressUseCase(musicRepository: sl()));
-    sl.registerLazySingleton(
-      () => DeleteProgressUseCase(musicRepository: sl()),
-    );
+    sl.registerLazySingleton(() => PublishPodcastUseCase(homeTalkerRepo: sl()));
+    sl.registerLazySingleton(() => GetUserPublishedUseCase(podcastRepo: sl()));
+    sl.registerLazySingleton(() => GetAllPublishedUseCase(publishedRepo: sl()));
+    sl.registerLazySingleton(() => StaticsUSeCase(publishedRepo: sl()));
 
     sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl()));
     sl.registerFactory(
@@ -167,7 +188,9 @@ class ServiceLocator {
     sl.registerFactory(
       () => ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl()),
     );
-    sl.registerFactory(() => MusicBloc(sl(), sl(), sl()));
     sl.registerFactory(() => FavBloc(sl(), sl()));
+    sl.registerFactory(() => HomeTalkerBloc(sl()));
+    sl.registerFactory(() => PodcastBloc(sl()));
+    sl.registerFactory(() => PublishBloc(sl(),sl(),));
   }
 }

@@ -77,4 +77,16 @@ class AppTexts{
   static String get replay => "replay".tr();
   static String get please_wait => "please_wait".tr();
 
+  static String get create_podcast_episode => "create_podcast_episode".tr();
+  static String get title => "title".tr();
+  static String get description => "description".tr();
+  static String get select_audio_file => "select_audio_file".tr();
+  static String get audio_selected => "audio_selected".tr();
+  static String get please_fill_all_fields => "please_fill_all_fields".tr();
+  static String get podcast_published_successfully => "podcast_published_successfully".tr();
+  static String get publish_podcast => "publish_podcast".tr();
+  static String get publish_podcast_episode => "publish_podcast_episode".tr();
+  static String get loading => "loading".tr();
+  static String get noYet => "noYet".tr();
+
 }

@@ -1,4 +1,4 @@
-enum UserType { listener, talker, singer }
+enum UserType { listener, talker }
 
 enum ListeningCategory {
   science,

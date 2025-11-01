@@ -13,9 +13,13 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
+import 'package:liste/screens/talker_flow/talker_home.dart';
+import '../../screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import '../../screens/on_boarding/splash_loading.dart';
+import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../services/service_locator.dart';
 import 'routes.dart';
 
@@ -96,9 +100,18 @@ class AppRouter {
                   ),
                 ),
                 BlocProvider(
-                  create: (context) =>
-                      ProfileBloc(sl(), sl(), sl(), sl(), sl(),sl(),sl(),sl()),
+                  create: (context) => ProfileBloc(
+                    sl(),
+                    sl(),
+                    sl(),
+                    sl(),
+                    sl(),
+                    sl(),
+                    sl(),
+                    sl(),
+                  ),
                 ),
+                BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
               child: MainScreenListener(categories: cat),
             ),
@@ -114,7 +127,7 @@ class AppRouter {
             state,
             child: BlocProvider(
               create: (context) =>
-                  ProfileBloc(sl(), sl(), sl(), sl(), sl(),sl(),sl(),sl(),),
+                  ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl()),
               child: StartPlan(
                 total: plan["total"]!,
                 yearly: plan['yearly']!,
@@ -124,6 +137,25 @@ class AppRouter {
                 cats: plan['cats']!,
               ),
             ),
+          );
+        },
+      ),
+      GoRoute(
+        path: Routes.talker_home,
+        name: Routes.talker_home,
+        pageBuilder: (context, state) {
+          final cat = state.extra as List<String>;
+          return _slideTransition(state, child: TalkerHome(cats: cat));
+        },
+      ),
+      GoRoute(
+        path: Routes.podcast_details,
+        name: Routes.podcast_details,
+        pageBuilder: (context, state) {
+          final podcast_details = state.extra as PodcastEpisodePublishModel;
+          return _slideTransition(
+            state,
+            child: PodcastDetails(podcastDetailsModel: podcast_details),
           );
         },
       ),

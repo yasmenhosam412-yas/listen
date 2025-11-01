@@ -1,9 +1,9 @@
 import 'package:equatable/equatable.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import '../../../../auth/data/models/user_model.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
+import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 class ProfileState extends Equatable {
   final UserModel? userModel;

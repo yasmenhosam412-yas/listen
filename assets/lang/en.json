@@ -73,7 +73,19 @@
   "removeFromFavs" : "Removed From Favourites",
   "already_playing": "This episode is already playing",
   "replay": "Replay",
-  "please_wait"  :  "Please Wait"
+  "please_wait"  :  "Please Wait",
+
+  "create_podcast_episode": "Create Podcast Episode",
+  "title": "Title",
+  "description": "Description",
+  "select_audio_file": "Select Audio File",
+  "audio_selected": "Audio Selected",
+  "please_fill_all_fields": "Please fill all fields",
+  "podcast_published_successfully": "Podcast published successfully!",
+  "publish_podcast": "Publish Podcast",
+  "loading": "Loading",
+  "publish_podcast_episode" : "Publish As Podcast New Episode",
+  "noYet" : "No Published Podcasts Yet"
 
 
 }

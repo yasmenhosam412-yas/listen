@@ -3,12 +3,12 @@ import 'package:liste/core/errors/failure.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/data/models/user_progress_model.dart';
-import 'package:liste/screens/listener_flow/user_music_tab/domain/entity/user_progress.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse_impl.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
+
+import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 class ProfileRepoImpl extends ProfileRepository {
   final RemoteProfileDataSourse remoteProfileDataSourse;

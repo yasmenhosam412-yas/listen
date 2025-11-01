@@ -1,0 +1,334 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:liste/core/global/get_user_data_by_uid.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/paddings.dart';
+import '../../../../../core/global/audio_player.dart';
+import '../../../home_tab/data/models/podcast_episode_publish.dart';
+
+class PodcastDetails extends StatefulWidget {
+  final PodcastEpisodePublishModel podcastDetailsModel;
+
+  const PodcastDetails({super.key, required this.podcastDetailsModel});
+
+  @override
+  State<PodcastDetails> createState() => _PodcastDetailsState();
+}
+
+class _PodcastDetailsState extends State<PodcastDetails> {
+  final player = GlobalAudioPlayer.instance.player;
+  bool isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initAudio();
+    player.playerStateStream.listen((state) {
+      setState(() {
+        isPlaying = state.playing;
+      });
+    });
+  }
+
+  Future<void> _initAudio() async {
+    await GlobalAudioPlayer.instance.setUrl(
+      widget.podcastDetailsModel.audioUrl,
+    );
+  }
+
+  void togglePlaying() {
+    isPlaying
+        ? GlobalAudioPlayer.instance.pause()
+        : GlobalAudioPlayer.instance.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.podcastDetailsModel;
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: Colors.black),
+        title: Text("Podcast Details", style: AppTextStyles.font16Black),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppPadding.medium),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppPadding.small),
+                  child: CachedNetworkImage(
+                    imageUrl: model.imageUrl,
+                    fit: BoxFit.cover,
+                    height: 250,
+                    width: double.infinity,
+                    placeholder: (context, _) =>
+                        Container(color: Colors.grey[200]),
+                  ),
+                ),
+                Container(
+                  height: 250,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppPadding.small),
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withOpacity(0.4),
+                        Colors.transparent,
+                      ],
+                      begin: Alignment.bottomCenter,
+                      end: Alignment.topCenter,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: togglePlaying,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.9),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Icon(
+                      isPlaying ? Icons.pause_circle : Icons.play_circle,
+                      size: 70,
+                      color: AppColors.primary2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: AppPadding.large),
+
+            Container(
+              padding: const EdgeInsets.all(AppPadding.medium),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppPadding.medium),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    model.category.toUpperCase(),
+                    style: AppTextStyles.font14Black.copyWith(
+                      color: AppColors.primary2,
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: AppPadding.small),
+                  Text(
+                    model.title,
+                    style: AppTextStyles.font16Black.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  const SizedBox(height: AppPadding.small),
+                  Text(
+                    model.desc,
+                    style: AppTextStyles.font14Black.copyWith(
+                      color: AppColors.grey,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: AppPadding.large),
+
+            Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppPadding.medium,
+                horizontal: AppPadding.small,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppPadding.medium),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildStatItem(
+                    icon: Icons.headphones,
+                    label: 'Completions',
+                    value: model.completions.toString(),
+                    color: AppColors.primary2,
+                  ),
+                  _buildStatItem(
+                    icon: Icons.visibility,
+                    label: 'Views',
+                    value: model.viewers.toString(),
+                    color: Colors.blueAccent,
+                  ),
+                  _buildStatItem(
+                    icon: Icons.favorite,
+                    label: 'Reviews',
+                    value: model.reviews_count.toString(),
+                    color: Colors.redAccent,
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: AppPadding.large),
+
+            Text(
+              "User Reviews",
+              style: AppTextStyles.font16Black.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: AppPadding.medium),
+
+            ListView.builder(
+              shrinkWrap: true,
+              itemCount: model.reviewMdoel.length,
+              physics: const NeverScrollableScrollPhysics(),
+              itemBuilder: (context, index) {
+                final item = model.reviewMdoel[index];
+                return _buildReviewItem(
+                  username: item.username,
+                  rating: double.tryParse(item.rating.toString()) ?? 0.0,
+                  comment: item.comment,
+                );
+              },
+            ),
+
+            const SizedBox(height: AppPadding.medium),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatItem({
+    required IconData icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color, size: 24),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: AppTextStyles.font16Black.copyWith(
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: AppTextStyles.font14Black.copyWith(color: AppColors.grey),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _buildReviewItem({
+    required String username,
+    required double rating,
+    required String comment,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppPadding.small),
+      padding: const EdgeInsets.all(AppPadding.medium),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppPadding.medium),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: AppColors.primary2.withOpacity(0.2),
+                child: Text(
+                  username[0].toUpperCase(),
+                  style: const TextStyle(color: Colors.black),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                username,
+                style: AppTextStyles.font14Black.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Row(
+                children: List.generate(
+                  5,
+                      (index) =>
+                      Icon(
+                        index < rating ? Icons.star : Icons.star_border,
+                        color: Colors.amber,
+                        size: 18,
+                      ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            comment,
+            style: AppTextStyles.font14Black.copyWith(color: AppColors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+}

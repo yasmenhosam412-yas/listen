@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -243,8 +245,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           ),
           const SizedBox(height: 20),
           CustomElevatedButton(
-            text: AppTexts.edit_profile,
-            onPressed: () {},
+            text: "Logout",
+            onPressed: () {
+              context.go(Routes.login);
+              FirebaseAuth.instance.signOut();
+            },
             backgroundColor: Colors.white,
             borderRadius: 12,
             textColor: AppColors.primary,

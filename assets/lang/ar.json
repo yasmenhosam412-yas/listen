@@ -72,6 +72,19 @@
   "removeFromFavs": "تمت الإزالة من المفضلة",
   "already_playing": "هذه الحلقة تعمل بالفعل",
   "replay": "إعادة التشغيل",
-  "please_wait": "برجاء الانتظار"
+  "please_wait": "برجاء الانتظار",
+  "create_podcast_episode": "إنشاء حلقة بودكاست",
+  "title": "العنوان",
+  "description": "الوصف",
+  "select_audio_file": "اختر ملف صوتي",
+  "audio_selected": "تم اختيار الملف الصوتي",
+  "please_fill_all_fields": "يرجى ملء جميع الحقول",
+  "podcast_published_successfully": "تم نشر البودكاست بنجاح!",
+  "publish_podcast": "نشر البودكاست",
+  "loading": "جاري التحميل",
+  "publish_podcast_episode": "نشر كحلقة بودكاست جديدة",
+  "noYet" : "ابدأ بنشر البودكاست الخاص بك"
+
 }
+
 

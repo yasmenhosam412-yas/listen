@@ -7,11 +7,13 @@ import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 import 'package:lottie/lottie.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import '../../../published_tab/presentation/manager/publish_event.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
 import '../controller/home_state.dart';
@@ -22,6 +24,7 @@ class PodcastGridItem extends StatelessWidget {
   final Function(EpisodeModel podcast) onSelected;
   final EpisodeModel? podcastSelected;
   final List<String> favUUIDS;
+  final bool? published;
 
   const PodcastGridItem({
     super.key,
@@ -30,6 +33,7 @@ class PodcastGridItem extends StatelessWidget {
     required this.onSelected,
     required this.podcastSelected,
     required this.favUUIDS,
+    this.published,
   });
 
   @override
@@ -44,6 +48,11 @@ class PodcastGridItem extends StatelessWidget {
           ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
         );
       },
+      onLongPress: (published == true)
+          ? () {
+              openRateAndReviewDialog(context, podcast);
+            }
+          : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         decoration: BoxDecoration(
@@ -307,6 +316,186 @@ class PodcastGridItem extends StatelessWidget {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  void openRateAndReviewDialog(BuildContext context, EpisodeModel podcast) {
+    final TextEditingController reviewController = TextEditingController();
+    double rating = 0.0;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 16,
+                right: 16,
+                top: 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 50,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  Center(
+                    child: Text(
+                      "Rate & Review",
+                      style: AppTextStyles.font16Black,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: Text(
+                      "Share your thoughts about “${podcast.title}”",
+                      style: AppTextStyles.font14Black,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  Center(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(5, (index) {
+                        final starIndex = index + 1;
+                        return IconButton(
+                          onPressed: () =>
+                              setState(() => rating = starIndex.toDouble()),
+                          icon: Icon(
+                            starIndex <= rating
+                                ? Icons.star
+                                : Icons.star_border,
+                            color: AppColors.primary,
+                            size: 32,
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+
+                  const SizedBox(height: 10),
+                  Text(
+                    rating == 0
+                        ? "Tap a star to rate"
+                        : "You rated this $rating ★",
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.font14Black,
+                  ),
+                  const SizedBox(height: 20),
+
+                  TextField(
+                    controller: reviewController,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.newline,
+                    style: AppTextStyles.font14Black,
+                    decoration: InputDecoration(
+                      hintText: "Write your review...",
+                      hintStyle: AppTextStyles.font14Black,
+                      filled: true,
+                      fillColor: Colors.grey.shade100,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                        ),
+                        child: const Text("Cancel"),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          final review = reviewController.text.trim();
+                          if (rating == 0) {
+                            Toasts.displayToast(
+                              "Please select a rating",
+                              backGround: AppColors.primary,
+                            );
+                            return;
+                          }
+                          if (review.isEmpty) {
+                            Toasts.displayToast(
+                              "Please write a review",
+                              backGround: AppColors.primary,
+                            );
+                            return;
+                          }
+
+                          context.read<PublishBloc>().add(
+                            StaticsEvent(
+                              userId: podcast.userId ?? "",
+                              uuid: podcast.uuid,
+                              field: "reviews",
+                              userID: FirebaseAuth.instance.currentUser!.uid,
+                              username: FirebaseAuth
+                                  .instance
+                                  .currentUser!
+                                  .displayName,
+                              rate: rating,
+                              review: review,
+                            ),
+                          );
+
+                          Navigator.pop(context);
+                          Toasts.displayToast(
+                            "Thank you for your feedback",
+                            backGround: AppColors.primary,
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.send,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                        label: Text("Submit", style: AppTextStyles.font14White),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                ],
+              ),
+            );
+          },
         );
       },
     );
