@@ -114,34 +114,63 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
           .doc(uid)
           .get();
 
-      if (doc.exists && doc.data() != null) {
-        final d = (doc.get("daily") ?? 0).toInt();
-        final w = (doc.get("weekly") ?? 0).toInt();
-        final m = (doc.get("monthly") ?? 0).toInt();
-        final y = (doc.get("yearly") ?? 0).toInt();
-
-        final selectedData =
-            doc.get("selectedPodcasts") as List<dynamic>? ?? [];
-        final selected = selectedData
-            .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
-            .toList();
-
-        return UserPlan(
-          daily: d,
-          weekly: w,
-          monthly: m,
-          yearly: y,
-          selectedPodcasts: selected,
-        );
-      } else {
-        if (kDebugMode) print("No plan found for user $uid");
+      if (!doc.exists || doc.data() == null) {
+        if (kDebugMode) {
+          print("No plan found for user $uid");
+        }
         return null;
       }
+
+      final data = doc.data()!;
+
+      final int daily = (data['daily'] ?? 0).toInt();
+      final int weekly = (data['weekly'] ?? 0).toInt();
+      final int monthly = (data['monthly'] ?? 0).toInt();
+      final int yearly = (data['yearly'] ?? 0).toInt();
+
+      GoalType goalType;
+      if (data['goalType'] != null) {
+        goalType = GoalType.values.firstWhere(
+              (e) => e.name == data['goalType'],
+          orElse: () => GoalType.daily,
+        );
+      } else {
+        if (yearly > 0) {
+          goalType = GoalType.yearly;
+        } else if (monthly > 0) {
+          goalType = GoalType.monthly;
+        } else if (weekly > 0) {
+          goalType = GoalType.weekly;
+        } else {
+          goalType = GoalType.daily;
+        }
+      }
+
+      final selectedData = (data['selectedPodcasts'] as List<dynamic>?) ?? [];
+      final selectedPodcasts = selectedData
+          .map(
+            (e) => EpisodeModel.fromJson(
+          Map<String, dynamic>.from(e),
+        ),
+      )
+          .toList();
+
+      return UserPlan(
+        daily: daily,
+        weekly: weekly,
+        monthly: monthly,
+        yearly: yearly,
+        goalType: goalType,
+        selectedPodcasts: selectedPodcasts,
+      );
     } catch (e) {
-      if (kDebugMode) print("Error fetching user plan: $e");
+      if (kDebugMode) {
+        print("Error fetching user plan: $e");
+      }
       rethrow;
     }
   }
+
 
   @override
   Future<String> saveUserPlan(UserPlan userPlan, String uid) async {

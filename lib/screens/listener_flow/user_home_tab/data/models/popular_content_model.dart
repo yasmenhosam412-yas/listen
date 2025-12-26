@@ -28,7 +28,6 @@ class EpisodeModel extends Equatable {
       imageUrl: json['imageUrl'] ?? "",
       source: json['source'] ?? "",
       userId: json['userId'] ?? "",
-
     );
   }
 
@@ -39,8 +38,8 @@ class EpisodeModel extends Equatable {
       'description': description,
       'audioUrl': audioUrl,
       'imageUrl': imageUrl,
-      "source" : source,
-      "userId" :userId ,
+      "source": source,
+      "userId": userId,
     };
   }
 
@@ -54,6 +53,7 @@ class PodcastSeriesModel {
   final String description;
   final String popularityRank;
   final String imageUrl;
+  final List<String> genres;
   List<EpisodeModel> episodes;
 
   PodcastSeriesModel({
@@ -63,6 +63,7 @@ class PodcastSeriesModel {
     required this.popularityRank,
     required this.imageUrl,
     required this.episodes,
+    required this.genres,
   });
 
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
@@ -76,6 +77,7 @@ class PodcastSeriesModel {
       popularityRank: json['popularityRank'] ?? "0",
       imageUrl: json['imageUrl'] ?? "",
       episodes: episodes,
+      genres: List<String>.from(json['genres'] ?? []),
     );
   }
 

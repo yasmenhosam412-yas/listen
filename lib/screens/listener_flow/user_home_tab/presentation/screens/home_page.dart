@@ -1,305 +1,232 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/global/audio_player.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podacst_chips.dart';
+import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_images.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_content.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_lang_row.dart';
-import '../../../../../core/global/podcast_cache_manager.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_texts.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/enums.dart';
-import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
-import '../../../user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:lottie/lottie.dart';
 import '../../data/models/popular_content_model.dart';
 import '../controller/home_bloc.dart';
 import '../controller/home_event.dart';
 import '../controller/home_state.dart';
 
-class PodcastHomePage extends StatefulWidget {
-  final List<String> categories;
-  final Function(EpisodeModel episode,int duration) onSelectNew;
+class PodcastHomePageAllCategories extends StatefulWidget {
+  final Function(EpisodeModel, Duration) onSelectNew;
 
-  const PodcastHomePage({
-    super.key,
-    required this.categories,
-    required this.onSelectNew,
-  });
+  const PodcastHomePageAllCategories({super.key, required this.onSelectNew});
 
   @override
-  State<PodcastHomePage> createState() => _PodcastHomePageState();
+  State<PodcastHomePageAllCategories> createState() =>
+      _PodcastHomePageAllCategoriesState();
 }
 
-class _PodcastHomePageState extends State<PodcastHomePage>
-    with TickerProviderStateMixin {
-  ListeningCategory? selectedCategory;
+class _PodcastHomePageAllCategoriesState
+    extends State<PodcastHomePageAllCategories> {
   bool isEnglish = false;
 
-  final _searchController = TextEditingController();
-  final _scrollController = ScrollController();
+  final ScrollController _scrollController = ScrollController();
 
-  Timer? _debounce;
-  int currentPage = 1;
-  final int limitPerPage = 10;
-  final int maxPages = 20;
-  bool isLoadingMore = false;
-  bool isPlaying = false;
-  Timer? _progressSaveTimer;
+  int _currentPage = 1;
+  final int _limit = 20;
+  bool _isFetchingMore = false;
+  bool _hasMore = true;
 
-  EpisodeModel? selectedPodcast;
+  final Map<Genre, List<EpisodeModel>> _episodesByGenre = {};
+  final Map<String, List<EpisodeModel>> _allEpisodesBySeries = {};
+  final Set<String> _addedSeriesUUIDs = {};
 
   @override
   void initState() {
     super.initState();
-    _initScrollListener();
-    _initCategory();
+    _fetchPodcasts();
+
+    _scrollController.addListener(() {
+      if (_scrollController.position.pixels >=
+              _scrollController.position.maxScrollExtent - 300 &&
+          !_isFetchingMore &&
+          _hasMore) {
+        _loadMore();
+      }
+    });
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
-    _searchController.dispose();
-    _debounce?.cancel();
-    _progressSaveTimer?.cancel();
     super.dispose();
   }
 
-  void _initScrollListener() {
-    _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-              _scrollController.position.maxScrollExtent - 150 &&
-          !isLoadingMore &&
-          _searchController.text.isEmpty &&
-          currentPage < maxPages) {
-        _fetchPodcasts(loadNextPage: true);
-      }
-    });
-  }
+  void _fetchPodcasts({int page = 1, bool isRefresh = false}) {
+    if (_isFetchingMore) return;
 
-  void _initCategory() {
-    if (widget.categories.isEmpty) return;
-    final randomCategoryName = (widget.categories..shuffle()).first;
-    selectedCategory = ListeningCategory.values.firstWhere(
-      (cat) => cat.name.toLowerCase() == randomCategoryName.toLowerCase(),
-      orElse: () => ListeningCategory.podcasts,
-    );
-    _fetchPodcasts();
-  }
-
-  void _fetchPodcasts({bool loadNextPage = false}) {
-    if (selectedCategory == null || selectedCategory!.genres.isEmpty) return;
-
-    if (loadNextPage) {
-      if (currentPage >= maxPages) return;
-      setState(() {
-        currentPage++;
-        isLoadingMore = true;
-      });
-    } else {
-      currentPage = 1;
+    if (isRefresh) {
+      _currentPage = 1;
+      _hasMore = true;
+      _episodesByGenre.clear();
+      _allEpisodesBySeries.clear();
+      _addedSeriesUUIDs.clear();
     }
+
+    _isFetchingMore = true;
 
     context.read<HomeBloc>().add(
       GetPodcastPopular(
-        category: selectedCategory!.genres,
+        category: Genre.values,
         lang: _getLangCode(),
-        page: currentPage,
-        limit: limitPerPage,
+        page: page,
+        limit: _limit,
       ),
     );
-
-    Future.delayed(const Duration(seconds: 1), () {
-      if (mounted) setState(() => isLoadingMore = false);
-    });
   }
 
-  void _onSearchChanged(String value) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      if (value.isEmpty) {
-        _fetchPodcasts();
-      } else {
-        context.read<HomeBloc>().add(
-          GetPodcastSearchEvent(value, _getLangCode()),
-        );
-      }
-    });
+  void _loadMore() {
+    if (!_hasMore || _isFetchingMore) return;
+    _currentPage++;
+    _fetchPodcasts(page: _currentPage);
   }
 
-  void _clearSearch() {
-    _searchController.clear();
-    _fetchPodcasts();
-  }
-
-  void _changeLanguage() {
-    setState(() => isEnglish = !isEnglish);
-    currentPage = 1;
-    _fetchPodcasts();
-  }
-
-  void _selectCategory(ListeningCategory category) {
-    if (selectedCategory == category) return;
-    setState(() {
-      selectedCategory = category;
-      currentPage = 1;
-      isLoadingMore = false;
-      _searchController.clear();
-    });
-    _fetchPodcasts();
-  }
-
-  Future<void> _onPodcastSelected(EpisodeModel podcast) async {
-    _progressSaveTimer?.cancel();
-    final cache = PodcastCacheManager();
-
-    final homeBloc = context.read<HomeBloc>();
-
-    if (selectedPodcast == podcast) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  AppTexts.alreadyPlaying,
-                  style: AppTextStyles.font14White.copyWith(fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
-      return;
-    } else {
-      await GlobalAudioPlayer.instance.setUrl(podcast.audioUrl);
-      final savedProgress = await cache.getProgress(podcast.uuid);
-
-      if (savedProgress != null) {
-        await GlobalAudioPlayer.instance.seek(savedProgress);
-      }
-
-      GlobalAudioPlayer.instance.play();
-      setState(() {
-        selectedPodcast = podcast;
-        isPlaying = true;
-      });
-
-      widget.onSelectNew(podcast,0);
-
-      _startProgressTimer(podcast, cache);
-    }
-
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (userId.isNotEmpty) {
-      final position = await GlobalAudioPlayer.instance.getPosition();
-      homeBloc.add(
-        SaveLastListenEvent(
-          episodeModel: podcast,
-          uid: userId,
-          progress: position,
-        ),
-      );
-    }
-  }
-
-  void _startProgressTimer(EpisodeModel podcast, PodcastCacheManager cache) {
-    _progressSaveTimer?.cancel();
-    _progressSaveTimer = Timer.periodic(const Duration(seconds: 5), (
-      timer,
-    ) async {
-      final position = await GlobalAudioPlayer.instance.getPosition();
-      await cache.saveProgress(podcast.uuid, position);
-    });
+  Future<void> _onRefresh() async {
+    _fetchPodcasts(isRefresh: true);
   }
 
   String _getLangCode() => isEnglish ? "ENGLISH" : "ARABIC";
 
-  Future<void> _onRefresh() async {
-    _initScrollListener();
-    _initCategory();
+  void _changeLanguage() {
+    setState(() => isEnglish = !isEnglish);
+    _fetchPodcasts(isRefresh: true);
+  }
+
+  void _processSeriesList(List<PodcastSeriesModel> seriesList) {
+    if (seriesList.length < _limit) {
+      _hasMore = false;
+    }
+
+    for (final series in seriesList) {
+      if (_addedSeriesUUIDs.contains(series.uuid)) continue;
+      if (series.episodes.isEmpty) continue;
+
+      final firstEpisode = series.episodes.first;
+      _addedSeriesUUIDs.add(series.uuid);
+      _allEpisodesBySeries[firstEpisode.uuid] = series.episodes;
+
+      for (final genreName in series.genres ?? []) {
+        final genre = Genre.values.firstWhere(
+          (g) => g.name == genreName,
+          orElse: () => Genre.PODCASTSERIES_ARTS,
+        );
+
+        _episodesByGenre.putIfAbsent(genre, () => []);
+        _episodesByGenre[genre]!.add(firstEpisode);
+      }
+    }
+  }
+
+  Future<void> _onPodcastSelected(EpisodeModel episode) async {
+    final cache = PodcastProgressStore();
+    final lastPosition = await cache.getProgress(episode.uuid);
+
+    widget.onSelectNew(
+      episode,
+      lastPosition ?? Duration(seconds: 0, minutes: 0, hours: 0),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: _onRefresh,
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: BlocListener<HomeBloc, HomeState>(
-            listenWhen: (prev, curr) =>
-                prev.lastListenEntity != curr.lastListenEntity,
-            listener: (context, state) {
-              final last = state.lastListenEntity;
-              if (last?.episodeModel != null) {
-                setState(() => selectedPodcast = last!.episodeModel);
-              }
-            },
-            child: SingleChildScrollView(
-              controller: _scrollController,
-              padding: EdgeInsets.fromLTRB(
-                20,
-                20,
-                20,
-                100 + MediaQuery.of(context).padding.bottom,
+    return BlocConsumer<HomeBloc, HomeState>(
+      listener: (context, state) {
+        if (state.popularRequestState == RequestState.loaded) {
+          final seriesList = state.popularContentModel?.podcastSeries ?? [];
+
+          _processSeriesList(seriesList);
+          _isFetchingMore = false;
+        }
+
+        if (state.popularRequestState == RequestState.error) {
+          _isFetchingMore = false;
+          _hasMore = false;
+        }
+      },
+      builder: (context, state) {
+        if (state.popularRequestState == RequestState.loading &&
+            _episodesByGenre.isEmpty) {
+          return const Center(child: GridShimmer());
+        }
+
+        if (_episodesByGenre.isEmpty) {
+          return const Center(child: Text("No podcasts found"));
+        }
+
+        return BlocBuilder<FavBloc, FavState>(
+          builder: (context, favState) {
+            return SafeArea(
+              child: RefreshIndicator(
+                onRefresh: _onRefresh,
+                color: AppColors.primary2,
+                backgroundColor: Colors.white,
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(
+                    10,
+                    10,
+                    10,
+                    100 + MediaQuery.of(context).padding.bottom,
+                  ),
+                  child: Column(
+                    children: [
+                      SearchLangRow(
+                        isEnglish: isEnglish,
+                        changeLang: _changeLanguage,
+                        onSelectNew: widget.onSelectNew,
+                      ),
+                      const SizedBox(height: AppPadding.small),
+
+                      ..._episodesByGenre.entries.map((entry) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.key.displayName,
+                              style: AppTextStyles.font16Black.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            PodcastContentSingle(
+                              episodes: entry.value,
+                              onSelected: _onPodcastSelected,
+                              favUUIDS: favState.favListUUIDS,
+                              getAllEpisodesFor: (e) =>
+                                  _allEpisodesBySeries[e.uuid] ?? [e],
+                            ),
+                            const SizedBox(height: 24),
+                          ],
+                        );
+                      }),
+
+                      if (_isFetchingMore)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Lottie.asset(AppImages.loading),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SearchLangRow(
-                    isEnglish: isEnglish,
-                    changeLang: _changeLanguage,
-                    clearSearch: _clearSearch,
-                    searchController: _searchController,
-                    onSearchChanged: _onSearchChanged,
-                  ),
-                  const SizedBox(height: 15),
-                  Text(AppTexts.cats, style: AppTextStyles.font16Black),
-                  const SizedBox(height: 10),
-                  if (selectedCategory != null)
-                    PodcastChips(
-                      selectedCategory: selectedCategory!,
-                      selectCategory: _selectCategory,
-                    ),
-                  const SizedBox(height: 20),
-                  Text(
-                    _searchController.text.isEmpty
-                        ? AppTexts.popularNow
-                        : AppTexts.searchResults,
-                    style: AppTextStyles.font16Black,
-                  ),
-                  const SizedBox(height: 10),
-                  BlocBuilder<FavBloc, FavState>(
-                    builder: (context, state) {
-                      return PodcastContent(
-                        searchController: _searchController,
-                        currentPage: currentPage,
-                        onSelected: _onPodcastSelected,
-                        isLoadingMore: isLoadingMore,
-                        isPlaying: isPlaying,
-                        selectedPodcast: selectedPodcast,
-                        favUUIDS: state.favListUUIDS,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 }

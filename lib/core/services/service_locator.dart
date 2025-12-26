@@ -3,7 +3,6 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
-import 'package:hive/hive.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasource_impl.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
@@ -103,10 +102,6 @@ class ServiceLocator {
       () => DataSourcePublishImpl(firebaseFirestore: sl()),
     );
 
-    final progressBox = Hive.isBoxOpen('audioProgress')
-        ? Hive.box('audioProgress')
-        : await Hive.openBox('audioProgress');
-
     sl.registerLazySingleton<TalkerDataSource>(
       () => TalkerDataSourceImpl(firebaseAuth: sl(), firebaseFirestore: sl()),
     );
@@ -191,6 +186,6 @@ class ServiceLocator {
     sl.registerFactory(() => FavBloc(sl(), sl()));
     sl.registerFactory(() => HomeTalkerBloc(sl()));
     sl.registerFactory(() => PodcastBloc(sl()));
-    sl.registerFactory(() => PublishBloc(sl(),sl(),));
+    sl.registerFactory(() => PublishBloc(sl(), sl()));
   }
 }

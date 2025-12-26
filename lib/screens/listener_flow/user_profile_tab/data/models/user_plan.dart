@@ -1,10 +1,12 @@
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import '../../../../../core/utils/enums.dart';
 
 class UserPlan {
   final int daily;
   final int weekly;
   final int monthly;
   final int yearly;
+  final GoalType goalType;
   final List<EpisodeModel> selectedPodcasts;
 
   UserPlan({
@@ -12,6 +14,7 @@ class UserPlan {
     required this.weekly,
     required this.monthly,
     required this.yearly,
+    required this.goalType,
     required this.selectedPodcasts,
   });
 
@@ -21,6 +24,7 @@ class UserPlan {
       'weekly': weekly,
       'monthly': monthly,
       'yearly': yearly,
+      'goalType': goalType.name,
       'selectedPodcasts': selectedPodcasts.map((p) => p.toJson()).toList(),
     };
   }
@@ -31,9 +35,21 @@ class UserPlan {
       weekly: json['weekly'] ?? 0,
       monthly: json['monthly'] ?? 0,
       yearly: json['yearly'] ?? 0,
-      selectedPodcasts: (json['selectedPodcasts'] as List<dynamic>?)
-          ?.map((e) => EpisodeModel.fromJson(e))
-          .toList() ??
+
+      goalType: GoalType.values.firstWhere(
+        (e) => e.name == json['goalType'],
+        orElse: () {
+          if ((json['yearly'] ?? 0) > 0) return GoalType.yearly;
+          if ((json['monthly'] ?? 0) > 0) return GoalType.monthly;
+          if ((json['weekly'] ?? 0) > 0) return GoalType.weekly;
+          return GoalType.daily;
+        },
+      ),
+
+      selectedPodcasts:
+          (json['selectedPodcasts'] as List<dynamic>?)
+              ?.map((e) => EpisodeModel.fromJson(e))
+              .toList() ??
           [],
     );
   }

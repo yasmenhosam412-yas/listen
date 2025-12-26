@@ -150,50 +150,49 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     });
 
     on<SaveUserProgressEvent>((event, emit) async {
-      emit(state.copyWith(progressState: RequestState.loading));
-
       final result = await saveProgressUseCase.call(event.progressModel);
       result.fold(
         (failure) => emit(
           state.copyWith(
-            progressState: RequestState.error,
             error: failure.message,
           ),
         ),
-        (_) => emit(state.copyWith(progressState: RequestState.loaded)),
+        (_) {
+          // No need to change progressState to loaded here if it triggers unnecessary UI refreshes
+          // or at least don't emit a state that makes the UI think it's loading.
+        },
       );
     });
-    on<SaveUserCompletedEvent>((event, emit) async {
-      emit(state.copyWith(progressState: RequestState.loading));
 
+    on<SaveUserCompletedEvent>((event, emit) async {
       final result = await saveCompletedUseCase.call(event.progressModel);
       result.fold(
         (failure) => emit(
           state.copyWith(
-            progressState: RequestState.error,
             error: failure.message,
           ),
         ),
-        (_) => emit(state.copyWith(progressState: RequestState.loaded)),
+        (_) {
+           // No need to change progressState to loaded here
+        },
       );
     });
 
     on<GetUserCompletedEvent>((event, emit) async {
-      emit(state.copyWith(progressState: RequestState.loading));
+      emit(state.copyWith(completedState: RequestState.loading));
 
       final result = await getCompletedUseCase.call();
       result.fold(
         (failure) => emit(
           state.copyWith(
-            progressState: RequestState.error,
+            completedState: RequestState.error,
             error: failure.message,
           ),
         ),
         (completed) => emit(
           state.copyWith(
-            progressState: RequestState.loaded,
+            completedState: RequestState.loaded,
             userCompltedModel: completed,
-
           ),
         ),
       );

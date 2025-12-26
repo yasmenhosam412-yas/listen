@@ -2,37 +2,37 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lottie/lottie.dart';
+
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
+
+import '../../../../../core/utils/enums.dart';
+import '../../../../../core/utils/bloc_enum.dart';
+
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
+
+import '../../data/models/user_plan.dart';
 import '../controllers/profile_bloc.dart';
 import '../controllers/profile_event.dart';
 import '../controllers/profile_state.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
-import '../../../../../core/utils/enums.dart';
-import '../../../../../core/utils/bloc_enum.dart';
+
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
+
 import '../widgets/profile_podcast_grid.dart';
 
 class StartPlan extends StatefulWidget {
-  final int total;
-  final int daily;
-  final int weekly;
-  final int monthly;
-  final int yearly;
+  final int target;
+  final GoalType goalType;
   final List<Genre> cats;
 
   const StartPlan({
     super.key,
-    required this.total,
-    required this.daily,
-    required this.weekly,
-    required this.monthly,
-    required this.yearly,
+    required this.target,
+    required this.goalType,
     required this.cats,
   });
 
@@ -43,6 +43,7 @@ class StartPlan extends StatefulWidget {
 class _StartPlanState extends State<StartPlan> {
   final Set<EpisodeModel> selectedPodcasts = {};
   final ScrollController _scrollController = ScrollController();
+
   int currentPage = 1;
   final int limit = 10;
   bool isFetchingMore = false;
@@ -55,7 +56,7 @@ class _StartPlanState extends State<StartPlan> {
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
-              _scrollController.position.maxScrollExtent - 100 &&
+              _scrollController.position.maxScrollExtent - 150 &&
           !isFetchingMore &&
           hasMore) {
         _loadMore();
@@ -84,12 +85,12 @@ class _StartPlanState extends State<StartPlan> {
     setState(() {
       if (selectedPodcasts.contains(podcast)) {
         selectedPodcasts.remove(podcast);
-      } else if (selectedPodcasts.length < widget.total) {
+      } else if (selectedPodcasts.length < widget.target) {
         selectedPodcasts.add(podcast);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("You have reached the maximum selection"),
+          SnackBar(
+            content: Text("You can select only ${widget.target} podcasts"),
           ),
         );
       }
@@ -97,25 +98,39 @@ class _StartPlanState extends State<StartPlan> {
   }
 
   void _startPlan() {
-    if (selectedPodcasts.isNotEmpty) {
-      final uid = FirebaseAuth.instance.currentUser!.uid;
-      context.read<ProfileBloc>().add(
-        SaveUserPlanEvent(
-          UserPlan(
-            daily: widget.daily,
-            weekly: widget.weekly,
-            monthly: widget.monthly,
-            yearly: widget.yearly,
-            selectedPodcasts: selectedPodcasts.toList(),
-          ),
-          uid: uid,
-        ),
-      );
-      Navigator.pop(context, true);
-    } else {
+    if (selectedPodcasts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Please select at least one podcast")),
       );
+      return;
+    }
+
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+
+    final userPlan = UserPlan(
+      daily: widget.goalType == GoalType.daily ? widget.target : 0,
+      weekly: widget.goalType == GoalType.weekly ? widget.target : 0,
+      monthly: widget.goalType == GoalType.monthly ? widget.target : 0,
+      yearly: widget.goalType == GoalType.yearly ? widget.target : 0,
+      goalType: widget.goalType,
+      selectedPodcasts: selectedPodcasts.toList(),
+    );
+
+    context.read<ProfileBloc>().add(SaveUserPlanEvent(userPlan, uid: uid));
+
+    Navigator.pop(context, true);
+  }
+
+  String _goalTitle() {
+    switch (widget.goalType) {
+      case GoalType.daily:
+        return "Daily Plan";
+      case GoalType.weekly:
+        return "Weekly Plan";
+      case GoalType.monthly:
+        return "Monthly Plan";
+      case GoalType.yearly:
+        return "Yearly Plan";
     }
   }
 
@@ -135,34 +150,41 @@ class _StartPlanState extends State<StartPlan> {
             Padding(
               padding: const EdgeInsets.all(20),
               child: Text(
-                "${AppTexts.start_plan} (${selectedPodcasts.length}/${widget.total})",
+                "${_goalTitle()} "
+                "(${selectedPodcasts.length}/${widget.target})",
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
+
             Expanded(
               child: BlocConsumer<ProfileBloc, ProfileState>(
                 listener: (context, state) {
                   if (state.podcasts != null &&
-                      (state.podcasts!.podcastSeries.length <
-                          currentPage * limit)) {
+                      state.podcasts!.podcastSeries.length <
+                          currentPage * limit) {
                     hasMore = false;
                   }
+
                   if (state.profileState != RequestState.loading) {
-                    setState(() => isFetchingMore = false);
+                    isFetchingMore = false;
                   }
                 },
                 builder: (context, state) {
                   if (state.profileState == RequestState.loading &&
                       state.podcasts == null) {
                     return const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16.0),
+                      padding: EdgeInsets.symmetric(horizontal: 16),
                       child: GridShimmer(),
                     );
-                  } else if (state.profileState == RequestState.error) {
-                    return Center(child: Text(state.error ?? "Error"));
+                  }
+
+                  if (state.profileState == RequestState.error) {
+                    return Center(
+                      child: Text(state.error ?? "Something went wrong"),
+                    );
                   }
 
                   final podcasts =
@@ -189,14 +211,13 @@ class _StartPlanState extends State<StartPlan> {
                                     selectedPodcasts: selectedPodcasts,
                                   ),
                           ),
+
                           if (isFetchingMore)
                             Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
                               child: SizedBox(
-                                height: 100,
-                                child: Center(
-                                  child: Lottie.asset(AppImages.loading),
-                                ),
+                                height: 80,
+                                child: Lottie.asset(AppImages.loading),
                               ),
                             ),
                         ],
@@ -206,14 +227,15 @@ class _StartPlanState extends State<StartPlan> {
                 },
               ),
             ),
+
             Padding(
-              padding: const EdgeInsets.all(20.0),
+              padding: const EdgeInsets.all(20),
               child: SizedBox(
                 width: double.infinity,
                 child: CustomElevatedButton(
                   text: AppTexts.start_plan,
-                  onPressed: _startPlan,
                   backgroundColor: AppColors.primary,
+                  onPressed: _startPlan,
                 ),
               ),
             ),

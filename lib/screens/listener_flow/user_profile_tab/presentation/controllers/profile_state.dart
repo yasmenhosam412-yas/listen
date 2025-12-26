@@ -10,6 +10,7 @@ class ProfileState extends Equatable {
   final RequestState profileState;
   final RequestState planState;
   final RequestState progressState;
+  final RequestState completedState;
   final String? error;
   final UserPlan? userPlan;
   final PopularContentModel? podcasts;
@@ -27,6 +28,7 @@ class ProfileState extends Equatable {
     this.profileState = RequestState.loading,
     this.planState = RequestState.loading,
     this.progressState = RequestState.loading,
+    this.completedState = RequestState.loading,
     this.userProgressModelCount,
   });
 
@@ -41,6 +43,7 @@ class ProfileState extends Equatable {
     RequestState? profileState,
     RequestState? planState,
     RequestState? progressState,
+    RequestState? completedState,
   }) {
     return ProfileState(
       userModel: userModel ?? this.userModel,
@@ -52,6 +55,8 @@ class ProfileState extends Equatable {
       profileState: profileState ?? this.profileState,
       planState: planState ?? this.planState,
       progressState: progressState ?? this.progressState,
+      completedState: completedState ?? this.completedState,
+      userProgressModelCount: userProgressModelCount ?? this.userProgressModelCount,
     );
   }
 
@@ -65,6 +70,7 @@ class ProfileState extends Equatable {
     profileState,
     planState,
     progressState,
+    completedState,
     userProgressModelCount,
     userCompltedModel
   ];

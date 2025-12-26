@@ -35,7 +35,8 @@ class _InProgressScreenState extends State<InProgressScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 200,
+         surfaceTintColor: Colors.white,
+        toolbarHeight: 100,
         backgroundColor: Colors.white,
         centerTitle: true,
         title: Text(AppTexts.in_progress, style: AppTextStyles.font16Black),

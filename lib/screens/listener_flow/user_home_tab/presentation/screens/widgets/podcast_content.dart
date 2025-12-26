@@ -1,116 +1,48 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:lottie/lottie.dart';
-import '../../../../../../core/utils/app_images.dart';
-import '../../../../../../core/utils/bloc_enum.dart';
-import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
-import '../../../../user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import '../../../data/models/popular_content_model.dart';
-import '../../../data/models/search_responce.dart';
-import '../../controller/home_bloc.dart';
-import '../../controller/home_state.dart';
-import 'grid_shimmer.dart';
-import 'podcast_grid.dart';
-import 'search_grid.dart';
 
-class PodcastContent extends StatelessWidget {
-  final TextEditingController searchController;
-  final int currentPage;
+class PodcastContentSingle extends StatelessWidget {
+  final List<EpisodeModel> episodes;
   final Function(EpisodeModel) onSelected;
-  final bool isLoadingMore;
-  final bool isPlaying;
-  final EpisodeModel? selectedPodcast;
   final List<String> favUUIDS;
+  final List<EpisodeModel> Function(EpisodeModel)? getAllEpisodesFor;
 
-  const PodcastContent({
+  const PodcastContentSingle({
     super.key,
-    required this.searchController,
-    required this.currentPage,
+    required this.episodes,
     required this.onSelected,
-    required this.isLoadingMore,
-    required this.isPlaying,
-    required this.selectedPodcast,
-    required this.favUUIDS,
+    this.favUUIDS = const [],
+    this.getAllEpisodesFor,
   });
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<HomeBloc, HomeState>(
-      builder: (context, state) {
-        final isInitialLoading =
-            state.popularRequestState == RequestState.loading &&
-            currentPage == 1;
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.35,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: episodes.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, index) {
+          final episode = episodes[index];
 
-        if (isInitialLoading) return const GridShimmer();
+          final fullSeriesEpisodes = getAllEpisodesFor != null
+              ? getAllEpisodesFor!(episode)
+              : [episode];
 
-        if (searchController.text.trim().isNotEmpty) {
-          final searchResults = state.searchResult ?? <SearchEpisode>[];
-
-          if (state.popularRequestState == RequestState.loading) {
-            return const GridShimmer();
-          }
-
-          if (searchResults.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text("No results found"),
-              ),
-            );
-          }
-
-          return BlocBuilder<FavBloc, FavState>(
-            builder: (context, favState) {
-              final favUuids = favState.favListUUIDS ?? [];
-              return SearchGrid(
-                searchResults,
-                onSelected: onSelected,
-                isPlaying: isPlaying,
-                podcastSelected: selectedPodcast,
-                favoriteUuids: favUuids,
-              );
-            },
-          );
-        }
-
-        final podcasts =
-            state.popularContentModel?.podcastSeries
-                .where((p) => p.episodes.isNotEmpty)
-                .toList() ??
-            [];
-
-        if (podcasts.isEmpty) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text("No podcasts found"),
+          return SizedBox(
+            width: 170,
+            child: PodcastGridItem(
+              podcast: episode,
+              allEpisodes: fullSeriesEpisodes,
+              podcastSelected: null,
+              favUUIDS: favUUIDS,
+              onSelected: onSelected,
             ),
           );
-        }
-
-        return BlocBuilder<FavBloc, FavState>(
-          builder: (context, favState) {
-            final favUuids = favState.favListUUIDS ?? [];
-
-            return Column(
-              children: [
-                PodcastGrid(
-                  podcasts: podcasts,
-                  onSelected: onSelected,
-                  isPlaying: isPlaying,
-                  favoriteUuids: favUuids,
-                  podcastSelected: selectedPodcast,
-                ),
-                if (isLoadingMore)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    child: Center(child: Lottie.asset(AppImages.loading)),
-                  ),
-              ],
-            );
-          },
-        );
-      },
+        },
+      ),
     );
   }
 }

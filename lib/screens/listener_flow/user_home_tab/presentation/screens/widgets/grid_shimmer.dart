@@ -8,34 +8,37 @@ class GridShimmer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Skeletonizer(
-      child: GridView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemCount: 6,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.75,
-        ),
-        itemBuilder: (context, index) => PodcastGridItem(
-          podcast: EpisodeModel(
-            uuid: "uuid",
-            title: "title",
-            description: "description",
-            audioUrl: "audioUrl",
-            imageUrl: "imageUrl",
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Skeletonizer(
+        child: GridView.builder(
+          physics: const NeverScrollableScrollPhysics(),
+          shrinkWrap: true,
+          itemCount: 6,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.75,
           ),
-          allEpisodes: [],
-          onSelected: (podcast) {},
-          podcastSelected: EpisodeModel(
-            uuid: "uuid",
-            title: "title",
-            description: "description",
-            audioUrl: "audioUrl",
-            imageUrl: "imageUrl",
-          ), favUUIDS: [],
+          itemBuilder: (context, index) => PodcastGridItem(
+            podcast: EpisodeModel(
+              uuid: "uuid",
+              title: "title",
+              description: "description",
+              audioUrl: "audioUrl",
+              imageUrl: "imageUrl",
+            ),
+            allEpisodes: [],
+            onSelected: (podcast) {},
+            podcastSelected: EpisodeModel(
+              uuid: "uuid",
+              title: "title",
+              description: "description",
+              audioUrl: "audioUrl",
+              imageUrl: "imageUrl",
+            ), favUUIDS: [],
+          ),
         ),
       ),
     );

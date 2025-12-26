@@ -8,9 +8,10 @@ import '../../domain/entity/last_listen.dart';
 
 class HomeState extends Equatable {
   final PopularContentModel? popularContentModel;
-  final List<SearchEpisode>? searchResult;
+  final List<PodcastSeriesModel>? searchResult;
   final RequestState popularRequestState;
   final RequestState favRequestState;
+  final RequestState searchRequestState;
   final String? error;
   final LastListenEntity? lastListenEntity;
   final bool hasReachedMax;
@@ -24,6 +25,7 @@ class HomeState extends Equatable {
     this.popularRequestState = RequestState.loading,
     this.favRequestState = RequestState.loading,
     this.lastListenState = RequestState.loading,
+    this.searchRequestState = RequestState.idle,
     this.error,
     this.lastListenEntity,
     this.hasReachedMax = false,
@@ -32,10 +34,11 @@ class HomeState extends Equatable {
 
   HomeState copyWith({
     PopularContentModel? popularContentModel,
-    List<SearchEpisode>? searchResult,
+    List<PodcastSeriesModel>? searchResult,
     RequestState? popularRequestState,
     RequestState? favRequestState,
     RequestState? lastListenState,
+    RequestState? searchRequestState,
     String? error,
     LastListenEntity? lastListen,
     bool? hasReachedMax,
@@ -47,6 +50,7 @@ class HomeState extends Equatable {
       popularRequestState: popularRequestState ?? this.popularRequestState,
       favRequestState: favRequestState ?? this.favRequestState,
       lastListenState: lastListenState ?? this.lastListenState,
+      searchRequestState: searchRequestState ?? this.searchRequestState,
       error: error ?? this.error,
       lastListenEntity: lastListen ?? this.lastListenEntity,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,

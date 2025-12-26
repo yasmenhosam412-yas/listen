@@ -9,4 +9,5 @@ class Routes{
   static const String inProgress = "/inProgress";
   static const String talker_home = "/talker_home";
   static const String podcast_details = "/podcast_details";
+  static const String search = "/search";
 }

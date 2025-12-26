@@ -12,6 +12,7 @@ class CustomTextField extends StatefulWidget {
   final Color? eyeColor;
   final int? maxLines;
   final bool? enabled;
+  final void Function(String query)? onChanged;
 
   const CustomTextField({
     super.key,
@@ -20,7 +21,12 @@ class CustomTextField extends StatefulWidget {
     this.prefixIcon,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
-    this.validator,  this.borderColor, this.eyeColor, this.maxLines, this.enabled,
+    this.validator,
+    this.borderColor,
+    this.eyeColor,
+    this.maxLines,
+    this.enabled,
+    this.onChanged,
   });
 
   @override
@@ -46,31 +52,34 @@ class _CustomTextFieldState extends State<CustomTextField> {
       maxLines: widget.maxLines ?? 1,
       enabled: widget.enabled ?? true,
       cursorColor: AppColors.primary,
+      onChanged: widget.onChanged,
       decoration: InputDecoration(
         hintText: widget.hintText,
         prefixIcon: widget.prefixIcon,
         suffixIcon: widget.obscureText
             ? IconButton(
-          icon: Icon(
-            _obscureText ? Icons.visibility_off : Icons.visibility,
-            color: widget.eyeColor ?? AppColors.primary,
-          ),
-          onPressed: () {
-            setState(() {
-              _obscureText = !_obscureText;
-            });
-          },
-        )
+                icon: Icon(
+                  _obscureText ? Icons.visibility_off : Icons.visibility,
+                  color: widget.eyeColor ?? AppColors.primary,
+                ),
+                onPressed: () {
+                  setState(() {
+                    _obscureText = !_obscureText;
+                  });
+                },
+              )
             : null,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.0),
-        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0)),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12.0),
-          borderSide: BorderSide(color: widget.borderColor ?? AppColors.primary),
+          borderSide: BorderSide(
+            color: widget.borderColor ?? AppColors.primary,
+          ),
         ),
-        contentPadding:
-        const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: 14,
+          horizontal: 16,
+        ),
       ),
     );
   }

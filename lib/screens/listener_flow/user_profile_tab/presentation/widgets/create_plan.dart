@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/toasts.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/widgets/custom_elevated_button.dart';
@@ -15,6 +16,8 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (context) {
+      GoalType selectedGoalType = GoalType.daily;
+
       int dailyGoal = 0;
       int weeklyGoal = 0;
       int monthlyGoal = 0;
@@ -22,61 +25,83 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
 
       return StatefulBuilder(
         builder: (context, setSheetState) {
-          Widget buildCounter(
-              String label,
-              int value,
-              VoidCallback onIncrement,
-              VoidCallback onDecrement,
-              ) {
+          int getCurrentValue() {
+            switch (selectedGoalType) {
+              case GoalType.daily:
+                return dailyGoal;
+              case GoalType.weekly:
+                return weeklyGoal;
+              case GoalType.monthly:
+                return monthlyGoal;
+              case GoalType.yearly:
+                return yearlyGoal;
+            }
+          }
+
+          void updateValue(int value) {
+            switch (selectedGoalType) {
+              case GoalType.daily:
+                dailyGoal = value;
+                break;
+              case GoalType.weekly:
+                weeklyGoal = value;
+                break;
+              case GoalType.monthly:
+                monthlyGoal = value;
+                break;
+              case GoalType.yearly:
+                yearlyGoal = value;
+                break;
+            }
+          }
+
+          Widget buildCounter() {
+            final value = getCurrentValue();
+
             return Card(
               color: Colors.grey.shade50,
-              margin: const EdgeInsets.symmetric(vertical: 8),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
               elevation: 2,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
+                padding: const EdgeInsets.all(16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(label,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        )),
+                    Text(
+                      "${selectedGoalType.name} Goal",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Row(
                       children: [
                         IconButton(
-                          onPressed: () {
-                            if (value > 0) onDecrement();
-                            setSheetState(() {});
-                          },
+                          onPressed: value > 0
+                              ? () => setSheetState(() {
+                                  updateValue(value - 1);
+                                })
+                              : null,
                           icon: const Icon(Icons.remove_circle),
                           color: AppColors.primary,
                         ),
                         Container(
                           width: 40,
-                          height: 40,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade200,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
                           child: Text(
                             value.toString(),
                             style: const TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.bold),
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         IconButton(
-                          onPressed: () {
-                            onIncrement();
-                            setSheetState(() {});
-                          },
+                          onPressed: () => setSheetState(() {
+                            updateValue(value + 1);
+                          }),
                           icon: const Icon(Icons.add_circle),
                           color: AppColors.primary2,
                         ),
@@ -85,6 +110,32 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                   ],
                 ),
               ),
+            );
+          }
+
+          Widget buildGoalSelector() {
+            return Wrap(
+              spacing: 8,
+              children: GoalType.values.map((type) {
+                final isSelected = selectedGoalType == type;
+                return ChoiceChip(
+                  backgroundColor: Colors.white,
+                  label: Text(
+                    type.name,
+                    style: isSelected
+                        ? AppTextStyles.font14White
+                        : AppTextStyles.font14Black,
+                  ),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  selectedColor: AppColors.primary2,
+                  onSelected: (_) {
+                    setSheetState(() {
+                      selectedGoalType = type;
+                    });
+                  },
+                );
+              }).toList(),
             );
           }
 
@@ -102,12 +153,13 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                   "🎧 Create Listening Plan",
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
+                const SizedBox(height: 16),
+
+                buildGoalSelector(),
+
                 const SizedBox(height: 20),
 
-                buildCounter("Daily Goal", dailyGoal, () => dailyGoal++, () => dailyGoal--),
-                buildCounter("Weekly Goal", weeklyGoal, () => weeklyGoal++, () => weeklyGoal--),
-                buildCounter("Monthly Goal", monthlyGoal, () => monthlyGoal++, () => monthlyGoal--),
-                buildCounter("Yearly Goal", yearlyGoal, () => yearlyGoal++, () => yearlyGoal--),
+                buildCounter(),
 
                 const SizedBox(height: 24),
                 SizedBox(
@@ -116,27 +168,24 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                     text: "Next",
                     backgroundColor: AppColors.primary2,
                     onPressed: () async {
-                      if (dailyGoal == 0 &&
-                          weeklyGoal == 0 &&
-                          monthlyGoal == 0 &&
-                          yearlyGoal == 0) {
-                        Toasts.displayToast("Please target at least 1 podcast");
+                      final value = getCurrentValue();
+
+                      if (value == 0) {
+                        Toasts.displayToast(
+                          "Please set a ${selectedGoalType.name} goal",
+                        );
                         return;
                       }
 
                       await context.pushNamed(
                         Routes.startPlan,
                         extra: {
-                          "total": dailyGoal + weeklyGoal + monthlyGoal + yearlyGoal,
-                          "yearly": yearlyGoal,
-                          "weekly": weeklyGoal,
-                          "monthly": monthlyGoal,
-                          "daily": dailyGoal,
+                          "target": value,
+                          "type": selectedGoalType,
                           "cats": cats,
                         },
                       );
 
-                      // ✅ return success when finished
                       if (context.mounted) Navigator.pop(context, true);
                     },
                   ),

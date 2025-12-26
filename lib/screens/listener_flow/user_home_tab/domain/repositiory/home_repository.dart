@@ -18,7 +18,7 @@ abstract class HomeRepository {
     int limitPerPage = 10,
   });
 
-  Future<Either<Failure, List<SearchEpisode>>> getSearchPodcast(
+  Future<Either<Failure, List<PodcastSeriesModel>>> getSearchPodcast(
     String query,
     String lang,
   );

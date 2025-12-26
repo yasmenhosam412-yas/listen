@@ -50,8 +50,10 @@ class GetLastListenEvent extends HomeEvent {
 class GetPodcastSearchEvent extends HomeEvent {
   final String query;
   final String lang;
+  final int page;
+  final int limit;
 
-  const GetPodcastSearchEvent(this.query, this.lang);
+  const GetPodcastSearchEvent(this.query, this.lang, this.page, this.limit);
 }
 
 class LoadCategoriesAndPopularEvent extends HomeEvent {
@@ -68,3 +70,4 @@ class LoadCategoriesAndPopularEvent extends HomeEvent {
   });
 }
 
+class ClearSearchEvent extends HomeEvent {}

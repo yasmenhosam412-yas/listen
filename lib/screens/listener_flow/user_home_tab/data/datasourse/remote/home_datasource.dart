@@ -14,5 +14,10 @@ abstract class HomeDataSource {
     int limitPerPage = 10,
   });
 
-  Future<List<SearchEpisode>> searchPodcasts(String keyword, String lang);
+  Future<List<PodcastSeriesModel>> searchPodcasts(
+    String keyword,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  });
 }

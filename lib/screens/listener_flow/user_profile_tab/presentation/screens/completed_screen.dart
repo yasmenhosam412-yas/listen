@@ -36,6 +36,7 @@ class _CompletedScreenState extends State<CompletedScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 100,
+        surfaceTintColor: Colors.white,
         backgroundColor: Colors.white,
         centerTitle: true,
         title: Text(AppTexts.completed, style: AppTextStyles.font16Black),

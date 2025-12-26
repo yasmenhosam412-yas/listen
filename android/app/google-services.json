@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:844840467225:android:b305c927563bc10127a388",
+        "mobilesdk_app_id": "1:844840467225:android:0c5f6d162d2e5f5327a388",
         "android_client_info": {
-          "package_name": "com.example.liste"
+          "package_name": "com.yasmen.liste"
         }
       },
       "oauth_client": [],

@@ -1,58 +1,38 @@
 import 'dart:convert';
-import 'dart:typed_data';
-import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class PodcastCacheManager {
-  static const String _cacheKey = 'podcast_progress_cache';
-  static final PodcastCacheManager _instance = PodcastCacheManager._internal();
-
-  factory PodcastCacheManager() => _instance;
-
-  PodcastCacheManager._internal();
-
-  final CacheManager _cacheManager = CacheManager(
-    Config(
-      _cacheKey,
-      stalePeriod: const Duration(days: 30),
-      maxNrOfCacheObjects: 100,
-    ),
-  );
+class PodcastProgressStore {
+  static const _key = 'podcast_progress';
 
   Future<void> saveProgress(String episodeId, Duration progress) async {
-    Map<String, dynamic> data = await _readCache();
+    final prefs = await SharedPreferences.getInstance();
+    final jsonString = prefs.getString(_key);
+    
+    Map<String, dynamic> data = {};
+    if (jsonString != null && jsonString.isNotEmpty) {
+      try {
+        data = jsonDecode(jsonString) as Map<String, dynamic>;
+      } catch (e) {
+        data = {};
+      }
+    }
 
     data[episodeId] = progress.inSeconds;
-
-    final encoded = json.encode(data);
-    await _cacheManager.putFile(
-      _cacheKey,
-      Uint8List.fromList(encoded.codeUnits),
-      fileExtension: 'json',
-    );
+    await prefs.setString(_key, jsonEncode(data));
   }
 
   Future<Duration?> getProgress(String episodeId) async {
-    Map<String, dynamic> data = await _readCache();
+    final prefs = await SharedPreferences.getInstance();
+    final jsonString = prefs.getString(_key);
 
-    if (data.containsKey(episodeId)) {
-      return Duration(seconds: data[episodeId]);
+    if (jsonString == null || jsonString.isEmpty) return null;
+
+    try {
+      final data = jsonDecode(jsonString) as Map<String, dynamic>;
+      final seconds = data[episodeId];
+      return seconds != null ? Duration(seconds: seconds) : null;
+    } catch (e) {
+      return null;
     }
-    return null;
-  }
-
-  Future<Map<String, dynamic>> _readCache() async {
-    final cachedFile = await _cacheManager.getFileFromCache(_cacheKey);
-
-    if (cachedFile != null) {
-      final content = await cachedFile.file.readAsString();
-      if (content.isNotEmpty) {
-        try {
-          return json.decode(content) as Map<String, dynamic>;
-        } catch (_) {
-          return {};
-        }
-      }
-    }
-    return {};
   }
 }

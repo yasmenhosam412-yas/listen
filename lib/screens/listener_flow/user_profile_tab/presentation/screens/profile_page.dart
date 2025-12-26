@@ -3,12 +3,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/errors/errors_handle.dart';
+import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
+import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
@@ -17,10 +22,11 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screen
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
+import '../../data/models/user_plan.dart';
 import '../widgets/create_plan.dart';
 
 class ListenerProfilePage extends StatefulWidget {
-  final Function(EpisodeModel episode, int duration) onSelectNew;
+  final Function(EpisodeModel episode, Duration duration) onSelectNew;
 
   const ListenerProfilePage({super.key, required this.onSelectNew});
 
@@ -32,6 +38,8 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
     with TickerProviderStateMixin {
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
+
+  final Set<String> _completedPodcasts = {};
 
   @override
   void initState() {
@@ -52,6 +60,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       context.read<ProfileBloc>().add(GetUserProfileEvent(uid: uid));
       context.read<ProfileBloc>().add(GetUserPlanEvent(uid: uid));
       context.read<ProfileBloc>().add(GetUserProgressEvent());
+      context.read<ProfileBloc>().add(GetUserCompletedEvent());
     }
   }
 
@@ -71,9 +80,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
         backgroundColor: Colors.white,
         body: BlocBuilder<ProfileBloc, ProfileState>(
           builder: (context, state) {
-            if (state.profileState == RequestState.loading ||
-                state.planState == RequestState.loading ||
-                state.progressState == RequestState.loading) {
+            // Only show full-screen loading if data is missing
+            final bool isInitialLoading = 
+                (state.profileState == RequestState.loading && state.userModel == null) ||
+                (state.planState == RequestState.loading && state.userPlan == null) ||
+                (state.progressState == RequestState.loading && state.userProgressModel == null);
+
+            if (isInitialLoading) {
               return Center(
                 child: Text(
                   AppTexts.please_wait,
@@ -108,15 +121,27 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                         padding: const EdgeInsets.all(16.0),
                         child: Column(
                           children: [
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                AppTexts.listening_plan,
-                                style: AppTextStyles.font16Black.copyWith(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    AppTexts.listening_plan,
+                                    style: AppTextStyles.font16Black.copyWith(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                IconButton(
+                                  onPressed: () async {
+                                    await createPlan(context, Genre.values);
+                                  },
+                                  icon: Icon(
+                                    Icons.edit,
+                                    color: AppColors.primary2,
+                                  ),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 12),
                             if (state.userPlan?.selectedPodcasts.isEmpty ??
@@ -209,8 +234,16 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                     builder: (_) => BlocProvider.value(
                       value: context.read<ProfileBloc>(),
                       child: InProgressScreen(
-                        onSelectNew: (episode, duration) {
-                          widget.onSelectNew(episode, duration);
+                        onSelectNew: (episode, duration) async {
+                          final cache = PodcastProgressStore();
+                          final lastProgress = await cache.getProgress(
+                            episode.uuid,
+                          );
+                          widget.onSelectNew(
+                            episode,
+                            lastProgress ??
+                                Duration.zero,
+                          );
                         },
                       ),
                     ),
@@ -220,12 +253,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
               Container(width: 1, height: 25, color: Colors.white54),
               _buildStat(
                 AppTexts.completed,
-                context
-                    .watch<ProfileBloc>()
-                    .state
-                    .userCompltedModel!
-                    .length
-                    .toString(),
+                (state.userCompltedModel?.length ?? 0).toString(),
                 () {
                   showModalBottomSheet(
                     context: context,
@@ -233,8 +261,16 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                     builder: (_) => BlocProvider.value(
                       value: context.read<ProfileBloc>(),
                       child: CompletedScreen(
-                        onSelectNew: (episode, duration) {
-                          widget.onSelectNew(episode, duration);
+                        onSelectNew: (episode, duration) async {
+                          final cache = PodcastProgressStore();
+                          final lastProgress = await cache.getProgress(
+                            episode.uuid,
+                          );
+                          widget.onSelectNew(
+                            episode,
+                            lastProgress ??
+                                Duration.zero,
+                          );
                         },
                       ),
                     ),
@@ -249,6 +285,122 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             onPressed: () {
               context.go(Routes.login);
               FirebaseAuth.instance.signOut();
+            },
+            backgroundColor: Colors.white,
+            borderRadius: 12,
+            textColor: AppColors.primary,
+          ),
+          SizedBox(height: AppPadding.medium),
+          CustomElevatedButton(
+            text: "Delete Account",
+            onPressed: () async {
+              final shouldDelete = await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  backgroundColor: Colors.white,
+                  title: Text(
+                    'Confirm Deletion',
+                    style: AppTextStyles.font16Black,
+                  ),
+                  content: Text(
+                    'Are you sure you want to delete your account? This action cannot be undone.',
+                    style: AppTextStyles.font14Black,
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(false),
+                      child: Text('Cancel', style: AppTextStyles.font14Black),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(true),
+                      child: Text(
+                        'Delete',
+                        style: TextStyle(color: AppColors.primary2),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+              if (shouldDelete != true) return;
+
+              final user = FirebaseAuth.instance.currentUser;
+              if (user == null) return;
+
+              try {
+                await user.delete();
+                context.go(Routes.login);
+              } on FirebaseAuthException catch (e) {
+                if (e.code == 'requires-recent-login') {
+                  final credentials = await showDialog<Map<String, String>>(
+                    context: context,
+                    builder: (context) {
+                      final emailController = TextEditingController(
+                        text: user.email,
+                      );
+                      final passwordController = TextEditingController();
+                      return AlertDialog(
+                        backgroundColor: Colors.white,
+                        title: Text('Re-login Required'),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Please re-enter your credentials to delete your account.',
+                            ),
+                            SizedBox(height: AppPadding.small),
+                            CustomTextField(controller: emailController),
+                            SizedBox(height: AppPadding.small),
+                            CustomTextField(
+                              controller: passwordController,
+                              obscureText: true,
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop(null),
+                            child: Text(
+                              'Cancel',
+                              style: AppTextStyles.font14Black,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(context).pop({
+                              'email': emailController.text,
+                              'password': passwordController.text,
+                            }),
+                            child: Text(
+                              'Login',
+                              style: AppTextStyles.font14Black,
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+
+                  if (credentials == null) return;
+                  try {
+                    final credential = EmailAuthProvider.credential(
+                      email: credentials['email']!,
+                      password: credentials['password']!,
+                    );
+                    await user.reauthenticateWithCredential(credential);
+
+                    await user.delete();
+                    context.go(Routes.login);
+                  } catch (e) {
+                    Toasts.displayToast(
+                      ErrorsHandle.getErrorMessage(context, e.toString()),
+                    );
+                  }
+                } else {
+                  print('Error deleting account: ${e.message}');
+                }
+              } catch (e) {
+                print('Unexpected error: $e');
+              }
             },
             backgroundColor: Colors.white,
             borderRadius: 12,
@@ -304,6 +456,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
 
   Widget _buildUserPlan(BuildContext context, ProfileState state) {
     final plan = state.userPlan!;
+    final target = _getPlanTarget(plan);
+    final progress = (plan.selectedPodcasts.length / target).clamp(0.0, 1.0);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -321,23 +476,34 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Your Plan",
-            style: AppTextStyles.font16Black.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildPlanItem("🎧", AppTexts.daily, plan.daily ?? 0),
-              _buildPlanItem("📆", AppTexts.weekly, plan.weekly ?? 0),
-              _buildPlanItem("📅", AppTexts.monthly, plan.monthly ?? 0),
-              _buildPlanItem("🗓️", AppTexts.yearly, plan.yearly ?? 0),
+              Text(
+                "Your Plan",
+                style: AppTextStyles.font16Black.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                "${_goalLabel(plan.goalType)} ($target podcasts)",
+                style: AppTextStyles.font14Black,
+              ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: Colors.grey.shade200,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(height: 20),
+
           Text(
             "Selected Podcasts",
             style: AppTextStyles.font16Black.copyWith(
@@ -345,16 +511,23 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             ),
           ),
           const SizedBox(height: 12),
+
           SizedBox(
-            height: 140,
+            height: 160,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: plan.selectedPodcasts.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
                 final podcast = plan.selectedPodcasts[index];
+                final isCompleted = _completedPodcasts.contains(podcast.uuid);
+
                 return GestureDetector(
-                  onTap: () => widget.onSelectNew(podcast, 0),
+                  onTap: () async {
+                    final cache = PodcastProgressStore();
+                    final lastProgress = await cache.getProgress(podcast.uuid);
+                    widget.onSelectNew(podcast, lastProgress ?? Duration.zero);
+                  },
                   child: Column(
                     children: [
                       Container(
@@ -371,26 +544,27 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                             width: 70,
                             height: 70,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) =>
+                            placeholder: (_, __) =>
                                 Container(color: Colors.grey.shade200),
-                            errorWidget: (context, url, error) =>
+                            errorWidget: (_, __, ___) =>
                                 const Icon(Icons.mic, color: Colors.grey),
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        width: 80,
-                        child: Text(
-                          podcast.title ?? '',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+
+                      Checkbox(
+                        activeColor: AppColors.primary2,
+                        value: isCompleted,
+                        onChanged: (value) {
+                          setState(() {
+                            if (value == true) {
+                              _completedPodcasts.add(podcast.uuid);
+                            } else {
+                              _completedPodcasts.remove(podcast.uuid);
+                            }
+                          });
+                        },
                       ),
                     ],
                   ),
@@ -401,6 +575,32 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
         ],
       ),
     );
+  }
+
+  int _getPlanTarget(UserPlan plan) {
+    switch (plan.goalType) {
+      case GoalType.daily:
+        return plan.daily;
+      case GoalType.weekly:
+        return plan.weekly;
+      case GoalType.monthly:
+        return plan.monthly;
+      case GoalType.yearly:
+        return plan.yearly;
+    }
+  }
+
+  String _goalLabel(GoalType type) {
+    switch (type) {
+      case GoalType.daily:
+        return "Daily Goal";
+      case GoalType.weekly:
+        return "Weekly Goal";
+      case GoalType.monthly:
+        return "Monthly Goal";
+      case GoalType.yearly:
+        return "Yearly Goal";
+    }
   }
 
   Widget _buildPlanItem(String icon, String title, int value) {

@@ -8,15 +8,11 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 import 'package:lottie/lottie.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
-import '../../../../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import '../../../published_tab/presentation/manager/publish_event.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
-import '../controller/home_state.dart';
 
 class PodcastGridItem extends StatelessWidget {
   final EpisodeModel podcast;
@@ -60,14 +56,7 @@ class PodcastGridItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: isFav
               ? Border.all(color: AppColors.redBlood, width: 2)
-              : null,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 6,
-              offset: const Offset(0, 4),
-            ),
-          ],
+              : Border.all(color: AppColors.primary2,width: 2),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

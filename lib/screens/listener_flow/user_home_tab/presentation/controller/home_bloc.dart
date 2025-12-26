@@ -1,4 +1,5 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/getPodcastByCategory.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_search.dart';
@@ -26,6 +27,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
     on<SaveLastListenEvent>(_onSaveLastListen);
     on<GetLastListenEvent>(_onGetLastListen);
+    on<ClearSearchEvent>(_onClearSearch);
+  }
+
+  void _onClearSearch(ClearSearchEvent event, Emitter<HomeState> emit) {
+    emit(
+      state.copyWith(
+        searchResult: [],
+        searchRequestState: RequestState.idle,
+        hasReachedMax: true,
+        currentPage: 1,
+      ),
+    );
   }
 
   Future<void> _onGetPodcastPopular(
@@ -36,7 +49,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final currentModel = state.popularContentModel;
 
     if (isFirstPage) {
-      emit(state.copyWith(popularRequestState: RequestState.loading));
+      emit(
+        state.copyWith(
+          popularRequestState: RequestState.loading,
+          hasReachedMax: false,
+        ),
+      );
     }
 
     final response = await getPodcastPopularByCat.call(
@@ -68,11 +86,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         emit(
           state.copyWith(
             popularContentModel: updatedModel,
-            popularRequestState: isFirstPage
-                ? RequestState.loaded
-                : RequestState.idle,
+            popularRequestState: RequestState.loaded,
             currentPage: event.page ?? 1,
-            hasReachedMax: newList.isEmpty,
+
+            hasReachedMax:
+                newList.isEmpty || newList.length < (event.limit ?? 20),
           ),
         );
       },
@@ -83,24 +101,52 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetPodcastSearchEvent event,
     Emitter<HomeState> emit,
   ) async {
-    emit(state.copyWith(popularRequestState: RequestState.loading));
+    final isFirstPage = event.page == 1;
+    final currentSearch = state.searchResult ?? [];
 
-    final response = await getPodcastSearch.call(event.query, event.lang);
+    if (isFirstPage && event.query.isNotEmpty) {
+      emit(state.copyWith(searchRequestState: RequestState.loading));
+    }
+
+    if (event.query.isEmpty) {
+      emit(
+        state.copyWith(
+          searchRequestState: RequestState.idle,
+          searchResult: [],
+          currentPage: 1,
+          hasReachedMax: true,
+        ),
+      );
+      return;
+    }
+
+    final response = await getPodcastSearch.call(
+      event.query,
+      event.lang,
+      page: event.page ?? 1,
+      limitPerPage: event.limit ?? 20,
+    );
 
     response.fold(
       (failure) {
         emit(
           state.copyWith(
-            popularRequestState: RequestState.error,
+            searchRequestState: RequestState.error,
             error: failure.message,
           ),
         );
       },
-      (popularResult) {
+      (searchResult) {
+        final mergedResult = isFirstPage
+            ? searchResult
+            : [...currentSearch, ...searchResult];
+
         emit(
           state.copyWith(
-            popularRequestState: RequestState.loaded,
-            searchResult: popularResult,
+            searchRequestState: RequestState.loaded,
+            searchResult: mergedResult,
+            currentPage: event.page ?? 1,
+            hasReachedMax: searchResult.isEmpty,
           ),
         );
       },
@@ -117,9 +163,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       event.episodeModel,
     );
 
-    response.fold((failure) {
-      emit(state.copyWith(error: failure.message));
-    }, (_) {});
+    response.fold(
+      (failure) {
+        emit(state.copyWith(error: failure.message));
+      },
+      (_) {
+        emit(
+          state.copyWith(
+            lastListen: LastListenEntity(
+              episodeModel: event.episodeModel,
+              uid: event.uid,
+              position: event.progress,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _onGetLastListen(

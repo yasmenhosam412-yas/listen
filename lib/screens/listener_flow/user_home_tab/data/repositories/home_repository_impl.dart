@@ -82,12 +82,16 @@ class HomeRepositoryImpl extends HomeRepository {
   }
 
   @override
-  Future<Either<Failure, List<SearchEpisode>>> getSearchPodcast(
+  Future<Either<Failure, List<PodcastSeriesModel>>> getSearchPodcast(
     String query,
     String lang,
+  {
+    int page = 1,
+    int limit = 20
+  }
   ) async {
     try {
-      final response = await homeDataSource.searchPodcasts(query, lang);
+      final response = await homeDataSource.searchPodcasts(query, lang, page: page, limitPerPage: limit);
       return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));

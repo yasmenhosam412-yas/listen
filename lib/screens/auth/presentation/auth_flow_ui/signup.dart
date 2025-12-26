@@ -39,7 +39,6 @@ class _SignupState extends State<Signup> {
   final TextEditingController confirmPass = TextEditingController();
   final TextEditingController username = TextEditingController();
 
-  UserType? _selectedUserType;
   final Set<String> _selectedCategories = {};
   File? _profileImage;
 
@@ -65,10 +64,6 @@ class _SignupState extends State<Signup> {
       if (!_formKeyStep1.currentState!.validate()) return;
     }
     if (_currentStep == 1) {
-      if (_selectedUserType == null) {
-        Toasts.displayToast(AppTexts.select_role);
-        return;
-      }
       if (_selectedCategories.isEmpty) {
         Toasts.displayToast(AppTexts.select_cat);
         return;
@@ -106,7 +101,7 @@ class _SignupState extends State<Signup> {
         email: email.text.trim(),
         pass: pass.text,
         confirmPass: confirmPass.text,
-        type: _selectedUserType!.name,
+        type: UserType.listener.name,
         favouriteCategories: _selectedCategories.toList(),
         image: _profileImage!.path,
       ),
@@ -117,7 +112,7 @@ class _SignupState extends State<Signup> {
   Widget build(BuildContext context) {
     final stepTitles = [
       AppTexts.welcome_signup,
-      AppTexts.choose_role_categories,
+      AppTexts.select_preferences,
       AppTexts.set_username_profile_image,
     ];
 
@@ -225,32 +220,6 @@ class _SignupState extends State<Signup> {
                     waves: AppImages.wavesPurple,
                   ),
                   SizedBox(height: AppPadding.medium),
-                  const SizedBox(height: AppPadding.medium),
-                  SectionTitle(text: AppTexts.select_preferences),
-                  const SizedBox(height: AppPadding.small),
-                  Center(
-                    child: Wrap(
-                      spacing: 8,
-                      children: UserType.values.map((type) {
-                        return ChoiceChip(
-                          backgroundColor: Colors.white,
-                          showCheckmark: false,
-                          selectedColor: AppColors.purple,
-                          label: Text(
-                            type.name,
-                            style: (_selectedUserType == type)
-                                ? AppTextStyles.font14White
-                                : AppTextStyles.font14Black,
-                          ),
-                          selected: _selectedUserType == type,
-                          onSelected: (selected) {
-                            setState(() => _selectedUserType = type);
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   ListView(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),

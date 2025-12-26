@@ -79,13 +79,11 @@ class HomeDataSourceImpl extends HomeDataSource {
     const String query = """
 query GetPopularContent(
   \$lang: Language!,
-  \$genres: [Genre!]!,
   \$page: Int,
   \$limitPerPage: Int
 ) {
   getPopularContent(
     filterByLanguage: \$lang,
-    filterByGenres: \$genres,
     page: \$page,
     limitPerPage: \$limitPerPage
   ) {
@@ -96,6 +94,7 @@ query GetPopularContent(
       description
       popularityRank
       imageUrl
+      genres
       episodes {
         uuid
         subtitle
@@ -110,7 +109,7 @@ query GetPopularContent(
 
     final variables = {
       "lang": lang.toUpperCase(),
-      "genres": serverGenres,
+      // "genres": serverGenres,
       "page": page,
       "limitPerPage": limitPerPage,
     };
@@ -120,29 +119,29 @@ query GetPopularContent(
   }
 
   @override
-  Future<List<SearchEpisode>> searchPodcasts(
-    String keyword,
-    String lang,
-  ) async {
+  Future<List<PodcastSeriesModel>> searchPodcasts(
+      String keyword,
+      String lang, {
+        int page = 1,
+        int limitPerPage = 20,
+      }) async {
     if (keyword.isEmpty) throw Exception("Keyword cannot be empty");
 
     const String searchQuery = """
 query SearchPodcastEpisodes(\$keyword: String!) {
-  search(
-    term: \$keyword,
-    filterForTypes: [PODCASTEPISODE]
-  ) {
+  search(term: \$keyword, filterForTypes: [PODCASTSERIES]) {
     searchId
-    podcastEpisodes {
+    podcastSeries {
       uuid
       name
       description
-      audioUrl
       imageUrl
-      podcastSeries {
+      genres
+      episodes {
         uuid
         name
         description
+        audioUrl
         imageUrl
       }
     }
@@ -153,148 +152,15 @@ query SearchPodcastEpisodes(\$keyword: String!) {
     final searchVariables = {"keyword": keyword};
     final data = await _postGraphQL(searchQuery, searchVariables);
 
-    final episodesRaw =
-        data["search"]?["podcastEpisodes"] as List<dynamic>? ?? [];
-    final searchEpisodes = episodesRaw
-        .map((e) => SearchEpisode.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final seriesRaw = data["search"]?["podcastSeries"] as List<dynamic>? ?? [];
+    final seriesList = seriesRaw.map((e) => PodcastSeriesModel.fromJson(e)).toList();
 
-    // Fetch full episodes for each series in parallel
-    await Future.wait(
-      searchEpisodes.map((episode) async {
-        await Future.wait(
-          episode.podcastSeries.map((series) async {
-            const String seriesQuery = """
-query GetSeriesEpisodes(\$seriesUuid: ID!) {
-  getPodcastSeries(uuid: \$seriesUuid) {
-    uuid
-    name
-    description
-    imageUrl
-    episodes {
-      uuid
-      name
-      description
-      audioUrl
-      imageUrl
-    }
-  }
-}
-""";
+    final startIndex = (page - 1) * limitPerPage;
+    final endIndex = (startIndex + limitPerPage).clamp(0, seriesList.length);
 
-            final seriesVariables = {"seriesUuid": series.uuid};
-            final seriesData = await _postGraphQL(seriesQuery, seriesVariables);
+    if (startIndex >= seriesList.length) return [];
 
-            final episodesList =
-                seriesData["getPodcastSeries"]?["episodes"] as List<dynamic>?;
-
-            if (episodesList != null) {
-              series.episodes = episodesList
-                  .map((e) => EpisodeModel.fromJson(e))
-                  .toList();
-            }
-          }),
-        );
-      }),
-    );
-
-    return searchEpisodes;
+    return seriesList.sublist(startIndex, endIndex);
   }
 
-  // @override
-  // Future<String> addToFavs(String uuid) async {
-  //   final userId = FirebaseAuth.instance.currentUser!.uid;
-  //   final favDocRef = firestore.collection("favs").doc(userId);
-  //
-  //   final docSnapshot = await favDocRef.get();
-  //
-  //   if (docSnapshot.exists) {
-  //     final data = docSnapshot.data() ?? {};
-  //     final favs = List<String>.from(data["favs_uuid"] ?? []);
-  //
-  //     if (favs.contains(uuid)) {
-  //       await favDocRef.update({
-  //         "favs_uuid": FieldValue.arrayRemove([uuid]),
-  //       });
-  //       return AppTexts.removeFromFav;
-  //     } else {
-  //       await favDocRef.update({
-  //         "favs_uuid": FieldValue.arrayUnion([uuid]),
-  //       });
-  //     }
-  //     return AppTexts.addToFav;
-  //   } else {
-  //     await favDocRef.set({
-  //       "favs_uuid": [uuid],
-  //     });
-  //     return AppTexts.addToFav;
-  //   }
-  // }
-  //
-  // Future<bool> isFav(String uuid) async {
-  //   final userId = FirebaseAuth.instance.currentUser!.uid;
-  //   final favDocRef = firestore.collection("favs").doc(userId);
-  //
-  //   final docSnapshot = await favDocRef.get();
-  //
-  //   if (docSnapshot.exists) {
-  //     final data = docSnapshot.data() ?? {};
-  //     final favs = List<String>.from(data["favs_uuid"] ?? []);
-  //     return favs.contains(uuid);
-  //   }
-  //
-  //   return false;
-  // }
-  //
-  // @override
-  // Future<List<FavModel>> getFavs() async {
-  //   try {
-  //     final String userId = auth.currentUser!.uid;
-  //
-  //     final DocumentSnapshot<Map<String, dynamic>> snapshot = await firestore
-  //         .collection('favs')
-  //         .doc(userId)
-  //         .get();
-  //
-  //     if (snapshot.exists) {
-  //       List<dynamic> favList = snapshot.data()?['favs_uuid'] ?? [];
-  //       List<String> favUuids = favList.map((item) => item.toString()).toList();
-  //
-  //       if (favUuids.isEmpty) {
-  //         return [];
-  //       }
-  //
-  //       final query = '''
-  //     query GetMultipleEpisodes(\$uuids: [ID!]!) {
-  //       getMultiplePodcastEpisodes(uuids: \$uuids) {
-  //         uuid
-  //         audioUrl
-  //         imageUrl
-  //         podcastSeries {
-  //           uuid
-  //           episodes {
-  //             uuid
-  //             audioUrl
-  //             imageUrl
-  //             subtitle
-  //           }
-  //         }
-  //       }
-  //     }
-  //     ''';
-  //
-  //       final variables = {"uuids": favUuids};
-  //       final data = await _postGraphQL(query, variables);
-  //
-  //       final episodesRaw =
-  //           data["getMultiplePodcastEpisodes"] as List<dynamic>? ?? [];
-  //       return episodesRaw.map((e) => FavModel.fromJson(e)).toList();
-  //     } else {
-  //       return [];
-  //     }
-  //   } catch (e) {
-  //     print('Error fetching favorites: $e');
-  //     return [];
-  //   }
-  // }
 }

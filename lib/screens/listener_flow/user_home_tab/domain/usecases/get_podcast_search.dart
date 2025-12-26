@@ -11,7 +11,12 @@ class GetPodcastSearch {
 
   GetPodcastSearch({required this.homeRepository});
 
-  Future<Either<Failure, List<SearchEpisode>>> call(String query,String lang) async {
-    return await homeRepository.getSearchPodcast(query,lang);
+  Future<Either<Failure, List<PodcastSeriesModel>>> call(
+    String query,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 20,
+  }) async {
+    return await homeRepository.getSearchPodcast(query, lang);
   }
 }

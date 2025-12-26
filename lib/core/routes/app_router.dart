@@ -8,6 +8,7 @@ import 'package:liste/screens/auth/presentation/auth_flow_ui/signup.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/listener_flow/main_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/search_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
@@ -113,7 +114,7 @@ class AppRouter {
                 ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
-              child: MainScreenListener(categories: cat),
+              child: MainScreenListener(categories: cat,),
             ),
           );
         },
@@ -129,12 +130,9 @@ class AppRouter {
               create: (context) =>
                   ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl()),
               child: StartPlan(
-                total: plan["total"]!,
-                yearly: plan['yearly']!,
-                weekly: plan['weekly']!,
-                monthly: plan['monthly']!,
-                daily: plan['daily']!,
                 cats: plan['cats']!,
+                goalType: plan['type'],
+                target: plan['target'],
               ),
             ),
           );
@@ -156,6 +154,26 @@ class AppRouter {
           return _slideTransition(
             state,
             child: PodcastDetails(podcastDetailsModel: podcast_details),
+          );
+        },
+      ),
+      GoRoute(
+        path: Routes.search,
+        name: Routes.search,
+        pageBuilder: (context, state) {
+          final args = state.extra as Map<String, dynamic>;
+          return _slideTransition(
+            state,
+            child: BlocProvider(
+              create: (context) => HomeBloc(
+                getPodcastPopularByCat: sl(),
+                getUserProfileUseCase: sl(),
+                getLastListenUseCase: sl(),
+                saveLastListenUseCase: sl(),
+                getPodcastSearch: sl(),
+              ),
+              child: SearchScreen(onSelectNew: args['new'], lang: args['lang']),
+            ),
           );
         },
       ),

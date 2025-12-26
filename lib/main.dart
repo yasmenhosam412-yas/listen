@@ -2,10 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:hive/hive.dart';
-import 'package:hive_flutter/adapters.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/services/service_locator.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_user_favourites_usecases.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/toggle_fav_usecase.dart';
@@ -22,10 +21,6 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   await EasyLocalization.ensureInitialized();
-  await Hive.initFlutter();
-  if (!Hive.isBoxOpen('audioProgress')) {
-    await Hive.openBox('audioProgress');
-  }
   ServiceLocator().init();
 
   runApp(
@@ -67,7 +62,11 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(scaffoldBackgroundColor: Colors.white),
+      theme: ThemeData(scaffoldBackgroundColor: Colors.white,textSelectionTheme: TextSelectionThemeData(
+        cursorColor: AppColors.primary2,
+        selectionColor: AppColors.primary2.withOpacity(0.3),
+        selectionHandleColor: AppColors.primary2
+      )),
       routerConfig: AppRouter.instance.router,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
