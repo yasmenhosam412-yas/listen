@@ -129,7 +129,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         onSelectNew: (episode, progress) {
           currentSource = "Home";
           _onSelectNewPodcast(episode, progress);
-        },
+        }, favedCats: widget.categories,
       ),
       FavScreen(
         onSelectNew: (episode, progress) {
@@ -310,9 +310,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final playerHeight = (currentPodcast?.description.isNotEmpty ?? false)
-        ? screenHeight * 0.175
-        : screenHeight * 0.1;
+    final playerHeight = screenHeight * 0.3;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,

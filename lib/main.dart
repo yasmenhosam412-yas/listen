@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -23,6 +24,11 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   ServiceLocator().init();
 
+  SystemChrome.setPreferredOrientations([
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
+  ]);
+
   runApp(
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('ar')],
@@ -38,9 +44,19 @@ void main() async {
                   ..add(GetAllFav()),
           ),
           BlocProvider(
-            create: (context) =>
-                ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl())
-                  ..add(GetUserCompletedEvent()),
+            create: (context) => ProfileBloc(
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+            )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(create: (context) => HomeTalkerBloc(sl())),
           BlocProvider(
@@ -62,11 +78,14 @@ class MainApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(scaffoldBackgroundColor: Colors.white,textSelectionTheme: TextSelectionThemeData(
-        cursorColor: AppColors.primary2,
-        selectionColor: AppColors.primary2.withOpacity(0.3),
-        selectionHandleColor: AppColors.primary2
-      )),
+      theme: ThemeData(
+        scaffoldBackgroundColor: Colors.white,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: AppColors.primary2,
+          selectionColor: AppColors.primary2.withOpacity(0.3),
+          selectionHandleColor: AppColors.primary2,
+        ),
+      ),
       routerConfig: AppRouter.instance.router,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,

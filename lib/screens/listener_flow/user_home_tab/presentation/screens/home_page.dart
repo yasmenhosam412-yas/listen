@@ -21,8 +21,13 @@ import '../controller/home_state.dart';
 
 class PodcastHomePageAllCategories extends StatefulWidget {
   final Function(EpisodeModel, Duration) onSelectNew;
+  final List<String> favedCats;
 
-  const PodcastHomePageAllCategories({super.key, required this.onSelectNew});
+  const PodcastHomePageAllCategories({
+    super.key,
+    required this.onSelectNew,
+    required this.favedCats,
+  });
 
   @override
   State<PodcastHomePageAllCategories> createState() =>

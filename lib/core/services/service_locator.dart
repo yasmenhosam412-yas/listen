@@ -44,6 +44,9 @@ import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/rem
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse_impl.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/repositories/profile_repository_impl.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/change_user_password_usecase.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_by_categories.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_plan_usercase.dart';
@@ -162,7 +165,14 @@ class ServiceLocator {
     sl.registerLazySingleton(
       () => SaveUserProgressUseCase(profileRepository: sl()),
     );
+    sl.registerLazySingleton(
+      () => EditUserProfileUseCase(profileRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => ChangeUserPasswordUseCase(profileRepository: sl()),
+    );
     sl.registerLazySingleton(() => GetUserPlanUseCase(profileRepository: sl()));
+    sl.registerLazySingleton(() => EditPlanUseCase(profileRepository: sl()));
     sl.registerLazySingleton(() => GetUserProgress(profileRepository: sl()));
     sl.registerLazySingleton(() => PublishPodcastUseCase(homeTalkerRepo: sl()));
     sl.registerLazySingleton(() => GetUserPublishedUseCase(podcastRepo: sl()));
@@ -181,7 +191,7 @@ class ServiceLocator {
     );
 
     sl.registerFactory(
-      () => ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl()),
+      () => ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(),sl(),sl()),
     );
     sl.registerFactory(() => FavBloc(sl(), sl()));
     sl.registerFactory(() => HomeTalkerBloc(sl()));

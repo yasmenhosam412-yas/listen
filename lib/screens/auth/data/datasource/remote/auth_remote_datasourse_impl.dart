@@ -63,14 +63,25 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
       password: signupData.pass,
     );
 
-    if (result.user == null) throw Exception("Failed To Signup");
+    final user = result.user;
+    if (user == null) {
+      throw Exception("Failed to signup");
+    }
 
-    await result.user!.updateDisplayName(signupData.username);
+    await user.updateDisplayName(signupData.username);
 
-    final imageUrl = await uploadImageToCloudinary(signupData.userImage);
+    if (signupData.favouriteCategories.length > 5) {
+      throw Exception("Maximum 5 categories allowed");
+    }
+
+    String imageUrl = "";
+    if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
+      final uploadedUrl = await uploadImageToCloudinary(signupData.userImage!);
+      imageUrl = uploadedUrl ?? "";
+    }
 
     final userData = UserEntity(
-      id: result.user!.uid,
+      id: user.uid,
       username: signupData.username,
       email: signupData.email,
       image: imageUrl,

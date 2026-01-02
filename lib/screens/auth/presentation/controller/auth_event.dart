@@ -13,7 +13,7 @@ class SignupEvent extends AuthEvent {
   final String pass;
   final String confirmPass;
   final String type;
-  final String image;
+  final String? image;
   final List<String> favouriteCategories;
 
   const SignupEvent({
@@ -22,7 +22,7 @@ class SignupEvent extends AuthEvent {
     required this.pass,
     required this.confirmPass,
     required this.type,
-    required this.image,
+    this.image,
     required this.favouriteCategories,
   });
 }
@@ -48,5 +48,6 @@ class SaveUserForAutoLoginEvent extends AuthEvent {
   final String uid;
   final String type;
   final List<String> cats;
-  const SaveUserForAutoLoginEvent(this.uid, this.type,this.cats);
+
+  const SaveUserForAutoLoginEvent(this.uid, this.type, this.cats);
 }

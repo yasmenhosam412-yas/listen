@@ -11,6 +11,8 @@ class ProfileState extends Equatable {
   final RequestState planState;
   final RequestState progressState;
   final RequestState completedState;
+  final RequestState profileEditPassState;
+  final RequestState profileEditState;
   final String? error;
   final UserPlan? userPlan;
   final PopularContentModel? podcasts;
@@ -27,6 +29,8 @@ class ProfileState extends Equatable {
     this.error,
     this.profileState = RequestState.loading,
     this.planState = RequestState.loading,
+    this.profileEditState = RequestState.idle,
+    this.profileEditPassState = RequestState.idle,
     this.progressState = RequestState.loading,
     this.completedState = RequestState.loading,
     this.userProgressModelCount,
@@ -41,6 +45,8 @@ class ProfileState extends Equatable {
     int? userProgressModelCount,
     String? error,
     RequestState? profileState,
+    RequestState? profileEditState,
+    RequestState? profileEditPassState,
     RequestState? planState,
     RequestState? progressState,
     RequestState? completedState,
@@ -55,8 +61,11 @@ class ProfileState extends Equatable {
       profileState: profileState ?? this.profileState,
       planState: planState ?? this.planState,
       progressState: progressState ?? this.progressState,
+      profileEditPassState: profileEditPassState ?? this.profileEditPassState,
+      profileEditState: profileEditState ?? this.profileEditState,
       completedState: completedState ?? this.completedState,
-      userProgressModelCount: userProgressModelCount ?? this.userProgressModelCount,
+      userProgressModelCount:
+          userProgressModelCount ?? this.userProgressModelCount,
     );
   }
 
@@ -72,6 +81,8 @@ class ProfileState extends Equatable {
     progressState,
     completedState,
     userProgressModelCount,
-    userCompltedModel
+    userCompltedModel,
+    profileEditState,
+    profileEditPassState,
   ];
 }

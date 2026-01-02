@@ -177,7 +177,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                         return;
                       }
 
-                      await context.pushNamed(
+                      final result = await context.pushNamed<bool>(
                         Routes.startPlan,
                         extra: {
                           "target": value,
@@ -186,7 +186,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                         },
                       );
 
-                      if (context.mounted) Navigator.pop(context, true);
+                      if (context.mounted) Navigator.pop(context, result ?? false);
                     },
                   ),
                 ),

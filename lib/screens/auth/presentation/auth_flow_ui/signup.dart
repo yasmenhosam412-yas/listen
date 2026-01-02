@@ -103,7 +103,7 @@ class _SignupState extends State<Signup> {
         confirmPass: confirmPass.text,
         type: UserType.listener.name,
         favouriteCategories: _selectedCategories.toList(),
-        image: _profileImage!.path,
+        image: _profileImage?.path ?? null,
       ),
     );
   }
@@ -267,15 +267,19 @@ class _SignupState extends State<Signup> {
                             ),
                           ),
                           value: _selectedCategories.contains(cat.name),
-                          onChanged: (selected) {
-                            setState(() {
-                              if (selected == true) {
-                                _selectedCategories.add(cat.name);
-                              } else {
-                                _selectedCategories.remove(cat.name);
-                              }
-                            });
-                          },
+                          onChanged:
+                              (!_selectedCategories.contains(cat.name) &&
+                                  _selectedCategories.length >= 5)
+                              ? null
+                              : (selected) {
+                                  setState(() {
+                                    if (selected == true) {
+                                      _selectedCategories.add(cat.name);
+                                    } else {
+                                      _selectedCategories.remove(cat.name);
+                                    }
+                                  });
+                                },
                         ),
                       );
                     }).toList(),

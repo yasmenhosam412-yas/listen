@@ -73,7 +73,12 @@ class _FavScreenState extends State<FavScreen> {
           }
 
           return Padding(
-            padding: const EdgeInsets.all(10.0),
+            padding: EdgeInsets.fromLTRB(
+              10,
+              10,
+              10,
+              100 + MediaQuery.of(context).padding.bottom,
+            ),
             child: GridView.builder(
               itemCount: state.favListEoisodes.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

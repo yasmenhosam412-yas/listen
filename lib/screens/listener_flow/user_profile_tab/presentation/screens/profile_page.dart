@@ -3,17 +3,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/core/utils/paddings.dart';
-import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
-import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
@@ -38,8 +34,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
     with TickerProviderStateMixin {
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
-
-  final Set<String> _completedPodcasts = {};
 
   @override
   void initState() {
@@ -76,15 +70,19 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       onRefresh: () async {
         refresh();
       },
+      backgroundColor: Colors.white,
+      color: AppColors.primary2,
       child: Scaffold(
         backgroundColor: Colors.white,
         body: BlocBuilder<ProfileBloc, ProfileState>(
           builder: (context, state) {
-            // Only show full-screen loading if data is missing
-            final bool isInitialLoading = 
-                (state.profileState == RequestState.loading && state.userModel == null) ||
-                (state.planState == RequestState.loading && state.userPlan == null) ||
-                (state.progressState == RequestState.loading && state.userProgressModel == null);
+            final bool isInitialLoading =
+                (state.profileState == RequestState.loading &&
+                    state.userModel == null) ||
+                (state.planState == RequestState.loading &&
+                    state.userPlan == null) ||
+                (state.progressState == RequestState.loading &&
+                    state.userProgressModel == null);
 
             if (isInitialLoading) {
               return Center(
@@ -112,6 +110,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             return Stack(
               children: [
                 SingleChildScrollView(
+                  physics: AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 120),
                   child: Column(
                     children: [
@@ -132,15 +131,32 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                                     ),
                                   ),
                                 ),
-                                IconButton(
-                                  onPressed: () async {
-                                    await createPlan(context, Genre.values);
-                                  },
-                                  icon: Icon(
-                                    Icons.edit,
-                                    color: AppColors.primary2,
-                                  ),
-                                ),
+                                (state.userPlan?.selectedPodcasts.isNotEmpty ??
+                                        false)
+                                    ? IconButton(
+                                        onPressed: () async {
+                                          final result = await createPlan(
+                                            context,
+                                            Genre.values,
+                                          );
+                                          if (result == true && mounted) {
+                                            final uid = FirebaseAuth
+                                                .instance
+                                                .currentUser
+                                                ?.uid;
+                                            if (uid != null) {
+                                              context.read<ProfileBloc>().add(
+                                                GetUserPlanEvent(uid: uid),
+                                              );
+                                            }
+                                          }
+                                        },
+                                        icon: Icon(
+                                          Icons.edit,
+                                          color: AppColors.primary2,
+                                        ),
+                                      )
+                                    : SizedBox.shrink(),
                               ],
                             ),
                             const SizedBox(height: 12),
@@ -167,7 +183,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
     final profile = state.userModel!;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.only(bottom: 30, top: 60),
+      padding: const EdgeInsets.only(bottom: 15, top: 30),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [AppColors.primary2, AppColors.primary],
@@ -181,24 +197,55 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       ),
       child: Column(
         children: [
+          Align(
+            alignment: AlignmentGeometry.centerRight,
+            child: IconButton(
+              onPressed: () async {
+                await context.pushNamed(
+                  Routes.settings,
+                  extra: state.userModel,
+                );
+                if (mounted) {
+                  final uid = FirebaseAuth.instance.currentUser?.uid;
+                  if (uid != null) {
+                    context.read<ProfileBloc>().add(
+                      GetUserProfileEvent(uid: uid),
+                    );
+                  }
+                }
+              },
+              icon: Icon(Icons.settings, color: Colors.white),
+            ),
+          ),
           ClipOval(
             child: CachedNetworkImage(
               imageUrl: profile.image ?? '',
-              height: 110,
-              width: 110,
+              height: 100,
+              width: 100,
               fit: BoxFit.cover,
               placeholder: (context, url) =>
                   Container(color: Colors.grey.shade300),
-              errorWidget: (context, url, error) =>
-                  const Icon(Icons.person, size: 50, color: Colors.white),
+              errorWidget: (context, url, error) => CircleAvatar(
+                backgroundColor: Colors.white,
+                child: const Icon(
+                  Icons.person,
+                  size: 50,
+                  color: AppColors.primary2,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            profile.username ?? 'User',
-            style: AppTextStyles.font16White.copyWith(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              profile.username ?? 'User',
+              style: AppTextStyles.font16White.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           Text(
@@ -209,11 +256,19 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            (profile.listeningCategories as List<dynamic>?)?.join(' , ') ?? '',
-            style: AppTextStyles.font16White.copyWith(fontSize: 13),
-            textAlign: TextAlign.center,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            child: Text(
+              (profile.listeningCategories as List<dynamic>?)
+                      ?.map((e) => e.toString())
+                      .take(5)
+                      .join(' , ') ??
+                  '',
+              style: AppTextStyles.font16White.copyWith(fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
           ),
+
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -241,8 +296,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           );
                           widget.onSelectNew(
                             episode,
-                            lastProgress ??
-                                Duration.zero,
+                            lastProgress ?? Duration.zero,
                           );
                         },
                       ),
@@ -268,8 +322,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           );
                           widget.onSelectNew(
                             episode,
-                            lastProgress ??
-                                Duration.zero,
+                            lastProgress ?? Duration.zero,
                           );
                         },
                       ),
@@ -278,133 +331,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 },
               ),
             ],
-          ),
-          const SizedBox(height: 20),
-          CustomElevatedButton(
-            text: "Logout",
-            onPressed: () {
-              context.go(Routes.login);
-              FirebaseAuth.instance.signOut();
-            },
-            backgroundColor: Colors.white,
-            borderRadius: 12,
-            textColor: AppColors.primary,
-          ),
-          SizedBox(height: AppPadding.medium),
-          CustomElevatedButton(
-            text: "Delete Account",
-            onPressed: () async {
-              final shouldDelete = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  backgroundColor: Colors.white,
-                  title: Text(
-                    'Confirm Deletion',
-                    style: AppTextStyles.font16Black,
-                  ),
-                  content: Text(
-                    'Are you sure you want to delete your account? This action cannot be undone.',
-                    style: AppTextStyles.font14Black,
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(false),
-                      child: Text('Cancel', style: AppTextStyles.font14Black),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(true),
-                      child: Text(
-                        'Delete',
-                        style: TextStyle(color: AppColors.primary2),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              if (shouldDelete != true) return;
-
-              final user = FirebaseAuth.instance.currentUser;
-              if (user == null) return;
-
-              try {
-                await user.delete();
-                context.go(Routes.login);
-              } on FirebaseAuthException catch (e) {
-                if (e.code == 'requires-recent-login') {
-                  final credentials = await showDialog<Map<String, String>>(
-                    context: context,
-                    builder: (context) {
-                      final emailController = TextEditingController(
-                        text: user.email,
-                      );
-                      final passwordController = TextEditingController();
-                      return AlertDialog(
-                        backgroundColor: Colors.white,
-                        title: Text('Re-login Required'),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Please re-enter your credentials to delete your account.',
-                            ),
-                            SizedBox(height: AppPadding.small),
-                            CustomTextField(controller: emailController),
-                            SizedBox(height: AppPadding.small),
-                            CustomTextField(
-                              controller: passwordController,
-                              obscureText: true,
-                            ),
-                          ],
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop(null),
-                            child: Text(
-                              'Cancel',
-                              style: AppTextStyles.font14Black,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop({
-                              'email': emailController.text,
-                              'password': passwordController.text,
-                            }),
-                            child: Text(
-                              'Login',
-                              style: AppTextStyles.font14Black,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-
-                  if (credentials == null) return;
-                  try {
-                    final credential = EmailAuthProvider.credential(
-                      email: credentials['email']!,
-                      password: credentials['password']!,
-                    );
-                    await user.reauthenticateWithCredential(credential);
-
-                    await user.delete();
-                    context.go(Routes.login);
-                  } catch (e) {
-                    Toasts.displayToast(
-                      ErrorsHandle.getErrorMessage(context, e.toString()),
-                    );
-                  }
-                } else {
-                  print('Error deleting account: ${e.message}');
-                }
-              } catch (e) {
-                print('Unexpected error: $e');
-              }
-            },
-            backgroundColor: Colors.white,
-            borderRadius: 12,
-            textColor: AppColors.primary,
           ),
         ],
       ),
@@ -456,8 +382,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
 
   Widget _buildUserPlan(BuildContext context, ProfileState state) {
     final plan = state.userPlan!;
-    final target = _getPlanTarget(plan);
-    final progress = (plan.selectedPodcasts.length / target).clamp(0.0, 1.0);
+    final totalPodcasts = plan.selectedPodcasts.length;
+    final completedCount = plan.selectedPodcasts
+        .where((p) => p.isSelected)
+        .length;
+    final progress = totalPodcasts > 0
+        ? (completedCount / totalPodcasts).clamp(0.0, 1.0)
+        : 0.0;
 
     return Container(
       width: double.infinity,
@@ -486,7 +417,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 ),
               ),
               Text(
-                "${_goalLabel(plan.goalType)} ($target podcasts)",
+                "${_goalLabel(plan.goalType)} ($totalPodcasts podcasts)",
                 style: AppTextStyles.font14Black,
               ),
             ],
@@ -513,56 +444,77 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           const SizedBox(height: 12),
 
           SizedBox(
-            height: 160,
+            height: 140,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: plan.selectedPodcasts.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemCount: totalPodcasts,
+              separatorBuilder: (_, __) => const SizedBox(width: 16),
               itemBuilder: (context, index) {
-                final podcast = plan.selectedPodcasts[index];
-                final isCompleted = _completedPodcasts.contains(podcast.uuid);
+                final selected = plan.selectedPodcasts[index];
 
                 return GestureDetector(
                   onTap: () async {
                     final cache = PodcastProgressStore();
-                    final lastProgress = await cache.getProgress(podcast.uuid);
-                    widget.onSelectNew(podcast, lastProgress ?? Duration.zero);
+                    final progre = await cache.getProgress(
+                      selected.episode.uuid,
+                    );
+                    widget.onSelectNew(
+                      selected.episode,
+                      progre ?? Duration.zero,
+                    );
                   },
                   child: Column(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.grey.shade300,
-                            width: 2,
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox(
+                            width: 74,
+                            height: 74,
+                            child: CircularProgressIndicator(
+                              value: selected.isSelected ? 1.0 : 0.0,
+                              strokeWidth: 3,
+                              backgroundColor: Colors.grey.shade200,
+                              color: AppColors.primary2,
+                            ),
                           ),
-                        ),
-                        child: ClipOval(
-                          child: CachedNetworkImage(
-                            imageUrl: podcast.imageUrl ?? '',
-                            width: 70,
-                            height: 70,
-                            fit: BoxFit.cover,
-                            placeholder: (_, __) =>
-                                Container(color: Colors.grey.shade200),
-                            errorWidget: (_, __, ___) =>
-                                const Icon(Icons.mic, color: Colors.grey),
+                          ClipOval(
+                            child: CachedNetworkImage(
+                              imageUrl: selected.episode.imageUrl ?? '',
+                              width: 70,
+                              height: 70,
+                              fit: BoxFit.cover,
+                              placeholder: (_, __) =>
+                                  Container(color: Colors.grey.shade200),
+                              errorWidget: (_, __, ___) =>
+                                  const Icon(Icons.mic, color: Colors.grey),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 8),
-
                       Checkbox(
-                        activeColor: AppColors.primary2,
-                        value: isCompleted,
+                        value: selected.isSelected,
+                        activeColor: AppColors.primary,
                         onChanged: (value) {
                           setState(() {
-                            if (value == true) {
-                              _completedPodcasts.add(podcast.uuid);
-                            } else {
-                              _completedPodcasts.remove(podcast.uuid);
-                            }
+                            final updatedEpisode = SelectedEpisode(
+                              episode: selected.episode,
+                              isSelected: !selected.isSelected,
+                            );
+                            plan.selectedPodcasts[index] = updatedEpisode;
+                            context.read<ProfileBloc>().add(
+                              EditUserPlanEvent(
+                                FirebaseAuth.instance.currentUser!.uid,
+                                UserPlan(
+                                  daily: plan.daily,
+                                  weekly: plan.weekly,
+                                  monthly: plan.monthly,
+                                  yearly: plan.yearly,
+                                  goalType: plan.goalType,
+                                  selectedPodcasts: plan.selectedPodcasts,
+                                ),
+                              ),
+                            );
                           });
                         },
                       ),
@@ -577,19 +529,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
     );
   }
 
-  int _getPlanTarget(UserPlan plan) {
-    switch (plan.goalType) {
-      case GoalType.daily:
-        return plan.daily;
-      case GoalType.weekly:
-        return plan.weekly;
-      case GoalType.monthly:
-        return plan.monthly;
-      case GoalType.yearly:
-        return plan.yearly;
-    }
-  }
-
   String _goalLabel(GoalType type) {
     switch (type) {
       case GoalType.daily:
@@ -601,20 +540,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       case GoalType.yearly:
         return "Yearly Goal";
     }
-  }
-
-  Widget _buildPlanItem(String icon, String title, int value) {
-    return Column(
-      children: [
-        Text(icon, style: const TextStyle(fontSize: 20)),
-        const SizedBox(height: 4),
-        Text(
-          "$title\n$value",
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
   }
 
   Widget _buildStat(String label, String value, VoidCallback onTap) {

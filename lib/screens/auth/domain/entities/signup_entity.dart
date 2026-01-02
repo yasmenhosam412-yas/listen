@@ -5,7 +5,7 @@ class SignupEntity {
   final String email;
   final String pass;
   final String confirmPass;
-  final String userImage;
+  final String? userImage;
   final String type;
   final List<String> favouriteCategories;
 
@@ -16,6 +16,6 @@ class SignupEntity {
     required this.confirmPass,
     required this.type,
     required this.favouriteCategories,
-    required this.userImage,
+    this.userImage,
   });
 }

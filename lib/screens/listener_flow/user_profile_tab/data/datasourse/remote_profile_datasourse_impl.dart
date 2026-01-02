@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
@@ -131,7 +132,7 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
       GoalType goalType;
       if (data['goalType'] != null) {
         goalType = GoalType.values.firstWhere(
-              (e) => e.name == data['goalType'],
+          (e) => e.name == data['goalType'],
           orElse: () => GoalType.daily,
         );
       } else {
@@ -148,11 +149,7 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
 
       final selectedData = (data['selectedPodcasts'] as List<dynamic>?) ?? [];
       final selectedPodcasts = selectedData
-          .map(
-            (e) => EpisodeModel.fromJson(
-          Map<String, dynamic>.from(e),
-        ),
-      )
+          .map((e) => SelectedEpisode.fromJson(Map<String, dynamic>.from(e)))
           .toList();
 
       return UserPlan(
@@ -170,7 +167,6 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
       rethrow;
     }
   }
-
 
   @override
   Future<String> saveUserPlan(UserPlan userPlan, String uid) async {
@@ -285,7 +281,10 @@ query GetPopularContent(
 
   @override
   Future<List<UserProgressModel>> getUserCompleted() async {
-    final result = await firebaseFirestore.collection("completed").doc(FirebaseAuth.instance.currentUser!.uid).get();
+    final result = await firebaseFirestore
+        .collection("completed")
+        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .get();
     if (result.exists) {
       final data = result.data() as Map<String, dynamic>;
 
@@ -304,19 +303,29 @@ query GetPopularContent(
 
     if (docSnapshot.exists) {
       final data = docSnapshot.data();
-      final completedList = List<Map<String, dynamic>>.from(data?['completedList'] ?? []);
+      final completedList = List<Map<String, dynamic>>.from(
+        data?['completedList'] ?? [],
+      );
 
-      final alreadyExists = completedList.any((item) => item['uuid'] == userProgress.uuid);
+      final alreadyExists = completedList.any(
+        (item) => item['uuid'] == userProgress.uuid,
+      );
 
       if (!alreadyExists) {
         completedList.add(userProgress.toMap());
-        await docRef.set({'completedList': completedList}, SetOptions(merge: true));
+        await docRef.set({
+          'completedList': completedList,
+        }, SetOptions(merge: true));
       } else {
-        final index = completedList.indexWhere((item) => item['uuid'] == userProgress.uuid);
+        final index = completedList.indexWhere(
+          (item) => item['uuid'] == userProgress.uuid,
+        );
         if (index != -1) {
           completedList[index]['progress'] = userProgress.progress;
         }
-        await docRef.set({'completedList': completedList}, SetOptions(merge: true));
+        await docRef.set({
+          'completedList': completedList,
+        }, SetOptions(merge: true));
       }
     } else {
       await docRef.set({
@@ -325,4 +334,77 @@ query GetPopularContent(
     }
   }
 
+  @override
+  Future<UserPlan> editUserPlan(UserPlan userPlan, String uid) async {
+    await firebaseFirestore
+        .collection('users_plans')
+        .doc(uid)
+        .update(userPlan.toJson());
+
+    final updatedDoc = await firebaseFirestore
+        .collection('users_plans')
+        .doc(uid)
+        .get();
+
+    return UserPlan.fromJson(updatedDoc.data()!);
+  }
+
+  @override
+  Future<UserModel> editUserProfile(
+    String username,
+    String uid,
+    String? image,
+  ) async {
+    String? imagePath;
+
+    if (image != null && image.isNotEmpty) {
+      imagePath = await uploadImageToCloudinary(image);
+    }
+
+    final Map<String, dynamic> updateData = {"username": username};
+    if (imagePath != null && imagePath.isNotEmpty) {
+      updateData["image"] = imagePath;
+    }
+
+    await firebaseFirestore.collection('users').doc(uid).update(updateData);
+
+    final updatedDoc = await firebaseFirestore
+        .collection('users')
+        .doc(uid)
+        .get();
+    return UserModel.fromJson(updatedDoc.data()!);
+  }
+
+  @override
+  Future<void> editPassword(String oldPassword, String newPassword) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw Exception("No logged-in user found");
+    }
+
+    final email = user.email;
+    if (email == null || email.isEmpty) {
+      throw Exception("User email is invalid");
+    }
+
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: oldPassword,
+      );
+
+      await user.reauthenticateWithCredential(credential);
+
+      await user.updatePassword(newPassword);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password') {
+        throw Exception("Old password is incorrect");
+      } else if (e.code == 'requires-recent-login') {
+        throw Exception("Please re-login to update your password");
+      } else {
+        throw Exception(e.message ?? "Failed to update password");
+      }
+    }
+  }
 }

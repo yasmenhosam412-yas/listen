@@ -54,6 +54,7 @@ class SaveUserProgressEvent extends ProfileEvent {
 
   const SaveUserProgressEvent(this.progressModel);
 }
+
 class SaveUserCompletedEvent extends ProfileEvent {
   final UserProgressModel progressModel;
 
@@ -62,4 +63,30 @@ class SaveUserCompletedEvent extends ProfileEvent {
 
 class GetUserCompletedEvent extends ProfileEvent {
   const GetUserCompletedEvent();
+}
+
+class EditUserPlanEvent extends ProfileEvent {
+  final String uid;
+  final UserPlan usePlan;
+
+  const EditUserPlanEvent(this.uid, this.usePlan);
+}
+
+class EditUserProfileEvent extends ProfileEvent {
+  final String uid;
+  final String username;
+  final String? image;
+
+  const EditUserProfileEvent({
+    required this.uid,
+    required this.username,
+    required this.image,
+  });
+}
+
+class ChangePassEvent extends ProfileEvent {
+  final String oldpass;
+  final String? newpass;
+
+  const ChangePassEvent({required this.oldpass, required this.newpass});
 }

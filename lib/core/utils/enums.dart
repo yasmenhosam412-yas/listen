@@ -210,7 +210,17 @@ extension ListeningCategoryToGenre on ListeningCategory {
         return [Genre.PODCASTSERIES_TV_AND_FILM];
     }
   }
+
+
 }
+
+
+extension ListeningCategoryX on ListeningCategory {
+  bool isSelected(List<String> selected) {
+    return selected.contains(name);
+  }
+}
+
 
 enum Genre {
   PODCASTSERIES_ARTS,
@@ -248,3 +258,4 @@ enum GoalType {
   monthly,
   yearly,
 }
+

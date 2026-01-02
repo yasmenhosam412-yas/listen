@@ -88,7 +88,9 @@ class ProfileRepoImpl extends ProfileRepository {
     UserProgressModel userProgress,
   ) async {
     try {
-      final response = await remoteProfileDataSourse.saveUserProgresses(userProgress);
+      final response = await remoteProfileDataSourse.saveUserProgresses(
+        userProgress,
+      );
       return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -106,10 +108,54 @@ class ProfileRepoImpl extends ProfileRepository {
   }
 
   @override
-  Future<Either<Failure, void>> saveUserCompleted(UserProgressModel userProgressModle)async {
+  Future<Either<Failure, void>> saveUserCompleted(
+    UserProgressModel userProgressModle,
+  ) async {
     try {
-      final response = await remoteProfileDataSourse.saveUserCompleted(userProgressModle);
+      final response = await remoteProfileDataSourse.saveUserCompleted(
+        userProgressModle,
+      );
       return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserPlan>> editUserPlan(
+    String uid,
+    UserPlan userPlan,
+  ) async {
+    try {
+      final response = await remoteProfileDataSourse.editUserPlan(
+        userPlan,
+        uid,
+      );
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, UserModel>> editUserProfile(
+    String username,
+    String uid,
+    String? image,
+  ) async {
+    try {
+     final user =  await remoteProfileDataSourse.editUserProfile(username, uid, image);
+      return Right(user);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> editPassword(String oldPass, String newPass) async {
+    try {
+      final user =  await remoteProfileDataSourse.editPassword(oldPass,newPass);
+      return Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

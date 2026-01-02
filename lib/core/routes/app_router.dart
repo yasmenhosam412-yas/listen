@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/forget_pass.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/login.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/signup.dart';
@@ -12,6 +13,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/s
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/settings_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
@@ -100,21 +102,9 @@ class AppRouter {
                     getPodcastSearch: sl(),
                   ),
                 ),
-                BlocProvider(
-                  create: (context) => ProfileBloc(
-                    sl(),
-                    sl(),
-                    sl(),
-                    sl(),
-                    sl(),
-                    sl(),
-                    sl(),
-                    sl(),
-                  ),
-                ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
-              child: MainScreenListener(categories: cat,),
+              child: MainScreenListener(categories: cat),
             ),
           );
         },
@@ -126,14 +116,10 @@ class AppRouter {
           final plan = state.extra as Map<String, dynamic>;
           return _slideTransition(
             state,
-            child: BlocProvider(
-              create: (context) =>
-                  ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl()),
-              child: StartPlan(
-                cats: plan['cats']!,
-                goalType: plan['type'],
-                target: plan['target'],
-              ),
+            child: StartPlan(
+              cats: plan['cats']!,
+              goalType: plan['type'],
+              target: plan['target'],
             ),
           );
         },
@@ -174,6 +160,17 @@ class AppRouter {
               ),
               child: SearchScreen(onSelectNew: args['new'], lang: args['lang']),
             ),
+          );
+        },
+      ),
+      GoRoute(
+        path: Routes.settings,
+        name: Routes.settings,
+        pageBuilder: (context, state) {
+          final args = state.extra as UserModel;
+          return _slideTransition(
+            state,
+            child: SettingsScreen(userModel: args,),
           );
         },
       ),

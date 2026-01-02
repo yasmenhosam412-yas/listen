@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
@@ -107,18 +109,20 @@ class _StartPlanState extends State<StartPlan> {
 
     final uid = FirebaseAuth.instance.currentUser!.uid;
 
+    final podcasts = selectedPodcasts
+        .map((e) => SelectedEpisode(episode: e, isSelected: false))
+        .toList();
+
     final userPlan = UserPlan(
       daily: widget.goalType == GoalType.daily ? widget.target : 0,
       weekly: widget.goalType == GoalType.weekly ? widget.target : 0,
       monthly: widget.goalType == GoalType.monthly ? widget.target : 0,
       yearly: widget.goalType == GoalType.yearly ? widget.target : 0,
       goalType: widget.goalType,
-      selectedPodcasts: selectedPodcasts.toList(),
+      selectedPodcasts: podcasts,
     );
 
     context.read<ProfileBloc>().add(SaveUserPlanEvent(userPlan, uid: uid));
-
-    Navigator.pop(context, true);
   }
 
   String _goalTitle() {
@@ -142,104 +146,125 @@ class _StartPlanState extends State<StartPlan> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey.shade100,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                "${_goalTitle()} "
-                "(${selectedPodcasts.length}/${widget.target})",
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
+    return BlocListener<ProfileBloc, ProfileState>(
+      listenWhen: (previous, current) =>
+          previous.planState == RequestState.loading &&
+          current.planState == RequestState.loaded,
+      listener: (context, state) {
+        context.go(
+          Routes.listenerHome,
+          extra: state.userModel?.listeningCategories,
+        );
+        Navigator.pop(context);
+      },
+      child: Scaffold(
+        backgroundColor: Colors.grey.shade100,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  "${_goalTitle()} "
+                  "(${selectedPodcasts.length}/${widget.target})",
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-            ),
 
-            Expanded(
-              child: BlocConsumer<ProfileBloc, ProfileState>(
-                listener: (context, state) {
-                  if (state.podcasts != null &&
-                      state.podcasts!.podcastSeries.length <
-                          currentPage * limit) {
-                    hasMore = false;
-                  }
+              Expanded(
+                child: BlocConsumer<ProfileBloc, ProfileState>(
+                  listener: (context, state) {
+                    if (state.podcasts != null &&
+                        state.podcasts!.podcastSeries.length <
+                            currentPage * limit) {
+                      hasMore = false;
+                    }
 
-                  if (state.profileState != RequestState.loading) {
-                    isFetchingMore = false;
-                  }
-                },
-                builder: (context, state) {
-                  if (state.profileState == RequestState.loading &&
-                      state.podcasts == null) {
-                    return const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: GridShimmer(),
-                    );
-                  }
-
-                  if (state.profileState == RequestState.error) {
-                    return Center(
-                      child: Text(state.error ?? "Something went wrong"),
-                    );
-                  }
-
-                  final podcasts =
-                      state.podcasts?.podcastSeries
-                          .where((p) => p.episodes.isNotEmpty)
-                          .toList() ??
-                      [];
-
-                  return BlocBuilder<FavBloc, FavState>(
-                    builder: (context, favState) {
-                      final favUuids = favState.favListUUIDS ?? [];
-
-                      return Column(
-                        children: [
-                          Expanded(
-                            child: podcasts.isEmpty
-                                ? const Center(child: Text("No podcasts found"))
-                                : ProfilePodcastGrid(
-                                    podcasts: podcasts,
-                                    onSelected: _togglePodcast,
-                                    isPlaying: false,
-                                    favoriteUuids: favUuids,
-                                    scrollController: _scrollController,
-                                    selectedPodcasts: selectedPodcasts,
-                                  ),
-                          ),
-
-                          if (isFetchingMore)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: SizedBox(
-                                height: 80,
-                                child: Lottie.asset(AppImages.loading),
-                              ),
-                            ),
-                        ],
+                    if (state.profileState != RequestState.loading) {
+                      isFetchingMore = false;
+                    }
+                  },
+                  builder: (context, state) {
+                    if (state.profileState == RequestState.loading &&
+                        state.podcasts == null) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: GridShimmer(),
                       );
-                    },
-                  );
-                },
-              ),
-            ),
+                    }
 
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: SizedBox(
-                width: double.infinity,
-                child: CustomElevatedButton(
-                  text: AppTexts.start_plan,
-                  backgroundColor: AppColors.primary,
-                  onPressed: _startPlan,
+                    if (state.profileState == RequestState.error) {
+                      return Center(
+                        child: Text(state.error ?? "Something went wrong"),
+                      );
+                    }
+
+                    final podcasts =
+                        state.podcasts?.podcastSeries
+                            .where((p) => p.episodes.isNotEmpty)
+                            .toList() ??
+                        [];
+
+                    return BlocBuilder<FavBloc, FavState>(
+                      builder: (context, favState) {
+                        final favUuids = favState.favListUUIDS ?? [];
+
+                        return Column(
+                          children: [
+                            Expanded(
+                              child: podcasts.isEmpty
+                                  ? const Center(
+                                      child: Text("No podcasts found"),
+                                    )
+                                  : ProfilePodcastGrid(
+                                      podcasts: podcasts,
+                                      onSelected: _togglePodcast,
+                                      isPlaying: false,
+                                      favoriteUuids: favUuids,
+                                      scrollController: _scrollController,
+                                      selectedPodcasts: selectedPodcasts,
+                                    ),
+                            ),
+
+                            if (isFetchingMore)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                child: SizedBox(
+                                  height: 80,
+                                  child: Lottie.asset(AppImages.loading),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
-            ),
-          ],
+
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: BlocBuilder<ProfileBloc, ProfileState>(
+                  builder: (context, state) {
+                    final isSaving = state.planState == RequestState.loading;
+                    return SizedBox(
+                      width: double.infinity,
+                      child: CustomElevatedButton(
+                        text: isSaving ? "Saving..." : AppTexts.start_plan,
+                        backgroundColor: AppColors.primary,
+                        onPressed: isSaving ? null : _startPlan,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

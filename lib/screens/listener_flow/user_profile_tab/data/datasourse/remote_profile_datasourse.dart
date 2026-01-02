@@ -11,11 +11,21 @@ abstract class RemoteProfileDataSourse {
 
   Future<String> saveUserPlan(UserPlan userPlan, String uid);
 
+  Future<UserPlan> editUserPlan(UserPlan userPlan, String uid);
+
+  Future<UserModel> editUserProfile(String username, String uid, String? image);
+
   Future<UserPlan?> getUserPlan(String uid);
+
   Future<List<UserProgressModel>> getUserProgresses();
+
   Future<void> saveUserProgresses(UserProgressModel userProgress);
+
   Future<void> saveUserCompleted(UserProgressModel userProgressModle);
+
   Future<List<UserProgressModel>> getUserCompleted();
+
+  Future<void> editPassword(String old, String newPass);
 
   Future<PopularContentModel> getLastesPodcastsByCategory(
     List<Genre> categories,

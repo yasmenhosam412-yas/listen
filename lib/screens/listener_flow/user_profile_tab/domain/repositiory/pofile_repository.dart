@@ -12,6 +12,8 @@ abstract class ProfileRepository {
 
   Future<Either<Failure, String>> saveUserPlan(String uid, UserPlan userPlan);
 
+  Future<Either<Failure, UserPlan>> editUserPlan(String uid, UserPlan userPlan);
+
   Future<Either<Failure, UserPlan>> getUserPlan(String uid);
 
   Future<Either<Failure, PopularContentModel>> getPodcastbyCategory(
@@ -32,4 +34,14 @@ abstract class ProfileRepository {
   );
 
   Future<Either<Failure, List<UserProgressModel>>> getUserCompleted();
+
+  Future<Either<Failure, UserModel>> editUserProfile(
+    String username,
+    String uid,
+    String? image,
+  );
+  Future<Either<Failure, void>> editPassword(
+    String oldPass,
+    String newPass,
+  );
 }

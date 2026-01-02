@@ -36,8 +36,12 @@ class UserModel {
       username: json['username'] ?? '',
       email: json['email'] ?? '',
       image: json['image'] ?? '',
-      type: json['type'],
-      listeningCategories:List<String>.of(json['categories'])
+      type: json['type'] ?? '',
+      listeningCategories:
+          (json['categories'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          [],
     );
   }
 
