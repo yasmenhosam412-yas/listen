@@ -149,7 +149,6 @@ class _StartPlanState extends State<StartPlan> {
           Routes.listenerHome,
           extra: state.userModel?.listeningCategories,
         );
-        Navigator.pop(context);
       },
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,

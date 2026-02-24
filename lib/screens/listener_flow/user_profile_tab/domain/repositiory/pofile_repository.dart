@@ -9,6 +9,7 @@ import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 abstract class ProfileRepository {
   Future<Either<Failure, UserModel>> getAllUserProfile(String uid);
+  Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(String uuid);
 
   Future<Either<Failure, String>> saveUserPlan(String uid, UserPlan userPlan);
 

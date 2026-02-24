@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/routes/routes.dart';
@@ -9,6 +10,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -16,6 +18,8 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/completed_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
+import 'package:lottie/lottie.dart';
+import '../../../../../core/utils/app_images.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../data/models/user_plan.dart';
@@ -33,6 +37,7 @@ class ListenerProfilePage extends StatefulWidget {
 class _ListenerProfilePageState extends State<ListenerProfilePage>
     with TickerProviderStateMixin {
   late AnimationController _slideController;
+  bool _dialogShown = false;
 
   @override
   void initState() {
@@ -139,7 +144,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                                                 .currentUser
                                                 ?.uid;
                                             if (uid != null) {
-                                              if(!context.mounted)return;
+                                              if (!context.mounted) return;
                                               context.read<ProfileBloc>().add(
                                                 GetUserPlanEvent(uid: uid),
                                               );
@@ -356,7 +361,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 for (final catString in profile.listeningCategories ?? [])
                   Genre.values.firstWhere(
                     (e) => e.name == catString,
-                    orElse: () => Genre.podcastSeriesArts,
+                    orElse: () => Genre.PODCASTSERIES_ARTS,
                   ),
               ];
 
@@ -440,8 +445,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           const SizedBox(height: 12),
 
           SizedBox(
-            height: 140,
+            height: MediaQuery.sizeOf(context).height * 0.25,
             child: ListView.separated(
+              padding: EdgeInsets.all(AppPadding.small),
               scrollDirection: Axis.horizontal,
               itemCount: totalPodcasts,
               separatorBuilder: (_, __) => const SizedBox(width: 16),
@@ -451,12 +457,12 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 return GestureDetector(
                   onTap: () async {
                     final cache = PodcastProgressStore();
-                    final progre = await cache.getProgress(
+                    final progress = await cache.getProgress(
                       selected.episode.uuid,
                     );
                     widget.onSelectNew(
                       selected.episode,
-                      progre ?? Duration.zero,
+                      progress ?? Duration.zero,
                     );
                   },
                   child: Column(
@@ -487,6 +493,42 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                             ),
                           ),
                         ],
+                      ),
+                      BlocConsumer<ProfileBloc, ProfileState>(
+                        listener: (context, state) {
+                          if (!_dialogShown &&
+                              state.episodes?.isNotEmpty == true) {
+                            _dialogShown = true;
+                            showEpisodesDialog(context, state.episodes ?? []);
+                          }
+
+                          if (state.error?.isNotEmpty == true) {
+                            Fluttertoast.showToast(msg: state.error!);
+                          }
+                        },
+                        builder: (context, state) {
+                          return TextButton(
+                            onPressed:
+                                (state.episodesState == RequestState.loading)
+                                ? null
+                                : () {
+                                    _dialogShown = false;
+                                    context.read<ProfileBloc>().add(
+                                      GetPodcastEpisodeByUuid(
+                                        selected.episode.uuid,
+                                      ),
+                                    );
+                                  },
+                            child: Text(
+                              (state.episodesState == RequestState.loading)
+                                  ? AppTexts.pleaseWait
+                                  : AppTexts.allEpisodes2,
+                              style: AppTextStyles.font16Black.copyWith(
+                                fontSize: 14,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       Checkbox(
                         value: selected.isSelected,
@@ -562,6 +604,186 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           ],
         ),
       ),
+    );
+  }
+
+  void showEpisodesDialog(
+    BuildContext context,
+    List<EpisodeModel> allEpisodes,
+  ) {
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (BuildContext context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 40,
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(25),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        AppTexts.allEpisodes2,
+                        style: AppTextStyles.font14Black.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 22,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Colors.black54),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(height: 1, color: Colors.grey[300]),
+                SizedBox(
+                  width: double.maxFinite,
+                  height: 380,
+                  child: GridView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(16),
+                    itemCount: allEpisodes.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                          childAspectRatio: 0.82,
+                        ),
+                    itemBuilder: (context, index) {
+                      final episode = allEpisodes[index];
+                      final hasTitle = episode.title.trim().isNotEmpty;
+
+                      return GestureDetector(
+                        onTap: () async {
+                          final cache = PodcastProgressStore();
+                          final progress = await cache.getProgress(
+                            episode.uuid,
+                          );
+                          widget.onSelectNew(
+                            episode,
+                            progress ?? Duration.zero,
+                          );
+                          Navigator.pop(context);
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          decoration: BoxDecoration(
+                            color: Colors.grey[100],
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 6,
+                                offset: const Offset(2, 2),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  flex: hasTitle ? 7 : 10,
+                                  child: CachedNetworkImage(
+                                    imageUrl: episode.imageUrl,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                    errorWidget: (context, url, error) =>
+                                        const Icon(
+                                          Icons.broken_image,
+                                          size: 40,
+                                        ),
+                                    placeholder: (context, url) => Center(
+                                      child: Lottie.asset(AppImages.loading),
+                                    ),
+                                  ),
+                                ),
+                                if (hasTitle)
+                                  Expanded(
+                                    flex: 3,
+                                    child: Container(
+                                      color: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 6,
+                                      ),
+                                      child: Text(
+                                        episode.title,
+                                        style: AppTextStyles.font14Black
+                                            .copyWith(
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                              color: Colors.black87,
+                                            ),
+                                        maxLines: 2,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16, top: 8),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 30,
+                        vertical: 12,
+                      ),
+                      elevation: 4,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: Text(
+                      AppTexts.close,
+                      style: AppTextStyles.font14Black.copyWith(
+                        fontSize: 16,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

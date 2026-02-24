@@ -187,4 +187,5 @@ class AppTexts {
 
   static String get bored => "bored".tr();
   static String get continuee => "continuee".tr();
+  static String get invalidData => "invalidData".tr();
 }

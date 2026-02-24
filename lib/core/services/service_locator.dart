@@ -49,6 +49,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edi
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_by_categories.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_episodes.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_plan_usercase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/save_completed_usecase.dart';
@@ -96,7 +97,7 @@ class ServiceLocator {
       () => RemoteDataSourceFavImpl(auth: sl(), dio: sl(), firestore: sl()),
     );
     sl.registerLazySingleton<RemoteProfileDataSourse>(
-      () => RemoteProfileDataSourseImple(firebaseFirestore: sl(), dio: sl()),
+      () => RemoteProfileDataSourceImpl(firebaseFirestore: sl(), dio: sl()),
     );
     sl.registerLazySingleton<DataSourceHomeTalker>(
       () => DataSourceTalkerImpl(firebaseAuth: sl(), firebaseFirestore: sl()),
@@ -141,6 +142,9 @@ class ServiceLocator {
     );
     sl.registerLazySingleton(
       () => GetUserProfileCategoriesUseCase(homeRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => GetPodcastEpisodes(profileRepository: sl()),
     );
     sl.registerLazySingleton(() => GetUserFavouriteUseCase(favRepo: sl()));
     sl.registerLazySingleton(() => GetPodcastByCategory(homeRepository: sl()));
@@ -191,7 +195,7 @@ class ServiceLocator {
     );
 
     sl.registerFactory(
-      () => ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(),sl(),sl()),
+      () => ProfileBloc(sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(),sl(),sl(),sl()),
     );
     sl.registerFactory(() => FavBloc(sl(), sl()));
     sl.registerFactory(() => HomeTalkerBloc(sl()));

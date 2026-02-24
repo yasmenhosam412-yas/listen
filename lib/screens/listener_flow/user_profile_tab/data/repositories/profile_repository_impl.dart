@@ -29,7 +29,17 @@ class ProfileRepoImpl extends ProfileRepository {
   Future<Either<Failure, UserPlan>> getUserPlan(String uid) async {
     try {
       final response = await remoteProfileDataSourse.getUserPlan(uid);
-      return Right(response!);
+      if (response == null) {
+        return Right(UserPlan(
+          daily: 0,
+          weekly: 0,
+          monthly: 0,
+          yearly: 0,
+          goalType: GoalType.daily,
+          selectedPodcasts: [],
+        ));
+      }
+      return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }
@@ -60,7 +70,7 @@ class ProfileRepoImpl extends ProfileRepository {
   }) async {
     try {
       final response = await remoteProfileDataSourse
-          .getLastesPodcastsByCategory(
+          .getLastestPodcastsByCategory(
             categoies,
             lang,
             limit: limit,
@@ -158,6 +168,16 @@ class ProfileRepoImpl extends ProfileRepository {
     try {
       await remoteProfileDataSourse.editPassword(oldPass,newPass);
       return Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(String uuid) async {
+    try {
+     final result =  await remoteProfileDataSourse.getPodcastEpisodes(uuid);
+      return Right(result);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

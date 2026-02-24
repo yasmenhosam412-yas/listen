@@ -18,7 +18,7 @@ class ErrorsHandle {
     } else if (errorCode.contains("weak-password")) {
       return AppTexts.weakPassword;
     } else if (errorCode.contains("malformed")) {
-      return AppTexts.wrongEmailPass;
+      return AppTexts.invalidData;
     } else {
       return AppTexts.unexpectedError;
     }

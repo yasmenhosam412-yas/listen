@@ -8,6 +8,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edi
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_by_categories.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_episodes.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_plan_usercase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_user_progress.dart';
@@ -29,6 +30,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final EditPlanUseCase editPlanUseCase;
   final EditUserProfileUseCase editUserProfileUseCase;
   final ChangeUserPasswordUseCase changeUserPasswordUseCase;
+  final GetPodcastEpisodes getPodcastEpisodes;
 
   ProfileBloc(
     this.getUserProfileUseCase,
@@ -42,6 +44,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.editPlanUseCase,
     this.editUserProfileUseCase,
     this.changeUserPasswordUseCase,
+    this.getPodcastEpisodes,
   ) : super(const ProfileState()) {
     on<GetUserProfileEvent>((event, emit) async {
       emit(state.copyWith(profileState: RequestState.loading));
@@ -234,7 +237,10 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       );
       result.fold(
         (failure) => emit(
-          state.copyWith(error: failure.message, profileEditPassState: RequestState.error),
+          state.copyWith(
+            error: failure.message,
+            profileEditPassState: RequestState.error,
+          ),
         ),
         (success) {
           emit(state.copyWith(profileEditPassState: RequestState.loaded));
@@ -247,6 +253,17 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       result.fold(
         (failure) => emit(state.copyWith(error: failure.message)),
         (_) {},
+      );
+    });
+
+    on<GetPodcastEpisodeByUuid>((event, emit) async {
+      emit(state.copyWith(episodesState: RequestState.loading, episodes: []));
+      final result = await getPodcastEpisodes.call(event.uuid);
+      result.fold(
+        (failure) => emit(state.copyWith(error: failure.message,episodesState : RequestState.loaded)),
+        (right) {
+          emit(state.copyWith(episodes: right,episodesState : RequestState.error));
+        },
       );
     });
 

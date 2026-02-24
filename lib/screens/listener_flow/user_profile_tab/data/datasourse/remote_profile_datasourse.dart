@@ -7,6 +7,7 @@ import '../models/user_plan.dart';
 
 abstract class RemoteProfileDataSourse {
   Future<UserModel> getAllUserProfile(String uid);
+  Future<List<EpisodeModel>> getPodcastEpisodes(String uuid);
 
   Future<String> saveUserPlan(UserPlan userPlan, String uid);
 
@@ -26,7 +27,7 @@ abstract class RemoteProfileDataSourse {
 
   Future<void> editPassword(String old, String newPass);
 
-  Future<PopularContentModel> getLastesPodcastsByCategory(
+  Future<PopularContentModel> getLastestPodcastsByCategory(
     List<Genre> categories,
     String lang, {
     int page = 1,

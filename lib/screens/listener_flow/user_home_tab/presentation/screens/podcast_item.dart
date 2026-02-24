@@ -104,7 +104,7 @@ class PodcastGridItem extends StatelessWidget {
             (allEpisodes.isNotEmpty) ? Divider(height: 1) : SizedBox.shrink(),
             (allEpisodes.isNotEmpty)
                 ? InkWell(
-                    onTap: () => _showEpisodesDialog(context),
+                    onTap: () => showEpisodesDialog(context),
                     borderRadius: const BorderRadius.vertical(
                       bottom: Radius.circular(16),
                     ),
@@ -140,7 +140,7 @@ class PodcastGridItem extends StatelessWidget {
     );
   }
 
-  void _showEpisodesDialog(BuildContext context) {
+  void showEpisodesDialog(BuildContext context) {
     showDialog(
       context: context,
       barrierDismissible: true,

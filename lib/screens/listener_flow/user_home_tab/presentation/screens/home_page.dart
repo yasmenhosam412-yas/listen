@@ -126,7 +126,7 @@ class _PodcastHomePageAllCategoriesState
       for (final genreName in series.genres) {
         final genre = Genre.values.firstWhere(
           (g) => g.name == genreName,
-          orElse: () => Genre.podcastSeriesArts,
+          orElse: () => Genre.PODCASTSERIES_ARTS,
         );
 
         _episodesByGenre.putIfAbsent(genre, () => []);

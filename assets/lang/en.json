@@ -93,7 +93,8 @@
   "sad" : "Sad",
   "stressed" : "Stressed",
   "bored" : "Bored",
-  "continuee" : "Continue"
+  "continuee" : "Continue",
+  "invalidData" : "Invalid information, please try again"
 
 
 }

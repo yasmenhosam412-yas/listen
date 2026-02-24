@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
@@ -12,11 +13,11 @@ import '../../../../../core/utils/api_consts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 
-class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
+class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   final FirebaseFirestore firebaseFirestore;
   final Dio dio;
 
-  RemoteProfileDataSourseImple({
+  RemoteProfileDataSourceImpl({
     required this.firebaseFirestore,
     required this.dio,
   });
@@ -71,6 +72,45 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
     throw Exception("All API keys exceeded their rate limits.");
   }
 
+  @override
+  Future<List<EpisodeModel>> getPodcastEpisodes(String uuid) async {
+    final query = '''
+    query GetMultipleEpisodes(\$uuids: [ID!]!) {
+      getMultiplePodcastEpisodes(uuids: \$uuids) {
+        uuid
+        podcastSeries {
+          uuid
+          episodes {
+            uuid
+            audioUrl
+            imageUrl
+            subtitle
+            description
+          }
+        }
+      }
+    }
+  ''';
+
+    final variables = {'uuids': [uuid]};
+
+    final data = await _postGraphQL(query, variables);
+
+    if (data == null || data['getMultiplePodcastEpisodes'] == null) {
+      return [];
+    }
+
+    final podcasts = data['getMultiplePodcastEpisodes'] as List<dynamic>;
+    if (podcasts.isEmpty || podcasts[0]['podcastSeries'] == null) {
+      return [];
+    }
+
+    final episodesJson = podcasts[0]['podcastSeries']['episodes'] as List<dynamic>;
+
+    return episodesJson
+        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
   @override
   Future<UserModel> getAllUserProfile(String uid) async {
     try {
@@ -179,66 +219,6 @@ class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
       if (kDebugMode) print("❌ Error saving user plan: $e");
       return "Error saving user plan: $e";
     }
-  }
-
-  @override
-  Future<PopularContentModel> getLastesPodcastsByCategory(
-    List<Genre> categories,
-    String lang, {
-    int page = 1,
-    int limit = 10,
-  }) async {
-    if (categories.isEmpty) throw Exception("Categories cannot be empty");
-
-    final serverGenres = categories.map((g) => g.name).toList();
-
-    const String query = """
-query GetPopularContent(
-  \$lang: Language!,
-  \$genres: [Genre!]!,
-  \$page: Int,
-  \$limitPerPage: Int
-) {
-  getPopularContent(
-    filterByLanguage: \$lang,
-    filterByGenres: \$genres,
-    page: \$page,
-    limitPerPage: \$limitPerPage
-  ) {
-    popularityRankId
-    podcastSeries {
-      uuid
-      name
-      description
-      popularityRank
-      imageUrl
-      episodes {
-        uuid
-        subtitle
-        description
-        audioUrl
-        imageUrl
-      }
-    }
-  }
-}
-""";
-
-    final variables = {
-      "lang": lang.toUpperCase(),
-      "genres": serverGenres,
-      "page": page,
-      "limitPerPage": limit,
-    };
-
-    final data = await _postGraphQL(query, variables);
-    final popularContent = data?["getPopularContent"];
-
-    if (popularContent == null) {
-      return PopularContentModel(popularityRankId: "", podcastSeries: []);
-    }
-
-    return PopularContentModel.fromJson(popularContent);
   }
 
   @override
@@ -412,5 +392,65 @@ query GetPopularContent(
         throw Exception(e.message ?? "Failed to update password");
       }
     }
+  }
+
+  @override
+  Future<PopularContentModel> getLastestPodcastsByCategory(
+    List<Genre> categories,
+    String lang, {
+    int page = 1,
+    int limit = 10,
+  }) async {
+    if (categories.isEmpty) throw Exception("Categories cannot be empty");
+
+    final serverGenres = categories.map((g) => g.name).toList();
+
+    const String query = """
+query GetPopularContent(
+  \$lang: Language!,
+  \$genres: [Genre!]!,
+  \$page: Int,
+  \$limitPerPage: Int
+) {
+  getPopularContent(
+    filterByLanguage: \$lang,
+    filterByGenres: \$genres,
+    page: \$page,
+    limitPerPage: \$limitPerPage
+  ) {
+    popularityRankId
+    podcastSeries {
+      uuid
+      name
+      description
+      popularityRank
+      imageUrl
+      episodes {
+        uuid
+        subtitle
+        description
+        audioUrl
+        imageUrl
+      }
+    }
+  }
+}
+""";
+
+    final variables = {
+      "lang": lang.toUpperCase(),
+      "genres": serverGenres,
+      "page": page,
+      "limitPerPage": limit,
+    };
+
+    final data = await _postGraphQL(query, variables);
+    final popularContent = data?["getPopularContent"];
+
+    if (popularContent == null) {
+      return PopularContentModel(popularityRankId: "", podcastSeries: []);
+    }
+
+    return PopularContentModel.fromJson(popularContent);
   }
 }

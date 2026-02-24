@@ -60,6 +60,12 @@ class SaveUserCompletedEvent extends ProfileEvent {
   const SaveUserCompletedEvent(this.progressModel);
 }
 
+class GetPodcastEpisodeByUuid extends ProfileEvent {
+  final String uuid;
+
+  const GetPodcastEpisodeByUuid(this.uuid);
+}
+
 class GetUserCompletedEvent extends ProfileEvent {
   const GetUserCompletedEvent();
 }
