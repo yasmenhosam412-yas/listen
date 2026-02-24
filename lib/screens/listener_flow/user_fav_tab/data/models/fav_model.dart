@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
 class FavModel {
@@ -5,6 +7,7 @@ class FavModel {
   final String audioUrl;
   final String imageUrl;
   final String subtitle;
+  final String description;
   final List<EpisodeModel> podcastSeries;
 
   FavModel({
@@ -12,6 +15,7 @@ class FavModel {
     required this.audioUrl,
     required this.imageUrl,
     required this.subtitle,
+    required this.description,
     required this.podcastSeries,
   });
 
@@ -35,13 +39,16 @@ class FavModel {
           .toList();
     }
 
-    print('📦 Parsed ${episodes.length} episodes for FavModel');
+    if (kDebugMode) {
+      print('📦 Parsed ${episodes.length} episodes for FavModel');
+    }
 
     return FavModel(
       uuid: json['uuid'] ?? '',
       audioUrl: json['audioUrl'] ?? '',
       imageUrl: json['imageUrl'] ?? '',
       subtitle: json['subtitle'] ?? '',
+      description: json['description'] ?? "",
       podcastSeries: episodes,
     );
   }
@@ -59,6 +66,8 @@ class FavModel {
     String? uuid,
     String? audioUrl,
     String? imageUrl,
+    String? subtitle,
+    String? description,
     List<EpisodeModel>? podcastSeries,
   }) {
     return FavModel(
@@ -66,6 +75,7 @@ class FavModel {
       audioUrl: audioUrl ?? this.audioUrl,
       imageUrl: imageUrl ?? this.imageUrl,
       subtitle: subtitle ?? this.subtitle,
+      description: description ?? this.description,
       podcastSeries: podcastSeries ?? this.podcastSeries,
     );
   }

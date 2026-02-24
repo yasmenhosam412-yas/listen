@@ -1,6 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-import '../../../home_tab/data/models/podcast_episode_publish.dart';
 
 class PodcastTalkerEvent extends Equatable {
   const PodcastTalkerEvent();
@@ -11,5 +10,5 @@ class PodcastTalkerEvent extends Equatable {
 
 class GetPublishEpisodeTalkerEvent extends PodcastTalkerEvent {
 
-  GetPublishEpisodeTalkerEvent();
+  const GetPublishEpisodeTalkerEvent();
 }

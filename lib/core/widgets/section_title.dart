@@ -18,16 +18,16 @@ class SectionTitle extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppPadding.medium),
       decoration: BoxDecoration(
-        color: AppColors.purple.withOpacity(0.15),
+        color: AppColors.purple.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: AppColors.purple.withOpacity(0.3), width: 1),
+        border: Border.all(color: AppColors.purple.withValues(alpha: 0.3), width: 1),
       ),
       child: Center(
         child: Text(

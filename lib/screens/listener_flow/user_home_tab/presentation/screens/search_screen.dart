@@ -88,8 +88,9 @@ class _SearchScreenState extends State<SearchScreen> {
     if (!_scrollController.hasClients ||
         _controller.text.isEmpty ||
         !_hasMore ||
-        _isFetchingMore)
+        _isFetchingMore) {
       return;
+    }
 
     final threshold = _scrollController.position.maxScrollExtent - 150;
 

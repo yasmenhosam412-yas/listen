@@ -13,12 +13,12 @@ class HomeTalkerState extends Equatable {
 
   HomeTalkerState copyWith({
     RequestState? requestState,
-    String? message,
+    String? errorMessage,
     List<PodcastEpisodePublishModel>? published,
   }) {
     return HomeTalkerState(
       requestState: requestState ?? this.requestState,
-      errorMessage: message ?? this.errorMessage,
+      errorMessage: errorMessage ?? this.errorMessage,
       published: published ?? this.published,
     );
   }

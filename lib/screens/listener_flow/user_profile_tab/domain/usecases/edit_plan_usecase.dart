@@ -3,7 +3,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_pl
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
 
 import '../../../../../core/errors/failure.dart';
-import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 class EditPlanUseCase {
   final ProfileRepository profileRepository;

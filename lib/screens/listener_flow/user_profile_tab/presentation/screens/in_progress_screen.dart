@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -39,7 +38,7 @@ class _InProgressScreenState extends State<InProgressScreen> {
         toolbarHeight: 100,
         backgroundColor: Colors.white,
         centerTitle: true,
-        title: Text(AppTexts.in_progress, style: AppTextStyles.font16Black),
+        title: Text(AppTexts.inProgress, style: AppTextStyles.font16Black),
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: GestureDetector(

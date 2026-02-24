@@ -16,16 +16,16 @@ class PodcastTalkerState extends Equatable {
 
   PodcastTalkerState copyWith({
     RequestState? requestState,
-    String? message,
+    String? errorMessage,
     List<PodcastEpisodePublishModel>? published,
   }) {
     return PodcastTalkerState(
       requestState: requestState ?? this.requestState,
-      errorMessage: message ?? this.errorMessage,
+      errorMessage: errorMessage ?? this.errorMessage,
       published: published ?? this.published,
     );
   }
 
   @override
-  List<Object?> get props => [requestState, errorMessage];
+  List<Object?> get props => [requestState, errorMessage,published];
 }

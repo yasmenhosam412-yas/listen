@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
-import '../utils/app_images.dart';
 import '../utils/app_text_styles.dart';
 
 class BuildHeader extends StatelessWidget {

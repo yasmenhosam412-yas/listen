@@ -21,9 +21,14 @@ import '../../../../core/widgets/custom_text_field.dart';
 import '../controller/auth_event.dart';
 import '../controller/auth_state.dart';
 
-class ForgetPass extends StatelessWidget {
-  ForgetPass({super.key});
+class ForgetPass extends StatefulWidget {
+  const ForgetPass({super.key});
 
+  @override
+  State<ForgetPass> createState() => _ForgetPassState();
+}
+
+class _ForgetPassState extends State<ForgetPass> {
   TextEditingController email = TextEditingController();
 
   final GlobalKey<FormState> _key = GlobalKey<FormState>();
@@ -45,7 +50,7 @@ class ForgetPass extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     BuildHeader(
-                      title: AppTexts.reset_password_message,
+                      title: AppTexts.resetPasswordMessage,
                       waves: AppImages.wavesAmber,
                     ),
                     SizedBox(height: AppPadding.medium),
@@ -56,17 +61,17 @@ class ForgetPass extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.all(AppPadding.medium),
                       decoration: BoxDecoration(
-                        color: AppColors.amber.withOpacity(0.15),
+                        color: AppColors.amber.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
+                            color: Colors.black.withValues(alpha: 0.05),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
                         ],
                         border: Border.all(
-                          color: AppColors.amber.withOpacity(0.3),
+                          color: AppColors.amber.withValues(alpha: 0.3),
                           width: 1,
                         ),
                       ),
@@ -89,10 +94,12 @@ class ForgetPass extends StatelessWidget {
                       hintText: AppTexts.enterYourEmail,
                       prefixIcon: Icon(Icons.email_outlined),
                       validator: (value) {
-                        if (value == null || value.isEmpty)
-                          return AppTexts.validator_email_required;
-                        if (!AppRegex.email.hasMatch(value))
-                          return AppTexts.validator_email_invalid;
+                        if (value == null || value.isEmpty) {
+                          return AppTexts.validatorEmailRequired;
+                        }
+                        if (!AppRegex.email.hasMatch(value)) {
+                          return AppTexts.validatorEmailInvalid;
+                        }
                         return null;
                       },
                       borderColor: AppColors.amber,

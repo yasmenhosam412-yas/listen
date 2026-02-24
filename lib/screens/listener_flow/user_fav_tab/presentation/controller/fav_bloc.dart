@@ -32,7 +32,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         state.copyWith(
           requestState: RequestState.loaded,
           favListEoisodes: episodes,
-          favListUUIDs: episodes.map((e) => e.uuid).toList(),
+          favListUUIDS: episodes.map((e) => e.uuid).toList(),
         ),
       ),
     );
@@ -51,7 +51,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
       final newUUIDs = List<String>.from(state.favListUUIDS)
         ..remove(event.episode.uuid);
       emit(
-        state.copyWith(favListEoisodes: newEpisodes, favListUUIDs: newUUIDs),
+        state.copyWith(favListEoisodes: newEpisodes, favListUUIDS: newUUIDs),
       );
     } else {
       final favModel = FavModel(
@@ -59,7 +59,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         audioUrl: event.episode.audioUrl,
         imageUrl: event.episode.imageUrl,
         subtitle: event.episode.title,
-        podcastSeries: event.podcastSerisec,
+        podcastSeries: event.podcastSerisec, description: event.episode.description,
       );
 
       final newEpisodes = List<FavModel>.from(state.favListEoisodes)
@@ -67,7 +67,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
       final newUUIDs = List<String>.from(state.favListUUIDS)
         ..add(event.episode.uuid);
       emit(
-        state.copyWith(favListEoisodes: newEpisodes, favListUUIDs: newUUIDs),
+        state.copyWith(favListEoisodes: newEpisodes, favListUUIDS: newUUIDs),
       );
     }
 

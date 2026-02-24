@@ -55,7 +55,7 @@ class _FavScreenState extends State<FavScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Image.asset(AppImages.double_tab, width: 150, height: 150),
+                  Image.asset(AppImages.doubleTab, width: 150, height: 150),
                   Center(
                     child: Text(
                       "No favorites yet. Double Click on Any Podcast to add it to favorites",

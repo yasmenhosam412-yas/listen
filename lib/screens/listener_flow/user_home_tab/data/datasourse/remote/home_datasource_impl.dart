@@ -3,14 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:liste/core/utils/api_consts.dart';
-import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/remote/home_datasource.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/user_catgeories.dart';
 import '../../../../../../core/utils/enums.dart';
 import '../../models/popular_content_model.dart';
-import '../../models/search_responce.dart';
 
 class HomeDataSourceImpl extends HomeDataSource {
   final FirebaseAuth auth;
@@ -74,8 +70,6 @@ class HomeDataSourceImpl extends HomeDataSource {
   }) async {
     if (categories.isEmpty) throw Exception("Categories cannot be empty");
 
-    final serverGenres = categories.map((g) => g.name).toList();
-
     const String query = """
 query GetPopularContent(
   \$lang: Language!,
@@ -109,13 +103,18 @@ query GetPopularContent(
 
     final variables = {
       "lang": lang.toUpperCase(),
-      // "genres": serverGenres,
       "page": page,
       "limitPerPage": limitPerPage,
     };
 
     final data = await _postGraphQL(query, variables);
-    return PopularContentModel.fromJson(data["getPopularContent"]);
+    final popularContent = data["getPopularContent"];
+    
+    if (popularContent == null) {
+      return PopularContentModel(popularityRankId: "", podcastSeries: []);
+    }
+    
+    return PopularContentModel.fromJson(popularContent);
   }
 
   @override
@@ -153,7 +152,10 @@ query SearchPodcastEpisodes(\$keyword: String!) {
     final data = await _postGraphQL(searchQuery, searchVariables);
 
     final seriesRaw = data["search"]?["podcastSeries"] as List<dynamic>? ?? [];
-    final seriesList = seriesRaw.map((e) => PodcastSeriesModel.fromJson(e)).toList();
+    final seriesList = seriesRaw
+        .where((e) => e != null)
+        .map((e) => PodcastSeriesModel.fromJson(e as Map<String, dynamic>))
+        .toList();
 
     final startIndex = (page - 1) * limitPerPage;
     final endIndex = (startIndex + limitPerPage).clamp(0, seriesList.length);
@@ -162,5 +164,4 @@ query SearchPodcastEpisodes(\$keyword: String!) {
 
     return seriesList.sublist(startIndex, endIndex);
   }
-
 }

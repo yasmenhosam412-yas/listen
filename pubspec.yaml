@@ -1,7 +1,7 @@
 name: liste
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.1.0+5
+version: 0.1.0+7
 
 environment:
   sdk: ^3.8.1
@@ -35,6 +35,11 @@ dependencies:
   uuid_v4: ^1.0.2
   file_picker: ^10.3.3
   collection: ^1.19.1
+  audio_service: ^0.18.12
+  just_audio_background: ^0.0.1-beta.17
+  shared_preferences: ^2.5.4
+  bloc: ^9.2.0
+
 
 
 

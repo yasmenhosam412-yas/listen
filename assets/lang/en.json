@@ -85,7 +85,15 @@
   "publish_podcast": "Publish Podcast",
   "loading": "Loading",
   "publish_podcast_episode" : "Publish As Podcast New Episode",
-  "noYet" : "No Published Podcasts Yet"
+  "noYet" : "No Published Podcasts Yet",
+  "howFeeling" : "How are you feeling?",
+  "select_your_mood" : "Select your mood",
+  "happy" : "Happy",
+  "relaxed" : "Relaxed",
+  "sad" : "Sad",
+  "stressed" : "Stressed",
+  "bored" : "Bored",
+  "continuee" : "Continue"
 
 
 }

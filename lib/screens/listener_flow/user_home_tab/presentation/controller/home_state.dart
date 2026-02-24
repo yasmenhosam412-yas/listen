@@ -1,9 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
-import '../../data/models/search_responce.dart';
 import '../../domain/entity/last_listen.dart';
 
 class HomeState extends Equatable {
@@ -40,7 +38,7 @@ class HomeState extends Equatable {
     RequestState? lastListenState,
     RequestState? searchRequestState,
     String? error,
-    LastListenEntity? lastListen,
+    LastListenEntity? lastListenEntity,
     bool? hasReachedMax,
     int? currentPage,
   }) {
@@ -52,7 +50,7 @@ class HomeState extends Equatable {
       lastListenState: lastListenState ?? this.lastListenState,
       searchRequestState: searchRequestState ?? this.searchRequestState,
       error: error ?? this.error,
-      lastListenEntity: lastListen ?? this.lastListenEntity,
+      lastListenEntity: lastListenEntity ?? this.lastListenEntity,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       currentPage: currentPage ?? this.currentPage,
     );

@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:liste/core/global/get_user_data_by_uid.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/paddings.dart';
@@ -81,7 +80,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                     borderRadius: BorderRadius.circular(AppPadding.small),
                     gradient: LinearGradient(
                       colors: [
-                        Colors.black.withOpacity(0.4),
+                        Colors.black.withValues(alpha: 0.4),
                         Colors.transparent,
                       ],
                       begin: Alignment.bottomCenter,
@@ -94,11 +93,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.9),
+                      color: Colors.white.withValues(alpha: 0.9),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
+                          color: Colors.black.withValues(alpha: 0.1),
                           blurRadius: 8,
                         ),
                       ],
@@ -123,7 +122,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 borderRadius: BorderRadius.circular(AppPadding.medium),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -172,7 +171,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 borderRadius: BorderRadius.circular(AppPadding.medium),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),
@@ -196,7 +195,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   _buildStatItem(
                     icon: Icons.favorite,
                     label: 'Reviews',
-                    value: model.reviews_count.toString(),
+                    value: model.reviewsCount.toString(),
                     color: Colors.redAccent,
                   ),
                 ],
@@ -247,7 +246,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.1),
+            color: color.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
           child: Icon(icon, color: color, size: 24),
@@ -283,7 +282,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         borderRadius: BorderRadius.circular(AppPadding.medium),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -295,7 +294,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: AppColors.primary2.withOpacity(0.2),
+                backgroundColor: AppColors.primary2.withValues(alpha: 0.2),
                 child: Text(
                   username[0].toUpperCase(),
                   style: const TextStyle(color: Colors.black),

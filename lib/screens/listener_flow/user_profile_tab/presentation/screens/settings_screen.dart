@@ -43,7 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _usernameController.text = widget.userModel.username ?? '';
+    _usernameController.text = widget.userModel.username;
     _oldPassController = TextEditingController();
     _newPassController = TextEditingController();
     _confirmPassController = TextEditingController();
@@ -111,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fit: BoxFit.cover,
                           )
                         : CachedNetworkImage(
-                            imageUrl: widget.userModel.image ?? '',
+                            imageUrl: widget.userModel.image,
                             height: 120,
                             width: 120,
                             fit: BoxFit.cover,
@@ -283,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   );
                                 } else {
                                   Toasts.displayToast(
-                                    AppTexts.passwords_do_not_match,
+                                    AppTexts.passwordsDoNotMatch,
                                   );
                                 }
                               } else {
@@ -340,6 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   );
                   if (shouldDelete != true) return;
+                  if(!context.mounted)return;
                   context.go(Routes.login);
                   FirebaseAuth.instance.signOut();
                 },
@@ -391,9 +392,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                   try {
                     await user.delete();
+                    if(!context.mounted)return;
+
                     context.go(Routes.login);
                   } on FirebaseAuthException catch (e) {
                     if (e.code == 'requires-recent-login') {
+                      if(!context.mounted)return;
                       final credentials = await showDialog<Map<String, String>>(
                         context: context,
                         builder: (context) {
@@ -452,8 +456,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         await user.reauthenticateWithCredential(credential);
 
                         await user.delete();
+                        if(!context.mounted)return;
+
                         context.go(Routes.login);
                       } catch (e) {
+                        if(!context.mounted)return;
+
                         Toasts.displayToast(
                           ErrorsHandle.getErrorMessage(context, e.toString()),
                         );

@@ -18,5 +18,5 @@ class StaticsEvent extends PublishEvent {
   final double? rate;
   final String? userID;
 
-  StaticsEvent( {required this.userId, required this.uuid, required this.field,this.username, this.review, this.rate, this.userID});
+  const StaticsEvent( {required this.userId, required this.uuid, required this.field,this.username, this.review, this.rate, this.userID});
 }

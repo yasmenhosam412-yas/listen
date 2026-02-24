@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/core/utils/api_consts.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/datasourse/remote_datasourse_fav.dart';
 import '../models/fav_model.dart';
@@ -40,17 +41,23 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
           )
           .timeout(const Duration(seconds: 10)); // ✅ prevent endless hang
 
-      print("🔹 GraphQL Response (${response.statusCode}): ${response.data}");
+      if (kDebugMode) {
+        print("🔹 GraphQL Response (${response.statusCode}): ${response.data}");
+      }
 
       if (response.statusCode == 200) {
         final data = response.data["data"];
         if (data == null) {
-          print("⚠️ GraphQL returned null 'data' field: ${response.data}");
+          if (kDebugMode) {
+            print("⚠️ GraphQL returned null 'data' field: ${response.data}");
+          }
           throw Exception("GraphQL response contains null data.");
         }
         return data;
       } else if (response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
-        print("⚠️ API rate limit exceeded. Switching to next key...");
+        if (kDebugMode) {
+          print("⚠️ API rate limit exceeded. Switching to next key...");
+        }
         ApiConsts.nextKey();
         attempts++;
         continue;
@@ -89,6 +96,7 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
           audioUrl
           imageUrl
           subtitle
+          description
           podcastSeries {
             uuid
             episodes {
@@ -96,6 +104,7 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
               audioUrl
               imageUrl
               subtitle
+              description
             }
           }
         }
@@ -112,7 +121,9 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
         return [];
       }
     } catch (e) {
-      print('Error fetching favorites: $e');
+      if (kDebugMode) {
+        print('Error fetching favorites: $e');
+      }
       return [];
     }
   }

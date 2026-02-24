@@ -38,7 +38,7 @@ class PodcastCardCustom extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 8,
               offset: const Offset(0, 4),
             ),
@@ -62,8 +62,8 @@ class PodcastCardCustom extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Colors.black.withOpacity(0.4),
-                      Colors.black.withOpacity(0.05),
+                      Colors.black.withValues(alpha: 0.4),
+                      Colors.black.withValues(alpha: 0.05),
                     ],
                     begin: Alignment.bottomCenter,
                     end: Alignment.topCenter,
@@ -93,7 +93,7 @@ class PodcastCardCustom extends StatelessWidget {
                     Text(
                       item.desc,
                       style: AppTextStyles.font14Black.copyWith(
-                        color: Colors.white.withOpacity(0.85),
+                        color: Colors.white.withValues(alpha: 0.85),
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
                       ),
@@ -110,7 +110,7 @@ class PodcastCardCustom extends StatelessWidget {
                 right: 10,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha: 0.9),
                     shape: BoxShape.circle,
                   ),
                   padding: const EdgeInsets.all(6),

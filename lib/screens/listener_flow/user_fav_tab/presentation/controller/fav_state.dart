@@ -17,13 +17,13 @@ class FavState extends Equatable {
 
   FavState copyWith({
     RequestState? requestState,
-    List<String>? favListUUIDs,
+    List<String>? favListUUIDS,
     List<FavModel>? favListEoisodes,
     String? error,
   }) {
     return FavState(
       requestState: requestState ?? this.requestState,
-      favListUUIDS: favListUUIDs ?? this.favListUUIDS,
+      favListUUIDS: favListUUIDS ?? this.favListUUIDS,
       favListEoisodes: favListEoisodes ?? this.favListEoisodes,
       error: error ?? this.error,
     );

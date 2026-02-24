@@ -22,7 +22,7 @@ class HomeTalkerBloc extends Bloc<HomeTalkerEvent, HomeTalkerState> {
           emit(
             state.copyWith(
               requestState: RequestState.error,
-              message: failure.message,
+              errorMessage: failure.message,
               published: [],
             ),
           );

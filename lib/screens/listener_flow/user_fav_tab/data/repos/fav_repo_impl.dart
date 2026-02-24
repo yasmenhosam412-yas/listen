@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/core/errors/failure.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/datasourse/remote_datasourse_fav.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/repos/fav_repo.dart';
@@ -16,7 +17,9 @@ class FavRepoImpl extends FavRepo {
       final response = await remoteDataSourceFav.getUserFav();
       return Right(response);
     } catch (e) {
-      print(e.toString());
+      if (kDebugMode) {
+        print(e.toString());
+      }
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -27,7 +30,9 @@ class FavRepoImpl extends FavRepo {
       final response = await remoteDataSourceFav.toggleFav(uuid);
       return Right(response);
     } catch (e) {
-      print(e.toString());
+      if (kDebugMode) {
+        print(e.toString());
+      }
       return Left(ServerFailure(e.toString()));
     }
 

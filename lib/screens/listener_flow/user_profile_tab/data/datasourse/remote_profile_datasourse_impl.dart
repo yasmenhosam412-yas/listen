@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:ffi';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,7 +10,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/rem
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import '../../../../../core/utils/api_consts.dart';
 import '../../../../../core/utils/enums.dart';
-import '../../../user_home_tab/data/models/search_responce.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 class RemoteProfileDataSourseImple extends RemoteProfileDataSourse {
@@ -234,7 +232,13 @@ query GetPopularContent(
     };
 
     final data = await _postGraphQL(query, variables);
-    return PopularContentModel.fromJson(data!["getPopularContent"]);
+    final popularContent = data?["getPopularContent"];
+
+    if (popularContent == null) {
+      return PopularContentModel(popularityRankId: "", podcastSeries: []);
+    }
+
+    return PopularContentModel.fromJson(popularContent);
   }
 
   @override
@@ -252,6 +256,7 @@ query GetPopularContent(
     }
   }
 
+  @override
   Future<void> saveUserProgresses(UserProgressModel userProgress) async {
     final uid = FirebaseAuth.instance.currentUser!.uid;
     final docRef = firebaseFirestore.collection("progresses").doc(uid);
@@ -295,6 +300,7 @@ query GetPopularContent(
     }
   }
 
+  @override
   Future<void> saveUserCompleted(UserProgressModel userProgress) async {
     final userId = FirebaseAuth.instance.currentUser!.uid;
     final docRef = firebaseFirestore.collection("completed").doc(userId);

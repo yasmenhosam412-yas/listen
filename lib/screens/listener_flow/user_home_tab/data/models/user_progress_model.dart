@@ -16,8 +16,8 @@ class UserProgressModel extends UserProgress {
       'audioUrl': audioUrl,
       'uuid': uuid,
       'progress': progress,
-      'imageUrl': imageUrl ?? '',
-      'title': title ?? '',
+      'imageUrl': imageUrl,
+      'title': title,
       'updatedAt': DateTime.now().toIso8601String(),
     };
   }

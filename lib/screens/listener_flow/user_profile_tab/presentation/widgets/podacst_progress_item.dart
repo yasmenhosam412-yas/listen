@@ -2,7 +2,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:lottie/lottie.dart';
-import '../../../../../core/global/podcast_cache_manager.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_images.dart';
 import '../../../../../core/utils/app_text_styles.dart';
@@ -74,7 +73,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.08),
+              color: Colors.black.withValues(alpha: 0.08),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -110,8 +109,8 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                           begin: Alignment.bottomCenter,
                           end: Alignment.topCenter,
                           colors: [
-                            Colors.black.withOpacity(0.65),
-                            Colors.black.withOpacity(0.25),
+                            Colors.black.withValues(alpha: 0.65),
+                            Colors.black.withValues(alpha: 0.25),
                             Colors.transparent,
                           ],
                         ),
@@ -131,7 +130,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                         : Container(
                             key: const ValueKey("play"),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.15),
+                              color: Colors.white.withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: Colors.white,
@@ -155,7 +154,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                       child: LinearProgressIndicator(
                         value: progressValue,
                         color: AppColors.primary,
-                        backgroundColor: Colors.white.withOpacity(0.3),
+                        backgroundColor: Colors.white.withValues(alpha: 0.3),
                         minHeight: 4,
                       ),
                     ),
@@ -201,7 +200,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
+                          color: AppColors.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(

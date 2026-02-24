@@ -1,9 +1,8 @@
 import 'dart:async';
+import 'package:audio_service/audio_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:liste/core/global/audio_player.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
@@ -21,6 +20,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/profile_page.dart';
 import '../../core/widgets/mini_player.dart';
 import '../../core/widgets/nav_shape.dart';
+import '../../main.dart';
 
 class MainScreenListener extends StatefulWidget {
   final List<String> categories;
@@ -37,21 +37,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
   int currentIndex = 0;
 
   bool showMiniPlayer = false;
-  bool isPlaying = false;
-  String? currentPodcastId;
   EpisodeModel? currentPodcast;
-  Duration? currentPodcastDuration;
   Timer? _progressSaveTimer;
-  StreamSubscription<PlayerState>? _playerStateSub;
+  StreamSubscription<PlaybackState>? _playbackStateSub;
 
-  String? currentSource;
   final PodcastProgressStore _progressStore = PodcastProgressStore();
 
   @override
   void initState() {
     super.initState();
     _initializePages();
-    _listenToPlayerCompletion();
+    _listenToAudioHandler();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<HomeBloc>().add(
@@ -63,147 +59,90 @@ class _MainScreenListenerState extends State<MainScreenListener>
   @override
   void dispose() {
     _progressSaveTimer?.cancel();
-    _playerStateSub?.cancel();
-    GlobalAudioPlayer.instance.stop();
+    _playbackStateSub?.cancel();
+    audioHandler.stop();
     super.dispose();
   }
 
   void changeTap(int index) => setState(() => currentIndex = index);
 
-  void _listenToPlayerCompletion() {
-    _playerStateSub = GlobalAudioPlayer.instance.player.playerStateStream
-        .listen((state) async {
-          if (state.processingState == ProcessingState.completed &&
-              currentPodcast != null) {
-            final duration = await GlobalAudioPlayer.instance.getDuration();
-            final totalSeconds = duration?.inSeconds ?? 0;
+  void _listenToAudioHandler() {
+    _playbackStateSub = audioHandler.playbackState.listen((state) async {
+      if (state.processingState == AudioProcessingState.completed &&
+          currentPodcast != null) {
+        final duration = audioHandler.mediaItem.value?.duration;
+        final totalSeconds = duration?.inSeconds ?? 0;
 
-            await GlobalAudioPlayer.instance.stop();
+        await audioHandler.stop();
+        await _progressStore.saveProgress(currentPodcast!.uuid, Duration.zero);
 
-            final completedProgress = totalSeconds;
+        if (!mounted) return;
 
-            await _progressStore.saveProgress(
-              currentPodcast!.uuid,
-              Duration.zero,
-            );
+        context.read<ProfileBloc>().add(
+          SaveUserCompletedEvent(
+            UserProgressModel(
+              uid: FirebaseAuth.instance.currentUser!.uid,
+              uuid: currentPodcast!.uuid,
+              audioUrl: currentPodcast!.audioUrl,
+              imageUrl: currentPodcast!.imageUrl,
+              progress: totalSeconds,
+              title: currentPodcast!.title,
+            ),
+          ),
+        );
 
-            context.read<ProfileBloc>().add(
-              SaveUserCompletedEvent(
-                UserProgressModel(
-                  uid: FirebaseAuth.instance.currentUser!.uid,
-                  uuid: currentPodcast!.uuid,
-                  audioUrl: currentPodcast!.audioUrl,
-                  imageUrl: currentPodcast!.imageUrl,
-                  progress: completedProgress,
-                  title: currentPodcast!.title,
-                ),
-              ),
-            );
-
-            context.read<HomeBloc>().add(
-              SaveLastListenEvent(
-                uid: FirebaseAuth.instance.currentUser!.uid,
-                progress: Duration(seconds: completedProgress),
-                episodeModel: currentPodcast!,
-              ),
-            );
-
-            if (currentPodcast?.source == "Published") {
-              context.read<PublishBloc>().add(
-                StaticsEvent(
-                  userId: currentPodcast?.userId ?? "",
-                  uuid: currentPodcast!.uuid,
-                  field: "completions",
-                ),
-              );
-            }
-
-            if (mounted) setState(() => isPlaying = false);
-          }
-        });
+        if (currentPodcast?.source == "Published") {
+          context.read<PublishBloc>().add(
+            StaticsEvent(
+              userId: currentPodcast?.userId ?? "",
+              uuid: currentPodcast!.uuid,
+              field: "completions",
+            ),
+          );
+        }
+      }
+    });
   }
 
   void _initializePages() {
     _pages = [
       PodcastHomePageAllCategories(
-        onSelectNew: (episode, progress) {
-          currentSource = "Home";
-          _onSelectNewPodcast(episode, progress);
-        }, favedCats: widget.categories,
+        onSelectNew: (episode, progress) =>
+            _onSelectNewPodcast(episode, progress),
+        favedCats: widget.categories,
       ),
       FavScreen(
-        onSelectNew: (episode, progress) {
-          currentSource = "Favs";
-          _onSelectNewPodcast(episode, progress);
-        },
+        onSelectNew: (episode, progress) =>
+            _onSelectNewPodcast(episode, progress),
       ),
       ListenerProfilePage(
-        onSelectNew: (episode, progress) {
-          currentSource = "Profile";
-          _onSelectNewPodcast(episode, progress);
-        },
+        onSelectNew: (episode, progress) =>
+            _onSelectNewPodcast(episode, progress),
       ),
     ];
   }
 
   void _onSelectNewPodcast(EpisodeModel podcast, Duration progress) {
-    final oldPodcast = currentPodcast;
-
     setState(() {
       currentPodcast = podcast;
-      currentPodcastId = podcast.uuid;
       showMiniPlayer = true;
-      isPlaying = false;
-      currentPodcastDuration = null;
     });
 
-    _handleAudioTransition(oldPodcast, podcast, progress.inSeconds);
+    _handleAudioTransition(podcast, progress.inSeconds);
   }
 
   Future<void> _handleAudioTransition(
-    EpisodeModel? oldPodcast,
     EpisodeModel newPodcast,
     int progress,
   ) async {
-    Duration? oldPosition;
-
-    if (oldPodcast != null) {
-      oldPosition = await GlobalAudioPlayer.instance.getPosition();
-    }
-
     _progressSaveTimer?.cancel();
-    await GlobalAudioPlayer.instance.stop();
-
-    if (oldPodcast != null && oldPosition != null) {
-      await _progressStore.saveProgress(oldPodcast.uuid, oldPosition);
-      _saveProgress(oldPodcast, oldPosition);
-    }
 
     final savedProgress = await _progressStore.getProgress(newPodcast.uuid);
     final startProgress = savedProgress?.inSeconds ?? progress;
 
     await _loadAndPlayAudio(newPodcast, progress: startProgress);
 
-    context.read<ProfileBloc>().add(
-      SaveUserProgressEvent(
-        UserProgressModel(
-          uid: FirebaseAuth.instance.currentUser!.uid,
-          title: newPodcast.title,
-          progress: startProgress,
-          imageUrl: newPodcast.imageUrl,
-          audioUrl: newPodcast.audioUrl,
-          uuid: newPodcast.uuid,
-        ),
-      ),
-    );
-
-    context.read<HomeBloc>().add(
-      SaveLastListenEvent(
-        uid: FirebaseAuth.instance.currentUser!.uid,
-        progress: Duration(seconds: startProgress),
-        episodeModel: newPodcast,
-      ),
-    );
+    _saveProgress(newPodcast, Duration(seconds: startProgress));
   }
 
   Future<void> _loadAndPlayAudio(
@@ -211,67 +150,46 @@ class _MainScreenListenerState extends State<MainScreenListener>
     int progress = 0,
   }) async {
     try {
-      await GlobalAudioPlayer.instance.setUrl(podcast.audioUrl);
+      final mediaItem = MediaItem(
+        id: podcast.audioUrl,
+        album: "Listen",
+        title: stripHtmlTags(podcast.description),
+        artUri: podcast.imageUrl.isNotEmpty
+            ? Uri.tryParse(podcast.imageUrl)
+            : null,
+      );
 
+      await audioHandler.updateMediaItem(mediaItem);
       if (progress > 0) {
-        await GlobalAudioPlayer.instance.seek(Duration(seconds: progress));
+        await audioHandler.seek(Duration(seconds: progress));
       }
-
-      final duration = await GlobalAudioPlayer.instance.getDuration();
-      GlobalAudioPlayer.instance.play();
-
-      if (mounted) {
-        setState(() {
-          isPlaying = true;
-          currentPodcastDuration = duration;
-        });
-      }
+      await audioHandler.play();
 
       _startProgressSaving(podcast.uuid);
     } catch (e) {
-      if (mounted) {
-        Toasts.displayToast(
-          "Problem loading podcast, please try again",
-          backGround: Colors.red,
-        );
-        setState(() => showMiniPlayer = false);
-      }
+      Toasts.displayToast("Problem loading podcast", backGround: Colors.red);
     }
   }
 
   void _toggleMiniPlayerPlayback() async {
-    if (currentPodcast == null) return;
-
-    if (isPlaying) {
-      GlobalAudioPlayer.instance.pause();
+    final playing = audioHandler.playbackState.value.playing;
+    if (playing) {
+      await audioHandler.pause();
       _progressSaveTimer?.cancel();
     } else {
-      final position = await GlobalAudioPlayer.instance.getPosition();
-      final duration = currentPodcastDuration;
-      if (duration != null && position >= duration) {
-        await GlobalAudioPlayer.instance.seek(Duration.zero);
+      await audioHandler.play();
+      if (currentPodcast != null) {
+        _startProgressSaving(currentPodcast!.uuid);
       }
-      GlobalAudioPlayer.instance.play();
-      _startProgressSaving(currentPodcast!.uuid);
     }
-
-    if (mounted) setState(() => isPlaying = !isPlaying);
   }
 
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
     _progressSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
-      if (currentPodcast == null || currentPodcastDuration == null) return;
+      if (currentPodcast == null) return;
 
-      final position = await GlobalAudioPlayer.instance.getPosition();
-      final duration = currentPodcastDuration!;
-
-      if (position.inMilliseconds >= duration.inMilliseconds) {
-        _progressSaveTimer?.cancel();
-        if (mounted && isPlaying) setState(() => isPlaying = false);
-        return;
-      }
-
+      final position = audioHandler.playbackState.value.position;
       await _progressStore.saveProgress(episodeId, position);
       _saveProgress(currentPodcast!, position);
     });
@@ -300,12 +218,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
     );
   }
 
-  String formatProgress(Duration position, Duration total) {
-    String twoDigits(int n) => n.toString().padLeft(2, '0');
-    return "${twoDigits(position.inMinutes.remainder(60))}:${twoDigits(position.inSeconds.remainder(60))} / "
-        "${twoDigits(total.inMinutes.remainder(60))}:${twoDigits(total.inSeconds.remainder(60))}";
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -321,11 +233,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
           if (showMiniPlayer && currentPodcast != null)
             MiniPlayer(
               podcast: currentPodcast!,
-              isPlaying: isPlaying,
               togglePlayback: _toggleMiniPlayerPlayback,
               bottomPadding: bottomPadding,
               height: playerHeight,
-              podcastDuration: currentPodcastDuration,
               onHide: () => setState(() => showMiniPlayer = false),
             ),
           _buildBottomNavigation(bottomPadding),
@@ -334,6 +244,58 @@ class _MainScreenListenerState extends State<MainScreenListener>
       floatingActionButton: showMiniPlayer
           ? null
           : _buildFloatingPlayButton(context),
+    );
+  }
+
+  Widget _buildFloatingPlayButton(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).size.height * 0.1,
+      ),
+      child: FloatingActionButton.extended(
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.black, width: 1.5),
+        ),
+        backgroundColor: AppColors.primary.withValues(alpha: 0.4),
+        label: ClipOval(
+          child: Image.asset(AppImages.headphones, width: 50, height: 50),
+        ),
+        onPressed: () async {
+          if (currentPodcast != null) {
+            setState(() => showMiniPlayer = true);
+            return;
+          }
+
+          final lastEpisode = context
+              .read<HomeBloc>()
+              .state
+              .lastListenEntity
+              ?.episodeModel;
+
+          if (lastEpisode != null && lastEpisode.audioUrl.isNotEmpty) {
+            final savedProgress = await _progressStore.getProgress(
+              lastEpisode.uuid,
+            );
+
+            if (!context.mounted) return;
+
+            setState(() {
+              showMiniPlayer = true;
+              currentPodcast = lastEpisode;
+            });
+
+            _loadAndPlayAudio(
+              lastEpisode,
+              progress: savedProgress?.inSeconds ?? 0,
+            );
+          } else {
+            Toasts.displayToast(
+              "Please select a podcast first",
+              backGround: AppColors.primary,
+            );
+          }
+        },
+      ),
     );
   }
 
@@ -367,66 +329,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
     );
   }
 
-  Widget _buildFloatingPlayButton(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).size.height * 0.1,
-      ),
-      child: FloatingActionButton.extended(
-        shape: const CircleBorder(
-          side: BorderSide(color: Colors.black, width: 1.5),
-        ),
-        backgroundColor: AppColors.primary.withOpacity(0.4),
-        label: ClipOval(
-          child: Image.asset(AppImages.headphones, width: 50, height: 50),
-        ),
-        onPressed: () async {
-          if (currentPodcast != null) {
-            setState(() => showMiniPlayer = true);
-            return;
-          }
-
-          final lastEpisode = context
-              .read<HomeBloc>()
-              .state
-              .lastListenEntity
-              ?.episodeModel;
-
-          if (lastEpisode != null && lastEpisode.audioUrl.isNotEmpty) {
-            final savedProgress = await _progressStore.getProgress(
-              lastEpisode.uuid,
-            );
-
-            setState(() {
-              showMiniPlayer = true;
-              currentPodcast = lastEpisode;
-              currentPodcastId = lastEpisode.uuid;
-              isPlaying = false;
-              currentPodcastDuration = null;
-            });
-
-            _loadAndPlayAudio(
-              lastEpisode,
-              progress: savedProgress?.inSeconds ?? 0,
-            );
-          } else {
-            Toasts.displayToast(
-              "Please select a podcast first",
-              backGround: AppColors.primary,
-            );
-          }
-        },
-      ),
-    );
-  }
-
   Widget _buildNavItem(IconData icon, IconData activeIcon, int index) {
     final isSelected = currentIndex == index;
     return GestureDetector(
       onTap: () => changeTap(index),
       child: AnimatedScale(
-        scale: isSelected ? 1.2 : 1.0,
         duration: const Duration(milliseconds: 300),
+        scale: isSelected ? 1.2 : 1.0,
         child: Icon(
           isSelected ? activeIcon : icon,
           color: Colors.white,
@@ -434,5 +343,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ),
       ),
     );
+  }
+
+  String stripHtmlTags(String htmlText) {
+    final RegExp exp = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
+    return htmlText.replaceAll(exp, '');
   }
 }

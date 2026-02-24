@@ -30,14 +30,14 @@ class AuthState extends Equatable {
     RequestState? requestState,
     String? error,
     String? userType,
-    List<String>? cats
+    List<String>? categories
   }) {
     return AuthState(
       userModel: userModel ?? this.userModel,
       requestState: requestState ?? this.requestState,
       error: error ?? this.error,
       userType: userType ?? this.userType,
-      categories: cats ?? this.categories
+      categories: categories ?? this.categories
     );
   }
 

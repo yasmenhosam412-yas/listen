@@ -10,17 +10,12 @@ import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/listener_flow/main_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/search_screen.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/settings_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
 import 'package:liste/screens/talker_flow/talker_home.dart';
 import '../../screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
-import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import '../../screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import '../../screens/on_boarding/splash_loading.dart';
 import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../services/service_locator.dart';
@@ -125,21 +120,21 @@ class AppRouter {
         },
       ),
       GoRoute(
-        path: Routes.talker_home,
-        name: Routes.talker_home,
+        path: Routes.talkerHome,
+        name: Routes.talkerHome,
         pageBuilder: (context, state) {
           final cat = state.extra as List<String>;
           return _slideTransition(state, child: TalkerHome(cats: cat));
         },
       ),
       GoRoute(
-        path: Routes.podcast_details,
-        name: Routes.podcast_details,
+        path: Routes.podcastDetails,
+        name: Routes.podcastDetails,
         pageBuilder: (context, state) {
-          final podcast_details = state.extra as PodcastEpisodePublishModel;
+          final podcastDetails = state.extra as PodcastEpisodePublishModel;
           return _slideTransition(
             state,
-            child: PodcastDetails(podcastDetailsModel: podcast_details),
+            child: PodcastDetails(podcastDetailsModel: podcastDetails),
           );
         },
       ),

@@ -6,21 +6,21 @@ class ErrorsHandle {
     errorCode = errorCode.toLowerCase();
 
     if (errorCode.contains("invalid-email")) {
-      return AppTexts.invalid_email;
+      return AppTexts.invalidEmail;
     } else if (errorCode.contains("wrong-password")) {
-      return AppTexts.wrong_password;
+      return AppTexts.wrongPassword;
     } else if (errorCode.contains("user-not-found")) {
-      return AppTexts.user_not_found;
+      return AppTexts.userNotFound;
     } else if (errorCode.contains("email-already-in-use")) {
-      return AppTexts.email_already_in_use;
+      return AppTexts.emailAlreadyInUse;
     } else if (errorCode.contains("operation-not-allowed")) {
-      return AppTexts.operation_not_allowed;
+      return AppTexts.operationNotAllowed;
     } else if (errorCode.contains("weak-password")) {
-      return AppTexts.weak_password;
+      return AppTexts.weakPassword;
     } else if (errorCode.contains("malformed")) {
       return AppTexts.wrongEmailPass;
     } else {
-      return AppTexts.unexpected_error;
+      return AppTexts.unexpectedError;
     }
   }
 }

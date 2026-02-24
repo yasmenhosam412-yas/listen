@@ -10,5 +10,5 @@ class HomeTalkerEvent extends Equatable {
 class PublishEpisodeTalkerEvent extends HomeTalkerEvent {
   final PodcastEpisodePublishModel publishModel;
 
-  PublishEpisodeTalkerEvent({required this.publishModel});
+  const PublishEpisodeTalkerEvent({required this.publishModel});
 }

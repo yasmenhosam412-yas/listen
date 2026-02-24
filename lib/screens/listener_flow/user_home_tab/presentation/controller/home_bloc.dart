@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/getPodcastByCategory.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_search.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
@@ -11,7 +11,7 @@ import '../../../../../core/utils/bloc_enum.dart';
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetUserProfileCategoriesUseCase getUserProfileUseCase;
-  final GetPadcastByCatgeory getPodcastPopularByCat;
+  final GetPodcastByCategory getPodcastPopularByCat;
   final GetLastListenUseCase getLastListenUseCase;
   final SaveLastListenUseCase saveLastListenUseCase;
   final GetPodcastSearch getPodcastSearch;
@@ -123,8 +123,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final response = await getPodcastSearch.call(
       event.query,
       event.lang,
-      page: event.page ?? 1,
-      limitPerPage: event.limit ?? 20,
+      page: event.page,
+      limitPerPage: event.limit,
     );
 
     response.fold(
@@ -145,7 +145,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           state.copyWith(
             searchRequestState: RequestState.loaded,
             searchResult: mergedResult,
-            currentPage: event.page ?? 1,
+            currentPage: event.page,
             hasReachedMax: searchResult.isEmpty,
           ),
         );
@@ -170,7 +170,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       (_) {
         emit(
           state.copyWith(
-            lastListen: LastListenEntity(
+            lastListenEntity: LastListenEntity(
               episodeModel: event.episodeModel,
               uid: event.uid,
               position: event.progress,
@@ -200,7 +200,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       (lastListenEntity) {
         emit(
           state.copyWith(
-            lastListen: lastListenEntity,
+            lastListenEntity: lastListenEntity,
             lastListenState: RequestState.loaded,
           ),
         );

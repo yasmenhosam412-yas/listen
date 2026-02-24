@@ -1,5 +1,4 @@
 import 'package:dartz/dartz.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 
 import '../../../../../core/errors/failure.dart';

@@ -6,7 +6,6 @@ import '../../../data/models/popular_content_model.dart';
 import '../../../data/models/search_responce.dart';
 import '../podcast_item.dart';
 import '../../controller/home_bloc.dart';
-import '../../controller/home_event.dart';
 import '../../controller/home_state.dart';
 
 class SearchGrid extends StatelessWidget {
@@ -50,7 +49,7 @@ class SearchGrid extends StatelessWidget {
               imageUrl: episode.imageUrl,
             );
 
-            final isFav = favoriteUuids.contains(episode.uuid);
+            favoriteUuids.contains(episode.uuid);
 
             return GestureDetector(
               onDoubleTap: () {

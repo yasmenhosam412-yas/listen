@@ -22,7 +22,7 @@ class EpisodeModel extends Equatable {
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
     return EpisodeModel(
       uuid: json['uuid'] ?? "",
-      title: json['subtitle'] ?? "",
+      title: json['subtitle'] ?? json['name'] ?? "",
       description: json['description'] ?? "",
       audioUrl: json['audioUrl'] ?? "",
       imageUrl: json['imageUrl'] ?? "",
@@ -68,13 +68,16 @@ class PodcastSeriesModel {
 
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
     final episodesJson = json['episodes'] as List? ?? [];
-    final episodes = episodesJson.map((e) => EpisodeModel.fromJson(e)).toList();
+    final episodes = episodesJson
+        .where((e) => e != null)
+        .map((e) => EpisodeModel.fromJson(e as Map<String, dynamic>))
+        .toList();
 
     return PodcastSeriesModel(
       uuid: json['uuid'] ?? "",
       name: json['name'] ?? "",
       description: json['description'] ?? "",
-      popularityRank: json['popularityRank'] ?? "0",
+      popularityRank: json['popularityRank']?.toString() ?? "0",
       imageUrl: json['imageUrl'] ?? "",
       episodes: episodes,
       genres: List<String>.from(json['genres'] ?? []),
@@ -86,7 +89,7 @@ class PodcastSeriesModel {
       'uuid': uuid,
       'name': name,
       'imageUrl': imageUrl,
-      'audioUrl': episodes.first.audioUrl,
+      'audioUrl': episodes.isNotEmpty ? episodes.first.audioUrl : "",
     };
   }
 }
@@ -103,7 +106,8 @@ class PopularContentModel {
   factory PopularContentModel.fromJson(Map<String, dynamic> json) {
     final seriesJson = json['podcastSeries'] as List? ?? [];
     final seriesList = seriesJson
-        .map((e) => PodcastSeriesModel.fromJson(e))
+        .where((e) => e != null)
+        .map((e) => PodcastSeriesModel.fromJson(e as Map<String, dynamic>))
         .toList();
 
     return PopularContentModel(

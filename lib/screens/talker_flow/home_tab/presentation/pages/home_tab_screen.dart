@@ -21,7 +21,6 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:uuid_v4/uuid_v4.dart';
 import '../../../../../core/helpers/save_image_cloudinary.dart';
 import '../../../podcasts_tab/presentation/manager/podcast_bloc.dart';
-import '../../../podcasts_tab/presentation/manager/podcast_state.dart';
 
 class PublishTabScreen extends StatefulWidget {
   const PublishTabScreen({super.key});
@@ -80,7 +79,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         _selectedAudio == null ||
         _selectedImage == null) {
       Toasts.displayToast(
-        AppTexts.please_fill_all_fields,
+        AppTexts.pleaseFillAllFields,
         backGround: AppColors.primary2,
       );
       return;
@@ -92,6 +91,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       final imageUrl = await uploadImageToCloudinary(_selectedImage!.path);
       final audioUrl = await uploadAudioToCloudinary(_selectedAudio!.path);
       final uuid = UUIDv4().toString();
+
+      if (!mounted) return;
 
       context.read<HomeTalkerBloc>().add(
         PublishEpisodeTalkerEvent(
@@ -106,11 +107,12 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
             viewers: 0,
             completions: 0,
             reviewMdoel: [],
-            reviews_count: 0,
+            reviewsCount: 0,
           ),
         ),
       );
     } catch (e) {
+      if (!mounted) return;
       Toasts.displayToast('Failed to publish podcast: $e');
       setState(() => _isPublishing = false);
     }
@@ -133,7 +135,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       listener: (context, state) {
         if (state.requestState == RequestState.loaded) {
           Toasts.displayToast(
-            AppTexts.podcast_published_successfully,
+            AppTexts.podcastPublishedSuccessfully,
             backGround: AppColors.primary2,
           );
           _resetFields();
@@ -153,7 +155,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           backgroundColor: Colors.white,
           centerTitle: true,
           title: Text(
-            AppTexts.create_podcast_episode,
+            AppTexts.createPodcastEpisode,
             style: AppTextStyles.font16Black,
           ),
           actions: [
@@ -162,7 +164,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 context.go(Routes.login);
                 FirebaseAuth.instance.signOut();
               },
-              icon: Icon(Icons.logout),
+              icon: const Icon(Icons.logout),
             ),
           ],
         ),
@@ -238,8 +240,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                               const SizedBox(width: 8),
                               Text(
                                 _selectedAudio == null
-                                    ? AppTexts.select_audio_file
-                                    : AppTexts.audio_selected,
+                                    ? AppTexts.selectAudioFile
+                                    : AppTexts.audioSelected,
                               ),
                             ],
                           ),
@@ -259,7 +261,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                         onPressed: _isPublishing ? null : _publish,
                         text: _isPublishing
                             ? AppTexts.loading
-                            : AppTexts.publish_podcast,
+                            : AppTexts.publishPodcast,
                         backgroundColor: AppColors.primary2,
                       ),
                     ],
@@ -267,14 +269,13 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 ),
               ),
             ),
-
             AnimatedOpacity(
               opacity: _isPublishing ? 1.0 : 0.0,
               duration: const Duration(milliseconds: 300),
               child: IgnorePointer(
                 ignoring: !_isPublishing,
                 child: Container(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withValues(alpha: 0.3),
                   child: const Center(
                     child: CircularProgressIndicator(color: AppColors.primary2),
                   ),

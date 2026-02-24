@@ -37,29 +37,24 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
     });
     on<StaticsEvent>((event, emit) async {
       emit(state.copyWith(requestState: RequestState.loading));
-      final response = await staticsUSeCase.call(
-        event.userId,
-        event.uuid,
-        event.field,
-        username: event.username,
-        rating: event.rate,
-        comment: event.review,
-      );
-      response.fold(
-        (l) {
-          emit(
-            state.copyWith(
-              requestState: RequestState.error,
-              errorMessage: l.message,
-            ),
-          );
-          return l.message;
-        },
-        (r) {
-          emit(state.copyWith(requestState: RequestState.loaded));
-          return r;
-        },
-      );
+      try {
+        await staticsUSeCase.call(
+          event.userId,
+          event.uuid,
+          event.field,
+          username: event.username,
+          rating: event.rate,
+          comment: event.review,
+        );
+        emit(state.copyWith(requestState: RequestState.loaded));
+      } catch (e) {
+        emit(
+          state.copyWith(
+            requestState: RequestState.error,
+            errorMessage: e.toString(),
+          ),
+        );
+      }
     });
   }
 }

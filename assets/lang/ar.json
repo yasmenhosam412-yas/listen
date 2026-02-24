@@ -83,8 +83,15 @@
   "publish_podcast": "نشر البودكاست",
   "loading": "جاري التحميل",
   "publish_podcast_episode": "نشر كحلقة بودكاست جديدة",
-  "noYet" : "ابدأ بنشر البودكاست الخاص بك"
-
+  "noYet": "ابدأ بنشر البودكاست الخاص بك",
+  "howFeeling": "كيف تشعر الآن؟",
+  "select_your_mood": "اختر حالتك المزاجية",
+  "happy": "سعيد",
+  "relaxed": "مسترخي",
+  "sad": "حزين",
+  "stressed": "متوتر",
+  "bored": "ملل",
+  "continuee" : "استمر"
 }
 
 

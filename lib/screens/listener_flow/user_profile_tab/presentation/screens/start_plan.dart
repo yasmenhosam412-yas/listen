@@ -4,26 +4,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:lottie/lottie.dart';
-
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
-
 import '../../../../../core/utils/enums.dart';
 import '../../../../../core/utils/bloc_enum.dart';
-
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
-
 import '../../data/models/user_plan.dart';
 import '../controllers/profile_bloc.dart';
 import '../controllers/profile_event.dart';
 import '../controllers/profile_state.dart';
-
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
-
 import '../widgets/profile_podcast_grid.dart';
 
 class StartPlan extends StatefulWidget {
@@ -210,7 +204,7 @@ class _StartPlanState extends State<StartPlan> {
 
                     return BlocBuilder<FavBloc, FavState>(
                       builder: (context, favState) {
-                        final favUuids = favState.favListUUIDS ?? [];
+                        final favUuids = favState.favListUUIDS;
 
                         return Column(
                           children: [
@@ -255,7 +249,7 @@ class _StartPlanState extends State<StartPlan> {
                     return SizedBox(
                       width: double.infinity,
                       child: CustomElevatedButton(
-                        text: isSaving ? "Saving..." : AppTexts.start_plan,
+                        text: isSaving ? "Saving..." : AppTexts.startPlan,
                         backgroundColor: AppColors.primary,
                         onPressed: isSaving ? null : _startPlan,
                       ),

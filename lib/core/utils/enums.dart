@@ -92,57 +92,57 @@ extension ListeningCategoryExtension on ListeningCategory {
 extension GenreExtension on Genre {
   String get displayName {
     switch (this) {
-      case Genre.PODCASTSERIES_ARTS:
+      case Genre.podcastSeriesArts:
         return "Arts";
-      case Genre.PODCASTSERIES_BUSINESS:
+      case Genre.podcastSeriesBusiness:
         return "Business";
-      case Genre.PODCASTSERIES_BUSINESS_CAREERS:
+      case Genre.podcastSeriesBusinessCareers:
         return "Business - Careers";
-      case Genre.PODCASTSERIES_BUSINESS_ENTREPRENEURSHIP:
+      case Genre.podcastSeriesBusinessEntrepreneurship:
         return "Business - Entrepreneurship";
-      case Genre.PODCASTSERIES_BUSINESS_INVESTING:
+      case Genre.podcastSeriesBusinessInvesting:
         return "Business - Investing";
-      case Genre.PODCASTSERIES_BUSINESS_MANAGEMENT:
+      case Genre.podcastSeriesBusinessManagement:
         return "Business - Management";
-      case Genre.PODCASTSERIES_BUSINESS_MARKETING:
+      case Genre.podcastSeriesBusinessMarketing:
         return "Business - Marketing";
-      case Genre.PODCASTSERIES_BUSINESS_NON_PROFIT:
+      case Genre.podcastSeriesBusinessNonProfit:
         return "Business - Non-Profit";
-      case Genre.PODCASTSERIES_COMEDY:
+      case Genre.podcastSeriesComedy:
         return "Comedy";
-      case Genre.PODCASTSERIES_EDUCATION:
+      case Genre.podcastSeriesEducation:
         return "Education";
-      case Genre.PODCASTSERIES_EDUCATION_LANGUAGE_LEARNING:
+      case Genre.podcastSeriesEducationLanguageLearning:
         return "Language Learning";
-      case Genre.PODCASTSERIES_EDUCATION_SELF_IMPROVEMENT:
+      case Genre.podcastSeriesEducationSelfImprovement:
         return "Self Improvement";
-      case Genre.PODCASTSERIES_FICTION:
+      case Genre.podcastSeriesFiction:
         return "Fiction";
-      case Genre.PODCASTSERIES_GOVERNMENT:
+      case Genre.podcastSeriesGovernment:
         return "Government";
-      case Genre.PODCASTSERIES_HEALTH_AND_FITNESS:
+      case Genre.podcastSeriesHealthAndFitness:
         return "Health & Fitness";
-      case Genre.PODCASTSERIES_HISTORY:
+      case Genre.podcastSeriesHistory:
         return "History";
-      case Genre.PODCASTSERIES_MUSIC:
+      case Genre.podcastSeriesMusic:
         return "Music";
-      case Genre.PODCASTSERIES_NEWS:
+      case Genre.podcastSeriesNews:
         return "News";
-      case Genre.PODCASTSERIES_NEWS_BUSINESS:
+      case Genre.podcastSeriesNewsBusiness:
         return "News & Business";
-      case Genre.PODCASTSERIES_RELIGION_AND_SPIRITUALITY:
+      case Genre.podcastSeriesReligionAndSpirituality:
         return "Spirituality & Religion";
-      case Genre.PODCASTSERIES_SCIENCE:
+      case Genre.podcastSeriesScience:
         return "Science";
-      case Genre.PODCASTSERIES_SOCIETY_AND_CULTURE:
+      case Genre.podcastSeriesSocietyAndCulture:
         return "Society & Culture";
-      case Genre.PODCASTSERIES_SPORTS:
+      case Genre.podcastSeriesSports:
         return "Sports";
-      case Genre.PODCASTSERIES_TECHNOLOGY:
+      case Genre.podcastSeriesTechnology:
         return "Technology";
-      case Genre.PODCASTSERIES_TRUE_CRIME:
+      case Genre.podcastSeriesTrueCrime:
         return "True Crime";
-      case Genre.PODCASTSERIES_TV_AND_FILM:
+      case Genre.podcastSeriesTvAndFilm:
         return "TV & Film";
     }
   }
@@ -153,61 +153,61 @@ extension ListeningCategoryToGenre on ListeningCategory {
   List<Genre> get genres {
     switch (this) {
       case ListeningCategory.science:
-        return [Genre.PODCASTSERIES_SCIENCE, Genre.PODCASTSERIES_TECHNOLOGY];
+        return [Genre.podcastSeriesScience, Genre.podcastSeriesTechnology];
       case ListeningCategory.education:
-        return [Genre.PODCASTSERIES_EDUCATION, Genre.PODCASTSERIES_HISTORY];
+        return [Genre.podcastSeriesEducation, Genre.podcastSeriesHistory];
       case ListeningCategory.news:
-        return [Genre.PODCASTSERIES_NEWS, Genre.PODCASTSERIES_NEWS_BUSINESS];
+        return [Genre.podcastSeriesNews, Genre.podcastSeriesNewsBusiness];
       case ListeningCategory.health:
-        return [Genre.PODCASTSERIES_HEALTH_AND_FITNESS];
+        return [Genre.podcastSeriesHealthAndFitness];
       case ListeningCategory.business:
         return [
-          Genre.PODCASTSERIES_BUSINESS,
-          Genre.PODCASTSERIES_BUSINESS_CAREERS,
-          Genre.PODCASTSERIES_BUSINESS_ENTREPRENEURSHIP,
-          Genre.PODCASTSERIES_BUSINESS_INVESTING,
-          Genre.PODCASTSERIES_BUSINESS_MANAGEMENT,
-          Genre.PODCASTSERIES_BUSINESS_MARKETING,
-          Genre.PODCASTSERIES_BUSINESS_NON_PROFIT,
+          Genre.podcastSeriesBusiness,
+          Genre.podcastSeriesBusinessCareers,
+          Genre.podcastSeriesBusinessEntrepreneurship,
+          Genre.podcastSeriesBusinessInvesting,
+          Genre.podcastSeriesBusinessManagement,
+          Genre.podcastSeriesBusinessMarketing,
+          Genre.podcastSeriesBusinessNonProfit,
         ];
       case ListeningCategory.arts:
         return [
-          Genre.PODCASTSERIES_ARTS,
-          Genre.PODCASTSERIES_SOCIETY_AND_CULTURE,
+          Genre.podcastSeriesArts,
+          Genre.podcastSeriesSocietyAndCulture,
         ];
       case ListeningCategory.music:
-        return [Genre.PODCASTSERIES_MUSIC];
+        return [Genre.podcastSeriesMusic];
       case ListeningCategory.podcasts:
         return [
-          Genre.PODCASTSERIES_COMEDY,
-          Genre.PODCASTSERIES_FICTION,
-          Genre.PODCASTSERIES_TRUE_CRIME,
-          Genre.PODCASTSERIES_TV_AND_FILM,
+          Genre.podcastSeriesComedy,
+          Genre.podcastSeriesFiction,
+          Genre.podcastSeriesTrueCrime,
+          Genre.podcastSeriesTvAndFilm,
         ];
       case ListeningCategory.spirituality:
-        return [Genre.PODCASTSERIES_RELIGION_AND_SPIRITUALITY];
+        return [Genre.podcastSeriesReligionAndSpirituality];
       case ListeningCategory.languageLearning:
-        return [Genre.PODCASTSERIES_EDUCATION_LANGUAGE_LEARNING];
+        return [Genre.podcastSeriesEducationLanguageLearning];
       case ListeningCategory.selfImprovement:
-        return [Genre.PODCASTSERIES_EDUCATION_SELF_IMPROVEMENT];
+        return [Genre.podcastSeriesEducationSelfImprovement];
       case ListeningCategory.sports:
-        return [Genre.PODCASTSERIES_SPORTS];
+        return [Genre.podcastSeriesSports];
       case ListeningCategory.comedy:
-        return [Genre.PODCASTSERIES_COMEDY];
+        return [Genre.podcastSeriesComedy];
       case ListeningCategory.fiction:
-        return [Genre.PODCASTSERIES_FICTION];
+        return [Genre.podcastSeriesFiction];
       case ListeningCategory.government:
-        return [Genre.PODCASTSERIES_GOVERNMENT];
+        return [Genre.podcastSeriesGovernment];
       case ListeningCategory.history:
-        return [Genre.PODCASTSERIES_HISTORY];
+        return [Genre.podcastSeriesHistory];
       case ListeningCategory.societyAndCulture:
-        return [Genre.PODCASTSERIES_SOCIETY_AND_CULTURE];
+        return [Genre.podcastSeriesSocietyAndCulture];
       case ListeningCategory.technology:
-        return [Genre.PODCASTSERIES_TECHNOLOGY];
+        return [Genre.podcastSeriesTechnology];
       case ListeningCategory.trueCrime:
-        return [Genre.PODCASTSERIES_TRUE_CRIME];
+        return [Genre.podcastSeriesTrueCrime];
       case ListeningCategory.tvAndFilm:
-        return [Genre.PODCASTSERIES_TV_AND_FILM];
+        return [Genre.podcastSeriesTvAndFilm];
     }
   }
 
@@ -223,32 +223,32 @@ extension ListeningCategoryX on ListeningCategory {
 
 
 enum Genre {
-  PODCASTSERIES_ARTS,
-  PODCASTSERIES_BUSINESS,
-  PODCASTSERIES_BUSINESS_CAREERS,
-  PODCASTSERIES_BUSINESS_ENTREPRENEURSHIP,
-  PODCASTSERIES_BUSINESS_INVESTING,
-  PODCASTSERIES_BUSINESS_MANAGEMENT,
-  PODCASTSERIES_BUSINESS_MARKETING,
-  PODCASTSERIES_BUSINESS_NON_PROFIT,
-  PODCASTSERIES_COMEDY,
-  PODCASTSERIES_EDUCATION,
-  PODCASTSERIES_EDUCATION_LANGUAGE_LEARNING,
-  PODCASTSERIES_EDUCATION_SELF_IMPROVEMENT,
-  PODCASTSERIES_FICTION,
-  PODCASTSERIES_GOVERNMENT,
-  PODCASTSERIES_HEALTH_AND_FITNESS,
-  PODCASTSERIES_HISTORY,
-  PODCASTSERIES_MUSIC,
-  PODCASTSERIES_NEWS,
-  PODCASTSERIES_NEWS_BUSINESS,
-  PODCASTSERIES_RELIGION_AND_SPIRITUALITY,
-  PODCASTSERIES_SCIENCE,
-  PODCASTSERIES_SOCIETY_AND_CULTURE,
-  PODCASTSERIES_SPORTS,
-  PODCASTSERIES_TECHNOLOGY,
-  PODCASTSERIES_TRUE_CRIME,
-  PODCASTSERIES_TV_AND_FILM,
+  podcastSeriesArts,
+  podcastSeriesBusiness,
+  podcastSeriesBusinessCareers,
+  podcastSeriesBusinessEntrepreneurship,
+  podcastSeriesBusinessInvesting,
+  podcastSeriesBusinessManagement,
+  podcastSeriesBusinessMarketing,
+  podcastSeriesBusinessNonProfit,
+  podcastSeriesComedy,
+  podcastSeriesEducation,
+  podcastSeriesEducationLanguageLearning,
+  podcastSeriesEducationSelfImprovement,
+  podcastSeriesFiction,
+  podcastSeriesGovernment,
+  podcastSeriesHealthAndFitness,
+  podcastSeriesHistory,
+  podcastSeriesMusic,
+  podcastSeriesNews,
+  podcastSeriesNewsBusiness,
+  podcastSeriesReligionAndSpirituality,
+  podcastSeriesScience,
+  podcastSeriesSocietyAndCulture,
+  podcastSeriesSports,
+  podcastSeriesTechnology,
+  podcastSeriesTrueCrime,
+  podcastSeriesTvAndFilm,
 }
 
 
@@ -259,3 +259,10 @@ enum GoalType {
   yearly,
 }
 
+enum Mood {
+  happy,
+  sad,
+  relaxed,
+  stressed,
+  bored,
+}

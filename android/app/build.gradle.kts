@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.yasmen.liste"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = "29.0.14206865"
 
     compileOptions {
@@ -25,7 +25,7 @@ android {
     defaultConfig {
         applicationId = "com.yasmen.liste"
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
@@ -50,4 +50,12 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:1.8.22");
+    implementation("androidx.annotation:annotation:1.6.0");
+    implementation("androidx.core:core-ktx:1.12.0");
+    implementation("androidx.appcompat:appcompat:1.7.0");
+    implementation("com.google.android.material:material:1.11.0");
 }

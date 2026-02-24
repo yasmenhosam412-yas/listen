@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -19,15 +19,21 @@ import 'package:lottie/lottie.dart';
 import '../../../../core/errors/errors_handle.dart';
 import '../../../../core/services/service_locator.dart';
 import '../../../../core/utils/app_regex.dart';
-import '../../../../core/utils/enums.dart';
 import '../../../../core/utils/toasts.dart';
 import '../../../../core/widgets/build_header.dart';
 
-class Login extends StatelessWidget {
-  Login({super.key});
+class Login extends StatefulWidget {
+  const Login({super.key});
 
+  @override
+  State<Login> createState() => _LoginState();
+}
+
+class _LoginState extends State<Login> {
   TextEditingController email = TextEditingController();
+
   TextEditingController pass = TextEditingController();
+
   final GlobalKey<FormState> _key = GlobalKey<FormState>();
 
   @override
@@ -48,7 +54,7 @@ class Login extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   BuildHeader(
-                    title: AppTexts.welcome_message,
+                    title: AppTexts.welcomeMessage,
                     waves: AppImages.waves,
                   ),
                   SizedBox(height: AppPadding.medium),
@@ -59,17 +65,17 @@ class Login extends StatelessWidget {
                     ),
                     padding: const EdgeInsets.all(AppPadding.medium),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.15),
+                      color: AppColors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
                       ],
                       border: Border.all(
-                        color: AppColors.primary.withOpacity(0.3),
+                        color: AppColors.primary.withValues(alpha: 0.3),
                         width: 1,
                       ),
                     ),
@@ -93,10 +99,10 @@ class Login extends StatelessWidget {
                     prefixIcon: Icon(Icons.email_outlined),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return AppTexts.validator_email_required;
+                        return AppTexts.validatorEmailRequired;
                       }
                       if (!AppRegex.email.hasMatch(value)) {
-                        return AppTexts.validator_email_invalid;
+                        return AppTexts.validatorEmailInvalid;
                       }
                       return null;
                     },
@@ -110,10 +116,10 @@ class Login extends StatelessWidget {
                     obscureText: true,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
-                        return AppTexts.validator_pass_required;
+                        return AppTexts.validatorPassRequired;
                       }
                       if (!AppRegex.password.hasMatch(value)) {
-                        return AppTexts.validator_pass_invalid;
+                        return AppTexts.validatorPassInvalid;
                       }
                       return null;
                     },
@@ -126,7 +132,7 @@ class Login extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Text(
-                        AppTexts.forget_pass,
+                        AppTexts.forgetPass,
                         style: AppTextStyles.font14Black,
                       ),
                     ),
@@ -190,7 +196,7 @@ class Login extends StatelessWidget {
                       style: AppTextStyles.font14Black,
                       TextSpan(
                         children: [
-                          TextSpan(text: AppTexts.no_account),
+                          TextSpan(text: AppTexts.noAccount),
                           TextSpan(
                             text: " ${AppTexts.signup} ",
                             style: AppTextStyles.font14Black.copyWith(
@@ -216,18 +222,22 @@ class Login extends StatelessWidget {
     List<String> cats,
     BuildContext context,
   ) {
-    print(cats);
+    if (kDebugMode) {
+      print(cats);
+    }
     switch (type) {
       case "listener":
         {
-          print(cats);
+          if (kDebugMode) {
+            print(cats);
+          }
           context.go(Routes.listenerHome, extra: cats);
           context.read<AuthBloc>().add(
             SaveUserForAutoLoginEvent(uid, type, cats),
           );
         }
       case "talker" :{
-        context.go(Routes.talker_home, extra: cats);
+        context.go(Routes.talkerHome, extra: cats);
         context.read<AuthBloc>().add(
           SaveUserForAutoLoginEvent(uid, type, cats),
         );

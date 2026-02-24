@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/local/local_datasourse_home.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
@@ -24,9 +25,13 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
       };
 
       await firestore.collection(_collectionName).doc(uid).set(data);
-      print('✅ Last listen saved for user $uid');
+      if (kDebugMode) {
+        print('✅ Last listen saved for user $uid');
+      }
     } catch (e) {
-      print('❌ Error saving last listen: $e');
+      if (kDebugMode) {
+        print('❌ Error saving last listen: $e');
+      }
     }
   }
 
@@ -52,7 +57,9 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
         position: progress,
       );
     } catch (e) {
-      print('❌ Error retrieving last listen: $e');
+      if (kDebugMode) {
+        print('❌ Error retrieving last listen: $e');
+      }
       return _emptyLastListen(uid);
     }
   }
@@ -60,9 +67,13 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   Future<void> clearLastListen(String uid) async {
     try {
       await firestore.collection(_collectionName).doc(uid).delete();
-      print('🗑️ Last listen cleared for user $uid');
+      if (kDebugMode) {
+        print('🗑️ Last listen cleared for user $uid');
+      }
     } catch (e) {
-      print('❌ Error clearing last listen: $e');
+      if (kDebugMode) {
+        print('❌ Error clearing last listen: $e');
+      }
     }
   }
 

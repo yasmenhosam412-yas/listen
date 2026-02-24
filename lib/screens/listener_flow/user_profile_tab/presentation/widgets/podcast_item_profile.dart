@@ -103,7 +103,7 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
           boxShadow: [
             BoxShadow(
               color: (isSelected(widget.podcast) ? AppColors.primary : Colors.black)
-                  .withOpacity(0.15),
+                  .withValues(alpha: 0.15),
               blurRadius: isSelected(widget.podcast) ? 12 : 6,
               offset: const Offset(0, 6),
             ),
@@ -213,7 +213,7 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
               borderRadius: BorderRadius.circular(25),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
@@ -279,7 +279,7 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                                 : null,
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
+                                color: Colors.black.withValues(alpha: 0.05),
                                 blurRadius: 6,
                                 offset: const Offset(2, 2),
                               ),

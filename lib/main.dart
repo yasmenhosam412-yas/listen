@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -11,23 +12,39 @@ import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_use
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/toggle_fav_usecase.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 
+import 'core/global/audio_handler.dart';
+
+late final PodcastAudioHandler audioHandler;
+
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
   await EasyLocalization.ensureInitialized();
-  ServiceLocator().init();
+  await ServiceLocator().init();
 
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
   ]);
+
+  audioHandler = await AudioService.init(
+    builder: () => PodcastAudioHandler(),
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.yasmen.liste.channel.audio',
+      androidNotificationChannelName: 'Podcast Player',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
+      androidNotificationIcon: 'mipmap/logo',
+    ),
+  );
+
 
   runApp(
     EasyLocalization(
@@ -65,7 +82,7 @@ void main() async {
           ),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
         ],
-        child: MainApp(),
+        child: const MainApp(),
       ),
     ),
   );
@@ -82,7 +99,7 @@ class MainApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         textSelectionTheme: TextSelectionThemeData(
           cursorColor: AppColors.primary2,
-          selectionColor: AppColors.primary2.withOpacity(0.3),
+          selectionColor: AppColors.primary2.withValues(alpha: 0.3),
           selectionHandleColor: AppColors.primary2,
         ),
       ),

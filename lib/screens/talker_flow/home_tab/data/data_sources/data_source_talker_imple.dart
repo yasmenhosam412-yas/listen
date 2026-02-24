@@ -1,8 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-import 'package:liste/screens/talker_flow/home_tab/domain/entities/podcast_publish_entity.dart';
 
 class DataSourceTalkerImpl extends DataSourceHomeTalker {
   final FirebaseFirestore firebaseFirestore;
@@ -36,7 +36,9 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
 
       return [podcastData];
     } catch (e) {
-      print("Error publishing episode: $e");
+      if (kDebugMode) {
+        print("Error publishing episode: $e");
+      }
       return [];
     }
   }

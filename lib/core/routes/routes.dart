@@ -7,8 +7,8 @@ class Routes{
   static const String listenerHome = "/listenerHome";
   static const String startPlan = "/startPlan";
   static const String inProgress = "/inProgress";
-  static const String talker_home = "/talker_home";
-  static const String podcast_details = "/podcast_details";
+  static const String talkerHome = "/talker_home";
+  static const String podcastDetails = "/podcast_details";
   static const String search = "/search";
   static const String settings = "/settings";
 }

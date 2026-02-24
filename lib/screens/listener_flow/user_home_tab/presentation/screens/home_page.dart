@@ -123,10 +123,10 @@ class _PodcastHomePageAllCategoriesState
       _addedSeriesUUIDs.add(series.uuid);
       _allEpisodesBySeries[firstEpisode.uuid] = series.episodes;
 
-      for (final genreName in series.genres ?? []) {
+      for (final genreName in series.genres) {
         final genre = Genre.values.firstWhere(
           (g) => g.name == genreName,
-          orElse: () => Genre.PODCASTSERIES_ARTS,
+          orElse: () => Genre.podcastSeriesArts,
         );
 
         _episodesByGenre.putIfAbsent(genre, () => []);

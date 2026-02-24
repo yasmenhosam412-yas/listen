@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:liste/screens/auth/domain/entities/user_entity.dart';
 
 import '../../models/user_model.dart';

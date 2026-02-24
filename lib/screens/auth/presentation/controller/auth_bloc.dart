@@ -13,7 +13,6 @@ import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_state.dart';
 
-import '../../../../core/services/service_locator.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final UserSignupUseCase userSignupUseCase;

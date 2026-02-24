@@ -4,10 +4,10 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/repositiory/home_repository.dart';
 
-class GetPadcastByCatgeory {
+class GetPodcastByCategory {
   final HomeRepository homeRepository;
 
-  GetPadcastByCatgeory({required this.homeRepository});
+  GetPodcastByCategory({required this.homeRepository});
 
   Future<Either<Failure, PopularContentModel>> call(
     List<Genre> categories,

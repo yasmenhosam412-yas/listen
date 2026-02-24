@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_data_source.dart';
 
@@ -38,7 +39,9 @@ class TalkerDataSourceImpl extends TalkerDataSource {
 
       return podcastsList;
     } catch (e) {
-      print("Error fetching user podcasts: $e");
+      if (kDebugMode) {
+        print("Error fetching user podcasts: $e");
+      }
       return [];
     }
   }

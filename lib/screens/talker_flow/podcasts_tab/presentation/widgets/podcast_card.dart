@@ -17,7 +17,7 @@ class PodcastCard extends StatelessWidget {
     return GestureDetector(
       onTap: () {
         context.push(
-          Routes.podcast_details,
+          Routes.podcastDetails,
           extra:item,
         );
       },

@@ -1,5 +1,4 @@
 import 'package:bloc/bloc.dart';
-import 'package:equatable/equatable.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 
@@ -20,7 +19,7 @@ class PodcastBloc extends Bloc<PodcastTalkerEvent, PodcastTalkerState> {
           emit(
             state.copyWith(
               requestState: RequestState.error,
-              message: failure.message,
+              errorMessage: failure.message,
               published: [],
             ),
           );

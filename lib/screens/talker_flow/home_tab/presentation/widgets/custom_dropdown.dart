@@ -8,12 +8,12 @@ class CustomDropdown extends StatefulWidget {
   final ListeningCategory? value;
 
   const CustomDropdown({
-    Key? key,
+    super.key,
     required this.items,
     required this.onChanged,
     this.hintText = 'Select an option',
     this.value,
-  }) : super(key: key);
+  });
 
   @override
   State<CustomDropdown> createState() => _CustomDropdownState();

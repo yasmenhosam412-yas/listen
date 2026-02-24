@@ -23,17 +23,17 @@ class _OnBoardingScreenState extends State<OnBoardingScreen>
   final List<Map<String, String>> onboardingData = [
     {
       'title': AppTexts.onboarding,
-      'description': AppTexts.DiscoverPodcasts,
+      'description': AppTexts.discoverPodcasts,
       'image': AppImages.boarding1,
     },
     {
       'title': AppTexts.onboarding2,
-      'description': AppTexts.DiscoverPodcasts2,
+      'description': AppTexts.discoverPodcasts2,
       'image': AppImages.boarding2,
     },
     {
       'title': AppTexts.onboarding3,
-      'description': AppTexts.DiscoverPodcasts3,
+      'description': AppTexts.discoverPodcasts3,
       'image': AppImages.boarding3,
     },
   ];

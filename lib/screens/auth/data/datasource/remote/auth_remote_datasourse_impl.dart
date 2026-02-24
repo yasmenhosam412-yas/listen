@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:liste/core/utils/app_texts.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/forget_pass_entity.dart';
@@ -51,7 +51,9 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
         ),
       );
     } catch (e) {
-      print("Login error: $e");
+      if (kDebugMode) {
+        print("Login error: $e");
+      }
       throw Exception("Unexpected error occurred: $e");
     }
   }
@@ -77,7 +79,7 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
     String imageUrl = "";
     if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
       final uploadedUrl = await uploadImageToCloudinary(signupData.userImage!);
-      imageUrl = uploadedUrl ?? "";
+      imageUrl = uploadedUrl;
     }
 
     final userData = UserEntity(

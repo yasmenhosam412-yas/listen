@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../screens/auth/data/models/user_model.dart';
 
@@ -16,11 +17,15 @@ class GetUserDataByUID {
       if (doc.exists && doc.data() != null) {
         return UserModel.fromJson(doc.data()!);
       } else {
-        print('❌ User not found');
+        if (kDebugMode) {
+          print('❌ User not found');
+        }
         return null;
       }
     } catch (e) {
-      print('🔥 Error fetching user: $e');
+      if (kDebugMode) {
+        print('🔥 Error fetching user: $e');
+      }
       return null;
     }
   }

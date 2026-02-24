@@ -16,7 +16,7 @@ class SmallBNBPainter extends CustomPainter {
     path.lineTo(size.width, size.height);
     path.lineTo(0, size.height);
     path.close();
-    canvas.drawShadow(path, Colors.black.withOpacity(0.3), 4, true);
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.3), 4, true);
     canvas.drawPath(path, paint);
   }
 

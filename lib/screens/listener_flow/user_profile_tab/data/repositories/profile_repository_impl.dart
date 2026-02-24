@@ -1,10 +1,10 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/core/errors/failure.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse_impl.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
 
@@ -78,7 +78,9 @@ class ProfileRepoImpl extends ProfileRepository {
       final response = await remoteProfileDataSourse.getUserProgresses();
       return Right(response);
     } catch (e) {
-      print(e.toString());
+      if (kDebugMode) {
+        print(e.toString());
+      }
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -154,7 +156,7 @@ class ProfileRepoImpl extends ProfileRepository {
   @override
   Future<Either<Failure, void>> editPassword(String oldPass, String newPass) async {
     try {
-      final user =  await remoteProfileDataSourse.editPassword(oldPass,newPass);
+      await remoteProfileDataSourse.editPassword(oldPass,newPass);
       return Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));

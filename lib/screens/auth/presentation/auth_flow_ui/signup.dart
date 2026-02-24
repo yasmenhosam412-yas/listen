@@ -65,7 +65,7 @@ class _SignupState extends State<Signup> {
     }
     if (_currentStep == 1) {
       if (_selectedCategories.isEmpty) {
-        Toasts.displayToast(AppTexts.select_cat);
+        Toasts.displayToast(AppTexts.selectCat);
         return;
       }
     }
@@ -103,7 +103,7 @@ class _SignupState extends State<Signup> {
         confirmPass: confirmPass.text,
         type: UserType.listener.name,
         favouriteCategories: _selectedCategories.toList(),
-        image: _profileImage?.path ?? null,
+        image: _profileImage?.path,
       ),
     );
   }
@@ -111,18 +111,17 @@ class _SignupState extends State<Signup> {
   @override
   Widget build(BuildContext context) {
     final stepTitles = [
-      AppTexts.welcome_signup,
-      AppTexts.select_preferences,
-      AppTexts.set_username_profile_image,
+      AppTexts.welcomeSignup,
+      AppTexts.selectPreferences,
+      AppTexts.setUsernameProfileImage,
     ];
 
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: (_currentStep > 0) ? false : true,
+      onPopInvokedWithResult: (didPop, result) {
         if (_currentStep > 0) {
           _previousStep();
-          return false;
         }
-        return true;
       },
       child: Scaffold(
         body: PageView(
@@ -150,10 +149,10 @@ class _SignupState extends State<Signup> {
                       keyboardType: TextInputType.emailAddress,
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return AppTexts.validator_email_required;
+                          return AppTexts.validatorEmailRequired;
                         }
                         if (!AppRegex.email.hasMatch(value)) {
-                          return AppTexts.validator_email_invalid;
+                          return AppTexts.validatorEmailInvalid;
                         }
                         return null;
                       },
@@ -167,10 +166,10 @@ class _SignupState extends State<Signup> {
                       obscureText: true,
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return AppTexts.validator_pass_required;
+                          return AppTexts.validatorPassRequired;
                         }
                         if (!AppRegex.password.hasMatch(value)) {
-                          return AppTexts.validator_pass_invalid;
+                          return AppTexts.validatorPassInvalid;
                         }
                         return null;
                       },
@@ -187,7 +186,7 @@ class _SignupState extends State<Signup> {
                       obscureText: true,
                       validator: (value) {
                         if (value != pass.text) {
-                          return AppTexts.passwords_do_not_match;
+                          return AppTexts.passwordsDoNotMatch;
                         }
                         return null;
                       },
@@ -228,7 +227,7 @@ class _SignupState extends State<Signup> {
                         margin: const EdgeInsets.symmetric(vertical: 6),
                         decoration: BoxDecoration(
                           color: _selectedCategories.contains(cat.name)
-                              ? AppColors.purple.withOpacity(0.1)
+                              ? AppColors.purple.withValues(alpha: 0.1)
                               : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
@@ -239,7 +238,7 @@ class _SignupState extends State<Signup> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
+                              color: Colors.black.withValues(alpha: 0.05),
                               blurRadius: 6,
                               offset: const Offset(0, 3),
                             ),
@@ -309,7 +308,7 @@ class _SignupState extends State<Signup> {
                       waves: AppImages.wavesPurple,
                     ),
                     const SizedBox(height: AppPadding.medium),
-                    SectionTitle(text: AppTexts.finalize_profile),
+                    SectionTitle(text: AppTexts.finalizeProfile),
                     const SizedBox(height: AppPadding.medium),
 
                     GestureDetector(
@@ -337,10 +336,10 @@ class _SignupState extends State<Signup> {
                       prefixIcon: const Icon(Icons.person),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
-                          return AppTexts.validator_name_required;
+                          return AppTexts.validatorNameRequired;
                         }
                         if (!AppRegex.username.hasMatch(value)) {
-                          return AppTexts.validator_name_invalid;
+                          return AppTexts.validatorNameInvalid;
                         }
                         return null;
                       },

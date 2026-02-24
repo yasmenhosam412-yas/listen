@@ -62,7 +62,7 @@ class LoadCategoriesAndPopularEvent extends HomeEvent {
   final int page;
   final int limit;
 
-  LoadCategoriesAndPopularEvent({
+  const LoadCategoriesAndPopularEvent({
     required this.uid,
     required this.lang,
     this.page = 1,

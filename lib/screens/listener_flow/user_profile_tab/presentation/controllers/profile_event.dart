@@ -2,7 +2,6 @@ import 'package:equatable/equatable.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 
-import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 
 abstract class ProfileEvent extends Equatable {

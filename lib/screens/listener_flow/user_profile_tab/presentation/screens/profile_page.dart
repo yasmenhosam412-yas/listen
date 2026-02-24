@@ -33,7 +33,6 @@ class ListenerProfilePage extends StatefulWidget {
 class _ListenerProfilePageState extends State<ListenerProfilePage>
     with TickerProviderStateMixin {
   late AnimationController _slideController;
-  late Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
@@ -43,11 +42,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _slideController, curve: Curves.easeOut));
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
@@ -87,7 +81,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             if (isInitialLoading) {
               return Center(
                 child: Text(
-                  AppTexts.please_wait,
+                  AppTexts.pleaseWait,
                   style: AppTextStyles.font16Black,
                 ),
               );
@@ -124,7 +118,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                               children: [
                                 Expanded(
                                   child: Text(
-                                    AppTexts.listening_plan,
+                                    AppTexts.listeningPlan,
                                     style: AppTextStyles.font16Black.copyWith(
                                       fontSize: 18,
                                       fontWeight: FontWeight.bold,
@@ -145,6 +139,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                                                 .currentUser
                                                 ?.uid;
                                             if (uid != null) {
+                                              if(!context.mounted)return;
                                               context.read<ProfileBloc>().add(
                                                 GetUserPlanEvent(uid: uid),
                                               );
@@ -208,6 +203,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 if (mounted) {
                   final uid = FirebaseAuth.instance.currentUser?.uid;
                   if (uid != null) {
+                    if (!context.mounted) return;
                     context.read<ProfileBloc>().add(
                       GetUserProfileEvent(uid: uid),
                     );
@@ -219,7 +215,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           ),
           ClipOval(
             child: CachedNetworkImage(
-              imageUrl: profile.image ?? '',
+              imageUrl: profile.image,
               height: 100,
               width: 100,
               fit: BoxFit.cover,
@@ -239,7 +235,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              profile.username ?? 'User',
+              profile.username,
               style: AppTextStyles.font16White.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -249,7 +245,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             ),
           ),
           Text(
-            profile.type ?? '',
+            profile.type,
             style: AppTextStyles.font16White.copyWith(
               fontSize: 14,
               fontWeight: FontWeight.w400,
@@ -280,7 +276,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
               ),
               Container(width: 1, height: 25, color: Colors.white54),
               _buildStat(
-                AppTexts.in_progress,
+                AppTexts.inProgress,
                 state.userProgressModel?.length.toString() ?? "0",
                 () {
                   showModalBottomSheet(
@@ -349,18 +345,18 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            AppTexts.no_plans_yet,
+            AppTexts.noPlansYet,
             style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
           ),
           const SizedBox(height: 10),
           CustomElevatedButton(
-            text: AppTexts.create_plan,
+            text: AppTexts.createPlan,
             onPressed: () async {
               final List<Genre> genreList = [
                 for (final catString in profile.listeningCategories ?? [])
                   Genre.values.firstWhere(
                     (e) => e.name == catString,
-                    orElse: () => Genre.PODCASTSERIES_ARTS,
+                    orElse: () => Genre.podcastSeriesArts,
                   ),
               ];
 
@@ -398,7 +394,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -480,7 +476,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           ),
                           ClipOval(
                             child: CachedNetworkImage(
-                              imageUrl: selected.episode.imageUrl ?? '',
+                              imageUrl: selected.episode.imageUrl,
                               width: 70,
                               height: 70,
                               fit: BoxFit.cover,
