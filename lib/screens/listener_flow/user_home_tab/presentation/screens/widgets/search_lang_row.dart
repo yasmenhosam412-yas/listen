@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/utils/app_texts.dart';
 
 import '../../../data/models/popular_content_model.dart';
 
@@ -23,7 +24,7 @@ class SearchLangRow extends StatelessWidget {
         Expanded(
           child: ElevatedButton.icon(
             onPressed: changeLang,
-            icon: Icon(Icons.language, size: 18),
+            icon: const Icon(Icons.language, size: 18),
             label: Text(isEnglish ? "EN" : "AR"),
             style: ElevatedButton.styleFrom(
               elevation: 0,
@@ -48,8 +49,8 @@ class SearchLangRow extends StatelessWidget {
                 },
               );
             },
-            icon: Icon(Icons.search, size: 18),
-            label: Text("Search"),
+            icon: const Icon(Icons.search, size: 18),
+            label: Text(AppTexts.search),
             style: ElevatedButton.styleFrom(
               elevation: 0,
               backgroundColor: Colors.grey[200],

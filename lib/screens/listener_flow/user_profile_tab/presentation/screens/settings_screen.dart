@@ -68,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
     } else {
-      Toasts.displayToast("Please Enter Your Username");
+      Toasts.displayToast(AppTexts.pleaseEnterUsername);
       return;
     }
   }
@@ -77,7 +77,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
           onPressed: () => context.pop(),
@@ -91,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Text(
-                "Change User Profile Info",
+                AppTexts.changeProfileInfo,
                 style: AppTextStyles.font16Black.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -142,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: CustomTextField(
                   controller: _usernameController,
-                  hintText: 'Username',
+                  hintText: AppTexts.username,
                 ),
               ),
               const SizedBox(height: 20),
@@ -151,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     previous.profileEditState != current.profileEditState,
                 listener: (context, state) {
                   if (state.profileEditState == RequestState.loaded) {
-                    Toasts.displayToast("Profile Changed Successfully");
+                    Toasts.displayToast(AppTexts.profileChangedSuccessfully);
                   } else if (state.profileEditState == RequestState.error &&
                       state.error != null &&
                       state.error!.isNotEmpty) {
@@ -164,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   return SizedBox(
                     width: double.infinity,
                     child: CustomElevatedButton(
-                      text: isLoading ? "Saving..." : "Save Changes",
+                      text: isLoading ? AppTexts.saving : AppTexts.saveChanges,
                       onPressed: isLoading ? null : _saveChanges,
                       backgroundColor: AppColors.primary2,
                     ),
@@ -173,7 +174,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 30),
               Text(
-                "Change Password",
+                AppTexts.changePassword,
                 style: AppTextStyles.font16Black.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -194,7 +195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: CustomTextField(
                   controller: _oldPassController,
-                  hintText: 'Old Password',
+                  hintText: AppTexts.oldPassword,
                   obscureText: true,
                 ),
               ),
@@ -214,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: CustomTextField(
                   controller: _newPassController,
-                  hintText: 'New Password',
+                  hintText: AppTexts.newPassword,
                   obscureText: true,
                 ),
               ),
@@ -234,7 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: CustomTextField(
                   controller: _confirmPassController,
-                  hintText: "Confirm New Password",
+                  hintText: AppTexts.confirmNewPassword,
                   obscureText: true,
                 ),
               ),
@@ -244,7 +245,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     previous.profileEditPassState != current.profileEditPassState,
                 listener: (context, state) {
                   if (state.profileEditPassState == RequestState.loaded) {
-                    Toasts.displayToast("Password Changed Successfully");
+                    Toasts.displayToast(AppTexts.passwordChangedSuccessfully);
                     _oldPassController.clear();
                     _newPassController.clear();
                     _confirmPassController.clear();
@@ -266,7 +267,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   return SizedBox(
                     width: double.infinity,
                     child: CustomElevatedButton(
-                      text: isLoading ? "Please Wait..." : "Update Password",
+                      text: isLoading ? AppTexts.pleaseWait : AppTexts.updatePassword,
                       onPressed: (isLoading)
                           ? null
                           : () {
@@ -287,7 +288,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   );
                                 }
                               } else {
-                                Toasts.displayToast("Please Enter All Fields");
+                                Toasts.displayToast(AppTexts.pleaseEnterAllFields);
                                 return;
                               }
                             },
@@ -307,39 +308,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             Expanded(
               child: CustomElevatedButton(
-                text: "Logout",
+                text: AppTexts.logout,
                 onPressed: () async {
-                  final shouldDelete = await showDialog<bool>(
+                  final shouldLogout = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
                       backgroundColor: Colors.white,
                       title: Text(
-                        'Confirm Logout',
+                        AppTexts.confirmLogout,
                         style: AppTextStyles.font16Black,
                       ),
                       content: Text(
-                        'Are you sure you want to Logout',
+                        AppTexts.confirmLogoutMessage,
                         style: AppTextStyles.font14Black,
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
                           child: Text(
-                            'Cancel',
+                            AppTexts.cancel,
                             style: AppTextStyles.font14Black,
                           ),
                         ),
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(true),
                           child: Text(
-                            'Logout',
+                            AppTexts.logout,
                             style: TextStyle(color: AppColors.primary2),
                           ),
                         ),
                       ],
                     ),
                   );
-                  if (shouldDelete != true) return;
+                  if (shouldLogout != true) return;
                   if(!context.mounted)return;
                   context.go(Routes.login);
                   FirebaseAuth.instance.signOut();
@@ -352,32 +353,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SizedBox(width: AppPadding.medium),
             Expanded(
               child: CustomElevatedButton(
-                text: "Delete Account",
+                text: AppTexts.deleteAccount,
                 onPressed: () async {
                   final shouldDelete = await showDialog<bool>(
                     context: context,
                     builder: (context) => AlertDialog(
                       backgroundColor: Colors.white,
                       title: Text(
-                        'Confirm Deletion',
+                        AppTexts.confirmDeletion,
                         style: AppTextStyles.font16Black,
                       ),
                       content: Text(
-                        'Are you sure you want to delete your account? This action cannot be undone.',
+                        AppTexts.confirmDeletionMessage,
                         style: AppTextStyles.font14Black,
                       ),
                       actions: [
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(false),
                           child: Text(
-                            'Cancel',
+                            AppTexts.cancel,
                             style: AppTextStyles.font14Black,
                           ),
                         ),
                         TextButton(
                           onPressed: () => Navigator.of(context).pop(true),
                           child: Text(
-                            'Delete',
+                            AppTexts.delete,
                             style: TextStyle(color: AppColors.primary2),
                           ),
                         ),
@@ -407,13 +408,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           final passwordController = TextEditingController();
                           return AlertDialog(
                             backgroundColor: Colors.white,
-                            title: const Text('Re-login Required'),
+                            title: Text(AppTexts.reLoginRequired),
                             content: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Text(
-                                  'Please re-enter your credentials to delete your account.',
-                                ),
+                                Text(AppTexts.reLoginRequiredMessage),
                                 const SizedBox(height: AppPadding.small),
                                 CustomTextField(controller: emailController),
                                 const SizedBox(height: AppPadding.small),
@@ -428,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 onPressed: () =>
                                     Navigator.of(context).pop(null),
                                 child: Text(
-                                  'Cancel',
+                                  AppTexts.cancel,
                                   style: AppTextStyles.font14Black,
                                 ),
                               ),
@@ -438,7 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   'password': passwordController.text,
                                 }),
                                 child: Text(
-                                  'Login',
+                                  AppTexts.login,
                                   style: AppTextStyles.font14Black,
                                 ),
                               ),

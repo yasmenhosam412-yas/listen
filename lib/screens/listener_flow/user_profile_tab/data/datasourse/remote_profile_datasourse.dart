@@ -20,6 +20,7 @@ abstract class RemoteProfileDataSourse {
   Future<List<UserProgressModel>> getUserProgresses();
 
   Future<void> saveUserProgresses(UserProgressModel userProgress);
+  Future<void> clearUserProgresses();
 
   Future<void> saveUserCompleted(UserProgressModel userProgressModle);
 

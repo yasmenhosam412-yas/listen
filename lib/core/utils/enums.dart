@@ -1,3 +1,5 @@
+import 'package:liste/core/utils/app_texts.dart';
+
 enum UserType { listener, talker }
 
 enum ListeningCategory {
@@ -26,64 +28,91 @@ enum ListeningCategory {
 extension ListeningCategoryExtension on ListeningCategory {
   String get displayName {
     switch (this) {
+      case ListeningCategory.science:
+        return AppTexts.genreScience;
+      case ListeningCategory.education:
+        return AppTexts.genreEducation;
+      case ListeningCategory.news:
+        return AppTexts.genreNews;
+      case ListeningCategory.health:
+        return AppTexts.genreHealthFitness;
+      case ListeningCategory.business:
+        return AppTexts.genreBusiness;
+      case ListeningCategory.arts:
+        return AppTexts.genreArts;
+      case ListeningCategory.music:
+        return AppTexts.genreMusic;
+      case ListeningCategory.podcasts:
+        return AppTexts.podcasts;
+      case ListeningCategory.spirituality:
+        return AppTexts.genreSpiritualityReligion;
       case ListeningCategory.languageLearning:
-        return "Language Learning";
+        return AppTexts.genreLanguageLearning;
       case ListeningCategory.selfImprovement:
-        return "Self Improvement";
+        return AppTexts.genreSelfImprovement;
+      case ListeningCategory.sports:
+        return AppTexts.genreSports;
+      case ListeningCategory.comedy:
+        return AppTexts.genreComedy;
+      case ListeningCategory.fiction:
+        return AppTexts.genreFiction;
+      case ListeningCategory.government:
+        return AppTexts.genreGovernment;
+      case ListeningCategory.history:
+        return AppTexts.genreHistory;
       case ListeningCategory.societyAndCulture:
-        return "Society & Culture";
+        return AppTexts.genreSocietyCulture;
+      case ListeningCategory.technology:
+        return AppTexts.genreTechnology;
       case ListeningCategory.trueCrime:
-        return "True Crime";
+        return AppTexts.genreTrueCrime;
       case ListeningCategory.tvAndFilm:
-        return "TV & Film";
-      default:
-        return name[0].toUpperCase() +
-            name.substring(1);
+        return AppTexts.genreTvFilm;
     }
   }
 
   String get description {
     switch (this) {
       case ListeningCategory.science:
-        return "Science & Technology – Discoveries, space, AI, medicine, innovation";
+        return AppTexts.descScience;
       case ListeningCategory.education:
-        return "Education & Lectures – Academic talks, history lessons, learning resources";
+        return AppTexts.descEducation;
       case ListeningCategory.news:
-        return "News & Current Affairs – Politics, economy, world events";
+        return AppTexts.descNews;
       case ListeningCategory.health:
-        return "Health & Wellness – Fitness, nutrition, psychology, mindfulness";
+        return AppTexts.descHealth;
       case ListeningCategory.business:
-        return "Business & Finance – Entrepreneurship, investing, marketing";
+        return AppTexts.descBusiness;
       case ListeningCategory.arts:
-        return "Arts & Culture – Literature, philosophy, theater, visual arts";
+        return AppTexts.descArts;
       case ListeningCategory.music:
-        return "Music & Entertainment – Albums, artist interviews, music history";
+        return AppTexts.descMusic;
       case ListeningCategory.podcasts:
-        return "Podcasts & Storytelling – Fiction, documentaries, comedy, true crime";
+        return AppTexts.descPodcasts;
       case ListeningCategory.spirituality:
-        return "Spirituality & Religion – Teachings, meditation, faith discussions";
+        return AppTexts.descSpirituality;
       case ListeningCategory.languageLearning:
-        return "Language Learning – Lessons, practice conversations, vocabulary";
+        return AppTexts.descLanguageLearning;
       case ListeningCategory.selfImprovement:
-        return "Motivation & Self-Improvement – Productivity, life skills, inspiration";
+        return AppTexts.descSelfImprovement;
       case ListeningCategory.sports:
-        return "Sports & Recreation – Commentary, analysis, athlete interviews";
+        return AppTexts.descSports;
       case ListeningCategory.comedy:
-        return "Comedy – Stand-up, sketches, humorous discussions";
+        return AppTexts.descComedy;
       case ListeningCategory.fiction:
-        return "Fiction – Storytelling, novels, dramatized podcasts";
+        return AppTexts.descFiction;
       case ListeningCategory.government:
-        return "Government & Politics – Public policy, administration, civic affairs";
+        return AppTexts.descGovernment;
       case ListeningCategory.history:
-        return "History – Events, biographies, cultural evolution";
+        return AppTexts.descHistory;
       case ListeningCategory.societyAndCulture:
-        return "Society & Culture – Social issues, human stories, anthropology";
+        return AppTexts.descSocietyCulture;
       case ListeningCategory.technology:
-        return "Technology – Innovation, gadgets, coding, AI";
+        return AppTexts.descTechnology;
       case ListeningCategory.trueCrime:
-        return "True Crime – Investigations, cases, crime stories";
+        return AppTexts.descTrueCrime;
       case ListeningCategory.tvAndFilm:
-        return "TV & Film – Reviews, interviews, cinematic discussions";
+        return AppTexts.descTvFilm;
     }
   }
 }
@@ -93,57 +122,57 @@ extension GenreExtension on Genre {
   String get displayName {
     switch (this) {
       case Genre.PODCASTSERIES_ARTS:
-        return "Arts";
+        return AppTexts.genreArts;
       case Genre.PODCASTSERIES_BUSINESS:
-        return "Business";
+        return AppTexts.genreBusiness;
       case Genre.PODCASTSERIES_BUSINESS_CAREERS:
-        return "Business - Careers";
+        return AppTexts.genreBusinessCareers;
       case Genre.PODCASTSERIES_BUSINESS_ENTREPRENEURSHIP:
-        return "Business - Entrepreneurship";
+        return AppTexts.genreBusinessEntrepreneurship;
       case Genre.PODCASTSERIES_BUSINESS_INVESTING:
-        return "Business - Investing";
+        return AppTexts.genreBusinessInvesting;
       case Genre.PODCASTSERIES_BUSINESS_MANAGEMENT:
-        return "Business - Management";
+        return AppTexts.genreBusinessManagement;
       case Genre.PODCASTSERIES_BUSINESS_MARKETING:
-        return "Business - Marketing";
+        return AppTexts.genreBusinessMarketing;
       case Genre.PODCASTSERIES_BUSINESS_NON_PROFIT:
-        return "Business - Non-Profit";
+        return AppTexts.genreBusinessNonProfit;
       case Genre.PODCASTSERIES_COMEDY:
-        return "Comedy";
+        return AppTexts.genreComedy;
       case Genre.PODCASTSERIES_EDUCATION:
-        return "Education";
+        return AppTexts.genreEducation;
       case Genre.PODCASTSERIES_EDUCATION_LANGUAGE_LEARNING:
-        return "Language Learning";
+        return AppTexts.genreLanguageLearning;
       case Genre.PODCASTSERIES_EDUCATION_SELF_IMPROVEMENT:
-        return "Self Improvement";
+        return AppTexts.genreSelfImprovement;
       case Genre.PODCASTSERIES_FICTION:
-        return "Fiction";
+        return AppTexts.genreFiction;
       case Genre.PODCASTSERIES_GOVERNMENT:
-        return "Government";
+        return AppTexts.genreGovernment;
       case Genre.PODCASTSERIES_HEALTH_AND_FITNESS:
-        return "Health & Fitness";
+        return AppTexts.genreHealthFitness;
       case Genre.PODCASTSERIES_HISTORY:
-        return "History";
+        return AppTexts.genreHistory;
       case Genre.PODCASTSERIES_MUSIC:
-        return "Music";
+        return AppTexts.genreMusic;
       case Genre.PODCASTSERIES_NEWS:
-        return "News";
+        return AppTexts.genreNews;
       case Genre.PODCASTSERIES_NEWS_BUSINESS:
-        return "News & Business";
+        return AppTexts.genreNewsBusiness;
       case Genre.PODCASTSERIES_RELIGION_AND_SPIRITUALITY:
-        return "Spirituality & Religion";
+        return AppTexts.genreSpiritualityReligion;
       case Genre.PODCASTSERIES_SCIENCE:
-        return "Science";
+        return AppTexts.genreScience;
       case Genre.PODCASTSERIES_SOCIETY_AND_CULTURE:
-        return "Society & Culture";
+        return AppTexts.genreSocietyCulture;
       case Genre.PODCASTSERIES_SPORTS:
-        return "Sports";
+        return AppTexts.genreSports;
       case Genre.PODCASTSERIES_TECHNOLOGY:
-        return "Technology";
+        return AppTexts.genreTechnology;
       case Genre.PODCASTSERIES_TRUE_CRIME:
-        return "True Crime";
+        return AppTexts.genreTrueCrime;
       case Genre.PODCASTSERIES_TV_AND_FILM:
-        return "TV & Film";
+        return AppTexts.genreTvFilm;
     }
   }
 }

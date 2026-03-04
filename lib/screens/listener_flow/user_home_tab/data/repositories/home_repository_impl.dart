@@ -53,10 +53,33 @@ class HomeRepositoryImpl extends HomeRepository {
   @override
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid) async {
     try {
+      // Try to get from remote first to ensure it's synced across devices
+      final remoteData = await homeDataSource.getLastListen(uid);
+      if (remoteData != null) {
+        final episode = EpisodeModel.fromJson(Map<String, dynamic>.from(remoteData['episode']));
+        final progress = Duration(milliseconds: remoteData['progress'] ?? 0);
+        
+        final entity = LastListenEntity(
+          uid: uid,
+          episodeModel: episode,
+          position: progress,
+        );
+        
+        // Sync to local
+        await localDataSourceHome.saveLastListen(uid, episode, progress);
+        return Right(entity);
+      }
+      
       final result = await localDataSourceHome.getLastListen(uid);
       return Right(result);
     } catch (e) {
-      return Left(AuthFailure(e.toString()));
+      // Fallback to local if remote fails
+      try {
+        final localResult = await localDataSourceHome.getLastListen(uid);
+        return Right(localResult);
+      } catch (innerException) {
+        return Left(AuthFailure(e.toString()));
+      }
     }
   }
 
@@ -67,12 +90,10 @@ class HomeRepositoryImpl extends HomeRepository {
     Duration progress,
   ) async {
     try {
-      final result = await localDataSourceHome.saveLastListen(
-        uid,
-        lastEpisode,
-        progress,
-      );
-      return Right(result);
+      // Save to both
+      await localDataSourceHome.saveLastListen(uid, lastEpisode, progress);
+      await homeDataSource.saveLastListen(uid, lastEpisode, progress);
+      return const Right(null);
     } catch (e) {
       return Left(AuthFailure(e.toString()));
     }

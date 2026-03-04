@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_images.dart';
@@ -27,6 +28,7 @@ class _FavScreenState extends State<FavScreen> {
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return Scaffold(
       body: BlocBuilder<FavBloc, FavState>(
         builder: (context, state) {
@@ -58,7 +60,7 @@ class _FavScreenState extends State<FavScreen> {
                   Image.asset(AppImages.doubleTab, width: 150, height: 150),
                   Center(
                     child: Text(
-                      "No favorites yet. Double Click on Any Podcast to add it to favorites",
+                    AppTexts.noFavYet,
                       style: AppTextStyles.font14Black.copyWith(
                         fontSize: 16,
                         color: Colors.grey,

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -65,6 +66,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return RefreshIndicator(
       onRefresh: () async {
         refresh();
@@ -139,16 +141,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                                             Genre.values,
                                           );
                                           if (result == true && mounted) {
-                                            final uid = FirebaseAuth
-                                                .instance
-                                                .currentUser
-                                                ?.uid;
-                                            if (uid != null) {
-                                              if (!context.mounted) return;
-                                              context.read<ProfileBloc>().add(
-                                                GetUserPlanEvent(uid: uid),
-                                              );
-                                            }
+                                            refresh();
                                           }
                                         },
                                         icon: Icon(
@@ -216,6 +209,19 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                 }
               },
               icon: Icon(Icons.settings, color: Colors.white),
+            ),
+          ),
+          Align(
+            alignment: AlignmentGeometry.centerRight,
+            child: IconButton(
+              onPressed: () async {
+                if (context.locale.languageCode == "ar") {
+                  context.setLocale(Locale("en"));
+                } else {
+                  context.setLocale(Locale("ar"));
+                }
+              },
+              icon: Icon(Icons.language, color: Colors.white),
             ),
           ),
           ClipOval(
@@ -333,6 +339,56 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
               ),
             ],
           ),
+          const SizedBox(height: 20),
+          _buildStatesLine(context, state),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatesLine(BuildContext context, ProfileState state) {
+    final favCount = context.watch<FavBloc>().state.favListUUIDS.length;
+    final inProgressCount = state.userProgressModel?.length ?? 0;
+    final completedCount = state.userCompltedModel?.length ?? 0;
+    final total = favCount + inProgressCount + completedCount;
+
+    if (total == 0) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SizedBox(
+              height: 10,
+              width: double.infinity,
+              child: Row(
+                children: [
+                  if (favCount > 0)
+                    Expanded(
+                      flex: favCount,
+                      child: Container(color: AppColors.redBlood),
+                    ),
+                  if (inProgressCount > 0)
+                    Expanded(
+                      flex: inProgressCount,
+                      child: Container(color: AppColors.amber),
+                    ),
+                  if (completedCount > 0)
+                    Expanded(
+                      flex: completedCount,
+                      child: Container(color: Colors.greenAccent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            "${AppTexts.totalActivty}: $total",
+            style: AppTextStyles.font16White.copyWith(fontSize: 12),
+          ),
         ],
       ),
     );
@@ -368,10 +424,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
               final result = await createPlan(context, genreList);
 
               if (result == true && mounted) {
-                final uid = FirebaseAuth.instance.currentUser?.uid;
-                if (uid != null) {
-                  context.read<ProfileBloc>().add(GetUserPlanEvent(uid: uid));
-                }
+                refresh();
               }
             },
             backgroundColor: AppColors.primary,
@@ -412,13 +465,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                "Your Plan",
+                AppTexts.youPlan,
                 style: AppTextStyles.font16Black.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
-                "${_goalLabel(plan.goalType)} ($totalPodcasts podcasts)",
+                "${_goalLabel(plan.goalType)} ($totalPodcasts ${AppTexts.podcasts})",
                 style: AppTextStyles.font14Black,
               ),
             ],
@@ -437,7 +490,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
           const SizedBox(height: 20),
 
           Text(
-            "Selected Podcasts",
+            AppTexts.selectedPodcasts,
             style: AppTextStyles.font16Black.copyWith(
               fontWeight: FontWeight.bold,
             ),
@@ -570,13 +623,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
   String _goalLabel(GoalType type) {
     switch (type) {
       case GoalType.daily:
-        return "Daily Goal";
+        return AppTexts.dailyGoal;
       case GoalType.weekly:
-        return "Weekly Goal";
+        return AppTexts.weeklyGoal;
       case GoalType.monthly:
-        return "Monthly Goal";
+        return AppTexts.monthlyGoal;
       case GoalType.yearly:
-        return "Yearly Goal";
+        return AppTexts.yearlyGoal;
     }
   }
 
@@ -688,6 +741,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                             episode,
                             progress ?? Duration.zero,
                           );
+                          if (!context.mounted) return;
                           Navigator.pop(context);
                         },
                         child: AnimatedContainer(

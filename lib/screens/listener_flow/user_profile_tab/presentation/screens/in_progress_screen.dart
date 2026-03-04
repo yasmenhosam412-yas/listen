@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/toasts.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
 import '../controllers/profile_bloc.dart';
@@ -34,7 +35,7 @@ class _InProgressScreenState extends State<InProgressScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-         surfaceTintColor: Colors.white,
+        surfaceTintColor: Colors.white,
         toolbarHeight: 100,
         backgroundColor: Colors.white,
         centerTitle: true,
@@ -49,6 +50,68 @@ class _InProgressScreenState extends State<InProgressScreen> {
             ),
           ),
         ),
+        actions: [
+          IconButton(
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (context) {
+                  return AlertDialog(
+                    backgroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    title: Text(
+                      AppTexts.clearAllProgress,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    content: Text(
+                      AppTexts.clearProgressConfirmation,
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        child: Text(AppTexts.cancel, style: AppTextStyles.font16Black),
+                      ),
+                      BlocConsumer<ProfileBloc, ProfileState>(
+                        listener: (context, state) {
+                          if (state.clearState == RequestState.loaded) {
+                            Navigator.pop(context);
+                          }
+                          if(state.error != null){
+                            Toasts.displayToast(state.error ?? "");
+                          }
+                        },
+                        builder: (context, state) {
+                          return ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                            ),
+                            onPressed: () {
+                              context.read<ProfileBloc>().add(
+                                ClearProgressesEvent(),
+                              );
+                              Navigator.pop(context);
+                            },
+                            child: Text(
+                              AppTexts.delete,
+                              style: AppTextStyles.font16Black.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
+            icon: const Icon(Icons.cleaning_services),
+          ),
+        ],
       ),
       body: BlocBuilder<ProfileBloc, ProfileState>(
         builder: (context, state) {
@@ -62,7 +125,10 @@ class _InProgressScreenState extends State<InProgressScreen> {
           final progressList = state.userProgressModel;
           if (progressList == null || progressList.isEmpty) {
             return Center(
-              child: Text('No in-progress episodes found.', style: AppTextStyles.font16Black),
+              child: Text(
+                AppTexts.noInProgressEpisodes,
+                style: AppTextStyles.font16Black,
+              ),
             );
           }
 
@@ -89,7 +155,8 @@ class _InProgressScreenState extends State<InProgressScreen> {
                     return PodcastProgressItem(
                       podcast: podcast,
                       progress: episode.progress,
-                      onSelected: (_, __) => widget.onSelectNew(podcast, episode.progress),
+                      onSelected: (_, __) =>
+                          widget.onSelectNew(podcast, episode.progress),
                       isPlaying: selectedPodcast?.uuid == podcast.uuid,
                     );
                   },

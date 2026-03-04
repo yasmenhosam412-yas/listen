@@ -70,6 +70,8 @@ class GetUserCompletedEvent extends ProfileEvent {
   const GetUserCompletedEvent();
 }
 
+class ClearProgressesEvent extends ProfileEvent {}
+
 class EditUserPlanEvent extends ProfileEvent {
   final String uid;
   final UserPlan usePlan;

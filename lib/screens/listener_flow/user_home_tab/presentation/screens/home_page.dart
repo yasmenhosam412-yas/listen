@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
@@ -14,6 +15,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_content.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_lang_row.dart';
 import 'package:lottie/lottie.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/popular_content_model.dart';
 import '../controller/home_bloc.dart';
 import '../controller/home_event.dart';
@@ -52,7 +54,7 @@ class _PodcastHomePageAllCategoriesState
   @override
   void initState() {
     super.initState();
-    _fetchPodcasts();
+    _loadSelectedLang();
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
@@ -62,6 +64,16 @@ class _PodcastHomePageAllCategoriesState
         _loadMore();
       }
     });
+  }
+
+  Future<void> _loadSelectedLang() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        isEnglish = prefs.getBool("isEnglish") ?? false;
+      });
+      _fetchPodcasts();
+    }
   }
 
   @override
@@ -99,14 +111,12 @@ class _PodcastHomePageAllCategoriesState
     _fetchPodcasts(page: _currentPage);
   }
 
-  Future<void> _onRefresh() async {
-    _fetchPodcasts(isRefresh: true);
-  }
 
   String _getLangCode() => isEnglish ? "ENGLISH" : "ARABIC";
 
-  void _changeLanguage() {
+  Future<void> _changeLanguage() async {
     setState(() => isEnglish = !isEnglish);
+    await saveSelectedLang();
     _fetchPodcasts(isRefresh: true);
   }
 
@@ -147,6 +157,7 @@ class _PodcastHomePageAllCategoriesState
 
   @override
   Widget build(BuildContext context) {
+   context.locale;
     return BlocConsumer<HomeBloc, HomeState>(
       listener: (context, state) {
         if (state.popularRequestState == RequestState.loaded) {
@@ -168,64 +179,59 @@ class _PodcastHomePageAllCategoriesState
         }
 
         if (_episodesByGenre.isEmpty) {
-          return const Center(child: Text("No podcasts found"));
+          return Center(child: Text(AppTexts.noPodcastsFound));
         }
 
         return BlocBuilder<FavBloc, FavState>(
           builder: (context, favState) {
             return SafeArea(
-              child: RefreshIndicator(
-                onRefresh: _onRefresh,
-                color: AppColors.primary2,
-                backgroundColor: Colors.white,
-                child: SingleChildScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    10,
-                    10,
-                    10,
-                    100 + MediaQuery.of(context).padding.bottom,
-                  ),
-                  child: Column(
-                    children: [
-                      SearchLangRow(
-                        isEnglish: isEnglish,
-                        changeLang: _changeLanguage,
-                        onSelectNew: widget.onSelectNew,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  10,
+                  10,
+                  10,
+                  100 + MediaQuery.of(context).padding.bottom,
+                ),
+                child: Column(
+                  children: [
+                    SearchLangRow(
+                      isEnglish: isEnglish,
+                      changeLang: _changeLanguage,
+                      onSelectNew: widget.onSelectNew,
+                    ),
+                    const SizedBox(height: AppPadding.small),
+
+                    ..._episodesByGenre.entries.map((entry) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.key.displayName,
+                            style: AppTextStyles.font16Black.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          PodcastContentSingle(
+                            episodes: entry.value,
+                            onSelected: _onPodcastSelected,
+                            favUUIDS: favState.favListUUIDS,
+                            getAllEpisodesFor: (e) =>
+                                _allEpisodesBySeries[e.uuid] ?? [e],
+                          ),
+                          const SizedBox(height: 24),
+                        ],
+                      );
+                    }),
+
+                    if (_isFetchingMore)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Lottie.asset(AppImages.loading),
                       ),
-                      const SizedBox(height: AppPadding.small),
-
-                      ..._episodesByGenre.entries.map((entry) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              entry.key.displayName,
-                              style: AppTextStyles.font16Black.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            PodcastContentSingle(
-                              episodes: entry.value,
-                              onSelected: _onPodcastSelected,
-                              favUUIDS: favState.favListUUIDS,
-                              getAllEpisodesFor: (e) =>
-                                  _allEpisodesBySeries[e.uuid] ?? [e],
-                            ),
-                            const SizedBox(height: 24),
-                          ],
-                        );
-                      }),
-
-                      if (_isFetchingMore)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          child: Lottie.asset(AppImages.loading),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             );
@@ -233,5 +239,10 @@ class _PodcastHomePageAllCategoriesState
         );
       },
     );
+  }
+
+  Future<void> saveSelectedLang() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool("isEnglish", isEnglish);
   }
 }

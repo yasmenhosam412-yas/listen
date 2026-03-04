@@ -4,6 +4,7 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/change_user_password_usecase.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/clear_user_progresses.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
@@ -31,6 +32,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final EditUserProfileUseCase editUserProfileUseCase;
   final ChangeUserPasswordUseCase changeUserPasswordUseCase;
   final GetPodcastEpisodes getPodcastEpisodes;
+  final ClearUserProgresses clearUserProgresses;
 
   ProfileBloc(
     this.getUserProfileUseCase,
@@ -45,6 +47,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.editUserProfileUseCase,
     this.changeUserPasswordUseCase,
     this.getPodcastEpisodes,
+    this.clearUserProgresses,
   ) : super(const ProfileState()) {
     on<GetUserProfileEvent>((event, emit) async {
       emit(state.copyWith(profileState: RequestState.loading));
@@ -260,11 +263,33 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       emit(state.copyWith(episodesState: RequestState.loading, episodes: []));
       final result = await getPodcastEpisodes.call(event.uuid);
       result.fold(
-        (failure) => emit(state.copyWith(error: failure.message,episodesState : RequestState.loaded)),
+        (failure) => emit(
+          state.copyWith(
+            error: failure.message,
+            episodesState: RequestState.loaded,
+          ),
+        ),
         (right) {
-          emit(state.copyWith(episodes: right,episodesState : RequestState.error));
+          emit(
+            state.copyWith(episodes: right, episodesState: RequestState.error),
+          );
         },
       );
+    });
+
+    on<ClearProgressesEvent>((event, emit) async {
+      emit(state.copyWith(clearState: RequestState.loading));
+      try {
+        await clearUserProgresses.clearProgresses();
+        emit(
+          state.copyWith(
+            clearState: RequestState.loaded,
+            userProgressModel: [],
+          ),
+        );
+      } catch (e) {
+        emit(state.copyWith(clearState: RequestState.error,error: e.toString()));
+      }
     });
 
     on<GetUserCompletedEvent>((event, emit) async {

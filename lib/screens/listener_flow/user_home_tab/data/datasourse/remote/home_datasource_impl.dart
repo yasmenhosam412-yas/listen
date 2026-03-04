@@ -164,4 +164,19 @@ query SearchPodcastEpisodes(\$keyword: String!) {
 
     return seriesList.sublist(startIndex, endIndex);
   }
+
+  @override
+  Future<void> saveLastListen(String uid, EpisodeModel episode, Duration progress) async {
+    await firestore.collection("last_listen").doc(uid).set({
+      "episode": episode.toJson(),
+      "progress": progress.inMilliseconds,
+      "updatedAt": FieldValue.serverTimestamp(),
+    });
+  }
+
+  @override
+  Future<Map<String, void>?> getLastListen(String uid) async {
+    final doc = await firestore.collection("last_listen").doc(uid).get();
+    return doc.data();
+  }
 }

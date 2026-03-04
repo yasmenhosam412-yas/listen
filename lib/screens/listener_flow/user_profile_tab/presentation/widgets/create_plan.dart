@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/widgets/custom_elevated_button.dart';
@@ -70,7 +71,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "${selectedGoalType.name} Goal",
+                      _goalLabel(selectedGoalType),
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -121,7 +122,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                 return ChoiceChip(
                   backgroundColor: Colors.white,
                   label: Text(
-                    type.name,
+                  _goalLabel(type),
                     style: isSelected
                         ? AppTextStyles.font14White
                         : AppTextStyles.font14Black,
@@ -149,8 +150,8 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  "🎧 Create Listening Plan",
+                Text(
+                  AppTexts.createPlan,
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
@@ -165,7 +166,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                 SizedBox(
                   width: double.infinity,
                   child: CustomElevatedButton(
-                    text: "Next",
+                    text: AppTexts.next,
                     backgroundColor: AppColors.primary2,
                     onPressed: () async {
                       final value = getCurrentValue();
@@ -186,7 +187,8 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                         },
                       );
 
-                      if (context.mounted) Navigator.pop(context, result ?? false);
+                      if (context.mounted)
+                        Navigator.pop(context, result ?? false);
                     },
                   ),
                 ),
@@ -197,4 +199,17 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
       );
     },
   );
+}
+
+String _goalLabel(GoalType type) {
+  switch (type) {
+    case GoalType.daily:
+      return AppTexts.dailyGoal;
+    case GoalType.weekly:
+      return AppTexts.weeklyGoal;
+    case GoalType.monthly:
+      return AppTexts.monthlyGoal;
+    case GoalType.yearly:
+      return AppTexts.yearlyGoal;
+  }
 }

@@ -5,7 +5,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
@@ -92,7 +91,9 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
     }
   ''';
 
-    final variables = {'uuids': [uuid]};
+    final variables = {
+      'uuids': [uuid],
+    };
 
     final data = await _postGraphQL(query, variables);
 
@@ -105,12 +106,14 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
       return [];
     }
 
-    final episodesJson = podcasts[0]['podcastSeries']['episodes'] as List<dynamic>;
+    final episodesJson =
+        podcasts[0]['podcastSeries']['episodes'] as List<dynamic>;
 
     return episodesJson
         .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
   }
+
   @override
   Future<UserModel> getAllUserProfile(String uid) async {
     try {
@@ -452,5 +455,13 @@ query GetPopularContent(
     }
 
     return PopularContentModel.fromJson(popularContent);
+  }
+
+  @override
+  Future<void> clearUserProgresses() async {
+    await firebaseFirestore
+        .collection("progresses")
+        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .delete();
   }
 }

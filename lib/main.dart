@@ -22,7 +22,6 @@ import 'core/global/audio_handler.dart';
 
 late final PodcastAudioHandler audioHandler;
 
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
@@ -45,14 +44,11 @@ void main() async {
     ),
   );
 
-
   runApp(
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('ar')],
       path: 'assets/lang',
       saveLocale: true,
-      startLocale: Locale("en"),
-      fallbackLocale: const Locale('en'),
       child: MultiBlocProvider(
         providers: [
           BlocProvider(
@@ -73,7 +69,8 @@ void main() async {
               sl(),
               sl(),
               sl(),
-              sl()
+              sl(),
+              sl(),
             )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(create: (context) => HomeTalkerBloc(sl())),

@@ -2,7 +2,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:lottie/lottie.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
@@ -86,7 +85,9 @@ class _StartPlanState extends State<StartPlan> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text("You can select only ${widget.target} podcasts"),
+            content: Text(
+              AppTexts.selectTargetPodcasts.replaceFirst("{}", widget.target.toString()),
+            ),
           ),
         );
       }
@@ -96,7 +97,7 @@ class _StartPlanState extends State<StartPlan> {
   void _startPlan() {
     if (selectedPodcasts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please select at least one podcast")),
+        SnackBar(content: Text(AppTexts.selectAtLeastOne)),
       );
       return;
     }
@@ -122,13 +123,13 @@ class _StartPlanState extends State<StartPlan> {
   String _goalTitle() {
     switch (widget.goalType) {
       case GoalType.daily:
-        return "Daily Plan";
+        return AppTexts.daily;
       case GoalType.weekly:
-        return "Weekly Plan";
+        return AppTexts.weekly;
       case GoalType.monthly:
-        return "Monthly Plan";
+        return AppTexts.monthly;
       case GoalType.yearly:
-        return "Yearly Plan";
+        return AppTexts.yearly;
     }
   }
 
@@ -145,10 +146,9 @@ class _StartPlanState extends State<StartPlan> {
           previous.planState == RequestState.loading &&
           current.planState == RequestState.loaded,
       listener: (context, state) {
-        context.go(
-          Routes.listenerHome,
-          extra: state.userModel?.listeningCategories,
-        );
+        if (context.mounted) {
+          context.pop(true);
+        }
       },
       child: Scaffold(
         backgroundColor: Colors.grey.shade100,
@@ -191,7 +191,7 @@ class _StartPlanState extends State<StartPlan> {
 
                     if (state.profileState == RequestState.error) {
                       return Center(
-                        child: Text(state.error ?? "Something went wrong"),
+                        child: Text(state.error ?? AppTexts.unexpectedError),
                       );
                     }
 
@@ -209,8 +209,8 @@ class _StartPlanState extends State<StartPlan> {
                           children: [
                             Expanded(
                               child: podcasts.isEmpty
-                                  ? const Center(
-                                      child: Text("No podcasts found"),
+                                  ? Center(
+                                      child: Text(AppTexts.noPodcastsFound),
                                     )
                                   : ProfilePodcastGrid(
                                       podcasts: podcasts,
@@ -248,7 +248,7 @@ class _StartPlanState extends State<StartPlan> {
                     return SizedBox(
                       width: double.infinity,
                       child: CustomElevatedButton(
-                        text: isSaving ? "Saving..." : AppTexts.startPlan,
+                        text: isSaving ? AppTexts.pleaseWait : AppTexts.startPlan,
                         backgroundColor: AppColors.primary,
                         onPressed: isSaving ? null : _startPlan,
                       ),

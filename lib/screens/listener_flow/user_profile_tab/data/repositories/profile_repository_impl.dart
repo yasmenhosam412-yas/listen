@@ -30,14 +30,16 @@ class ProfileRepoImpl extends ProfileRepository {
     try {
       final response = await remoteProfileDataSourse.getUserPlan(uid);
       if (response == null) {
-        return Right(UserPlan(
-          daily: 0,
-          weekly: 0,
-          monthly: 0,
-          yearly: 0,
-          goalType: GoalType.daily,
-          selectedPodcasts: [],
-        ));
+        return Right(
+          UserPlan(
+            daily: 0,
+            weekly: 0,
+            monthly: 0,
+            yearly: 0,
+            goalType: GoalType.daily,
+            selectedPodcasts: [],
+          ),
+        );
       }
       return Right(response);
     } catch (e) {
@@ -156,7 +158,11 @@ class ProfileRepoImpl extends ProfileRepository {
     String? image,
   ) async {
     try {
-     final user =  await remoteProfileDataSourse.editUserProfile(username, uid, image);
+      final user = await remoteProfileDataSourse.editUserProfile(
+        username,
+        uid,
+        image,
+      );
       return Right(user);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -164,9 +170,12 @@ class ProfileRepoImpl extends ProfileRepository {
   }
 
   @override
-  Future<Either<Failure, void>> editPassword(String oldPass, String newPass) async {
+  Future<Either<Failure, void>> editPassword(
+    String oldPass,
+    String newPass,
+  ) async {
     try {
-      await remoteProfileDataSourse.editPassword(oldPass,newPass);
+      await remoteProfileDataSourse.editPassword(oldPass, newPass);
       return Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -174,10 +183,22 @@ class ProfileRepoImpl extends ProfileRepository {
   }
 
   @override
-  Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(String uuid) async {
+  Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(
+    String uuid,
+  ) async {
     try {
-     final result =  await remoteProfileDataSourse.getPodcastEpisodes(uuid);
+      final result = await remoteProfileDataSourse.getPodcastEpisodes(uuid);
       return Right(result);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> clearUserProgresses() async {
+    try {
+      await remoteProfileDataSourse.clearUserProgresses();
+      return Right(null);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

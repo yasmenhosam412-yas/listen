@@ -25,6 +25,7 @@ abstract class ProfileRepository {
   });
 
   Future<Either<Failure, List<UserProgressModel>>> getUserProgresses();
+  Future<Either<Failure, void>> clearUserProgresses();
 
   Future<Either<Failure, void>> saveUserProgresses(
     UserProgressModel userProgress,

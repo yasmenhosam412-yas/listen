@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import '../../../../../core/global/audio_player.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
@@ -52,7 +53,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         elevation: 0,
         backgroundColor: Colors.white,
         iconTheme: const IconThemeData(color: Colors.black),
-        title: Text("Podcast Details", style: AppTextStyles.font16Black),
+        title: Text(AppTexts.podcastDetails, style: AppTextStyles.font16Black),
         centerTitle: true,
       ),
       body: SingleChildScrollView(
@@ -182,19 +183,19 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 children: [
                   _buildStatItem(
                     icon: Icons.headphones,
-                    label: 'Completions',
+                    label: AppTexts.completions,
                     value: model.completions.toString(),
                     color: AppColors.primary2,
                   ),
                   _buildStatItem(
                     icon: Icons.visibility,
-                    label: 'Views',
+                    label: AppTexts.views,
                     value: model.viewers.toString(),
                     color: Colors.blueAccent,
                   ),
                   _buildStatItem(
                     icon: Icons.favorite,
-                    label: 'Reviews',
+                    label: AppTexts.reviews,
                     value: model.reviewsCount.toString(),
                     color: Colors.redAccent,
                   ),
@@ -205,7 +206,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             const SizedBox(height: AppPadding.large),
 
             Text(
-              "User Reviews",
+              AppTexts.userReviews,
               style: AppTextStyles.font16Black.copyWith(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,

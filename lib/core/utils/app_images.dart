@@ -11,5 +11,6 @@ class AppImages{
   static const String headphones = 'assets/icons/headphones.png';
   static const String doubleTab = 'assets/icons/double_tab.gif';
   static const String podcast = 'assets/images/podcast.svg';
+  static const String noImage = 'assets/icons/logo.png';
 
 }

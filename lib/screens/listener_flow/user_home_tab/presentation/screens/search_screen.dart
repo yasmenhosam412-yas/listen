@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
@@ -119,7 +120,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return Scaffold(
       appBar: AppBar(
         surfaceTintColor: Colors.white,
-        title: const Text('Search Podcasts'),
+        title: Text(AppTexts.searchPodcasts),
         backgroundColor: Colors.white,
         actions: [
           if (_controller.text.isNotEmpty)
@@ -132,7 +133,7 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.all(12),
             child: CustomTextField(
               controller: _controller,
-              hintText: "Search for podcasts",
+              hintText: AppTexts.search,
               onChanged: _onSearchChanged,
             ),
           ),
@@ -153,8 +154,8 @@ class _SearchScreenState extends State<SearchScreen> {
               },
               builder: (context, state) {
                 if (_controller.text.isEmpty) {
-                  return const Center(
-                    child: Text('Start typing to search podcasts'),
+                  return Center(
+                    child: Text(AppTexts.startTypingSearch),
                   );
                 }
 
@@ -167,7 +168,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
                 if (state.searchRequestState == RequestState.error) {
                   return Center(
-                    child: Text(state.error ?? 'Something went wrong'),
+                    child: Text(state.error ?? AppTexts.unexpectedError),
                   );
                 }
 
@@ -178,7 +179,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     .toList();
 
                 if (resultsWithEpisodes.isEmpty) {
-                  return const Center(child: Text('No podcasts found'));
+                  return Center(child: Text(AppTexts.noPodcastsFound));
                 }
 
                 return BlocBuilder<FavBloc, FavState>(
