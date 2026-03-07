@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -22,8 +21,9 @@ import '../controller/home_event.dart';
 import '../controller/home_state.dart';
 
 class PodcastHomePageAllCategories extends StatefulWidget {
-  final Function(EpisodeModel, Duration) onSelectNew;
+  final Function(EpisodeModel, Duration,List<EpisodeModel>) onSelectNew;
   final List<String> favedCats;
+
 
   const PodcastHomePageAllCategories({
     super.key,
@@ -145,13 +145,13 @@ class _PodcastHomePageAllCategoriesState
     }
   }
 
-  Future<void> _onPodcastSelected(EpisodeModel episode) async {
-    final cache = PodcastProgressStore();
-    final lastPosition = await cache.getProgress(episode.uuid);
-
+  void _onPodcastSelected(EpisodeModel episode) {
+    // Removed await to trigger action instantly.
+    // Progress fetching is now handled in MainScreenListener to avoid double-awaiting.
     widget.onSelectNew(
       episode,
-      lastPosition ?? Duration(seconds: 0, minutes: 0, hours: 0),
+      Duration.zero,
+      _allEpisodesBySeries[episode.uuid] ?? [],
     );
   }
 

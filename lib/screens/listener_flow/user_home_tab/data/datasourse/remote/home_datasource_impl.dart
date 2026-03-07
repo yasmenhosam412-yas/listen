@@ -175,7 +175,7 @@ query SearchPodcastEpisodes(\$keyword: String!) {
   }
 
   @override
-  Future<Map<String, void>?> getLastListen(String uid) async {
+  Future<Map<String, dynamic>?> getLastListen(String uid) async {
     final doc = await firestore.collection("last_listen").doc(uid).get();
     return doc.data();
   }

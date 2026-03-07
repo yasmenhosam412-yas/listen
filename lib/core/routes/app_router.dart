@@ -15,10 +15,12 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screen
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
 import 'package:liste/screens/talker_flow/talker_home.dart';
+import 'package:lottie/lottie.dart';
 import '../../screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import '../../screens/on_boarding/splash_loading.dart';
 import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../services/service_locator.dart';
+import '../utils/app_images.dart';
 import 'routes.dart';
 
 class AppRouter {
@@ -30,7 +32,14 @@ class AppRouter {
     initialLocation: (FirebaseAuth.instance.currentUser != null)
         ? Routes.splash
         : Routes.onbording,
+    errorBuilder: (context, state) =>
+        Scaffold(body: Center(child: Lottie.asset(AppImages.pleaseWait))),
     routes: [
+      GoRoute(
+        path: '/redirect.html',
+        builder: (context, state) =>
+            Scaffold(body: Center(child: Lottie.asset(AppImages.pleaseWait))),
+      ),
       GoRoute(
         path: Routes.splash,
         name: Routes.splash,
@@ -82,7 +91,10 @@ class AppRouter {
         path: Routes.listenerHome,
         name: Routes.listenerHome,
         pageBuilder: (context, state) {
-          final cat = state.extra as List<String>;
+          final cat = state.extra is List<String>
+              ? state.extra as List<String>
+              : <String>[];
+          final episodeId = state.queryParameters['episodeId'];
 
           return _slideTransition(
             state,
@@ -99,7 +111,7 @@ class AppRouter {
                 ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
-              child: MainScreenListener(categories: cat),
+              child: MainScreenListener(categories: cat, episodeId: episodeId),
             ),
           );
         },
@@ -165,7 +177,7 @@ class AppRouter {
           final args = state.extra as UserModel;
           return _slideTransition(
             state,
-            child: SettingsScreen(userModel: args,),
+            child: SettingsScreen(userModel: args),
           );
         },
       ),

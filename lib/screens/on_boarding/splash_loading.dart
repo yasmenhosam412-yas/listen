@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -31,7 +30,12 @@ class _SplashScreenState extends State<SplashScreen> {
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state.userType == UserType.listener.name) {
-            context.go(Routes.listenerHome, extra: state.categories);
+            final stateRouter = GoRouterState.of(context);
+            // Don't navigate if we are already redirected by a deep link
+            // In go_router 7.1.1, use 'location' instead of 'uri'
+            if (!stateRouter.location.contains(Routes.listenerHome)) {
+              context.go(Routes.listenerHome, extra: state.categories);
+            }
           }
           if (state.userType == UserType.talker.name) {
             context.go(Routes.talkerHome, extra: state.categories);

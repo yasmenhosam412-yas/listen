@@ -187,8 +187,9 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                         },
                       );
 
-                      if (context.mounted)
+                      if (context.mounted) {
                         Navigator.pop(context, result ?? false);
+                      }
                     },
                   ),
                 ),

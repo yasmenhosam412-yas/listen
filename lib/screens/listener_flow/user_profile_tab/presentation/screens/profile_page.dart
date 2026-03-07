@@ -27,7 +27,7 @@ import '../../data/models/user_plan.dart';
 import '../widgets/create_plan.dart';
 
 class ListenerProfilePage extends StatefulWidget {
-  final Function(EpisodeModel episode, Duration duration) onSelectNew;
+  final Function(EpisodeModel episode, Duration duration,List<EpisodeModel> episodes) onSelectNew;
 
   const ListenerProfilePage({super.key, required this.onSelectNew});
 
@@ -39,6 +39,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
     with TickerProviderStateMixin {
   late AnimationController _slideController;
   bool _dialogShown = false;
+  bool _isManuallyTriggered = false;
 
   @override
   void initState() {
@@ -304,6 +305,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           widget.onSelectNew(
                             episode,
                             lastProgress ?? Duration.zero,
+                            state.episodes ?? [],
                           );
                         },
                       ),
@@ -330,6 +332,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           widget.onSelectNew(
                             episode,
                             lastProgress ?? Duration.zero,
+                            state.episodes ?? []
                           );
                         },
                       ),
@@ -516,6 +519,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                     widget.onSelectNew(
                       selected.episode,
                       progress ?? Duration.zero,
+                      state.episodes ?? []
                     );
                   },
                   child: Column(
@@ -549,14 +553,16 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                       ),
                       BlocConsumer<ProfileBloc, ProfileState>(
                         listener: (context, state) {
-                          if (!_dialogShown &&
+                          if (_isManuallyTriggered && !_dialogShown &&
                               state.episodes?.isNotEmpty == true) {
                             _dialogShown = true;
+                            _isManuallyTriggered = false;
                             showEpisodesDialog(context, state.episodes ?? []);
                           }
 
                           if (state.error?.isNotEmpty == true) {
                             Fluttertoast.showToast(msg: state.error!);
+                            _isManuallyTriggered = false;
                           }
                         },
                         builder: (context, state) {
@@ -566,6 +572,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                                 ? null
                                 : () {
                                     _dialogShown = false;
+                                    _isManuallyTriggered = true;
                                     context.read<ProfileBloc>().add(
                                       GetPodcastEpisodeByUuid(
                                         selected.episode.uuid,
@@ -740,6 +747,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage>
                           widget.onSelectNew(
                             episode,
                             progress ?? Duration.zero,
+                            allEpisodes
                           );
                           if (!context.mounted) return;
                           Navigator.pop(context);

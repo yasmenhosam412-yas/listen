@@ -1,15 +1,12 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/local/local_datasourse_home.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
 
 class LocalDataSourseHomeImpl extends LocalDataSourceHome {
-  final FirebaseFirestore firestore;
-
-  LocalDataSourseHomeImpl({required this.firestore});
-
-  static const String _collectionName = 'last_listen';
+  static const String _keyPrefix = 'last_listen_';
 
   @override
   Future<void> saveLastListen(
@@ -18,19 +15,22 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
       Duration progress,
       ) async {
     try {
+      if (progress.inSeconds <= 0) return; // Don't cache 0 progress locally to avoid overwriting
+
+      final prefs = await SharedPreferences.getInstance();
       final data = {
         'episode': lastEpisode.toJson(),
         'progress': progress.inMilliseconds,
-        'timestamp': FieldValue.serverTimestamp(),
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
       };
 
-      await firestore.collection(_collectionName).doc(uid).set(data);
+      await prefs.setString('$_keyPrefix$uid', jsonEncode(data));
       if (kDebugMode) {
-        print('✅ Last listen saved for user $uid');
+        print('✅ Last listen saved LOCALLY for user $uid');
       }
     } catch (e) {
       if (kDebugMode) {
-        print('❌ Error saving last listen: $e');
+        print('❌ Error saving last listen locally: $e');
       }
     }
   }
@@ -38,13 +38,14 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   @override
   Future<LastListenEntity> getLastListen(String uid) async {
     try {
-      final doc = await firestore.collection(_collectionName).doc(uid).get();
+      final prefs = await SharedPreferences.getInstance();
+      final jsonString = prefs.getString('$_keyPrefix$uid');
 
-      if (!doc.exists || doc.data() == null) {
+      if (jsonString == null || jsonString.isEmpty) {
         return _emptyLastListen(uid);
       }
 
-      final data = doc.data()!;
+      final data = jsonDecode(jsonString) as Map<String, dynamic>;
       final episodeData = Map<String, dynamic>.from(data['episode'] ?? {});
       final episode = EpisodeModel.fromJson(episodeData);
 
@@ -58,7 +59,7 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
       );
     } catch (e) {
       if (kDebugMode) {
-        print('❌ Error retrieving last listen: $e');
+        print('❌ Error retrieving last listen locally: $e');
       }
       return _emptyLastListen(uid);
     }
@@ -66,20 +67,18 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
 
   Future<void> clearLastListen(String uid) async {
     try {
-      await firestore.collection(_collectionName).doc(uid).delete();
-      if (kDebugMode) {
-        print('🗑️ Last listen cleared for user $uid');
-      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('$_keyPrefix$uid');
     } catch (e) {
       if (kDebugMode) {
-        print('❌ Error clearing last listen: $e');
+        print('❌ Error clearing last listen locally: $e');
       }
     }
   }
 
   LastListenEntity _emptyLastListen(String uid) => LastListenEntity(
     uid: uid,
-    episodeModel: EpisodeModel(
+    episodeModel: const EpisodeModel(
       uuid: "",
       title: "",
       description: "",
@@ -88,7 +87,4 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
     ),
     position: Duration.zero,
   );
-
-
-
 }

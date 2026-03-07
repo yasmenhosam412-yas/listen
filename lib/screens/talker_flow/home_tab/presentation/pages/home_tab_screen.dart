@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -48,17 +47,17 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   }
 
   Future<void> _pickAudio() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['mp3', 'wav', 'm4a', 'aac'],
-      );
-      if (result != null && result.files.single.path != null) {
-        setState(() => _selectedAudio = File(result.files.single.path!));
-      }
-    } catch (e) {
-      Toasts.displayToast('Error picking audio: $e');
-    }
+    // try {
+    //   final result = await FilePicker.platform.pickFiles(
+    //     type: FileType.custom,
+    //     allowedExtensions: ['mp3', 'wav', 'm4a', 'aac'],
+    //   );
+    //   if (result != null && result.files.single.path != null) {
+    //     setState(() => _selectedAudio = File(result.files.single.path!));
+    //   }
+    // } catch (e) {
+    //   Toasts.displayToast('Error picking audio: $e');
+    // }
   }
 
   Future<void> _pickImage() async {

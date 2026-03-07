@@ -13,10 +13,10 @@
   "validator_pass_invalid": "Password must contain at least 8 characters, 1 uppercase, 1 lowercase, 1 number",
   "onboarding": "Discover Podcasts",
   "DiscoverPodcasts": "Explore millions of podcasts from creators around the world.",
-  "onboarding2": "Listen to Voices",
-  "DiscoverPodcasts2": "Enjoy music, stories, and podcasts anytime, anywhere.",
-  "onboarding3": "Publish Your Sound",
-  "DiscoverPodcasts3": "Share your own recordings and reach a global audience.",
+  "onboarding2": "Listen to Stories",
+  "DiscoverPodcasts2": "Enjoy podcasts anytime, anywhere.",
+  "onboarding3": "Join the Conversation",
+  "DiscoverPodcasts3": "Tune in to voices and ideas from around the globe.",
   "next": "Next",
   "getStarted": "Get Started",
   "welcome_signup": "Welcome! Let’s get you started with amazing audio experiences",
@@ -193,5 +193,7 @@
   "desc_society_culture": "Society & Culture – Social issues, human stories, anthropology",
   "desc_technology": "Technology – Innovation, gadgets, coding, AI",
   "desc_true_crime": "True Crime – Investigations, cases, crime stories",
-  "desc_tv_film": "TV & Film – Reviews, interviews, cinematic discussions"
+  "desc_tv_film": "TV & Film – Reviews, interviews, cinematic discussions",
+  "continueAsVisitor": "Continue as visitor",
+  "pleaseSelect": "Please select a podcast first"
 }

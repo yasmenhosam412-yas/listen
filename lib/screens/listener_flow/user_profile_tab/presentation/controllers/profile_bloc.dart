@@ -266,12 +266,12 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         (failure) => emit(
           state.copyWith(
             error: failure.message,
-            episodesState: RequestState.loaded,
+            episodesState: RequestState.error,
           ),
         ),
         (right) {
           emit(
-            state.copyWith(episodes: right, episodesState: RequestState.error),
+            state.copyWith(episodes: right, episodesState: RequestState.loaded),
           );
         },
       );

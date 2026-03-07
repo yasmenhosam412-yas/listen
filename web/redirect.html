@@ -1,0 +1,13 @@
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const uuid = params.get("uuid");
+
+    if (uuid) {
+      window.location.href = `liste://episode/${uuid}`;
+      setTimeout(() => {
+        window.location.href = `https://liste-2556d.web.app/episode/${uuid}`;
+      }, 2000);
+    } else {
+      window.location.href = "https://liste-2556d.web.app";
+    }
+</script>

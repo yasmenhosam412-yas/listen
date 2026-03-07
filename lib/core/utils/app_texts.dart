@@ -204,4 +204,6 @@ class AppTexts {
   static String get descTechnology => "desc_technology".tr();
   static String get descTrueCrime => "desc_true_crime".tr();
   static String get descTvFilm => "desc_tv_film".tr();
+  static String get continueAsVisitor => "continueAsVisitor".tr();
+  static String get pleaseSelect => "pleaseSelect".tr();
 }

@@ -8,7 +8,7 @@ import '../../../data/models/popular_content_model.dart';
 class SearchLangRow extends StatelessWidget {
   final bool isEnglish;
   final VoidCallback changeLang;
-  final Function(EpisodeModel, Duration) onSelectNew;
+  final Function(EpisodeModel, Duration,List<EpisodeModel>) onSelectNew;
 
   const SearchLangRow({
     super.key,

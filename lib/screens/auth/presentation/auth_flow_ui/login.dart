@@ -137,7 +137,7 @@ class _LoginState extends State<Login> {
                       ),
                     ),
                   ),
-                  SizedBox(height: AppPadding.xlarge),
+                  SizedBox(height: AppPadding.medium),
                   BlocConsumer<AuthBloc, AuthState>(
                     listener: (context, state) {
                       switch (state.requestState) {
@@ -228,21 +228,18 @@ class _LoginState extends State<Login> {
     switch (type) {
       case "listener":
         {
-          if (kDebugMode) {
-            print(cats);
-          }
           context.go(Routes.listenerHome, extra: cats);
           context.read<AuthBloc>().add(
             SaveUserForAutoLoginEvent(uid, type, cats),
           );
         }
-      case "talker" :{
-        context.go(Routes.talkerHome, extra: cats);
-        context.read<AuthBloc>().add(
-          SaveUserForAutoLoginEvent(uid, type, cats),
-        );
-
-      }
+      case "talker":
+        {
+          context.go(Routes.talkerHome, extra: cats);
+          context.read<AuthBloc>().add(
+            SaveUserForAutoLoginEvent(uid, type, cats),
+          );
+        }
     }
   }
 }

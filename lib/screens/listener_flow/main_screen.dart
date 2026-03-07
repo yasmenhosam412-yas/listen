@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -14,18 +16,22 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_co
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/profile_page.dart';
 import '../../core/widgets/mini_player.dart';
 import '../../core/widgets/nav_shape.dart';
 import '../../main.dart';
+import 'user_home_tab/presentation/screens/expanded_player.dart';
 
 class MainScreenListener extends StatefulWidget {
   final List<String> categories;
+  final String? episodeId;
 
-  const MainScreenListener({super.key, required this.categories});
+  const MainScreenListener({super.key, required this.categories, this.episodeId});
 
   @override
   State<MainScreenListener> createState() => _MainScreenListenerState();
@@ -38,11 +44,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   bool showMiniPlayer = false;
   EpisodeModel? currentPodcast;
+  List<EpisodeModel> currentPodcastEpisodes = [];
   Timer? _progressSaveTimer;
   StreamSubscription<PlaybackState>? _playbackStateSub;
+  String? _lastHandledEpisodeId;
 
   final PodcastProgressStore _progressStore = PodcastProgressStore();
-
+  
   @override
   void initState() {
     super.initState();
@@ -53,14 +61,26 @@ class _MainScreenListenerState extends State<MainScreenListener>
       context.read<HomeBloc>().add(
         GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
       );
+      
+      // Handle initial episodeId if it was already processed by DeepLinkService
+      if (widget.episodeId != null) {
+        context.read<ProfileBloc>().add(GetPodcastEpisodeByUuid(widget.episodeId!));
+      }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MainScreenListener oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.episodeId != null && widget.episodeId != oldWidget.episodeId) {
+      context.read<ProfileBloc>().add(GetPodcastEpisodeByUuid(widget.episodeId!));
+    }
   }
 
   @override
   void dispose() {
     _progressSaveTimer?.cancel();
     _playbackStateSub?.cancel();
-    audioHandler.stop();
     super.dispose();
   }
 
@@ -74,7 +94,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
         final totalSeconds = duration?.inSeconds ?? 0;
 
         await audioHandler.stop();
-        await _progressStore.saveProgress(currentPodcast!.uuid, Duration.zero);
+        _progressSaveTimer?.cancel();
+        await _progressStore.saveProgress(currentPodcast!.uuid, Duration.zero, isCompleted: true);
 
         if (!mounted) return;
 
@@ -107,24 +128,26 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _initializePages() {
     _pages = [
       PodcastHomePageAllCategories(
-        onSelectNew: (episode, progress) =>
-            _onSelectNewPodcast(episode, progress),
+        onSelectNew: (episode, progress, episodes) =>
+            _onSelectNewPodcast(episode, progress, episodes),
         favedCats: widget.categories,
       ),
       FavScreen(
-        onSelectNew: (episode, progress) =>
-            _onSelectNewPodcast(episode, progress),
+        onSelectNew: (episode, progress, episodes) =>
+            _onSelectNewPodcast(episode, progress, episodes),
       ),
       ListenerProfilePage(
-        onSelectNew: (episode, progress) =>
-            _onSelectNewPodcast(episode, progress),
+        onSelectNew: (episode, progress, episodes) =>
+            _onSelectNewPodcast(episode, progress, episodes),
       ),
     ];
   }
 
-  void _onSelectNewPodcast(EpisodeModel podcast, Duration progress) {
+  void _onSelectNewPodcast(
+      EpisodeModel podcast, Duration progress, List<EpisodeModel> episodes) {
     setState(() {
       currentPodcast = podcast;
+      currentPodcastEpisodes = episodes;
       showMiniPlayer = true;
     });
 
@@ -138,32 +161,39 @@ class _MainScreenListenerState extends State<MainScreenListener>
     _progressSaveTimer?.cancel();
 
     final savedProgress = await _progressStore.getProgress(newPodcast.uuid);
-    final startProgress = savedProgress?.inSeconds ?? progress;
+    final int startProgress = (progress > (savedProgress?.inSeconds ?? 0)) 
+        ? progress 
+        : (savedProgress?.inSeconds ?? 0);
 
-    await _loadAndPlayAudio(newPodcast, progress: startProgress);
+    _loadAndPlayAudio(newPodcast, progress: startProgress);
 
-    _saveProgress(newPodcast, Duration(seconds: startProgress));
+    if (startProgress > 0) {
+      _saveProgress(newPodcast, Duration(seconds: startProgress));
+    }
   }
 
-  Future<void> _loadAndPlayAudio(
+  void _loadAndPlayAudio(
     EpisodeModel podcast, {
     int progress = 0,
-  }) async {
+  }) {
     try {
       final mediaItem = MediaItem(
         id: podcast.audioUrl,
         album: "Listen",
-        title: stripHtmlTags(podcast.description),
+        title: podcast.title,
         artUri: podcast.imageUrl.isNotEmpty
             ? Uri.tryParse(podcast.imageUrl)
             : null,
+        displayDescription: podcast.description,
+        extras: {
+          'uuid': podcast.uuid,
+          'progress': progress,
+        },
       );
 
-      await audioHandler.updateMediaItem(mediaItem);
-      if (progress > 0) {
-        await audioHandler.seek(Duration(seconds: progress));
-      }
-      await audioHandler.play();
+      // Trigger load and play immediately. 
+      audioHandler.updateMediaItem(mediaItem);
+      audioHandler.play();
 
       _startProgressSaving(podcast.uuid);
     } catch (e) {
@@ -190,12 +220,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
       if (currentPodcast == null) return;
 
       final position = audioHandler.playbackState.value.position;
-      await _progressStore.saveProgress(episodeId, position);
-      _saveProgress(currentPodcast!, position);
+      if (position.inSeconds > 0) {
+        await _progressStore.saveProgress(episodeId, position);
+        _saveProgress(currentPodcast!, position);
+      }
     });
   }
 
   void _saveProgress(EpisodeModel podcast, Duration position) {
+    _progressStore.saveProgress(podcast.uuid, position);
+
     context.read<HomeBloc>().add(
       SaveLastListenEvent(
         uid: FirebaseAuth.instance.currentUser!.uid,
@@ -218,6 +252,44 @@ class _MainScreenListenerState extends State<MainScreenListener>
     );
   }
 
+  void _checkAndPlayDeepLink(ProfileState state) {
+    if (widget.episodeId != null && 
+        widget.episodeId != _lastHandledEpisodeId &&
+        state.episodes != null && 
+        state.episodes!.isNotEmpty) {
+      
+      final linkedEpisode = state.episodes!.firstWhere(
+        (e) => e.uuid == widget.episodeId,
+        orElse: () => state.episodes!.first,
+      );
+      
+      if (linkedEpisode.uuid == widget.episodeId) {
+        _lastHandledEpisodeId = widget.episodeId;
+        _onSelectNewPodcast(linkedEpisode, Duration.zero, state.episodes!);
+
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (mounted) {
+            _showExpandedPlayer();
+          }
+        });
+      }
+    }
+  }
+
+  void _showExpandedPlayer() {
+    if (currentPodcast == null) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ExpandedPlayer(
+        podcast: currentPodcast!,
+        togglePlayback: _toggleMiniPlayerPlayback,
+        podcastEpidsodes: currentPodcastEpisodes,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -227,75 +299,174 @@ class _MainScreenListenerState extends State<MainScreenListener>
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Colors.white,
-      body: Stack(
-        children: [
-          IndexedStack(index: currentIndex, children: _pages),
-          if (showMiniPlayer && currentPodcast != null)
-            MiniPlayer(
-              podcast: currentPodcast!,
-              togglePlayback: _toggleMiniPlayerPlayback,
-              bottomPadding: bottomPadding,
-              height: playerHeight,
-              onHide: () => setState(() => showMiniPlayer = false),
-            ),
-          _buildBottomNavigation(bottomPadding),
+      body: MultiBlocListener(
+        listeners: [
+          BlocListener<HomeBloc, HomeState>(
+            listener: (context, state) async {
+              // Priority 1: Handle deep linked episode (handled by ProfileBloc listener)
+              if (widget.episodeId != null) return;
+
+              // Priority 2: Standard last listen restoration
+              if (state.lastListenState == RequestState.loaded && 
+                  state.lastListenEntity != null && 
+                  currentPodcast == null) {
+                final last = state.lastListenEntity!;
+                
+                final localProgress = await _progressStore.getProgress(last.episodeModel.uuid);
+                final finalPosition = (localProgress != null && localProgress.inSeconds > last.position.inSeconds)
+                    ? localProgress
+                    : last.position;
+
+                setState(() {
+                  currentPodcast = last.episodeModel;
+                  showMiniPlayer = true; 
+                });
+                
+                context.read<ProfileBloc>().add(GetPodcastEpisodeByUuid(last.episodeModel.uuid));
+                
+                await _progressStore.saveProgress(last.episodeModel.uuid, finalPosition);
+                _initializeLastListenInHandler(last.episodeModel, finalPosition);
+              }
+            },
+          ),
+          BlocListener<ProfileBloc, ProfileState>(
+            listener: (context, state) {
+              _checkAndPlayDeepLink(state);
+
+              if (state.episodes != null && state.episodes!.isNotEmpty) {
+                if (currentPodcast != null &&
+                    state.episodes!.any((e) => e.uuid == currentPodcast!.uuid)) {
+                  setState(() {
+                    currentPodcastEpisodes = state.episodes!;
+                  });
+                }
+              }
+            },
+          ),
         ],
+        child: Stack(
+          children: [
+            IndexedStack(index: currentIndex, children: _pages),
+            if (showMiniPlayer && currentPodcast != null)
+              MiniPlayer(
+                podcast: currentPodcast!,
+                togglePlayback: _toggleMiniPlayerPlayback,
+                bottomPadding: bottomPadding,
+                height: playerHeight,
+                onHide: () => setState(() => showMiniPlayer = false),
+                episodes: currentPodcastEpisodes,
+              ),
+            _buildBottomNavigation(bottomPadding),
+          ],
+        ),
       ),
-      floatingActionButton: showMiniPlayer
-          ? null
-          : _buildFloatingPlayButton(context),
+      floatingActionButton:
+          showMiniPlayer ? null : _buildFloatingPlayButton(context),
     );
   }
 
-  Widget _buildFloatingPlayButton(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).size.height * 0.1,
-      ),
-      child: FloatingActionButton.extended(
-        shape: const CircleBorder(
-          side: BorderSide(color: Colors.black, width: 1.5),
-        ),
-        backgroundColor: AppColors.primary.withValues(alpha: 0.4),
-        label: ClipOval(
-          child: Image.asset(AppImages.headphones, width: 50, height: 50),
-        ),
-        onPressed: () async {
-          if (currentPodcast != null) {
-            setState(() => showMiniPlayer = true);
-            return;
-          }
-
-          final lastEpisode = context
-              .read<HomeBloc>()
-              .state
-              .lastListenEntity
-              ?.episodeModel;
-
-          if (lastEpisode != null && lastEpisode.audioUrl.isNotEmpty) {
-            final savedProgress = await _progressStore.getProgress(
-              lastEpisode.uuid,
-            );
-
-            if (!context.mounted) return;
-
-            setState(() {
-              showMiniPlayer = true;
-              currentPodcast = lastEpisode;
-            });
-
-            _loadAndPlayAudio(
-              lastEpisode,
-              progress: savedProgress?.inSeconds ?? 0,
-            );
-          } else {
-            Toasts.displayToast(
-              "Please select a podcast first",
-              backGround: AppColors.primary,
-            );
-          }
+  void _initializeLastListenInHandler(EpisodeModel podcast, Duration position) {
+    try {
+      final mediaItem = MediaItem(
+        id: podcast.audioUrl,
+        album: "Listen",
+        title: podcast.title,
+        artUri: podcast.imageUrl.isNotEmpty ? Uri.tryParse(podcast.imageUrl) : null,
+        displayDescription: podcast.description,
+        extras: {
+          'uuid': podcast.uuid,
+          'progress': position.inSeconds,
         },
-      ),
+      );
+      audioHandler.updateMediaItem(mediaItem);
+      // We don't call play() here because this is for restoration.
+    } catch (e) {
+      debugPrint("Error initializing last listen: $e");
+    }
+  }
+
+  Widget _buildFloatingPlayButton(BuildContext context) {
+    return BlocBuilder<HomeBloc, HomeState>(
+      builder: (context, state) {
+        final isLoadingPodcast =
+            state.lastListenState == RequestState.loading;
+
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).size.height * 0.1,
+          ),
+          child: FloatingActionButton.extended(
+            shape: const CircleBorder(
+              side: BorderSide(color: Colors.black, width: 1.5),
+            ),
+            backgroundColor: AppColors.primary.withValues(alpha: 0.4),
+            label: isLoadingPodcast
+                ? const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+                : ClipOval(
+              child: Image.asset(
+                AppImages.headphones,
+                width: 50,
+                height: 50,
+              ),
+            ),
+            onPressed: isLoadingPodcast
+                ? null
+                : () async {
+              if (currentPodcast != null) {
+                setState(() => showMiniPlayer = true);
+                if (audioHandler.mediaItem.value?.extras?['uuid'] != currentPodcast!.uuid) {
+                   final savedProgress = await _progressStore.getProgress(currentPodcast!.uuid);
+                   _loadAndPlayAudio(currentPodcast!, progress: savedProgress?.inSeconds ?? 0);
+                }
+                return;
+              }
+
+              final lastEpisode = state.lastListenEntity?.episodeModel;
+              final remoteProgress = state.lastListenEntity?.position;
+
+              if (lastEpisode != null && lastEpisode.audioUrl.isNotEmpty) {
+                final localProgress = await _progressStore.getProgress(lastEpisode.uuid);
+                
+                int finalProgressSeconds = 0;
+                if (localProgress != null && remoteProgress != null) {
+                   finalProgressSeconds = localProgress.inSeconds > remoteProgress.inSeconds 
+                       ? localProgress.inSeconds 
+                       : remoteProgress.inSeconds;
+                } else {
+                   finalProgressSeconds = localProgress?.inSeconds ?? remoteProgress?.inSeconds ?? 0;
+                }
+
+                if (!context.mounted) return;
+
+                setState(() {
+                  showMiniPlayer = true;
+                  currentPodcast = lastEpisode;
+                });
+
+                context.read<ProfileBloc>().add(
+                    GetPodcastEpisodeByUuid(lastEpisode.uuid));
+
+                _loadAndPlayAudio(
+                  lastEpisode,
+                  progress: finalProgressSeconds,
+                );
+              } else {
+                Toasts.displayToast(
+                  AppTexts.pleaseSelect,
+                  backGround: AppColors.primary,
+                );
+              }
+            },
+          ),
+        );
+      },
     );
   }
 

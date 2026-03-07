@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
@@ -15,7 +15,7 @@ import '../../../../../core/utils/app_texts.dart';
 import '../../../user_home_tab/presentation/screens/podcast_item.dart';
 
 class FavScreen extends StatefulWidget {
-  final Function(EpisodeModel episode, Duration progress) onSelectNew;
+  final Function(EpisodeModel episode, Duration progress,List<EpisodeModel> episodes) onSelectNew;
 
   const FavScreen({super.key, required this.onSelectNew});
 
@@ -25,6 +25,12 @@ class FavScreen extends StatefulWidget {
 
 class _FavScreenState extends State<FavScreen> {
   EpisodeModel? selectedPodcast;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<FavBloc>().add(GetAllFav());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +66,7 @@ class _FavScreenState extends State<FavScreen> {
                   Image.asset(AppImages.doubleTab, width: 150, height: 150),
                   Center(
                     child: Text(
-                    AppTexts.noFavYet,
+                      AppTexts.noFavYet,
                       style: AppTextStyles.font14Black.copyWith(
                         fontSize: 16,
                         color: Colors.grey,
@@ -101,7 +107,9 @@ class _FavScreenState extends State<FavScreen> {
                 return PodcastGridItem(
                   podcast: episode,
                   allEpisodes: favItem.podcastSeries,
-                  onSelected: _onPodcastSelected,
+                  onSelected: (podcast) {
+                    _onPodcastSelected(podcast,favItem.podcastSeries);
+                  },
                   podcastSelected: selectedPodcast ?? episode,
                   favUUIDS: state.favListUUIDS,
                 );
@@ -113,7 +121,7 @@ class _FavScreenState extends State<FavScreen> {
     );
   }
 
-  Future<void> _onPodcastSelected(EpisodeModel podcast) async {
+  void _onPodcastSelected(EpisodeModel podcast,List<EpisodeModel> episodes) {
     if (selectedPodcast?.uuid == podcast.uuid) {
       if (!mounted) return;
 
@@ -145,6 +153,7 @@ class _FavScreenState extends State<FavScreen> {
     setState(() {
       selectedPodcast = podcast;
     });
-    widget.onSelectNew(podcast, Duration.zero);
+    // Removed async/await to start playing immediately.
+    widget.onSelectNew(podcast, Duration.zero, episodes);
   }
 }

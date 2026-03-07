@@ -88,10 +88,10 @@ class ServiceLocator {
       () => AuthLocalDataSourceImpl(flutterSecureStorage: sl()),
     );
     sl.registerLazySingleton<HomeDataSource>(
-      () => HomeDataSourceImpl(auth: sl(), firestore: sl(), sl()),
+      () => HomeDataSourceImpl(sl(), auth: sl(), firestore: sl()),
     );
     sl.registerLazySingleton<LocalDataSourceHome>(
-      () => LocalDataSourseHomeImpl(firestore: sl()),
+      () => LocalDataSourseHomeImpl(),
     );
 
     sl.registerLazySingleton<RemoteDataSourceFav>(

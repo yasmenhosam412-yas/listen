@@ -26,13 +26,19 @@ class PodcastAudioHandler extends BaseAudioHandler {
           ProcessingState.buffering: AudioProcessingState.buffering,
           ProcessingState.ready: AudioProcessingState.ready,
           ProcessingState.completed: AudioProcessingState.completed,
-        }[_player.processingState]!,
+        }[_player.processingState] ?? AudioProcessingState.idle,
         playing: playing,
         updatePosition: _player.position,
         bufferedPosition: _player.bufferedPosition,
         speed: _player.speed,
         queueIndex: event.currentIndex,
       ));
+    });
+
+    _player.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed) {
+        skipToNext();
+      }
     });
   }
 
@@ -52,14 +58,68 @@ class PodcastAudioHandler extends BaseAudioHandler {
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
   @override
+  Future<void> skipToNext() async {
+    final currentQueue = queue.value;
+    final currentItem = mediaItem.value;
+    if (currentQueue.isEmpty || currentItem == null) return;
+
+    final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
+    if (index != -1 && index + 1 < currentQueue.length) {
+      await updateMediaItem(currentQueue[index + 1]);
+      play();
+    }
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    final currentQueue = queue.value;
+    final currentItem = mediaItem.value;
+    if (currentQueue.isEmpty || currentItem == null) return;
+
+    final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
+    if (index > 0) {
+      await updateMediaItem(currentQueue[index - 1]);
+      play();
+    }
+  }
+
+  @override
+  Future<void> updateQueue(List<MediaItem> newQueue) async {
+    queue.add(newQueue);
+  }
+
+  @override
   Future<void> updateMediaItem(MediaItem item) async {
-    mediaItem.add(item);
+    // If it's already the same item, don't restart it to avoid interruption.
+    if (mediaItem.value?.id == item.id && _player.audioSource != null) return;
+
     try {
-      final duration = await _player.setUrl(item.id);
-      mediaItem.add(item.copyWith(duration: duration));
+      mediaItem.add(item);
+      
+      final initialPosition = item.extras?['progress'] != null 
+          ? Duration(seconds: item.extras!['progress']) 
+          : Duration.zero;
+
+      // setAudioSource is better for just_audio as it can take an initialPosition
+      // and we don't await it here to allow play() to be called immediately.
+      _player.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(item.id),
+          tag: item,
+        ),
+        initialPosition: initialPosition,
+      ).then((duration) {
+        if (duration != null) {
+          mediaItem.add(item.copyWith(duration: duration));
+        }
+      }).catchError((e) {
+        if (kDebugMode) {
+          print("Error loading audio: $e");
+        }
+      });
     } catch (e) {
       if (kDebugMode) {
-        print("Error loading audio: $e");
+        print("Error updating media item: $e");
       }
     }
   }
