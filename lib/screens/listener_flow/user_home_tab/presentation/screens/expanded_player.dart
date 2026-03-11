@@ -10,7 +10,6 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';

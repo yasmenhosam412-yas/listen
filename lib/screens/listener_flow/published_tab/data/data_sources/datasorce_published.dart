@@ -1,7 +1,7 @@
-import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
 abstract class DataSourcePublished {
-  Future<List<PodcastEpisodePublishModel>> getAllPublished();
+  Future<List<PodcastSeriesModel>> getAllPublished();
 
   Future<void> makeStatics(
     String userId,

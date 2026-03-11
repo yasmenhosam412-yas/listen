@@ -12,3 +12,11 @@ class PublishEpisodeTalkerEvent extends HomeTalkerEvent {
 
   const PublishEpisodeTalkerEvent({required this.publishModel});
 }
+
+class GetPodcastEvent extends HomeTalkerEvent {}
+
+class CreatePodcastEvent extends HomeTalkerEvent {
+  final PodcastModel podcastModel;
+
+  const CreatePodcastEvent({required this.podcastModel});
+}

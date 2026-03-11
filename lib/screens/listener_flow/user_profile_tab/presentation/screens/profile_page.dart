@@ -9,7 +9,6 @@ import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -20,7 +19,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screen
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
-import '../widgets/create_plan.dart';
 
 class ListenerProfilePage extends StatefulWidget {
   final Function(

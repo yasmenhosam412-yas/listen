@@ -11,7 +11,6 @@ import '../../../../../core/utils/enums.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
-import '../../data/models/user_plan.dart';
 import '../controllers/profile_bloc.dart';
 import '../controllers/profile_event.dart';
 import '../controllers/profile_state.dart';

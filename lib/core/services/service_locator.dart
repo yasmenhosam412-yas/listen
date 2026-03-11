@@ -64,6 +64,8 @@ import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_talker_imple.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/repositories/home_talker_repo_impl.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/repositories/home_talker_repo.dart';
+import 'package:liste/screens/talker_flow/home_tab/domain/use_cases/create_podcast_usecase.dart';
+import 'package:liste/screens/talker_flow/home_tab/domain/use_cases/get_podcast_usecase.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/use_cases/puplish_podast_usecase.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_data_source.dart';
@@ -187,6 +189,8 @@ class ServiceLocator {
     sl.registerLazySingleton(() => EditPlanUseCase(profileRepository: sl()));
     sl.registerLazySingleton(() => GetUserProgress(profileRepository: sl()));
     sl.registerLazySingleton(() => PublishPodcastUseCase(homeTalkerRepo: sl()));
+    sl.registerLazySingleton(() => CreatePodcastUsecase(homeTalkerRepo: sl()));
+    sl.registerLazySingleton(() => GetPodcastUsecase(homeTalkerRepo: sl()));
     sl.registerLazySingleton(() => GetUserPublishedUseCase(podcastRepo: sl()));
     sl.registerLazySingleton(() => GetAllPublishedUseCase(publishedRepo: sl()));
     sl.registerLazySingleton(() => StaticsUSeCase(publishedRepo: sl()));
@@ -225,7 +229,7 @@ class ServiceLocator {
       ),
     );
     sl.registerFactory(() => FavBloc(sl(), sl()));
-    sl.registerFactory(() => HomeTalkerBloc(sl()));
+    sl.registerFactory(() => HomeTalkerBloc(sl(), sl(), sl()));
     sl.registerFactory(() => PodcastBloc(sl()));
     sl.registerFactory(() => PublishBloc(sl(), sl()));
   }

@@ -22,8 +22,8 @@ class EpisodeModel extends Equatable {
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
     return EpisodeModel(
       uuid: json['uuid'] ?? "",
-      title: json['subtitle'] ?? json['name'] ?? "",
-      description: json['description'] ?? "",
+      title: json['subtitle'] ?? json['name'] ?? json['title'] ?? "",
+      description: json['description'] ?? json['desc'] ?? "",
       audioUrl: json['audioUrl'] ?? "",
       imageUrl: json['imageUrl'] ?? "",
       source: json['source'] ?? "",
@@ -34,7 +34,7 @@ class EpisodeModel extends Equatable {
   Map<String, dynamic> toJson() {
     return {
       'uuid': uuid,
-      'subtitle': title,
+      'title': title,
       'description': description,
       'audioUrl': audioUrl,
       'imageUrl': imageUrl,
@@ -67,20 +67,27 @@ class PodcastSeriesModel {
   });
 
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
-    final episodesJson = json['episodes'] as List? ?? [];
+    final episodesRaw = json['episodes'] ?? json['podcasts'];
+    final List<dynamic> episodesJson = episodesRaw is List ? episodesRaw : [];
+    
     final episodes = episodesJson
-        .where((e) => e != null)
-        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+        .map((e) {
+          final map = Map<String, dynamic>.from(e);
+          if (map['userId'] == null) map['userId'] = json['userId'] ?? json['uuid'];
+          return EpisodeModel.fromJson(map);
+        })
         .toList();
 
     return PodcastSeriesModel(
       uuid: json['uuid'] ?? "",
-      name: json['name'] ?? "",
-      description: json['description'] ?? "",
+      name: json['name'] ?? json['podcastName'] ?? "",
+      description: json['description'] ?? json['podcastDesc'] ?? "",
       popularityRank: json['popularityRank']?.toString() ?? "0",
-      imageUrl: json['imageUrl'] ?? "",
+      imageUrl: json['imageUrl'] ?? json['podcastImage'] ?? "",
       episodes: episodes,
-      genres: List<String>.from(json['genres'] ?? []),
+      genres: json['genres'] != null 
+          ? List<String>.from(json['genres']) 
+          : (json['podcastCategory'] != null ? [json['podcastCategory'].toString()] : []),
     );
   }
 

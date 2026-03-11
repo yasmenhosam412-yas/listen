@@ -206,4 +206,8 @@ class AppTexts {
   static String get descTvFilm => "desc_tv_film".tr();
   static String get continueAsVisitor => "continueAsVisitor".tr();
   static String get pleaseSelect => "pleaseSelect".tr();
+  static String get podcastTitle => "podcastTitle".tr();
+  static String get podcastDesc => "podcastDesc".tr();
+  static String get createPodcast => "createPodcast".tr();
+  static String get selectCatOne => "selectCatOne".tr();
 }

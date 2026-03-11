@@ -1,8 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
+import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 
 class DataSourceTalkerImpl extends DataSourceHomeTalker {
   final FirebaseFirestore firebaseFirestore;
@@ -14,32 +16,66 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
   });
 
   @override
-  Future<List<PodcastEpisodePublishModel>> publishEpisode(PodcastEpisodePublishModel podcastData) async {
+  Future<List<PodcastEpisodePublishModel>> publishEpisode(
+    PodcastEpisodePublishModel podcastData,
+  ) async {
     try {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
-      final docRef = firebaseFirestore
+      await firebaseFirestore
+          .collection("podcasts")
+          .doc(userId)
           .collection("episodes_published")
-          .doc(userId);
-      final docSnapshot = await docRef.get();
+          .add(podcastData.toJson());
 
-      if (docSnapshot.exists) {
-        await docRef.update({
-          "podcasts": FieldValue.arrayUnion([podcastData.toJson()]),
-        });
-      } else {
-        await docRef.set({
-          "podcasts": [podcastData.toJson()],
-        });
-      }
+      final querySnapshot = await firebaseFirestore
+          .collection("podcasts")
+          .doc(userId)
+          .collection("episodes_published")
+          .get();
 
-      return [podcastData];
+      return querySnapshot.docs
+          .map((doc) => PodcastEpisodePublishModel.fromJson(doc.data()))
+          .toList();
     } catch (e) {
       if (kDebugMode) {
         print("Error publishing episode: $e");
       }
       return [];
+    }
+  }
+
+  @override
+  Future<void> createPodcast(PodcastModel podcastData) async {
+    final userId = firebaseAuth.currentUser?.uid;
+    if (userId == null) throw Exception("User not logged in");
+
+    final imagePath = await uploadImageToCloudinary(
+      podcastData.podcastImage ?? "",
+    );
+    await firebaseFirestore.collection("podcasts").doc(userId).set(
+          PodcastModel(
+            podcastImage: imagePath,
+            podcastName: podcastData.podcastName,
+            podcastDesc: podcastData.podcastDesc,
+            podcastCategory: podcastData.podcastCategory,
+          ).toJson(),
+        );
+  }
+
+  @override
+  Future<PodcastModel?> getPodcast() async {
+    final userId = firebaseAuth.currentUser?.uid;
+    if (userId == null) return null;
+
+    final result =
+        await firebaseFirestore.collection("podcasts").doc(userId).get();
+
+    if (result.exists && result.data() != null) {
+      return PodcastModel.fromJson(result.data()!);
+    } else {
+      return null;
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:liste/screens/talker_flow/home_tab/presentation/pages/home_tab_s
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_tab.dart';
+import 'package:liste/screens/talker_flow/profile_tab/presentation/pages/profile_tab.dart';
 
 import '../../core/services/service_locator.dart';
 import '../../core/utils/bloc_enum.dart';
@@ -29,7 +30,6 @@ class _TalkerHomeState extends State<TalkerHome> {
     screens = [
       PublishTabScreen(),
       PodcastTab(),
-      // ProfileTab(),
     ];
   }
 
@@ -37,7 +37,7 @@ class _TalkerHomeState extends State<TalkerHome> {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (context) => HomeTalkerBloc(sl())),
+        BlocProvider(create: (context) => HomeTalkerBloc(sl(),sl(),sl())),
         BlocProvider(
           create: (context) =>
               PodcastBloc(sl())..add(GetPublishEpisodeTalkerEvent()),

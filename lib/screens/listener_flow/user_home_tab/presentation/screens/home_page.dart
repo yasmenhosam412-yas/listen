@@ -253,7 +253,7 @@ class _PodcastHomePageAllCategoriesState
                             onSelected: _onPodcastSelected,
                             favUUIDS: favState.favListUUIDS,
                             getAllEpisodesFor: (e) =>
-                                _allEpisodesBySeries[e.uuid] ?? [e],
+                                _allEpisodesBySeries[e.uuid] ?? [e], isPublished: false,
                           ),
                           const SizedBox(height: 24),
                         ],

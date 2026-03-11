@@ -195,5 +195,9 @@
   "desc_true_crime": "True Crime – Investigations, cases, crime stories",
   "desc_tv_film": "TV & Film – Reviews, interviews, cinematic discussions",
   "continueAsVisitor": "Continue as visitor",
-  "pleaseSelect": "Please select a podcast first"
+  "pleaseSelect": "Please select a podcast first",
+  "podcastTitle" : "Podcast Title",
+  "podcastDesc" : "Podcast Description",
+  "createPodcast" : "Create Podcast",
+  "selectCatOne" : "Podcast Category"
 }

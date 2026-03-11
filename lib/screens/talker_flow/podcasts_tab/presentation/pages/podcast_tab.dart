@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
@@ -22,6 +23,8 @@ class _PodcastTabState extends State<PodcastTab> {
       onRefresh: () async {
         context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
       },
+      backgroundColor: Colors.white,
+      color: AppColors.primary2,
       child: Scaffold(
         body: BlocBuilder<PodcastBloc, PodcastTalkerState>(
           builder: (context, state) {

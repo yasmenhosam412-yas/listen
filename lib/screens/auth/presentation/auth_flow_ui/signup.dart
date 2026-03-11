@@ -45,6 +45,7 @@ class _SignupState extends State<Signup> {
   final GlobalKey<FormState> _formKeyStep1 = GlobalKey<FormState>();
   final GlobalKey<FormState> _formKeyStep3 = GlobalKey<FormState>();
   Type toasts = Toasts;
+  bool isTalker = false;
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
@@ -101,7 +102,7 @@ class _SignupState extends State<Signup> {
         email: email.text.trim(),
         pass: pass.text,
         confirmPass: confirmPass.text,
-        type: UserType.listener.name,
+        type: (isTalker) ? UserType.talker.name : UserType.listener.name,
         favouriteCategories: _selectedCategories.toList(),
         image: _profileImage?.path,
       ),
@@ -219,6 +220,48 @@ class _SignupState extends State<Signup> {
                     waves: AppImages.wavesPurple,
                   ),
                   SizedBox(height: AppPadding.medium),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      ChoiceChip(
+                        label: Text(
+                          UserType.listener.name,
+                          style: (isTalker == false)
+                              ? AppTextStyles.font16White
+                              : AppTextStyles.font16Black,
+                        ),
+                        selected: !isTalker,
+                        showCheckmark: false,
+                        onSelected: (value) {
+                          setState(() {
+                            isTalker = false;
+                          });
+                        },
+                        disabledColor: Colors.white,
+                        selectedColor: AppColors.purple,
+                        backgroundColor: Colors.white,
+                      ),
+                      const SizedBox(width: 12),
+                      ChoiceChip(
+                        backgroundColor: Colors.white,
+                        label: Text(
+                          UserType.talker.name,
+                          style: (isTalker == true)
+                              ? AppTextStyles.font16White
+                              : AppTextStyles.font16Black,
+                        ),
+                        selected: isTalker,
+                        showCheckmark: false,
+                        disabledColor: Colors.white,
+                        selectedColor: AppColors.purple,
+                        onSelected: (value) {
+                          setState(() {
+                            isTalker = true;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
                   ListView(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),

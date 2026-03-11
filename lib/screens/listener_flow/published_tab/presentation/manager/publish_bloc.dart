@@ -11,7 +11,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
 
   PublishBloc(this.getAllPublishedUseCase, this.staticsUSeCase)
     : super(PublishState()) {
-    on<PublishEvent>((event, emit) async {
+    on<GetAllPublishedEvent>((event, emit) async {
       emit(state.copyWith(requestState: RequestState.loading));
       final response = await getAllPublishedUseCase.call();
       response.fold(
@@ -22,21 +22,19 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
               errorMessage: l.message,
             ),
           );
-          return l.message;
         },
         (r) {
           emit(
             state.copyWith(
               requestState: RequestState.loaded,
-              publishedEpisodes: r,
+              publishedPodcasts: r,
             ),
           );
-          return r;
         },
       );
     });
+    
     on<StaticsEvent>((event, emit) async {
-      emit(state.copyWith(requestState: RequestState.loading));
       try {
         await staticsUSeCase.call(
           event.userId,
@@ -46,14 +44,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
           rating: event.rate,
           comment: event.review,
         );
-        emit(state.copyWith(requestState: RequestState.loaded));
       } catch (e) {
-        emit(
-          state.copyWith(
-            requestState: RequestState.error,
-            errorMessage: e.toString(),
-          ),
-        );
       }
     });
   }

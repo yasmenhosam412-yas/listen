@@ -19,25 +19,21 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
-      final docSnapshot = await firebaseFirestore
-          .collection("episodes_published")
+      final querySnapshot = await firebaseFirestore
+          .collection("podcasts")
           .doc(userId)
+          .collection("episodes_published")
           .get();
 
-      if (!docSnapshot.exists) {
+      if (querySnapshot.docs.isEmpty) {
         return [];
       }
 
-      final data = docSnapshot.data();
-      if (data == null || data['podcasts'] == null) {
-        return [];
-      }
+      final episodes = querySnapshot.docs.map((doc) {
+        return PodcastEpisodePublishModel.fromJson(doc.data());
+      }).toList();
 
-      final podcastsList = (data['podcasts'] as List)
-          .map((e) => PodcastEpisodePublishModel.fromJson(e))
-          .toList();
-
-      return podcastsList;
+      return episodes;
     } catch (e) {
       if (kDebugMode) {
         print("Error fetching user podcasts: $e");

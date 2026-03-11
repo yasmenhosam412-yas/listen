@@ -7,13 +7,14 @@ class PodcastContentSingle extends StatelessWidget {
   final Function(EpisodeModel) onSelected;
   final List<String> favUUIDS;
   final List<EpisodeModel> Function(EpisodeModel)? getAllEpisodesFor;
+  final bool isPublished;
 
   const PodcastContentSingle({
     super.key,
     required this.episodes,
     required this.onSelected,
     this.favUUIDS = const [],
-    this.getAllEpisodesFor,
+    this.getAllEpisodesFor, required this.isPublished,
   });
 
   @override
@@ -35,6 +36,7 @@ class PodcastContentSingle extends StatelessWidget {
             width: 170,
             child: PodcastGridItem(
               podcast: episode,
+              published: isPublished,
               allEpisodes: fullSeriesEpisodes,
               podcastSelected: null,
               favUUIDS: favUUIDS,
