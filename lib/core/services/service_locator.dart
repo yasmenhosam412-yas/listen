@@ -3,6 +3,8 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:hive/hive.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasource_impl.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
@@ -46,6 +48,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/data/repositories/p
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/repositiory/pofile_repository.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/change_user_password_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/clear_user_progresses.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/delete_use_case.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
@@ -77,6 +80,12 @@ final sl = GetIt.instance;
 
 class ServiceLocator {
   Future<void> init() async {
+    await Hive.initFlutter();
+
+    final podcastBox = await Hive.openBox("podcast_cache");
+
+    sl.registerLazySingleton<Box>(() => podcastBox);
+
     sl.registerLazySingleton(() => FirebaseAuth.instance);
     sl.registerLazySingleton(() => FirebaseFirestore.instance);
     sl.registerLazySingleton(() => Dio());
@@ -91,7 +100,7 @@ class ServiceLocator {
       () => HomeDataSourceImpl(sl(), auth: sl(), firestore: sl()),
     );
     sl.registerLazySingleton<LocalDataSourceHome>(
-      () => LocalDataSourseHomeImpl(),
+      () => LocalDataSourseHomeImpl(sl()),
     );
 
     sl.registerLazySingleton<RemoteDataSourceFav>(
@@ -181,6 +190,7 @@ class ServiceLocator {
     sl.registerLazySingleton(() => GetUserPublishedUseCase(podcastRepo: sl()));
     sl.registerLazySingleton(() => GetAllPublishedUseCase(publishedRepo: sl()));
     sl.registerLazySingleton(() => StaticsUSeCase(publishedRepo: sl()));
+    sl.registerLazySingleton(() => DeleteUseCase(profileRepository: sl()));
     sl.registerLazySingleton(
       () => ClearUserProgresses(profileRepository: sl()),
     );
@@ -198,6 +208,7 @@ class ServiceLocator {
 
     sl.registerFactory(
       () => ProfileBloc(
+        sl(),
         sl(),
         sl(),
         sl(),

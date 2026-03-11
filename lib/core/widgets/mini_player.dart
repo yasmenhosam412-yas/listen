@@ -74,8 +74,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
     if (mediaItem != null) {
       final position = audioHandler.player.position;
       
-      // Prevent saving 0 progress in periodic timer to avoid overwriting 
-      // actual progress during loading/initialization.
       if (position == Duration.zero) return;
 
       final currentUuid = mediaItem.extras?['uuid'];
@@ -194,9 +192,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                         .toInt(),
                                   );
                                   await audioHandler.seek(seekTo);
-                                  
-                                  // Explicitly save progress after manual seek, 
-                                  // even if it's 0 (user might have restarted)
                                   _saveManualProgress(seekTo);
                                 },
                                 activeColor: Colors.white,
@@ -358,13 +353,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
           SizedBox(
             height: 85,
             width: MediaQuery.sizeOf(context).width * 0.46,
-            child: SingleChildScrollView(
-              child: Html(
-                data: description,
-                style: {
-                  "body": Style(color: Colors.white, fontSize: FontSize(14)),
-                },
-              ),
+            child: Html(
+              data: description,
+              style: {
+                "body": Style(color: Colors.white, fontSize: FontSize(14)),
+              },
             ),
           ),
           IconButton(

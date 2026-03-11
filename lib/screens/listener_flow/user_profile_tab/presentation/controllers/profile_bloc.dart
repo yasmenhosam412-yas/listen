@@ -1,10 +1,10 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/errors/failure.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/change_user_password_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/clear_user_progresses.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/delete_use_case.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
@@ -23,6 +23,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final GetUserProfileUseCase getUserProfileUseCase;
   final SaveUserPlanUseCase saveUserPlanUseCase;
   final GetUserPlanUseCase getUserPlanUseCase;
+  final DeleteUseCase deleteUseCase;
   final GetUserProgress getUserProgress;
   final SaveUserProgressUseCase saveProgressUseCase;
   final GetPodcastByCategories getPodcastByCategories;
@@ -48,6 +49,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.changeUserPasswordUseCase,
     this.getPodcastEpisodes,
     this.clearUserProgresses,
+    this.deleteUseCase,
   ) : super(const ProfileState()) {
     on<GetUserProfileEvent>((event, emit) async {
       emit(state.copyWith(profileState: RequestState.loading));
@@ -62,51 +64,6 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         ),
         (user) => emit(
           state.copyWith(profileState: RequestState.loaded, userModel: user),
-        ),
-      );
-    });
-
-    on<EditUserPlanEvent>((event, emit) async {
-      emit(state.copyWith(profileState: RequestState.loading));
-
-      final result = await editPlanUseCase(event.uid, event.usePlan);
-      result.fold(
-        (failure) => emit(
-          state.copyWith(
-            profileState: RequestState.error,
-            error: failure.message,
-          ),
-        ),
-        (user) => emit(
-          state.copyWith(
-            profileState: RequestState.loaded,
-            userPlan: event.usePlan,
-          ),
-        ),
-      );
-    });
-
-    on<EditUserProfileEvent>((event, emit) async {
-      emit(state.copyWith(profileEditState: RequestState.loading, error: ''));
-
-      final result = await editUserProfileUseCase(
-        event.uid,
-        event.username,
-        event.image?.isNotEmpty == true ? event.image : null,
-      );
-
-      result.fold(
-        (failure) => emit(
-          state.copyWith(
-            profileEditState: RequestState.error,
-            error: failure.message,
-          ),
-        ),
-        (updatedUser) => emit(
-          state.copyWith(
-            profileEditState: RequestState.loaded,
-            userModel: updatedUser,
-          ),
         ),
       );
     });
@@ -153,7 +110,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     });
 
     on<GetUserPlanEvent>((event, emit) async {
-      emit(state.copyWith(planState: RequestState.loading));
+      if (state.userPlan == null) {
+        emit(state.copyWith(planState: RequestState.loading));
+      }
 
       final result = await getUserPlanUseCase(event.uid);
       result.fold(
@@ -166,41 +125,41 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       );
     });
 
+    on<DeleteEvent>((event, emit) async {
+      final oldPlan = state.userPlan;
+      final updatedPlan =
+          state.userPlan?.where((element) => element.uuid != event.uuid).toList();
+
+      emit(state.copyWith(userPlan: updatedPlan));
+
+      final result = await deleteUseCase(event.uuid, event.uid);
+      result.fold(
+        (failure) => emit(
+          state.copyWith(userPlan: oldPlan, error: failure.message),
+        ),
+        (_) {
+          // Optimistically updated
+        },
+      );
+    });
+
     on<SaveUserPlanEvent>((event, emit) async {
-      emit(state.copyWith(planState: RequestState.loading));
+      final oldPlan = state.userPlan;
+      final updatedPlan =
+          List<EpisodeModel>.from(state.userPlan ?? [])..add(event.userPlan);
+
+      emit(state.copyWith(userPlan: updatedPlan));
 
       final result = await saveUserPlanUseCase(event.uid, event.userPlan);
 
-      if (result.isLeft()) {
-        final failure = result.swap().getOrElse(() => ServerFailure(""));
-        emit(
-          state.copyWith(planState: RequestState.error, error: failure.message),
-        );
-        return;
-      }
-
-      emit(
-        state.copyWith(
-          planState: RequestState.loaded,
-          userPlan: event.userPlan,
+      result.fold(
+        (failure) => emit(
+          state.copyWith(userPlan: oldPlan, error: failure.message),
         ),
+        (_) {
+          // Optimistically updated
+        },
       );
-
-      final updatedPlanResult = await getUserPlanUseCase(event.uid);
-
-      if (updatedPlanResult.isRight()) {
-        final plan = updatedPlanResult.getOrElse(
-          () => UserPlan(
-            daily: 0,
-            weekly: 0,
-            monthly: 0,
-            yearly: 0,
-            goalType: GoalType.daily,
-            selectedPodcasts: [],
-          ),
-        );
-        emit(state.copyWith(userPlan: plan));
-      }
     });
 
     on<GetUserProgressEvent>((event, emit) async {
@@ -288,7 +247,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           ),
         );
       } catch (e) {
-        emit(state.copyWith(clearState: RequestState.error,error: e.toString()));
+        emit(
+          state.copyWith(clearState: RequestState.error, error: e.toString()),
+        );
       }
     });
 

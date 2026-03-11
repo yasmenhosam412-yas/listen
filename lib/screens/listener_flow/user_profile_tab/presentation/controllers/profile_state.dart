@@ -16,7 +16,7 @@ class ProfileState extends Equatable {
   final RequestState episodesState;
   final RequestState clearState;
   final String? error;
-  final UserPlan? userPlan;
+  final List<EpisodeModel>? userPlan;
   final PopularContentModel? podcasts;
   final List<UserProgressModel>? userProgressModel;
   final List<UserProgressModel>? userCompltedModel;
@@ -43,7 +43,7 @@ class ProfileState extends Equatable {
 
   ProfileState copyWith({
     UserModel? userModel,
-    UserPlan? userPlan,
+    List<EpisodeModel>? userPlan,
     PopularContentModel? podcasts,
     List<UserProgressModel>? userProgressModel,
     List<UserProgressModel>? userCompltedModel,

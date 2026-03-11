@@ -84,7 +84,10 @@ class _CompletedScreenState extends State<CompletedScreen> {
                     final episode = progressList[index];
                     final podcast = EpisodeModel(
                       uuid: episode.uuid,
-                      title: episode.title,
+                      title: episode.title.replaceAll(
+                        RegExp(r'<[^>]*>|&[^;]+;'),
+                        ' ',
+                      ),
                       audioUrl: episode.audioUrl,
                       imageUrl: episode.imageUrl,
                       description: "",

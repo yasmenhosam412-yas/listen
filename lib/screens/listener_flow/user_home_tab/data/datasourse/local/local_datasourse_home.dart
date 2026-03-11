@@ -10,4 +10,8 @@ abstract class LocalDataSourceHome {
   );
 
   Future<LastListenEntity> getLastListen(String uid);
+
+  Future<PopularContentModel?> getCachedPodcasts(String key);
+  Future<void> cachePodcasts(String key, PopularContentModel model);
+
 }

@@ -46,7 +46,7 @@ class HomeDataSourceImpl extends HomeDataSource {
       );
 
       if (response.statusCode == 200 && response.data["data"] != null) {
-        return response.data["data"];
+        return Map<String, dynamic>.from(response.data["data"]);
       } else if (response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
         ApiConsts.nextKey();
         attempts++;
@@ -109,21 +109,21 @@ query GetPopularContent(
 
     final data = await _postGraphQL(query, variables);
     final popularContent = data["getPopularContent"];
-    
+
     if (popularContent == null) {
       return PopularContentModel(popularityRankId: "", podcastSeries: []);
     }
-    
-    return PopularContentModel.fromJson(popularContent);
+
+    return PopularContentModel.fromJson(Map<String, dynamic>.from(popularContent));
   }
 
   @override
   Future<List<PodcastSeriesModel>> searchPodcasts(
-      String keyword,
-      String lang, {
-        int page = 1,
-        int limitPerPage = 20,
-      }) async {
+    String keyword,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 20,
+  }) async {
     if (keyword.isEmpty) throw Exception("Keyword cannot be empty");
 
     const String searchQuery = """
@@ -154,7 +154,7 @@ query SearchPodcastEpisodes(\$keyword: String!) {
     final seriesRaw = data["search"]?["podcastSeries"] as List<dynamic>? ?? [];
     final seriesList = seriesRaw
         .where((e) => e != null)
-        .map((e) => PodcastSeriesModel.fromJson(e as Map<String, dynamic>))
+        .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
     final startIndex = (page - 1) * limitPerPage;
@@ -166,7 +166,11 @@ query SearchPodcastEpisodes(\$keyword: String!) {
   }
 
   @override
-  Future<void> saveLastListen(String uid, EpisodeModel episode, Duration progress) async {
+  Future<void> saveLastListen(
+    String uid,
+    EpisodeModel episode,
+    Duration progress,
+  ) async {
     await firestore.collection("last_listen").doc(uid).set({
       "episode": episode.toJson(),
       "progress": progress.inMilliseconds,
@@ -177,6 +181,7 @@ query SearchPodcastEpisodes(\$keyword: String!) {
   @override
   Future<Map<String, dynamic>?> getLastListen(String uid) async {
     final doc = await firestore.collection("last_listen").doc(uid).get();
-    return doc.data();
+    final data = doc.data();
+    return data != null ? Map<String, dynamic>.from(data) : null;
   }
 }

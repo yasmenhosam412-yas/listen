@@ -70,7 +70,7 @@ class PodcastSeriesModel {
     final episodesJson = json['episodes'] as List? ?? [];
     final episodes = episodesJson
         .where((e) => e != null)
-        .map((e) => EpisodeModel.fromJson(e as Map<String, dynamic>))
+        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
     return PodcastSeriesModel(
@@ -88,8 +88,11 @@ class PodcastSeriesModel {
     return {
       'uuid': uuid,
       'name': name,
+      'description': description,
+      'popularityRank': popularityRank,
       'imageUrl': imageUrl,
-      'audioUrl': episodes.isNotEmpty ? episodes.first.audioUrl : "",
+      'genres': genres,
+      'episodes': episodes.map((e) => e.toJson()).toList(),
     };
   }
 }
@@ -107,13 +110,20 @@ class PopularContentModel {
     final seriesJson = json['podcastSeries'] as List? ?? [];
     final seriesList = seriesJson
         .where((e) => e != null)
-        .map((e) => PodcastSeriesModel.fromJson(e as Map<String, dynamic>))
+        .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
 
     return PopularContentModel(
       popularityRankId: json['popularityRankId'] ?? "",
       podcastSeries: seriesList,
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      "popularityRankId": popularityRankId,
+      "podcastSeries": podcastSeries.map((e) => e.toJson()).toList(),
+    };
   }
 
   List<EpisodeModel> get allEpisodes =>

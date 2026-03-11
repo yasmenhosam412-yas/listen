@@ -30,25 +30,25 @@ class HomeRepositoryImpl extends HomeRepository {
     }
   }
 
-  @override
-  Future<Either<Failure, PopularContentModel>> getPodcastByCategory(
-    List<Genre> categories,
-    String lang, {
-    int page = 1,
-    int limitPerPage = 10,
-  }) async {
-    try {
-      final response = await homeDataSource.getPodcastByCategory(
-        categories,
-        lang,
-        limitPerPage: limitPerPage,
-        page: page,
-      );
-      return Right(response);
-    } catch (e) {
-      return Left(ServerFailure(e.toString()));
-    }
-  }
+  // @override
+  // Future<Either<Failure, PopularContentModel>> getPodcastByCategory(
+  //   List<Genre> categories,
+  //   String lang, {
+  //   int page = 1,
+  //   int limitPerPage = 10,
+  // }) async {
+  //   try {
+  //     final response = await homeDataSource.getPodcastByCategory(
+  //       categories,
+  //       lang,
+  //       limitPerPage: limitPerPage,
+  //       page: page,
+  //     );
+  //     return Right(response);
+  //   } catch (e) {
+  //     return Left(ServerFailure(e.toString()));
+  //   }
+  // }
 
   @override
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid) async {
@@ -56,20 +56,22 @@ class HomeRepositoryImpl extends HomeRepository {
       // Try to get from remote first to ensure it's synced across devices
       final remoteData = await homeDataSource.getLastListen(uid);
       if (remoteData != null) {
-        final episode = EpisodeModel.fromJson(Map<String, dynamic>.from(remoteData['episode']));
+        final episode = EpisodeModel.fromJson(
+          Map<String, dynamic>.from(remoteData['episode']),
+        );
         final progress = Duration(milliseconds: remoteData['progress'] ?? 0);
-        
+
         final entity = LastListenEntity(
           uid: uid,
           episodeModel: episode,
           position: progress,
         );
-        
+
         // Sync to local
         await localDataSourceHome.saveLastListen(uid, episode, progress);
         return Right(entity);
       }
-      
+
       final result = await localDataSourceHome.getLastListen(uid);
       return Right(result);
     } catch (e) {
@@ -102,18 +104,51 @@ class HomeRepositoryImpl extends HomeRepository {
   @override
   Future<Either<Failure, List<PodcastSeriesModel>>> getSearchPodcast(
     String query,
-    String lang,
-  {
+    String lang, {
     int page = 1,
-    int limit = 20
-  }
-  ) async {
+    int limit = 20,
+  }) async {
     try {
-      final response = await homeDataSource.searchPodcasts(query, lang, page: page, limitPerPage: limit);
+      final response = await homeDataSource.searchPodcasts(
+        query,
+        lang,
+        page: page,
+        limitPerPage: limit,
+      );
       return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }
   }
 
+  @override
+  Future<Either<Failure, PopularContentModel>> getPodcastByCategory(
+    List<Genre> categories,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  }) async {
+    try {
+      final cacheKey = "popular_${lang}_$page";
+
+      final cached = await localDataSourceHome.getCachedPodcasts(cacheKey);
+
+      if (cached != null) {
+        return Right(cached);
+      }
+
+      final result = await homeDataSource.getPodcastByCategory(
+        categories,
+        lang,
+        page: page,
+        limitPerPage: limitPerPage,
+      );
+
+      await localDataSourceHome.cachePodcasts(cacheKey, result);
+
+      return Right(result);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

@@ -53,6 +53,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         state.copyWith(
           popularRequestState: RequestState.loading,
           hasReachedMax: false,
+
         ),
       );
     }
@@ -88,7 +89,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             popularContentModel: updatedModel,
             popularRequestState: RequestState.loaded,
             currentPage: event.page ?? 1,
-
             hasReachedMax:
                 newList.isEmpty || newList.length < (event.limit ?? 20),
           ),

@@ -2,12 +2,14 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
@@ -21,9 +23,8 @@ import '../controller/home_event.dart';
 import '../controller/home_state.dart';
 
 class PodcastHomePageAllCategories extends StatefulWidget {
-  final Function(EpisodeModel, Duration,List<EpisodeModel>) onSelectNew;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
   final List<String> favedCats;
-
 
   const PodcastHomePageAllCategories({
     super.key,
@@ -66,13 +67,13 @@ class _PodcastHomePageAllCategoriesState
     });
   }
 
-  Future<void> _loadSelectedLang() async {
+  Future<void> _loadSelectedLang({bool isRefresh = false}) async {
     final prefs = await SharedPreferences.getInstance();
     if (mounted) {
       setState(() {
         isEnglish = prefs.getBool("isEnglish") ?? false;
       });
-      _fetchPodcasts();
+      _fetchPodcasts(isRefresh: isRefresh);
     }
   }
 
@@ -86,14 +87,16 @@ class _PodcastHomePageAllCategoriesState
     if (_isFetchingMore) return;
 
     if (isRefresh) {
-      _currentPage = 1;
-      _hasMore = true;
-      _episodesByGenre.clear();
-      _allEpisodesBySeries.clear();
-      _addedSeriesUUIDs.clear();
+      setState(() {
+        _currentPage = 1;
+        _hasMore = true;
+        _episodesByGenre.clear();
+        _allEpisodesBySeries.clear();
+        _addedSeriesUUIDs.clear();
+      });
     }
 
-    _isFetchingMore = true;
+    setState(() => _isFetchingMore = true);
 
     context.read<HomeBloc>().add(
       GetPodcastPopular(
@@ -110,7 +113,6 @@ class _PodcastHomePageAllCategoriesState
     _currentPage++;
     _fetchPodcasts(page: _currentPage);
   }
-
 
   String _getLangCode() => isEnglish ? "ENGLISH" : "ARABIC";
 
@@ -146,8 +148,6 @@ class _PodcastHomePageAllCategoriesState
   }
 
   void _onPodcastSelected(EpisodeModel episode) {
-    // Removed await to trigger action instantly.
-    // Progress fetching is now handled in MainScreenListener to avoid double-awaiting.
     widget.onSelectNew(
       episode,
       Duration.zero,
@@ -157,19 +157,23 @@ class _PodcastHomePageAllCategoriesState
 
   @override
   Widget build(BuildContext context) {
-   context.locale;
+    context.locale;
     return BlocConsumer<HomeBloc, HomeState>(
       listener: (context, state) {
         if (state.popularRequestState == RequestState.loaded) {
           final seriesList = state.popularContentModel?.podcastSeries ?? [];
 
-          _processSeriesList(seriesList);
-          _isFetchingMore = false;
+          setState(() {
+            _processSeriesList(seriesList);
+            _isFetchingMore = false;
+          });
         }
 
         if (state.popularRequestState == RequestState.error) {
-          _isFetchingMore = false;
-          _hasMore = false;
+          setState(() {
+            _isFetchingMore = false;
+            _hasMore = false;
+          });
         }
       },
       builder: (context, state) {
@@ -179,7 +183,37 @@ class _PodcastHomePageAllCategoriesState
         }
 
         if (_episodesByGenre.isEmpty) {
-          return Center(child: Text(AppTexts.noPodcastsFound));
+          return Center(
+            child: Container(
+              height: MediaQuery.sizeOf(context).height * 0.35,
+              width: MediaQuery.sizeOf(context).height * 0.35,
+
+              padding: EdgeInsets.all(AppPadding.medium),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.primary2, width: 4),
+                borderRadius: BorderRadius.circular(AppPadding.small),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Text(
+                    AppTexts.noPodcastsFound,
+                    style: AppTextStyles.font16White.copyWith(
+                      color: AppColors.primary2,
+                      fontSize: 22,
+                    ),
+                  ),
+                  CustomElevatedButton(
+                    text: AppTexts.reload,
+                    onPressed: () async {
+                      await _loadSelectedLang(isRefresh: true);
+                    },
+                    backgroundColor: AppColors.primary2,
+                  ),
+                ],
+              ),
+            ),
+          );
         }
 
         return BlocBuilder<FavBloc, FavState>(
@@ -229,7 +263,7 @@ class _PodcastHomePageAllCategoriesState
                     if (_isFetchingMore)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
-                        child: Lottie.asset(AppImages.loading),
+                        child: Lottie.asset(AppImages.loading, width: 200),
                       ),
                   ],
                 ),

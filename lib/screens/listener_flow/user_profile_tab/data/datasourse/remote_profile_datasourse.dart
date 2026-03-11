@@ -9,13 +9,14 @@ abstract class RemoteProfileDataSourse {
   Future<UserModel> getAllUserProfile(String uid);
   Future<List<EpisodeModel>> getPodcastEpisodes(String uuid);
 
-  Future<String> saveUserPlan(UserPlan userPlan, String uid);
+  Future<String> saveUserPlan(EpisodeModel episode, String uid);
 
   Future<UserPlan> editUserPlan(UserPlan userPlan, String uid);
+  Future<String> deleteUserPlan(String episodeUuid, String uid);
 
   Future<UserModel> editUserProfile(String username, String uid, String? image);
 
-  Future<UserPlan?> getUserPlan(String uid);
+  Future<List<EpisodeModel>?> getUserPlan(String uid);
 
   Future<List<UserProgressModel>> getUserProgresses();
 

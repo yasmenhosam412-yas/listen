@@ -26,22 +26,10 @@ class ProfileRepoImpl extends ProfileRepository {
   }
 
   @override
-  Future<Either<Failure, UserPlan>> getUserPlan(String uid) async {
+  Future<Either<Failure, List<EpisodeModel>>> getUserPlan(String uid) async {
     try {
       final response = await remoteProfileDataSourse.getUserPlan(uid);
-      if (response == null) {
-        return Right(
-          UserPlan(
-            daily: 0,
-            weekly: 0,
-            monthly: 0,
-            yearly: 0,
-            goalType: GoalType.daily,
-            selectedPodcasts: [],
-          ),
-        );
-      }
-      return Right(response);
+      return Right(response ?? []);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }
@@ -50,7 +38,7 @@ class ProfileRepoImpl extends ProfileRepository {
   @override
   Future<Either<Failure, String>> saveUserPlan(
     String uid,
-    UserPlan userPlan,
+    EpisodeModel userPlan,
   ) async {
     try {
       final response = await remoteProfileDataSourse.saveUserPlan(
@@ -199,6 +187,19 @@ class ProfileRepoImpl extends ProfileRepository {
     try {
       await remoteProfileDataSourse.clearUserProgresses();
       return Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, String>> deleteUserPlan(
+    String episodeUuid,
+    String uid,
+  ) async {
+    try {
+      await remoteProfileDataSourse.deleteUserPlan(episodeUuid, uid);
+      return Right("Deleted");
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

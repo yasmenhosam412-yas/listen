@@ -76,6 +76,7 @@ class DownloadButton extends StatelessWidget {
         ],
       ),
       child: IconButton(
+        tooltip: "Download Episode",
         onPressed: () => _downloadFile(context),
         icon: const Icon(Icons.download, color: AppColors.primary2, size: 24),
       ),

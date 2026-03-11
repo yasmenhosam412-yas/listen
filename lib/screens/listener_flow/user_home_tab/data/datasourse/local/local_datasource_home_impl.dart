@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:hive/hive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/local/local_datasourse_home.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -8,14 +9,18 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_lis
 class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   static const String _keyPrefix = 'last_listen_';
 
+  final Box box;
+
+  LocalDataSourseHomeImpl(this.box);
+
   @override
   Future<void> saveLastListen(
-      String uid,
-      EpisodeModel lastEpisode,
-      Duration progress,
-      ) async {
+    String uid,
+    EpisodeModel lastEpisode,
+    Duration progress,
+  ) async {
     try {
-      if (progress.inSeconds <= 0) return; // Don't cache 0 progress locally to avoid overwriting
+      if (progress.inSeconds <= 0) return;
 
       final prefs = await SharedPreferences.getInstance();
       final data = {
@@ -87,4 +92,18 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
     ),
     position: Duration.zero,
   );
+
+  @override
+  Future<PopularContentModel?> getCachedPodcasts(String key) async {
+    final data = box.get(key);
+
+    if (data == null) return null;
+
+    return PopularContentModel.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  @override
+  Future<void> cachePodcasts(String key, PopularContentModel model) async {
+    await box.put(key, model.toJson());
+  }
 }

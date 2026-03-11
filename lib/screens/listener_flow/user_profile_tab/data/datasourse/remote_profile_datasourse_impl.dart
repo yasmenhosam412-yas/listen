@@ -149,58 +149,24 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   }
 
   @override
-  Future<UserPlan?> getUserPlan(String uid) async {
+  Future<List<EpisodeModel>?> getUserPlan(String uid) async {
     try {
-      final doc = await firebaseFirestore
+      final snapshot = await firebaseFirestore
           .collection("users_plans")
           .doc(uid)
+          .collection("episodes")
           .get();
 
-      if (!doc.exists || doc.data() == null) {
+      if (snapshot.docs.isEmpty) {
         if (kDebugMode) {
-          print("No plan found for user $uid");
+          print("No episodes found for user $uid");
         }
-        return null;
+        return [];
       }
 
-      final data = doc.data()!;
-
-      final int daily = (data['daily'] ?? 0).toInt();
-      final int weekly = (data['weekly'] ?? 0).toInt();
-      final int monthly = (data['monthly'] ?? 0).toInt();
-      final int yearly = (data['yearly'] ?? 0).toInt();
-
-      GoalType goalType;
-      if (data['goalType'] != null) {
-        goalType = GoalType.values.firstWhere(
-          (e) => e.name == data['goalType'],
-          orElse: () => GoalType.daily,
-        );
-      } else {
-        if (yearly > 0) {
-          goalType = GoalType.yearly;
-        } else if (monthly > 0) {
-          goalType = GoalType.monthly;
-        } else if (weekly > 0) {
-          goalType = GoalType.weekly;
-        } else {
-          goalType = GoalType.daily;
-        }
-      }
-
-      final selectedData = (data['selectedPodcasts'] as List<dynamic>?) ?? [];
-      final selectedPodcasts = selectedData
-          .map((e) => SelectedEpisode.fromJson(Map<String, dynamic>.from(e)))
+      return snapshot.docs
+          .map((doc) => EpisodeModel.fromJson(doc.data()))
           .toList();
-
-      return UserPlan(
-        daily: daily,
-        weekly: weekly,
-        monthly: monthly,
-        yearly: yearly,
-        goalType: goalType,
-        selectedPodcasts: selectedPodcasts,
-      );
     } catch (e) {
       if (kDebugMode) {
         print("Error fetching user plan: $e");
@@ -210,17 +176,48 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   }
 
   @override
-  Future<String> saveUserPlan(UserPlan userPlan, String uid) async {
+  Future<String> saveUserPlan(EpisodeModel episode, String uid) async {
     try {
       await firebaseFirestore
           .collection("users_plans")
           .doc(uid)
-          .set(userPlan.toJson());
-      if (kDebugMode) print("✅ User plan saved successfully!");
+          .collection("episodes")
+          .doc(episode.uuid)
+          .set(episode.toJson());
+
+      if (kDebugMode) {
+        print("✅ User plan saved successfully!");
+      }
+
       return "User plan saved successfully!";
     } catch (e) {
-      if (kDebugMode) print("❌ Error saving user plan: $e");
+      if (kDebugMode) {
+        print("❌ Error saving user plan: $e");
+      }
       return "Error saving user plan: $e";
+    }
+  }
+
+  @override
+  Future<String> deleteUserPlan(String episodeUuid, String uid) async {
+    try {
+      await firebaseFirestore
+          .collection("users_plans")
+          .doc(uid)
+          .collection("episodes")
+          .doc(episodeUuid)
+          .delete();
+
+      if (kDebugMode) {
+        print("🗑 Episode removed from user plan!");
+      }
+
+      return "Episode removed from user plan!";
+    } catch (e) {
+      if (kDebugMode) {
+        print("❌ Error deleting episode: $e");
+      }
+      return "Error deleting episode: $e";
     }
   }
 

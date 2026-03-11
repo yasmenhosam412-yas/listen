@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 
 import '../../../user_home_tab/data/models/user_progress_model.dart';
@@ -25,7 +26,7 @@ class GetUserPlanEvent extends ProfileEvent {
 
 class SaveUserPlanEvent extends ProfileEvent {
   final String uid;
-  final UserPlan userPlan;
+  final EpisodeModel userPlan;
 
   const SaveUserPlanEvent(this.userPlan, {required this.uid});
 }
@@ -46,6 +47,13 @@ class GetPodcastByCategoriesEvent extends ProfileEvent {
 
 class GetUserProgressEvent extends ProfileEvent {
   const GetUserProgressEvent();
+}
+
+
+class DeleteEvent extends ProfileEvent {
+  final  String uuid;
+  final  String uid;
+  const DeleteEvent(this.uuid, this.uid);
 }
 
 class SaveUserProgressEvent extends ProfileEvent {
@@ -74,7 +82,7 @@ class ClearProgressesEvent extends ProfileEvent {}
 
 class EditUserPlanEvent extends ProfileEvent {
   final String uid;
-  final UserPlan usePlan;
+  final EpisodeModel usePlan;
 
   const EditUserPlanEvent(this.uid, this.usePlan);
 }

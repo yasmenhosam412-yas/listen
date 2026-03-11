@@ -10,6 +10,7 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
@@ -120,7 +121,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     audioHandler.updateQueue(queue);
   }
 
-  Widget _actionButton(IconData icon, VoidCallback onTap, {Color? color}) {
+  Widget _actionButton(
+    IconData icon,
+    VoidCallback onTap,
+    String tooltip, {
+    Color? color,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -134,6 +140,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         ],
       ),
       child: IconButton(
+        tooltip: tooltip,
         onPressed: onTap,
         icon: Icon(icon, color: AppColors.primary2, size: 24),
       ),
@@ -227,23 +234,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                 ),
                               ),
                             ),
-
-                            const SizedBox(height: 30),
-                            Text(
-                              currentItem?.title ?? widget.podcast.title,
-                              style: AppTextStyles.font16White.copyWith(
-                                fontSize: 22,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-
                             const SizedBox(height: 10),
-
                             SizedBox(
-                              height: 60,
+                              height: 100,
                               child: SingleChildScrollView(
                                 child: Html(
                                   data:
@@ -251,11 +244,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       widget.podcast.description,
                                   style: {
                                     "body": Style(
-                                      color: Colors.white70,
-                                      fontSize: FontSize(14),
+                                      color: Colors.white,
+                                      fontSize: FontSize(16),
                                       textAlign: TextAlign.center,
                                       margin: Margins.zero,
                                       padding: HtmlPaddings.zero,
+                                      maxLines: 5,
                                     ),
                                   },
                                 ),
@@ -455,7 +449,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       ),
                                     );
                                   }
-                                }),
+                                }, "Share"),
                                 DownloadButton(
                                   fileUrl:
                                       currentItem?.id ??
@@ -479,11 +473,27 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       ),
                                     );
                                   },
+                                  "Add To Favourites",
                                   color: isFav
                                       ? Colors.red
                                       : AppColors.primary2,
                                 ),
-                                _actionButton(Icons.timer_outlined, () {}),
+                                _actionButton(Icons.add, () {
+                                  final currentEpisode = episodes.firstWhere(
+                                    (e) => e.uuid == currentUuid,
+                                    orElse: () => widget.podcast,
+                                  );
+
+                                  context.read<ProfileBloc>().add(
+                                    SaveUserPlanEvent(
+                                      currentEpisode,
+                                      uid: FirebaseAuth
+                                          .instance
+                                          .currentUser!
+                                          .uid,
+                                    ),
+                                  );
+                                }, "Add To Plan"),
                               ],
                             ),
 
@@ -574,21 +584,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                episode.title.replaceAll(
-                                                  RegExp(r'<[^>]*>|&[^;]+;'),
-                                                  ' ',
-                                                ),
-                                                style: AppTextStyles.font14White
-                                                    .copyWith(
-                                                      fontWeight: isPlaying
-                                                          ? FontWeight.bold
-                                                          : FontWeight.normal,
-                                                    ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                              const SizedBox(height: 4),
-                                              Text(
                                                 episode.description.replaceAll(
                                                   RegExp(r'<[^>]*>|&[^;]+;'),
                                                   ' ',
@@ -597,7 +592,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                     .copyWith(
                                                       color: Colors.white60,
                                                     ),
-                                                maxLines: 1,
+                                                maxLines: 3,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ],

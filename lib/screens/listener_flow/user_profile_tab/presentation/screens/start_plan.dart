@@ -104,20 +104,20 @@ class _StartPlanState extends State<StartPlan> {
 
     final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    final podcasts = selectedPodcasts
-        .map((e) => SelectedEpisode(episode: e, isSelected: false))
-        .toList();
+    // final podcasts = selectedPodcasts
+    //     .map((e) => SelectedEpisode(episode: e, isSelected: false))
+    //     .toList();
 
-    final userPlan = UserPlan(
-      daily: widget.goalType == GoalType.daily ? widget.target : 0,
-      weekly: widget.goalType == GoalType.weekly ? widget.target : 0,
-      monthly: widget.goalType == GoalType.monthly ? widget.target : 0,
-      yearly: widget.goalType == GoalType.yearly ? widget.target : 0,
-      goalType: widget.goalType,
-      selectedPodcasts: podcasts,
-    );
+    // final userPlan = UserPlan(
+    //   daily: widget.goalType == GoalType.daily ? widget.target : 0,
+    //   weekly: widget.goalType == GoalType.weekly ? widget.target : 0,
+    //   monthly: widget.goalType == GoalType.monthly ? widget.target : 0,
+    //   yearly: widget.goalType == GoalType.yearly ? widget.target : 0,
+    //   goalType: widget.goalType,
+    //   selectedPodcasts: podcasts,
+    // );
 
-    context.read<ProfileBloc>().add(SaveUserPlanEvent(userPlan, uid: uid));
+    // context.read<ProfileBloc>().add(SaveUserPlanEvent(userPlan, uid: uid));
   }
 
   String _goalTitle() {

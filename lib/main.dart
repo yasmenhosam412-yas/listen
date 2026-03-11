@@ -76,6 +76,7 @@ void main() async {
               sl(),
               sl(),
               sl(),
+              sl(),
             )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(create: (context) => HomeTalkerBloc(sl())),

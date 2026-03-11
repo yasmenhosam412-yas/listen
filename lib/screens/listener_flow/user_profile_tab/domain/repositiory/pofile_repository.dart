@@ -11,11 +11,12 @@ abstract class ProfileRepository {
   Future<Either<Failure, UserModel>> getAllUserProfile(String uid);
   Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(String uuid);
 
-  Future<Either<Failure, String>> saveUserPlan(String uid, UserPlan userPlan);
+  Future<Either<Failure, String>> saveUserPlan(String uid, EpisodeModel userPlan);
 
   Future<Either<Failure, UserPlan>> editUserPlan(String uid, UserPlan userPlan);
 
-  Future<Either<Failure, UserPlan>> getUserPlan(String uid);
+  Future<Either<Failure, List<EpisodeModel>>> getUserPlan(String uid);
+  Future<Either<Failure, String>> deleteUserPlan(String episodeUuid, String uid);
 
   Future<Either<Failure, PopularContentModel>> getPodcastbyCategory(
     List<Genre> categoies,
