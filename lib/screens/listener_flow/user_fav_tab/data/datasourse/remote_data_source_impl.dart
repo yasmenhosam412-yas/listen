@@ -39,7 +39,7 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
               validateStatus: (_) => true,
             ),
           )
-          .timeout(const Duration(seconds: 10)); // ✅ prevent endless hang
+          .timeout(const Duration(seconds: 10));
 
       if (kDebugMode) {
         print("🔹 GraphQL Response (${response.statusCode}): ${response.data}");

@@ -1,7 +1,9 @@
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/entities/podcast_entity.dart';
 
 class PodcastModel extends PodcastEntity {
   PodcastModel({
+    super.podcastId,
     super.podcastImage,
     super.podcastName,
     super.podcastDesc,
@@ -13,7 +15,13 @@ class PodcastModel extends PodcastEntity {
       podcastImage: json['podcastImage'] ?? "",
       podcastName: json['podcastName'] ?? "",
       podcastDesc: json['podcastDesc'] ?? "",
-      podcastCategory: json['podcastCategory'] ?? "",
+      podcastCategory: json['podcastCategory'] != null
+          ? ListeningCategory.values.firstWhere(
+              (e) => e.name == json['podcastCategory'],
+              orElse: () => ListeningCategory.podcasts,
+            )
+          : null,
+      podcastId: json['podcastId'],
     );
   }
 
@@ -22,7 +30,8 @@ class PodcastModel extends PodcastEntity {
       "podcastImage": podcastImage,
       "podcastName": podcastName,
       "podcastDesc": podcastDesc,
-      "podcastCategory": podcastCategory,
+      "podcastCategory": podcastCategory?.name,
+      "podcastId": podcastId,
     };
   }
 }

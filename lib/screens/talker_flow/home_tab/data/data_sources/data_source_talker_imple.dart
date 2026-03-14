@@ -51,15 +51,20 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     final userId = firebaseAuth.currentUser?.uid;
     if (userId == null) throw Exception("User not logged in");
 
-    final imagePath = await uploadImageToCloudinary(
-      podcastData.podcastImage ?? "",
-    );
+    String? imagePath = podcastData.podcastImage;
+    if (imagePath != null &&
+        imagePath.isNotEmpty &&
+        !imagePath.startsWith('http')) {
+      imagePath = await uploadImageToCloudinary(imagePath);
+    }
+
     await firebaseFirestore.collection("podcasts").doc(userId).set(
           PodcastModel(
             podcastImage: imagePath,
             podcastName: podcastData.podcastName,
             podcastDesc: podcastData.podcastDesc,
             podcastCategory: podcastData.podcastCategory,
+            podcastId: userId,
           ).toJson(),
         );
   }
@@ -77,5 +82,27 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     } else {
       return null;
     }
+  }
+
+  @override
+  Future<void> deletePodcast() async {
+    final userId = firebaseAuth.currentUser?.uid;
+    if (userId == null) throw Exception("User not logged in");
+
+    final episodes = await firebaseFirestore
+        .collection("podcasts")
+        .doc(userId)
+        .collection("episodes_published")
+        .get();
+
+    final batch = firebaseFirestore.batch();
+
+    for (var doc in episodes.docs) {
+      batch.delete(doc.reference);
+    }
+
+    batch.delete(firebaseFirestore.collection("podcasts").doc(userId));
+
+    await batch.commit();
   }
 }

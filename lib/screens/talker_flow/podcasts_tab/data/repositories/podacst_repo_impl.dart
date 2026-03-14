@@ -23,4 +23,17 @@ class PodcastRepoImpl extends PodcastRepo {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, void>> deleteEpisode(String episodeId) async {
+    try {
+      final response = await talkerDataSource.deleteEpisode(episodeId);
+      return Right(response);
+    } catch (e) {
+      if (kDebugMode) {
+        print(e.toString());
+      }
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

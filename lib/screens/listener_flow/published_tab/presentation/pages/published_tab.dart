@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +27,7 @@ class PublishedTab extends StatefulWidget {
   final Function(
     EpisodeModel episode,
     Duration progress,
-    List<EpisodeModel> epsiodes,
+    List<EpisodeModel> episodes,
   )
   onSelectNew;
   final Function(EpisodeModel episode, int progress) onComplete;
@@ -58,27 +59,24 @@ class _PublishedTabState extends State<PublishedTab> {
   }
 
   String _getCategoryDisplayName(String category) {
-    try {
-      final genre = Genre.values.firstWhere(
-        (e) => e.name == category,
-        orElse: () => Genre.PODCASTSERIES_ARTS,
-      );
-      if (genre.name == category) return genre.displayName;
-    } catch (_) {}
+    for (var genre in Genre.values) {
+      if (genre.name == category) {
+        return genre.displayName;
+      }
+    }
 
-    try {
-      final listeningCat = ListeningCategory.values.firstWhere(
-        (e) => e.name == category,
-        orElse: () => ListeningCategory.podcasts,
-      );
-      if (listeningCat.name == category) return listeningCat.displayName;
-    } catch (_) {}
+    for (var listeningCat in ListeningCategory.values) {
+      if (listeningCat.name == category) {
+        return listeningCat.displayName;
+      }
+    }
 
     return category;
   }
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return Scaffold(
       body: SafeArea(
         child: BlocBuilder<PublishBloc, PublishState>(
@@ -110,7 +108,6 @@ class _PublishedTabState extends State<PublishedTab> {
               );
             }
 
-            // Grouping podcasts by category
             final Map<String, List<EpisodeModel>>
             representativeEpisodesByCategory = {};
             final Map<String, List<EpisodeModel>> seriesEpisodesMap = {};
@@ -126,6 +123,7 @@ class _PublishedTabState extends State<PublishedTab> {
                 audioUrl: firstEpisode?.audioUrl ?? "",
                 imageUrl: item.imageUrl,
                 userId: firstEpisode?.userId ?? item.uuid,
+                rating: item.avgRating,
               );
 
               seriesEpisodesMap[representative.uuid] = item.episodes;
@@ -133,7 +131,8 @@ class _PublishedTabState extends State<PublishedTab> {
               final categories = item.genres
                   .where((g) => g.isNotEmpty)
                   .toList();
-              if (categories.isEmpty) categories.add(AppTexts.podcasts);
+              if (categories.isEmpty)
+                categories.add(ListeningCategory.podcasts.name);
 
               for (var category in categories) {
                 representativeEpisodesByCategory
@@ -146,6 +145,8 @@ class _PublishedTabState extends State<PublishedTab> {
               onRefresh: () async {
                 _loadData();
               },
+              backgroundColor: Colors.white,
+              color: AppColors.primary2,
               child: BlocBuilder<FavBloc, FavState>(
                 builder: (context, favState) {
                   return ListView.builder(
@@ -191,7 +192,8 @@ class _PublishedTabState extends State<PublishedTab> {
                             },
                             favUUIDS: favState.favListUUIDS,
                             getAllEpisodesFor: (e) =>
-                                seriesEpisodesMap[e.uuid] ?? [e], isPublished: true,
+                                seriesEpisodesMap[e.uuid] ?? [e],
+                            isPublished: true,
                           ),
                           const SizedBox(height: 24),
                         ],
@@ -209,7 +211,7 @@ class _PublishedTabState extends State<PublishedTab> {
 
   Future<void> _onPodcastSelected(
     EpisodeModel podcast,
-    List<EpisodeModel> epsiodes,
+    List<EpisodeModel> episodes,
   ) async {
     _progressSaveTimer?.cancel();
     final homeBloc = context.read<HomeBloc>();
@@ -246,7 +248,7 @@ class _PublishedTabState extends State<PublishedTab> {
         selectedPodcast = podcast;
         isPlaying = true;
       });
-      widget.onSelectNew(podcast, Duration(seconds: 0), epsiodes);
+      widget.onSelectNew(podcast, Duration.zero, episodes);
     }
 
     final userId = FirebaseAuth.instance.currentUser?.uid ?? '';

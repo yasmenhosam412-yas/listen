@@ -5,6 +5,7 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import '../../../../../core/global/audio_player.dart';
+import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
 
 class PodcastDetails extends StatefulWidget {
@@ -133,7 +134,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    model.category.toUpperCase(),
+                    model.category.displayName.toUpperCase(),
                     style: AppTextStyles.font14Black.copyWith(
                       color: AppColors.primary2,
                       letterSpacing: 1.5,

@@ -79,10 +79,10 @@ void main() async {
               sl(),
             )..add(GetUserCompletedEvent()),
           ),
-          BlocProvider(create: (context) => HomeTalkerBloc(sl(),sl(),sl())),
+          BlocProvider(create: (context) => HomeTalkerBloc(sl(),sl(),sl(),sl())),
           BlocProvider(
             create: (context) =>
-                PodcastBloc(sl())..add(GetPublishEpisodeTalkerEvent()),
+                PodcastBloc(sl(),sl())..add(GetPublishEpisodeTalkerEvent()),
           ),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
           BlocProvider(

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
@@ -38,7 +40,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   File? _selectedAudio;
   File? _selectedImage;
   bool _isPublishing = false;
-  String category = "";
+  ListeningCategory? selectedCategory;
 
   @override
   void initState() {
@@ -61,7 +63,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         setState(() => _selectedAudio = File(result.files.single.path!));
       }
     } catch (e) {
-      Toasts.displayToast('Error picking audio: $e');
+      Toasts.displayToast("${AppTexts.error}: $e");
     }
   }
 
@@ -73,11 +75,11 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         setState(() => _selectedImage = File(pickedFile.path));
       }
     } catch (e) {
-      Toasts.displayToast('Error picking image: $e');
+      Toasts.displayToast("${AppTexts.error}: $e");
     }
   }
 
-  Future<void> _publish(String catgeory) async {
+  Future<void> _publish(ListeningCategory category) async {
     if (_titleController.text.isEmpty ||
         _descriptionController.text.isEmpty ||
         _selectedAudio == null ||
@@ -107,7 +109,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
             audioUrl: audioUrl,
             userId: FirebaseAuth.instance.currentUser!.uid,
             uuid: uuid,
-            category: catgeory,
+            category: category,
             viewers: 0,
             completions: 0,
             reviewMdoel: [],
@@ -117,7 +119,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      Toasts.displayToast('Failed to publish podcast: $e');
+      Toasts.displayToast("${AppTexts.error}: $e");
       setState(() => _isPublishing = false);
     }
   }
@@ -129,8 +131,145 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       _selectedAudio = null;
       _selectedImage = null;
       _isPublishing = false;
-      category = "";
+      selectedCategory = null;
     });
+  }
+
+  void _showDeleteDialog() {
+    final homeTalkerBloc = context.read<HomeTalkerBloc>();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Colors.white,
+        title: Text(AppTexts.deletee),
+        content: Text(AppTexts.sureE),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppTexts.cancel, style: TextStyle(color: Colors.black)),
+          ),
+          TextButton(
+            onPressed: () {
+              homeTalkerBloc.add(DeletePodcastEvent());
+              Navigator.pop(context);
+            },
+            child: Text(
+              AppTexts.yes,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditPodcastDialog(PodcastModel podcast) {
+    final titleController = TextEditingController(text: podcast.podcastName);
+    final descController = TextEditingController(text: podcast.podcastDesc);
+    ListeningCategory? category = podcast.podcastCategory;
+    File? newImage;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 16,
+            right: 16,
+            top: 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Text(AppTexts.editProfile, style: AppTextStyles.font16Black),
+                GestureDetector(
+                  onTap: () async {
+                    final picker = ImagePicker();
+                    final pickedFile = await picker.pickImage(
+                      source: ImageSource.gallery,
+                    );
+                    if (pickedFile != null) {
+                      setDialogState(() => newImage = File(pickedFile.path));
+                    }
+                  },
+                  child: Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: Colors.grey.shade200,
+                      image: newImage != null
+                          ? DecorationImage(
+                              image: FileImage(newImage!),
+                              fit: BoxFit.cover,
+                            )
+                          : (podcast.podcastImage != null &&
+                                    podcast.podcastImage!.isNotEmpty
+                                ? DecorationImage(
+                                    image: NetworkImage(podcast.podcastImage!),
+                                    fit: BoxFit.cover,
+                                  )
+                                : null),
+                    ),
+                    child:
+                        (newImage == null &&
+                            (podcast.podcastImage == null ||
+                                podcast.podcastImage!.isEmpty))
+                        ? const Icon(Icons.add_a_photo)
+                        : null,
+                  ),
+                ),
+                CustomTextField(
+                  controller: titleController,
+                  hintText: AppTexts.podcastTitle,
+                ),
+                CustomTextField(
+                  controller: descController,
+                  hintText: AppTexts.podcastDesc,
+                ),
+                CustomDropdown(
+                  hintText: AppTexts.selectCatOne,
+                  items: ListeningCategory.values,
+                  value: category,
+                  onChanged: (val) {
+                    setDialogState(() => category = val);
+                  },
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: CustomElevatedButton(
+                    backgroundColor: AppColors.primary2,
+                    text: AppTexts.saveChanges,
+                    onPressed: () {
+                      context.read<HomeTalkerBloc>().add(
+                        CreatePodcastEvent(
+                          podcastModel: PodcastModel(
+                            podcastImage:
+                                newImage?.path ?? podcast.podcastImage,
+                            podcastName: titleController.text,
+                            podcastDesc: descController.text,
+                            podcastCategory: category,
+                            podcastId: podcast.podcastId,
+                          ),
+                        ),
+                      );
+                      Navigator.pop(context);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -139,9 +278,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       listener: (context, state) {
         if (state.requestState == RequestState.loaded) {
           if (_isPublishing) {
-            Toasts.displayToast("Episode published successfully");
-            _resetFields();
+            Toasts.displayToast(AppTexts.podcastPublishedSuccessfully);
           }
+          _resetFields();
         }
         if (state.requestState == RequestState.error) {
           Toasts.displayToast(state.errorMessage);
@@ -149,253 +288,254 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         }
       },
       builder: (context, state) {
-        if (state.requestStateGetPodcast == RequestState.loading ||
-            state.requestStateGetPodcast == RequestState.initial) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.primary2),
+        bool isLoading =
+            state.requestStateGetPodcast == RequestState.loading ||
+            state.requestStateGetPodcast == RequestState.initial ||
+            (state.requestState == RequestState.loading && !_isPublishing);
+
+        if (isLoading) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(color: AppColors.primary2),
+            ),
           );
         }
 
         if (state.requestStateGetPodcast == RequestState.error) {
-          return Center(child: Text(state.errorMessageGetPodcast));
-        }
-
-        if (state.podcastModel == null ||
-            state.podcastModel?.podcastName == null ||
-            state.podcastModel?.podcastName?.isEmpty == true) {
           return Scaffold(
-            appBar: AppBar(
-              backgroundColor: AppColors.primary2,
-              title: Text(
-                AppTexts.createPodcast,
-                style: AppTextStyles.font16White,
-              ),
-              centerTitle: true,
-            ),
-            body: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12.0,
-                vertical: 12,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: AppPadding.medium,
-                  children: [
-                    Center(
-                      child: GestureDetector(
-                        onTap: _isPublishing ? null : _pickImage,
-                        child: Container(
-                          width: MediaQuery.sizeOf(context).width * 0.5,
-                          height: MediaQuery.sizeOf(context).width * 0.7,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            color: Colors.grey.shade200,
-                            image: _selectedImage != null
-                                ? DecorationImage(
-                              image: FileImage(_selectedImage!),
-                              fit: BoxFit.cover,
-                            )
-                                : null,
-                          ),
-                          child: _selectedImage == null
-                              ? const Icon(Icons.add_a_photo, size: 40)
-                              : null,
-                        ),
-                      ),
-                    ),
-                    CustomTextField(
-                      controller: _titleController,
-                      hintText: AppTexts.podcastTitle,
-                    ),
-                    CustomTextField(
-                      controller: _descriptionController,
-                      hintText: AppTexts.podcastDesc,
-                    ),
-                    CustomDropdown(
-                      hintText: AppTexts.selectCatOne,
-                      items: ListeningCategory.values,
-                      onChanged: (name) {
-                        setState(() => category = name!.displayName);
-                      },
-                    ),
-                    BlocConsumer<HomeTalkerBloc, HomeTalkerState>(
-                      listener: (context, state) {
-                        if (state.requestState == RequestState.loaded &&
-                            !_isPublishing) {
-                          _resetFields();
-                          context.read<HomeTalkerBloc>().add(GetPodcastEvent());
-                        }
-
-                        if (state.requestState == RequestState.error &&
-                            !_isPublishing) {
-                          Toasts.displayToast(state.errorMessage);
-                        }
-                      },
-                      builder: (context, state) {
-                        return Center(
-                          child: SizedBox(
-                            width: MediaQuery.sizeOf(context).width * 0.9,
-                            child: CustomElevatedButton(
-                              backgroundColor: AppColors.primary2,
-                              text: (state.requestState == RequestState.loading)
-                                  ? AppTexts.loading
-                                  : AppTexts.createPodcast,
-                              onPressed:
-                                  (state.requestState == RequestState.loading)
-                                  ? null
-                                  : () {
-                                      context.read<HomeTalkerBloc>().add(
-                                        CreatePodcastEvent(
-                                          podcastModel: PodcastModel(
-                                            podcastImage:
-                                                _selectedImage?.path ?? "",
-                                            podcastName: _titleController.text,
-                                            podcastDesc:
-                                                _descriptionController.text,
-                                            podcastCategory: category,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            body: Center(child: Text(state.errorMessageGetPodcast)),
           );
         }
 
+        bool hasPodcast =
+            state.podcastModel != null &&
+            state.podcastModel?.podcastName != null &&
+            state.podcastModel?.podcastName?.isNotEmpty == true;
+
         return Scaffold(
+          key: ValueKey(hasPodcast ? 'podcast_active' : 'podcast_none'),
           appBar: AppBar(
-            backgroundColor: Colors.white,
+            backgroundColor: hasPodcast ? Colors.white : AppColors.primary2,
             centerTitle: true,
             title: Text(
-              AppTexts.createPodcastEpisode,
-              style: AppTextStyles.font16Black,
+              hasPodcast
+                  ? AppTexts.createPodcastEpisode
+                  : AppTexts.createPodcast,
+              style: hasPodcast
+                  ? AppTextStyles.font16Black
+                  : AppTextStyles.font16White,
             ),
-            actions: [
-              IconButton(
-                onPressed: () {
-                  context.go(Routes.login);
-                  FirebaseAuth.instance.signOut();
-                },
-                icon: const Icon(Icons.logout),
-              ),
-            ],
+            actions: hasPodcast
+                ? [
+                    IconButton(
+                      onPressed: () {
+                        _showEditPodcastDialog(state.podcastModel!);
+                      },
+                      icon: const Icon(Icons.edit, color: AppColors.primary2),
+                    ),
+                    IconButton(
+                      onPressed: _showDeleteDialog,
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                    ),
+                  ]
+                : null,
           ),
-          body: Stack(
-            children: [
-              SafeArea(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Center(
-                          child: GestureDetector(
-                            onTap: _isPublishing ? null : _pickImage,
-                            child: Container(
-                              width: MediaQuery.sizeOf(context).width * 0.5,
-                              height: MediaQuery.sizeOf(context).width * 0.7,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                color: Colors.grey.shade200,
-                                image: _selectedImage != null
-                                    ? DecorationImage(
+          body: hasPodcast
+              ? _buildCreateEpisodeView(state)
+              : _buildCreatePodcastView(state),
+        );
+      },
+    );
+  }
+
+  Widget _buildCreatePodcastView(HomeTalkerState state) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12),
+      child: SingleChildScrollView(
+        child: Column(
+          spacing: AppPadding.medium,
+          children: [
+            Center(
+              child: GestureDetector(
+                onTap: _isPublishing ? null : _pickImage,
+                child: Container(
+                  width: MediaQuery.sizeOf(context).width * 0.5,
+                  height: MediaQuery.sizeOf(context).width * 0.7,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    color: Colors.grey.shade200,
+                    image: _selectedImage != null
+                        ? DecorationImage(
+                            image: FileImage(_selectedImage!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
+                  child: _selectedImage == null
+                      ? const Icon(Icons.add_a_photo, size: 40)
+                      : null,
+                ),
+              ),
+            ),
+            CustomTextField(
+              controller: _titleController,
+              hintText: AppTexts.podcastTitle,
+            ),
+            CustomTextField(
+              controller: _descriptionController,
+              hintText: AppTexts.podcastDesc,
+            ),
+            CustomDropdown(
+              hintText: AppTexts.selectCatOne,
+              items: ListeningCategory.values,
+              value: selectedCategory,
+              onChanged: (val) {
+                setState(() => selectedCategory = val);
+              },
+            ),
+            Center(
+              child: SizedBox(
+                width: MediaQuery.sizeOf(context).width * 0.9,
+                child: CustomElevatedButton(
+                  backgroundColor: AppColors.primary2,
+                  text: AppTexts.createPodcast,
+                  onPressed: () {
+                    if (_selectedImage?.path.isNotEmpty == true &&
+                        _titleController.text.isNotEmpty &&
+                        _descriptionController.text.isNotEmpty &&
+                        selectedCategory != null) {
+                      context.read<HomeTalkerBloc>().add(
+                        CreatePodcastEvent(
+                          podcastModel: PodcastModel(
+                            podcastImage: _selectedImage?.path ?? "",
+                            podcastName: _titleController.text,
+                            podcastDesc: _descriptionController.text,
+                            podcastCategory: selectedCategory,
+                          ),
+                        ),
+                      );
+                    } else {
+                      Toasts.displayToast(AppTexts.pleaseEnterAllFields);
+                    }
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCreateEpisodeView(HomeTalkerState state) {
+    return Stack(
+      children: [
+        SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: GestureDetector(
+                      onTap: _isPublishing ? null : _pickImage,
+                      child: Container(
+                        width: MediaQuery.sizeOf(context).width * 0.5,
+                        height: MediaQuery.sizeOf(context).width * 0.7,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          color: Colors.grey.shade200,
+                          image: _selectedImage != null
+                              ? DecorationImage(
                                   image: FileImage(_selectedImage!),
                                   fit: BoxFit.cover,
                                 )
-                                    : null,
-                              ),
-                              child: _selectedImage == null
-                                  ? const Icon(Icons.add_a_photo, size: 40)
-                                  : null,
-                            ),
-                          ),
+                              : null,
                         ),
-                        const SizedBox(height: 20),
-                        CustomTextField(
-                          controller: _titleController,
-                          hintText: AppTexts.title,
-                          enabled: !_isPublishing,
-                        ),
-                        const SizedBox(height: 12),
-                        CustomTextField(
-                          controller: _descriptionController,
-                          maxLines: 4,
-                          hintText: AppTexts.description,
-                          enabled: !_isPublishing,
-                        ),
-                        const SizedBox(height: 12),
-                        GestureDetector(
-                          onTap: _isPublishing ? null : _pickAudio,
-                          child: Container(
-                            height: 60,
-                            decoration: BoxDecoration(
-                              color: Colors.grey[100],
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.grey.shade400),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _selectedAudio == null
-                                      ? Icons.audiotrack
-                                      : Icons.check_circle,
-                                  color: AppColors.primary2,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  _selectedAudio == null
-                                      ? AppTexts.selectAudioFile
-                                      : AppTexts.audioSelected,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        CustomElevatedButton(
-                          onPressed: _isPublishing ? null : (){
-                            _publish(state.podcastModel?.podcastCategory ?? "");
-                          },
-                          text: _isPublishing
-                              ? AppTexts.loading
-                              : AppTexts.publishPodcast,
-                          backgroundColor: AppColors.primary2,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              AnimatedOpacity(
-                opacity: _isPublishing ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 300),
-                child: IgnorePointer(
-                  ignoring: !_isPublishing,
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.3),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary2,
+                        child: _selectedImage == null
+                            ? const Icon(Icons.add_a_photo, size: 40)
+                            : null,
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 20),
+                  CustomTextField(
+                    controller: _titleController,
+                    hintText: AppTexts.title,
+                    enabled: !_isPublishing,
+                  ),
+                  const SizedBox(height: 12),
+                  CustomTextField(
+                    controller: _descriptionController,
+                    maxLines: 4,
+                    hintText: AppTexts.description,
+                    enabled: !_isPublishing,
+                  ),
+                  const SizedBox(height: 12),
+                  GestureDetector(
+                    onTap: _isPublishing ? null : _pickAudio,
+                    child: Container(
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[100],
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.grey.shade400),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _selectedAudio == null
+                                ? Icons.audiotrack
+                                : Icons.check_circle,
+                            color: AppColors.primary2,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _selectedAudio == null
+                                ? AppTexts.selectAudioFile
+                                : AppTexts.audioSelected,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  CustomElevatedButton(
+                    onPressed: _isPublishing
+                        ? null
+                        : () {
+                            if (state.podcastModel?.podcastCategory != null) {
+                              _publish(state.podcastModel!.podcastCategory!);
+                            } else {
+                              Toasts.displayToast(AppTexts.pleaseSelect);
+                            }
+                          },
+                    text: _isPublishing
+                        ? AppTexts.loading
+                        : AppTexts.publishPodcast,
+                    backgroundColor: AppColors.primary2,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        );
-      },
+        ),
+        AnimatedOpacity(
+          opacity: _isPublishing ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 300),
+          child: IgnorePointer(
+            ignoring: !_isPublishing,
+            child: Container(
+              color: Colors.black.withValues(alpha: 0.3),
+              child: const Center(
+                child: CircularProgressIndicator(color: AppColors.primary2),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

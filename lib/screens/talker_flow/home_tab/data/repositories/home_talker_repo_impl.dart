@@ -43,4 +43,14 @@ class HomeTalkerRepoImpl extends HomeTalkerRepo {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, void>> deletePodcast() async {
+    try {
+      final response = await dataSourceHomeTalker.deletePodcast();
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

@@ -24,6 +24,7 @@ class HomeTalkerState extends Equatable {
     RequestState? requestStateGetPodcast,
     String? errorMessageGetPodcast,
     PodcastModel? podcastModel,
+    bool nullPodcastModel = false,
   }) {
     return HomeTalkerState(
       requestState: requestState ?? this.requestState,
@@ -33,7 +34,7 @@ class HomeTalkerState extends Equatable {
           requestStateGetPodcast ?? this.requestStateGetPodcast,
       errorMessageGetPodcast:
           errorMessageGetPodcast ?? this.errorMessageGetPodcast,
-      podcastModel: podcastModel ?? this.podcastModel,
+      podcastModel: nullPodcastModel ? null : (podcastModel ?? this.podcastModel),
     );
   }
 

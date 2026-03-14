@@ -1,4 +1,3 @@
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -15,7 +14,12 @@ import '../../../../../core/utils/app_texts.dart';
 import '../../../user_home_tab/presentation/screens/podcast_item.dart';
 
 class FavScreen extends StatefulWidget {
-  final Function(EpisodeModel episode, Duration progress,List<EpisodeModel> episodes) onSelectNew;
+  final Function(
+    EpisodeModel episode,
+    Duration progress,
+    List<EpisodeModel> episodes,
+  )
+  onSelectNew;
 
   const FavScreen({super.key, required this.onSelectNew});
 
@@ -108,7 +112,7 @@ class _FavScreenState extends State<FavScreen> {
                   podcast: episode,
                   allEpisodes: favItem.podcastSeries,
                   onSelected: (podcast) {
-                    _onPodcastSelected(podcast,favItem.podcastSeries);
+                    _onPodcastSelected(podcast, favItem.podcastSeries);
                   },
                   podcastSelected: selectedPodcast ?? episode,
                   favUUIDS: state.favListUUIDS,
@@ -121,7 +125,7 @@ class _FavScreenState extends State<FavScreen> {
     );
   }
 
-  void _onPodcastSelected(EpisodeModel podcast,List<EpisodeModel> episodes) {
+  void _onPodcastSelected(EpisodeModel podcast, List<EpisodeModel> episodes) {
     if (selectedPodcast?.uuid == podcast.uuid) {
       if (!mounted) return;
 
@@ -153,7 +157,6 @@ class _FavScreenState extends State<FavScreen> {
     setState(() {
       selectedPodcast = podcast;
     });
-    // Removed async/await to start playing immediately.
     widget.onSelectNew(podcast, Duration.zero, episodes);
   }
 }

@@ -143,9 +143,13 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     });
 
     on<SaveUserPlanEvent>((event, emit) async {
-      final oldPlan = state.userPlan;
-      final updatedPlan =
-          List<EpisodeModel>.from(state.userPlan ?? [])..add(event.userPlan);
+      final oldPlan = state.userPlan ?? [];
+      
+      if (oldPlan.any((e) => e.uuid == event.userPlan.uuid)) {
+        return;
+      }
+
+      final updatedPlan = List<EpisodeModel>.from(oldPlan)..add(event.userPlan);
 
       emit(state.copyWith(userPlan: updatedPlan));
 
@@ -156,7 +160,6 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
           state.copyWith(userPlan: oldPlan, error: failure.message),
         ),
         (_) {
-          // Optimistically updated
         },
       );
     });

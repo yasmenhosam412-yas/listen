@@ -1,3 +1,4 @@
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/entities/podcast_publish_entity.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 
@@ -29,13 +30,18 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       audioUrl: json['audioUrl'] ?? '',
       userId: json['userId'] ?? '',
       uuid: json['uuid'] ?? '',
-      category: json['category'] ?? '',
+      category: json['category'] != null
+          ? ListeningCategory.values.firstWhere(
+              (e) => e.name == json['category'],
+              orElse: () => ListeningCategory.podcasts,
+            )
+          : ListeningCategory.podcasts,
       completions: json['completions'] ?? 0,
       reviewsCount: json['reviews_count'] ?? 0,
       viewers: json['viewers'] ?? 0,
       reviewMdoel: (json['reviews'] as List<dynamic>?)
-          ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
-          .toList() ??
+              ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
+              .toList() ??
           [],
     );
   }
@@ -48,7 +54,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'audioUrl': audioUrl,
       'userId': userId,
       'uuid': uuid,
-      'category': category,
+      'category': category.name,
       'reviews': reviewMdoel.map((e) => e.toMap()).toList(),
       'reviews_count': reviewsCount,
       'viewers': viewers,

@@ -41,4 +41,25 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       return [];
     }
   }
+
+  @override
+  Future<void> deleteEpisode(String id) async {
+    try {
+      final result = await firebaseFirestore
+          .collection("podcasts")
+          .doc(FirebaseAuth.instance.currentUser!.uid)
+          .collection("episodes_published")
+          .where("uuid", isEqualTo: id)
+          .get();
+
+      for (var doc in result.docs) {
+        await doc.reference.delete();
+      }
+
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error delete user podcasts: $e");
+      }
+    }
+  }
 }

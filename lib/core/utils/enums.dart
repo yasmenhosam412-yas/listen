@@ -118,6 +118,7 @@ extension ListeningCategoryExtension on ListeningCategory {
 }
 
 
+
 extension GenreExtension on Genre {
   String get displayName {
     switch (this) {
@@ -176,6 +177,7 @@ extension GenreExtension on Genre {
     }
   }
 }
+
 
 
 extension ListeningCategoryToGenre on ListeningCategory {
@@ -241,7 +243,10 @@ extension ListeningCategoryToGenre on ListeningCategory {
   }
 
 
+
+
 }
+
 
 
 extension ListeningCategoryX on ListeningCategory {
@@ -249,6 +254,7 @@ extension ListeningCategoryX on ListeningCategory {
     return selected.contains(name);
   }
 }
+
 
 
 enum Genre {
@@ -279,6 +285,7 @@ enum Genre {
   PODCASTSERIES_TRUE_CRIME,
   PODCASTSERIES_TV_AND_FILM,
 }
+
 
 
 enum GoalType {

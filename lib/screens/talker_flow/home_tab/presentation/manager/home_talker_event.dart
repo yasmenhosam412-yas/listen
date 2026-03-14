@@ -20,3 +20,5 @@ class CreatePodcastEvent extends HomeTalkerEvent {
 
   const CreatePodcastEvent({required this.podcastModel});
 }
+
+class DeletePodcastEvent extends HomeTalkerEvent {}

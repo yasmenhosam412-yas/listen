@@ -8,6 +8,7 @@ class EpisodeModel extends Equatable {
   final String imageUrl;
   final String? source;
   final String? userId;
+  final double rating;
 
   const EpisodeModel({
     required this.uuid,
@@ -17,9 +18,22 @@ class EpisodeModel extends Equatable {
     required this.imageUrl,
     this.source,
     this.userId,
+    this.rating = 0.0,
   });
 
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
+    double calculatedRating = 0.0;
+    if (json['reviews'] != null && json['reviews'] is List) {
+      final reviews = json['reviews'] as List;
+      if (reviews.isNotEmpty) {
+        double total = 0;
+        for (var r in reviews) {
+          total += (r['rating'] ?? 0.0).toDouble();
+        }
+        calculatedRating = total / reviews.length;
+      }
+    }
+
     return EpisodeModel(
       uuid: json['uuid'] ?? "",
       title: json['subtitle'] ?? json['name'] ?? json['title'] ?? "",
@@ -28,6 +42,7 @@ class EpisodeModel extends Equatable {
       imageUrl: json['imageUrl'] ?? "",
       source: json['source'] ?? "",
       userId: json['userId'] ?? "",
+      rating: calculatedRating,
     );
   }
 
@@ -40,6 +55,7 @@ class EpisodeModel extends Equatable {
       'imageUrl': imageUrl,
       "source": source,
       "userId": userId,
+      "rating": rating,
     };
   }
 
@@ -65,6 +81,19 @@ class PodcastSeriesModel {
     required this.episodes,
     required this.genres,
   });
+
+  double get avgRating {
+    if (episodes.isEmpty) return 0.0;
+    double total = 0;
+    int count = 0;
+    for (var ep in episodes) {
+      if (ep.rating > 0) {
+        total += ep.rating;
+        count++;
+      }
+    }
+    return count > 0 ? total / count : 0.0;
+  }
 
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
     final episodesRaw = json['episodes'] ?? json['podcasts'];

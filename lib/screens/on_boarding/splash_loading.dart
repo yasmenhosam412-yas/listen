@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:lottie/lottie.dart';
@@ -29,16 +30,16 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
-          if (state.userType == UserType.listener.name) {
-            final stateRouter = GoRouterState.of(context);
-            // Don't navigate if we are already redirected by a deep link
-            // In go_router 7.1.1, use 'location' instead of 'uri'
-            if (!stateRouter.location.contains(Routes.listenerHome)) {
+          if (state.requestState == RequestState.loaded) {
+            if (state.userType == UserType.listener.name) {
               context.go(Routes.listenerHome, extra: state.categories);
+            } else if (state.userType == UserType.talker.name) {
+              context.go(Routes.talkerHome, extra: state.categories);
+            } else {
+              context.go(Routes.login);
             }
-          }
-          if (state.userType == UserType.talker.name) {
-            context.go(Routes.talkerHome, extra: state.categories);
+          } else if (state.requestState == RequestState.error) {
+            context.go(Routes.login);
           }
         },
         child: Center(child: Lottie.asset(AppImages.pleaseWait)),

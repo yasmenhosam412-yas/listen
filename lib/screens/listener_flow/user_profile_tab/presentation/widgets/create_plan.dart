@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
@@ -173,7 +174,7 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
 
                       if (value == 0) {
                         Toasts.displayToast(
-                          "Please set a ${selectedGoalType.name} goal",
+                          "please_set_goal".tr(args: [selectedGoalType.name.tr()]),
                         );
                         return;
                       }

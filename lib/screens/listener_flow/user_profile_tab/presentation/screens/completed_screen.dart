@@ -63,7 +63,7 @@ class _CompletedScreenState extends State<CompletedScreen> {
           if (progressList == null || progressList.isEmpty) {
             return Center(
               child: Text(
-                'No completed episodes found.',
+                AppTexts.noCompletedEpisodes,
                 style: AppTextStyles.font16Black,
               ),
             );

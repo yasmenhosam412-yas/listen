@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
@@ -437,18 +438,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         "https://liste-2556d.web.app/redirect.html?uuid=$currentUuid";
 
                                     Share.share(
-                                      "🎧 Listen to this episode on Liste\n$link",
+                                      "share_message".tr(args: [link]),
                                     );
                                   } else {
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Unable to share: episode not found',
+                                          AppTexts.unableToShare,
                                         ),
                                       ),
                                     );
                                   }
-                                }, "Share"),
+                                }, AppTexts.share),
                                 DownloadButton(
                                   fileUrl:
                                       currentItem?.id ??
@@ -472,7 +473,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       ),
                                     );
                                   },
-                                  "Add To Favourites",
+                                  AppTexts.addToFav,
                                   color: isFav
                                       ? Colors.red
                                       : AppColors.primary2,
@@ -492,7 +493,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                           .uid,
                                     ),
                                   );
-                                }, "Add To Plan"),
+                                }, AppTexts.addToPlan),
                               ],
                             ),
 

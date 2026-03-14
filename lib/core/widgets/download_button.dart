@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 
 class DownloadButton extends StatelessWidget {
@@ -38,10 +39,10 @@ class DownloadButton extends StatelessWidget {
       }
 
       final bytes = response.data;
-      if (bytes == null || bytes.isEmpty) throw 'No data received';
+      if (bytes == null || bytes.isEmpty) throw AppTexts.noDataReceived;
 
       final savePath = await FilePicker.platform.saveFile(
-        dialogTitle: 'Save As',
+        dialogTitle: AppTexts.saveAs,
         fileName: fileName,
         type: FileType.custom,
         allowedExtensions: ['mp3', 'm4a', 'wav'],
@@ -49,14 +50,13 @@ class DownloadButton extends StatelessWidget {
       );
 
       if (savePath != null) {
-        Toasts.displayToast("File saved successfully");
+        Toasts.displayToast(AppTexts.fileSavedSuccessfully);
       }
     } catch (e) {
       if (loading && context.mounted) {
         Navigator.of(context).pop();
       }
-      print('Download failed: $e');
-      Toasts.displayToast('Download failed: $e');
+      Toasts.displayToast(AppTexts.downloadFailed(e.toString()));
     }
   }
 
@@ -75,7 +75,7 @@ class DownloadButton extends StatelessWidget {
         ],
       ),
       child: IconButton(
-        tooltip: "Download Episode",
+        tooltip: AppTexts.downloadEpisode,
         onPressed: () => _downloadFile(context),
         icon: const Icon(Icons.download, color: AppColors.primary2, size: 24),
       ),

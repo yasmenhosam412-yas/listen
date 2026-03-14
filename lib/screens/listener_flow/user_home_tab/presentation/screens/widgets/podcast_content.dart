@@ -8,13 +8,14 @@ class PodcastContentSingle extends StatelessWidget {
   final List<String> favUUIDS;
   final List<EpisodeModel> Function(EpisodeModel)? getAllEpisodesFor;
   final bool isPublished;
+  final double? avgRating;
 
   const PodcastContentSingle({
     super.key,
     required this.episodes,
     required this.onSelected,
     this.favUUIDS = const [],
-    this.getAllEpisodesFor, required this.isPublished,
+    this.getAllEpisodesFor, required this.isPublished,  this.avgRating,
   });
 
   @override
@@ -41,6 +42,7 @@ class PodcastContentSingle extends StatelessWidget {
               podcastSelected: null,
               favUUIDS: favUUIDS,
               onSelected: onSelected,
+              avgRating: avgRating ?? (episode.rating > 0 ? episode.rating : null),
             ),
           );
         },

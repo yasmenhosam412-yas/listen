@@ -1,3 +1,5 @@
+import 'package:liste/core/utils/enums.dart';
+
 class PodcastPublishEntity {
   final String imageUrl;
   final String title;
@@ -5,7 +7,7 @@ class PodcastPublishEntity {
   final String audioUrl;
   final String userId;
   final String uuid;
-  final String category;
+  final ListeningCategory category;
 
   PodcastPublishEntity({
     required this.imageUrl,

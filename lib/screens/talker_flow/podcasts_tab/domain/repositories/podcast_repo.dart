@@ -4,4 +4,5 @@ import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_p
 
 abstract class PodcastRepo{
   Future<Either<Failure,List<PodcastEpisodePublishModel>>> getPodcastEpisodes();
+  Future<Either<Failure,void>> deleteEpisode(String episodeId);
 }

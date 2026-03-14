@@ -9,4 +9,6 @@ abstract class DataSourceHomeTalker {
   Future<void> createPodcast(PodcastModel podcastData);
 
   Future<PodcastModel?> getPodcast();
+
+  Future<void> deletePodcast();
 }

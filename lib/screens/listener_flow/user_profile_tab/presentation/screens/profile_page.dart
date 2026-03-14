@@ -66,7 +66,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                     state.userPlan == null);
 
             if (isInitialLoading) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.primary2),
+              );
             }
 
             if (state.userModel == null) {
@@ -74,8 +76,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: Text(
-                    state.error ??
-                        "Failed to load profile. Please try again later.",
+                    state.error ?? AppTexts.failedLoadProfile,
                     style: AppTextStyles.font16Black,
                     textAlign: TextAlign.center,
                   ),
@@ -101,7 +102,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        SizedBox(height: AppPadding.small,),
+                        SizedBox(height: AppPadding.small),
                         (state.userPlan == null || state.userPlan!.isEmpty)
                             ? _buildNoPlanSection(state.userModel!)
                             : _buildUserPlanList(context, state),
@@ -289,23 +290,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
             style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
           ),
           const SizedBox(height: 16),
-          // CustomElevatedButton(
-          //   text: AppTexts.createPlan,
-          //   onPressed: () async {
-          //     final genres =
-          //         (profile.listeningCategories as List<dynamic>?)
-          //             ?.map(
-          //               (c) => Genre.values.firstWhere(
-          //                 (e) => e.name == c,
-          //                 orElse: () => Genre.PODCASTSERIES_ARTS,
-          //               ),
-          //             )
-          //             .toList() ??
-          //         [];
-          //     if (await createPlan(context, genres) == true) refresh();
-          //   },
-          //   backgroundColor: AppColors.primary,
-          // ),
         ],
       ),
     );
@@ -315,10 +299,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     return ListView.separated(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: state.userPlan!.length,
+      itemCount: state.userPlan?.length ?? 0,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final episode = state.userPlan![index];
+        final episode = state.userPlan?[index];
         return Container(
           decoration: BoxDecoration(
             color: Colors.white,
@@ -336,7 +320,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: CachedNetworkImage(
-                imageUrl: episode.imageUrl,
+                imageUrl: episode?.imageUrl ?? '',
                 width: 60,
                 height: 60,
                 fit: BoxFit.cover,
@@ -344,7 +328,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
               ),
             ),
             title: Text(
-              episode.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
+              episode?.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ') ?? "",
               style: AppTextStyles.font16Black.copyWith(
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
@@ -359,30 +343,31 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   builder: (context) {
                     return AlertDialog(
                       backgroundColor: Colors.white,
-                      title: Text("Delete"),
-                      content: Text("Are You Sure You Want To Delete This Episode?"),
+                      title: Text(AppTexts.delete),
+                      content: Text(
+                        AppTexts.sureE,
+                      ),
                       actions: [
                         CustomElevatedButton(
                           backgroundColor: AppColors.primary2,
-                          text: "Cancel",
+                          text: AppTexts.cancel,
                           onPressed: () {
                             Navigator.pop(context);
                           },
                         ),
                         CustomElevatedButton(
                           backgroundColor: AppColors.primary2,
-                          text: "Yes",
+                          text: AppTexts.yes,
                           onPressed: () {
                             context.read<ProfileBloc>().add(
                               DeleteEvent(
-                                episode.uuid,
+                                episode?.uuid ?? "",
                                 FirebaseAuth.instance.currentUser!.uid,
                               ),
                             );
                             Navigator.pop(context);
                           },
                         ),
-
                       ],
                     );
                   },
@@ -390,8 +375,18 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
               },
               child: Icon(Icons.delete, color: AppColors.redBlood, size: 30),
             ),
-            onTap: () =>
-                _onEpisodeSelected(episode, Duration.zero, state.userPlan!),
+            onTap: () => _onEpisodeSelected(
+              episode ??
+                  EpisodeModel(
+                    uuid: "",
+                    title: '',
+                    description: '',
+                    audioUrl: '',
+                    imageUrl: '',
+                  ),
+              Duration.zero,
+              state.userPlan ?? [],
+            ),
           ),
         );
       },
