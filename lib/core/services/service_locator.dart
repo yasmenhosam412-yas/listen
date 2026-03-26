@@ -17,6 +17,12 @@ import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.d
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
+import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource.dart';
+import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource_impl.dart';
+import 'package:liste/screens/listener_flow/audio_books/data/repos/books_repo_impl.dart';
+import 'package:liste/screens/listener_flow/audio_books/domain/repos/book_repo.dart';
+import 'package:liste/screens/listener_flow/audio_books/domain/usecase/get_audio_books_usecase.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasource_published_impl.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/repositories/published_repo_impl.dart';
@@ -74,6 +80,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_
 import 'package:liste/screens/talker_flow/podcasts_tab/data/repositories/podacst_repo_impl.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/repositories/podcast_repo.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/delete_episode_usecase.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
@@ -97,6 +104,7 @@ class ServiceLocator {
     sl.registerLazySingleton<AuthRemoteDataSource>(
       () => AuthRemoteDataSourceImpl(auth: sl(), firestore: sl()),
     );
+
     sl.registerLazySingleton<AuthLocalDataSource>(
       () => AuthLocalDataSourceImpl(flutterSecureStorage: sl()),
     );
@@ -198,9 +206,16 @@ class ServiceLocator {
     sl.registerLazySingleton(() => GetAllPublishedUseCase(publishedRepo: sl()));
     sl.registerLazySingleton(() => StaticsUSeCase(publishedRepo: sl()));
     sl.registerLazySingleton(() => DeleteEpisodeUsecase(podcastRepo: sl()));
+    sl.registerLazySingleton(() => UpdateEpisodeUseCase(repository: sl()));
     sl.registerLazySingleton(() => DeleteUseCase(profileRepository: sl()));
     sl.registerLazySingleton(
       () => ClearUserProgresses(profileRepository: sl()),
+    );
+
+    sl.registerLazySingleton<BooksDatasource>(() => BooksDatasourceImpl());
+    sl.registerLazySingleton(
+      () =>
+          GetAudioBooksUsecase(bookRepo: BooksRepoImpl(booksDatasource: sl())),
     );
 
     sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl()));
@@ -234,7 +249,8 @@ class ServiceLocator {
     );
     sl.registerFactory(() => FavBloc(sl(), sl()));
     sl.registerFactory(() => HomeTalkerBloc(sl(), sl(), sl(), sl()));
-    sl.registerFactory(() => PodcastBloc(sl(), sl()));
+    sl.registerFactory(() => PodcastBloc(sl(), sl(), sl()));
     sl.registerFactory(() => PublishBloc(sl(), sl()));
+    sl.registerFactory(() => AudiobookBloc(sl()));
   }
 }

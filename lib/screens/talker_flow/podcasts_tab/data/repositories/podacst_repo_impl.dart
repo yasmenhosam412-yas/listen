@@ -36,4 +36,17 @@ class PodcastRepoImpl extends PodcastRepo {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, void>> updateEpisode(PodcastEpisodePublishModel episode) async {
+    try {
+      final response = await talkerDataSource.updateEpisode(episode);
+      return Right(response);
+    } catch (e) {
+      if (kDebugMode) {
+        print(e.toString());
+      }
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

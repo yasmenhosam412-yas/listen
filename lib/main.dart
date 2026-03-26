@@ -11,6 +11,7 @@ import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_user_favourites_usecases.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/toggle_fav_usecase.dart';
@@ -21,6 +22,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
+import 'package:quran_library/quran.dart';
 import 'core/global/audio_handler.dart';
 import 'firebase_options.dart';
 
@@ -34,6 +36,7 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   await ServiceLocator().init();
 
+  QuranLibrary().init();
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -79,12 +82,16 @@ void main() async {
               sl(),
             )..add(GetUserCompletedEvent()),
           ),
-          BlocProvider(create: (context) => HomeTalkerBloc(sl(),sl(),sl(),sl())),
+          BlocProvider(
+            create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl()),
+          ),
           BlocProvider(
             create: (context) =>
-                PodcastBloc(sl(),sl())..add(GetPublishEpisodeTalkerEvent()),
+                PodcastBloc(sl(), sl(), sl())
+                  ..add(GetPublishEpisodeTalkerEvent()),
           ),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
+          BlocProvider(create: (context) => AudiobookBloc(sl())),
           BlocProvider(
             create: (context) => HomeBloc(
               getPodcastPopularByCat: sl(),

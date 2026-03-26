@@ -14,7 +14,7 @@ import '../controller/home_event.dart';
 import '../controller/home_state.dart';
 
 class SearchScreen extends StatefulWidget {
-  final Function(EpisodeModel, Duration) onSelectNew;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
   final String lang;
 
   const SearchScreen({
@@ -110,8 +110,8 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
-  void _onPodcastSelected(EpisodeModel episode) {
-    widget.onSelectNew(episode, Duration(seconds: 0, hours: 0, minutes: 0));
+  void _onPodcastSelected(EpisodeModel episode, List<EpisodeModel> episodes) {
+    widget.onSelectNew(episode, Duration.zero, episodes);
     Navigator.pop(context);
   }
 
@@ -154,9 +154,7 @@ class _SearchScreenState extends State<SearchScreen> {
               },
               builder: (context, state) {
                 if (_controller.text.isEmpty) {
-                  return Center(
-                    child: Text(AppTexts.startTypingSearch),
-                  );
+                  return Center(child: Text(AppTexts.startTypingSearch));
                 }
 
                 if (state.searchRequestState == RequestState.loading &&
@@ -211,7 +209,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           return PodcastGridItem(
                             podcast: podcast.episodes.first,
                             allEpisodes: podcast.episodes,
-                            onSelected: _onPodcastSelected,
+                            onSelected: (episode) =>
+                                _onPodcastSelected(episode, podcast.episodes),
                             podcastSelected: null,
                             favUUIDS: favState.favListUUIDS,
                           );

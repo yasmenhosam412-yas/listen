@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
@@ -99,9 +100,10 @@ class _PublishedTabState extends State<PublishedTab> {
                       style: AppTextStyles.font16Black,
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton(
+                    CustomElevatedButton(
                       onPressed: _loadData,
-                      child: Text(AppTexts.reload),
+                      text: AppTexts.reload,
+                      backgroundColor: AppColors.primary2,
                     ),
                   ],
                 ),

@@ -62,4 +62,28 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       }
     }
   }
+
+  @override
+  Future<void> updateEpisode(PodcastEpisodePublishModel episode) async {
+    try {
+      final userId = firebaseAuth.currentUser?.uid;
+      if (userId == null) throw Exception("User not logged in");
+
+      final result = await firebaseFirestore
+          .collection("podcasts")
+          .doc(userId)
+          .collection("episodes_published")
+          .where("uuid", isEqualTo: episode.uuid)
+          .get();
+
+      for (var doc in result.docs) {
+        await doc.reference.update(episode.toJson());
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("Error updating episode: $e");
+      }
+      throw e;
+    }
+  }
 }

@@ -9,6 +9,7 @@ import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/pages/audio_books_tab.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
@@ -149,14 +150,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
             _onSelectNewPodcast(episode, progress, episodes),
         onComplete: (EpisodeModel episode, int progress) {
           context.read<PublishBloc>().add(
-                StaticsEvent(
-                  userId: episode.userId ?? "",
-                  uuid: episode.uuid,
-                  field: "completions",
-                ),
-              );
+            StaticsEvent(
+              userId: episode.userId ?? "",
+              uuid: episode.uuid,
+              field: "completions",
+            ),
+          );
         },
       ),
+      QuranTab(onSelectNew: (EpisodeModel episode, Duration duration, List<EpisodeModel> episodes) {
+        _onSelectNewPodcast(episode, duration, episodes);
+      },),
       FavScreen(
         onSelectNew: (episode, progress, episodes) =>
             _onSelectNewPodcast(episode, progress, episodes),
@@ -213,7 +217,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
         extras: {'uuid': podcast.uuid, 'progress': progress},
       );
 
-      // Trigger load and play immediately.
       audioHandler.updateMediaItem(mediaItem);
       audioHandler.play();
 
@@ -536,8 +539,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
                   children: [
                     _buildNavItem(Icons.home_outlined, Icons.home, 0),
                     _buildNavItem(Icons.group_outlined, Icons.group, 1),
-                    _buildNavItem(Icons.favorite_border, Icons.favorite, 2),
-                    _buildNavItem(Icons.person_outline, Icons.person, 3),
+                    _buildNavItem(Icons.menu_book_outlined, Icons.menu_book, 2),
+                    _buildNavItem(Icons.favorite_border, Icons.favorite, 3),
+                    _buildNavItem(Icons.person_outline, Icons.person, 4),
                   ],
                 ),
               ),

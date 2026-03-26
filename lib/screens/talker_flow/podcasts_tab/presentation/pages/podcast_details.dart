@@ -1,9 +1,18 @@
+import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/core/widgets/custom_elevated_button.dart';
+import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import '../../../../../core/global/audio_player.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
@@ -20,22 +29,24 @@ class PodcastDetails extends StatefulWidget {
 class _PodcastDetailsState extends State<PodcastDetails> {
   final player = GlobalAudioPlayer.instance.player;
   bool isPlaying = false;
+  late PodcastEpisodePublishModel currentModel;
 
   @override
   void initState() {
     super.initState();
+    currentModel = widget.podcastDetailsModel;
     _initAudio();
     player.playerStateStream.listen((state) {
-      setState(() {
-        isPlaying = state.playing;
-      });
+      if (mounted) {
+        setState(() {
+          isPlaying = state.playing;
+        });
+      }
     });
   }
 
   Future<void> _initAudio() async {
-    await GlobalAudioPlayer.instance.setUrl(
-      widget.podcastDetailsModel.audioUrl,
-    );
+    await GlobalAudioPlayer.instance.setUrl(currentModel.audioUrl);
   }
 
   void togglePlaying() {
@@ -44,10 +55,137 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         : GlobalAudioPlayer.instance.play();
   }
 
+  void _showEditEpisodeDialog() {
+    final titleController = TextEditingController(text: currentModel.title);
+    final descController = TextEditingController(text: currentModel.desc);
+    File? newImage;
+    bool isUpdating = false;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 16,
+            right: 16,
+            top: 16,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Text(AppTexts.editPodcast, style: AppTextStyles.font16Black),
+                GestureDetector(
+                  onTap: isUpdating
+                      ? null
+                      : () async {
+                          final picker = ImagePicker();
+                          final pickedFile = await picker.pickImage(
+                            source: ImageSource.gallery,
+                          );
+                          if (pickedFile != null) {
+                            setDialogState(
+                              () => newImage = File(pickedFile.path),
+                            );
+                          }
+                        },
+                  child: Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: Colors.grey.shade200,
+                      image: newImage != null
+                          ? DecorationImage(
+                              image: FileImage(newImage!),
+                              fit: BoxFit.cover,
+                            )
+                          : DecorationImage(
+                              image: CachedNetworkImageProvider(
+                                currentModel.imageUrl,
+                              ),
+                              fit: BoxFit.cover,
+                            ),
+                    ),
+                    child: (newImage == null && currentModel.imageUrl.isEmpty)
+                        ? const Icon(Icons.add_a_photo)
+                        : null,
+                  ),
+                ),
+                CustomTextField(
+                  controller: titleController,
+                  hintText: AppTexts.title,
+                  enabled: !isUpdating,
+                ),
+                CustomTextField(
+                  controller: descController,
+                  hintText: AppTexts.description,
+                  maxLines: 3,
+                  enabled: !isUpdating,
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: CustomElevatedButton(
+                    backgroundColor: AppColors.primary2,
+                    text: isUpdating ? AppTexts.loading : AppTexts.saveChanges,
+                    onPressed: isUpdating
+                        ? null
+                        : () async {
+                            setDialogState(() => isUpdating = true);
+                            try {
+                              String imageUrl = currentModel.imageUrl;
+                              if (newImage != null) {
+                                imageUrl = await uploadImageToCloudinary(
+                                  newImage!.path,
+                                );
+                              }
+
+                              final updatedModel = PodcastEpisodePublishModel(
+                                imageUrl: imageUrl,
+                                title: titleController.text,
+                                desc: descController.text,
+                                audioUrl: currentModel.audioUrl,
+                                userId: currentModel.userId,
+                                uuid: currentModel.uuid,
+                                category: currentModel.category,
+                                reviewsCount: currentModel.reviewsCount,
+                                viewers: currentModel.viewers,
+                                completions: currentModel.completions,
+                                reviewMdoel: currentModel.reviewMdoel,
+                              );
+
+                              if (!context.mounted) return;
+                              context.read<PodcastBloc>().add(
+                                UpdatePublishEpisodeTalkerEvent(updatedModel),
+                              );
+
+                              setState(() {
+                                currentModel = updatedModel;
+                              });
+                              Navigator.pop(context);
+                            } catch (e) {
+                              setDialogState(() => isUpdating = false);
+                              Toasts.displayToast(AppTexts.error);
+                            }
+                          },
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final model = widget.podcastDetailsModel;
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -56,6 +194,12 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         iconTheme: const IconThemeData(color: Colors.black),
         title: Text(AppTexts.podcastDetails, style: AppTextStyles.font16Black),
         centerTitle: true,
+        actions: [
+          IconButton(
+            onPressed: _showEditEpisodeDialog,
+            icon: const Icon(Icons.edit, color: AppColors.primary2),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppPadding.medium),
@@ -68,7 +212,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(AppPadding.small),
                   child: CachedNetworkImage(
-                    imageUrl: model.imageUrl,
+                    imageUrl: currentModel.imageUrl,
                     fit: BoxFit.cover,
                     height: 250,
                     width: double.infinity,
@@ -114,9 +258,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 ),
               ],
             ),
-
             const SizedBox(height: AppPadding.large),
-
             Container(
               padding: const EdgeInsets.all(AppPadding.medium),
               decoration: BoxDecoration(
@@ -134,7 +276,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    model.category.displayName.toUpperCase(),
+                    currentModel.category.displayName.toUpperCase(),
                     style: AppTextStyles.font14Black.copyWith(
                       color: AppColors.primary2,
                       letterSpacing: 1.5,
@@ -143,7 +285,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   ),
                   const SizedBox(height: AppPadding.small),
                   Text(
-                    model.title,
+                    currentModel.title,
                     style: AppTextStyles.font16Black.copyWith(
                       fontWeight: FontWeight.bold,
                       fontSize: 18,
@@ -151,7 +293,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   ),
                   const SizedBox(height: AppPadding.small),
                   Text(
-                    model.desc,
+                    currentModel.desc,
                     style: AppTextStyles.font14Black.copyWith(
                       color: AppColors.grey,
                       height: 1.6,
@@ -160,9 +302,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 ],
               ),
             ),
-
             const SizedBox(height: AppPadding.large),
-
             Container(
               padding: const EdgeInsets.symmetric(
                 vertical: AppPadding.medium,
@@ -185,27 +325,25 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   _buildStatItem(
                     icon: Icons.headphones,
                     label: AppTexts.completions,
-                    value: model.completions.toString(),
+                    value: currentModel.completions.toString(),
                     color: AppColors.primary2,
                   ),
                   _buildStatItem(
                     icon: Icons.visibility,
                     label: AppTexts.views,
-                    value: model.viewers.toString(),
+                    value: currentModel.viewers.toString(),
                     color: Colors.blueAccent,
                   ),
                   _buildStatItem(
                     icon: Icons.favorite,
                     label: AppTexts.reviews,
-                    value: model.reviewsCount.toString(),
+                    value: currentModel.reviewsCount.toString(),
                     color: Colors.redAccent,
                   ),
                 ],
               ),
             ),
-
             const SizedBox(height: AppPadding.large),
-
             Text(
               AppTexts.userReviews,
               style: AppTextStyles.font16Black.copyWith(
@@ -214,13 +352,12 @@ class _PodcastDetailsState extends State<PodcastDetails> {
               ),
             ),
             const SizedBox(height: AppPadding.medium),
-
             ListView.builder(
               shrinkWrap: true,
-              itemCount: model.reviewMdoel.length,
+              itemCount: currentModel.reviewMdoel.length,
               physics: const NeverScrollableScrollPhysics(),
               itemBuilder: (context, index) {
-                final item = model.reviewMdoel[index];
+                final item = currentModel.reviewMdoel[index];
                 return _buildReviewItem(
                   username: item.username,
                   rating: double.tryParse(item.rating.toString()) ?? 0.0,
@@ -228,7 +365,6 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 );
               },
             ),
-
             const SizedBox(height: AppPadding.medium),
           ],
         ),
@@ -313,12 +449,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
               Row(
                 children: List.generate(
                   5,
-                      (index) =>
-                      Icon(
-                        index < rating ? Icons.star : Icons.star_border,
-                        color: Colors.amber,
-                        size: 18,
-                      ),
+                  (index) => Icon(
+                    index < rating ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 18,
+                  ),
                 ),
               ),
             ],

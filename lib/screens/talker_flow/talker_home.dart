@@ -7,8 +7,7 @@ import 'package:liste/screens/talker_flow/home_tab/presentation/pages/home_tab_s
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_tab.dart';
-import 'package:liste/screens/talker_flow/profile_tab/presentation/screens/profile_tab.dart';
-
+import 'package:liste/screens/talker_flow/static_tab/presentation/screens/static_tab.dart';
 import '../../core/services/service_locator.dart';
 import '../../core/utils/bloc_enum.dart';
 
@@ -23,22 +22,25 @@ class TalkerHome extends StatefulWidget {
 
 class _TalkerHomeState extends State<TalkerHome> {
   late final List<Widget> screens;
-  int currentIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    screens = [const PublishTabScreen(), const PodcastTab(),  StaticsTab()];
+    screens = [const PublishTabScreen(), const PodcastTab(), StaticsTab()];
   }
+
+  int currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
-        BlocProvider(create: (context) => HomeTalkerBloc(sl(), sl(), sl(),sl())),
+        BlocProvider(
+          create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl()),
+        ),
         BlocProvider(
           create: (context) =>
-              PodcastBloc(sl(), sl())..add(GetPublishEpisodeTalkerEvent()),
+              PodcastBloc(sl(), sl(),sl())..add(GetPublishEpisodeTalkerEvent()),
         ),
       ],
       child: BlocListener<HomeTalkerBloc, HomeTalkerState>(

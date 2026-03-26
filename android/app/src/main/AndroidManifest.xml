@@ -8,7 +8,7 @@
     <application
         android:name="${applicationName}"
         android:icon="@mipmap/logo"
-        android:label="راوي – بودكاست عربي">
+        android:label="راوي بودكاست">
 
         <!-- Main Activity -->
         <activity
