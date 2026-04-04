@@ -1,13 +1,9 @@
 import 'dart:io';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:fluttertoast/fluttertoast.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -17,7 +13,6 @@ import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
@@ -37,9 +32,12 @@ class PublishTabScreen extends StatefulWidget {
 class _PublishTabScreenState extends State<PublishTabScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
+  final TextEditingController _driveLinkController = TextEditingController();
   File? _selectedAudio;
   File? _selectedImage;
   bool _isPublishing = false;
+  double _uploadProgress = 0.0;
+  String _uploadStatus = "";
   ListeningCategory? selectedCategory;
 
   @override
@@ -60,7 +58,10 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         allowedExtensions: ['mp3', 'wav', 'm4a', 'aac'],
       );
       if (result != null && result.files.single.path != null) {
-        setState(() => _selectedAudio = File(result.files.single.path!));
+        setState(() {
+          _selectedAudio = File(result.files.single.path!);
+          _driveLinkController.clear();
+        });
       }
     } catch (e) {
       Toasts.displayToast("${AppTexts.error}: $e");
@@ -82,7 +83,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   Future<void> _publish(ListeningCategory category) async {
     if (_titleController.text.isEmpty ||
         _descriptionController.text.isEmpty ||
-        _selectedAudio == null ||
+        (_selectedAudio == null && _driveLinkController.text.isEmpty) ||
         _selectedImage == null) {
       Toasts.displayToast(
         AppTexts.pleaseFillAllFields,
@@ -91,13 +92,55 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       return;
     }
 
-    setState(() => _isPublishing = true);
+    setState(() {
+      _isPublishing = true;
+      _uploadProgress = 0.0;
+      _uploadStatus = "Uploading Image...";
+    });
 
     try {
-      final imageUrl = await uploadImageToCloudinary(_selectedImage!.path);
-      final audioUrl = await uploadAudioToCloudinary(_selectedAudio!.path);
-      final uuid = UUIDv4().toString();
+      final imageUrl = await CloudinaryService.uploadImage(
+        _selectedImage!.path,
+        onProgress: (sent, total) {
+          if (total > 0) {
+            setState(() {
+              _uploadProgress =
+                  (sent / total) * 0.2;
+            });
+          }
+        },
+      );
 
+      String audioUrl = '';
+      setState(() {
+        _uploadStatus = "Uploading Audio...";
+      });
+
+      if (_selectedAudio != null) {
+        audioUrl = await CloudinaryService.uploadAudio(
+          _selectedAudio!.path,
+          onProgress: (sent, total) {
+            if (total > 0) {
+              setState(() {
+                _uploadProgress = 0.2 + (sent / total) * 0.8;
+              });
+            }
+          },
+        );
+      } else if (_driveLinkController.text.isNotEmpty) {
+        audioUrl = await CloudinaryService.uploadAudioFromUrl(
+          _driveLinkController.text,
+          onProgress: (sent, total) {
+            if (total > 0) {
+              setState(() {
+                _uploadProgress = 0.2 + (sent / total) * 0.8;
+              });
+            }
+          },
+        );
+      }
+
+      final uuid = UUIDv4().toString();
       if (!mounted) return;
 
       context.read<HomeTalkerBloc>().add(
@@ -114,23 +157,30 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
             completions: 0,
             reviewMdoel: [],
             reviewsCount: 0,
+            likes: 0,
           ),
         ),
       );
     } catch (e) {
-      if (!mounted) return;
       Toasts.displayToast("${AppTexts.error}: $e");
-      setState(() => _isPublishing = false);
+    } finally {
+      setState(() {
+        _isPublishing = false;
+        _uploadProgress = 0.0;
+        _uploadStatus = "";
+      });
     }
   }
 
   void _resetFields() {
     _titleController.clear();
     _descriptionController.clear();
+    _driveLinkController.clear();
     setState(() {
       _selectedAudio = null;
       _selectedImage = null;
       _isPublishing = false;
+      _uploadProgress = 0.0;
       selectedCategory = null;
     });
   }
@@ -315,6 +365,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         return Scaffold(
           key: ValueKey(hasPodcast ? 'podcast_active' : 'podcast_none'),
           appBar: AppBar(
+            surfaceTintColor: Colors.transparent,
             backgroundColor: hasPodcast ? Colors.white : AppColors.primary2,
             centerTitle: true,
             title: Text(
@@ -501,6 +552,43 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                       ),
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12.0),
+                    child: Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                          child: Text(
+                            AppTexts.or,
+                            style: AppTextStyles.font14Black.copyWith(
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
+                        const Expanded(child: Divider()),
+                      ],
+                    ),
+                  ),
+                  Center(
+                    child: Text(
+                      AppTexts.hintLink,
+
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.font16Black.copyWith(fontSize: 14),
+                    ),
+                  ),
+                  SizedBox(height: AppPadding.small),
+                  CustomTextField(
+                    controller: _driveLinkController,
+                    hintText: AppTexts.enterAudioLink,
+                    enabled: !_isPublishing,
+                    onChanged: (val) {
+                      if (val.isNotEmpty) {
+                        setState(() => _selectedAudio = null);
+                      }
+                    },
+                  ),
                   const SizedBox(height: 20),
                   CustomElevatedButton(
                     onPressed: _isPublishing
@@ -528,9 +616,36 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           child: IgnorePointer(
             ignoring: !_isPublishing,
             child: Container(
-              color: Colors.black.withValues(alpha: 0.3),
-              child: const Center(
-                child: CircularProgressIndicator(color: AppColors.primary2),
+              color: Colors.black.withValues(alpha: 0.5),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 80,
+                          height: 80,
+                          child: CircularProgressIndicator(
+                            value: _uploadProgress,
+                            color: AppColors.primary2,
+                            strokeWidth: 6,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                        Text(
+                          "${(_uploadProgress * 100).toInt()}%",
+                          style: AppTextStyles.font16White.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(_uploadStatus, style: AppTextStyles.font16White),
+                  ],
+                ),
               ),
             ),
           ),

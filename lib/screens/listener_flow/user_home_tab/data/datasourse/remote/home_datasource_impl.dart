@@ -89,7 +89,7 @@ query GetPopularContent(
       popularityRank
       imageUrl
       genres
-      episodes {
+      episodes(limitPerPage: 25) {
         uuid
         subtitle
         description
@@ -127,8 +127,8 @@ query GetPopularContent(
     if (keyword.isEmpty) throw Exception("Keyword cannot be empty");
 
     const String searchQuery = """
-query SearchPodcastEpisodes(\$keyword: String!) {
-  search(term: \$keyword, filterForTypes: [PODCASTSERIES]) {
+query SearchPodcastEpisodes(\$keyword: String!, \$page: Int, \$limitPerPage: Int) {
+  search(term: \$keyword, filterForTypes: [PODCASTSERIES], page: \$page, limitPerPage: \$limitPerPage) {
     searchId
     podcastSeries {
       uuid
@@ -136,7 +136,7 @@ query SearchPodcastEpisodes(\$keyword: String!) {
       description
       imageUrl
       genres
-      episodes {
+      episodes(limitPerPage: 25) {
         uuid
         name
         description
@@ -148,21 +148,57 @@ query SearchPodcastEpisodes(\$keyword: String!) {
 }
 """;
 
-    final searchVariables = {"keyword": keyword};
+    final searchVariables = {
+      "keyword": keyword,
+      "page": page,
+      "limitPerPage": limitPerPage,
+    };
     final data = await _postGraphQL(searchQuery, searchVariables);
 
     final seriesRaw = data["search"]?["podcastSeries"] as List<dynamic>? ?? [];
-    final seriesList = seriesRaw
+    return seriesRaw
         .where((e) => e != null)
         .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
         .toList();
+  }
 
-    final startIndex = (page - 1) * limitPerPage;
-    final endIndex = (startIndex + limitPerPage).clamp(0, seriesList.length);
+  @override
+  Future<List<EpisodeModel>> getPodcastEpisodes(
+    String uuid, {
+    int page = 1,
+    int limitPerPage = 25,
+  }) async {
+    const String query = """
+query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
+  getPodcastSeries(uuid: \$uuid) {
+    uuid
+    episodes(page: \$page, limitPerPage: \$limitPerPage) {
+      uuid
+      subtitle
+      name
+      description
+      audioUrl
+      imageUrl
+    }
+  }
+}
+""";
 
-    if (startIndex >= seriesList.length) return [];
+    final variables = {
+      "uuid": uuid,
+      "page": page,
+      "limitPerPage": limitPerPage,
+    };
 
-    return seriesList.sublist(startIndex, endIndex);
+    final data = await _postGraphQL(query, variables);
+    final series = data["getPodcastSeries"];
+
+    if (series == null || series["episodes"] == null) {
+      return [];
+    }
+
+    final List<dynamic> episodesJson = series["episodes"];
+    return episodesJson.map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e))).toList();
   }
 
   @override

@@ -6,6 +6,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final int reviewsCount;
   final int viewers;
   final int completions;
+  final int likes;
   final List<ReviewModel> reviewMdoel;
 
   PodcastEpisodePublishModel({
@@ -19,6 +20,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     required this.reviewsCount,
     required this.viewers,
     required this.completions,
+    required this.likes,
     required this.reviewMdoel,
   });
 
@@ -39,6 +41,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       completions: json['completions'] ?? 0,
       reviewsCount: json['reviews_count'] ?? 0,
       viewers: json['viewers'] ?? 0,
+      likes: json['likes'] ?? 0,
       reviewMdoel: (json['reviews'] as List<dynamic>?)
               ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
               .toList() ??
@@ -59,6 +62,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'reviews_count': reviewsCount,
       'viewers': viewers,
       'completions': completions,
+      'likes': likes,
     };
   }
 }

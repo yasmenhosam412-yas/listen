@@ -78,7 +78,7 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
 
     String imageUrl = "";
     if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
-      final uploadedUrl = await uploadImageToCloudinary(signupData.userImage!);
+      final uploadedUrl = await CloudinaryService.uploadImage(signupData.userImage!);
       imageUrl = uploadedUrl;
     }
 

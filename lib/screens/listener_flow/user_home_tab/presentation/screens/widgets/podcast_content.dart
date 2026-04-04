@@ -7,15 +7,21 @@ class PodcastContentSingle extends StatelessWidget {
   final Function(EpisodeModel) onSelected;
   final List<String> favUUIDS;
   final List<EpisodeModel> Function(EpisodeModel)? getAllEpisodesFor;
+  final String? Function(EpisodeModel)? getSeriesUuidFor;
   final bool isPublished;
   final double? avgRating;
+  final PodcastSeriesModel? podcastSeriesModel;
 
   const PodcastContentSingle({
     super.key,
     required this.episodes,
     required this.onSelected,
     this.favUUIDS = const [],
-    this.getAllEpisodesFor, required this.isPublished,  this.avgRating,
+    this.getAllEpisodesFor,
+    this.getSeriesUuidFor,
+    required this.isPublished,
+    this.avgRating,
+    this.podcastSeriesModel,
   });
 
   @override
@@ -33,16 +39,23 @@ class PodcastContentSingle extends StatelessWidget {
               ? getAllEpisodesFor!(episode)
               : [episode];
 
+          final seriesUuid = getSeriesUuidFor != null
+              ? getSeriesUuidFor!(episode)
+              : null;
+
           return SizedBox(
             width: 170,
             child: PodcastGridItem(
               podcast: episode,
               published: isPublished,
               allEpisodes: fullSeriesEpisodes,
+              podcastSeriesUuid: seriesUuid,
               podcastSelected: null,
               favUUIDS: favUUIDS,
               onSelected: onSelected,
-              avgRating: avgRating ?? (episode.rating > 0 ? episode.rating : null),
+              avgRating:
+                  avgRating ?? (episode.rating > 0 ? episode.rating : null),
+              podcastSeriesModel: podcastSeriesModel,
             ),
           );
         },

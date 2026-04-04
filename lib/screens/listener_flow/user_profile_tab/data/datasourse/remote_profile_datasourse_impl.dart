@@ -344,7 +344,7 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
     String? imagePath;
 
     if (image != null && image.isNotEmpty) {
-      imagePath = await uploadImageToCloudinary(image);
+      imagePath = await CloudinaryService.uploadImage(image);
     }
 
     final Map<String, dynamic> updateData = {"username": username};

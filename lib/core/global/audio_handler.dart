@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:liste/core/global/podcast_cache_manager.dart';
 
 class PodcastAudioHandler extends BaseAudioHandler {
   final _player = AudioPlayer();
+  final _progressStore = PodcastProgressStore();
+  Timer? _progressTimer;
 
   PodcastAudioHandler() {
     _player.playbackEventStream.listen((event) {
@@ -40,16 +44,37 @@ class PodcastAudioHandler extends BaseAudioHandler {
         skipToNext();
       }
     });
+
+    // Start a periodic timer to save progress locally
+    _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      _saveCurrentProgress();
+    });
+  }
+
+  void _saveCurrentProgress() {
+    final item = mediaItem.value;
+    if (item != null && _player.playing) {
+      final uuid = item.extras?['uuid'] ?? item.id;
+      _progressStore.saveProgress(uuid, _player.position);
+    }
   }
 
   @override
   Future<void> play() => _player.play();
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    await _player.pause();
+    _saveCurrentProgress();
+  }
 
   @override
-  Future<void> stop() => _player.stop();
+  Future<void> stop() async {
+    _saveCurrentProgress();
+    await _player.stop();
+    _progressTimer?.cancel();
+    return super.stop();
+  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
@@ -65,6 +90,7 @@ class PodcastAudioHandler extends BaseAudioHandler {
 
     final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
     if (index != -1 && index + 1 < currentQueue.length) {
+      _saveCurrentProgress();
       await updateMediaItem(currentQueue[index + 1]);
       play();
     }
@@ -78,6 +104,7 @@ class PodcastAudioHandler extends BaseAudioHandler {
 
     final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
     if (index > 0) {
+      _saveCurrentProgress();
       await updateMediaItem(currentQueue[index - 1]);
       play();
     }
@@ -94,14 +121,15 @@ class PodcastAudioHandler extends BaseAudioHandler {
     if (mediaItem.value?.id == item.id && _player.audioSource != null) return;
 
     try {
+      final uuid = item.extras?['uuid'] ?? item.id;
+      final savedProgress = await _progressStore.getProgress(uuid);
+      
       mediaItem.add(item);
       
       final initialPosition = item.extras?['progress'] != null 
           ? Duration(seconds: item.extras!['progress']) 
-          : Duration.zero;
+          : (savedProgress ?? Duration.zero);
 
-      // setAudioSource is better for just_audio as it can take an initialPosition
-      // and we don't await it here to allow play() to be called immediately.
       _player.setAudioSource(
         AudioSource.uri(
           Uri.parse(item.id),

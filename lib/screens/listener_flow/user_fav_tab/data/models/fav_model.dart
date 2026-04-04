@@ -20,20 +20,19 @@ class FavModel {
   });
 
   factory FavModel.fromJson(Map<String, dynamic> json) {
-
     List<EpisodeModel> episodes = [];
 
-    final podcastSeries = json['podcastSeries'];
-    if (podcastSeries is Map<String, dynamic>) {
-      final eps = podcastSeries['episodes'];
+    final podcastSeriesData = json['podcastSeries'];
+    if (podcastSeriesData is Map<String, dynamic>) {
+      final eps = podcastSeriesData['episodes'];
       if (eps is List) {
         episodes = eps
             .whereType<Map<String, dynamic>>()
             .map((e) => EpisodeModel.fromJson(e))
             .toList();
       }
-    } else if (podcastSeries is List) {
-      episodes = podcastSeries
+    } else if (podcastSeriesData is List) {
+      episodes = podcastSeriesData
           .whereType<Map<String, dynamic>>()
           .map((e) => EpisodeModel.fromJson(e))
           .toList();
@@ -47,7 +46,7 @@ class FavModel {
       uuid: json['uuid'] ?? '',
       audioUrl: json['audioUrl'] ?? '',
       imageUrl: json['imageUrl'] ?? '',
-      subtitle: json['subtitle'] ?? '',
+      subtitle: json['subtitle'] ?? json['title'] ?? '',
       description: json['description'] ?? "",
       podcastSeries: episodes,
     );
@@ -58,6 +57,8 @@ class FavModel {
       'uuid': uuid,
       'audioUrl': audioUrl,
       'imageUrl': imageUrl,
+      'subtitle': subtitle,
+      'description': description,
       'podcastSeries': podcastSeries.map((e) => e.toJson()).toList(),
     };
   }

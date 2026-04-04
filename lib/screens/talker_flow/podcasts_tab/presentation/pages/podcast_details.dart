@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,9 +12,9 @@ import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/main.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
-import '../../../../../core/global/audio_player.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
 
@@ -27,32 +28,36 @@ class PodcastDetails extends StatefulWidget {
 }
 
 class _PodcastDetailsState extends State<PodcastDetails> {
-  final player = GlobalAudioPlayer.instance.player;
-  bool isPlaying = false;
   late PodcastEpisodePublishModel currentModel;
 
   @override
   void initState() {
     super.initState();
     currentModel = widget.podcastDetailsModel;
-    _initAudio();
-    player.playerStateStream.listen((state) {
-      if (mounted) {
-        setState(() {
-          isPlaying = state.playing;
-        });
+  }
+
+  void togglePlaying(bool isPlaying) {
+    if (isPlaying) {
+      audioHandler.pause();
+    } else {
+      final currentItem = audioHandler.mediaItem.value;
+      if (currentItem?.id == currentModel.audioUrl) {
+        audioHandler.play();
+      } else {
+        audioHandler.updateMediaItem(
+          MediaItem(
+            id: currentModel.audioUrl,
+            title: currentModel.title,
+            artUri: Uri.parse(currentModel.imageUrl),
+            displayDescription: currentModel.desc,
+            extras: {
+              'uuid': currentModel.uuid,
+              'userId': currentModel.userId,
+            },
+          ),
+        ).then((_) => audioHandler.play());
       }
-    });
-  }
-
-  Future<void> _initAudio() async {
-    await GlobalAudioPlayer.instance.setUrl(currentModel.audioUrl);
-  }
-
-  void togglePlaying() {
-    isPlaying
-        ? GlobalAudioPlayer.instance.pause()
-        : GlobalAudioPlayer.instance.play();
+    }
   }
 
   void _showEditEpisodeDialog() {
@@ -140,7 +145,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                             try {
                               String imageUrl = currentModel.imageUrl;
                               if (newImage != null) {
-                                imageUrl = await uploadImageToCloudinary(
+                                imageUrl = await CloudinaryService.uploadImage(
                                   newImage!.path,
                                 );
                               }
@@ -157,6 +162,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 viewers: currentModel.viewers,
                                 completions: currentModel.completions,
                                 reviewMdoel: currentModel.reviewMdoel,
+                                likes: currentModel.likes,
                               );
 
                               if (!context.mounted) return;
@@ -206,57 +212,68 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppPadding.small),
-                  child: CachedNetworkImage(
-                    imageUrl: currentModel.imageUrl,
-                    fit: BoxFit.cover,
-                    height: 250,
-                    width: double.infinity,
-                    placeholder: (context, _) =>
-                        Container(color: Colors.grey[200]),
-                  ),
-                ),
-                Container(
-                  height: 250,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppPadding.small),
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.black.withValues(alpha: 0.4),
-                        Colors.transparent,
-                      ],
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
+            StreamBuilder<PlaybackState>(
+              stream: audioHandler.playbackState,
+              builder: (context, snapshot) {
+                final playbackState = snapshot.data;
+                final isPlaying = playbackState?.playing ?? false;
+                final mediaItem = audioHandler.mediaItem.value;
+                final isCurrentItem = mediaItem?.id == currentModel.audioUrl;
+                final actualPlaying = isPlaying && isCurrentItem;
+
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppPadding.small),
+                      child: CachedNetworkImage(
+                        imageUrl: currentModel.imageUrl,
+                        fit: BoxFit.cover,
+                        height: 250,
+                        width: double.infinity,
+                        placeholder: (context, _) =>
+                            Container(color: Colors.grey[200]),
+                      ),
                     ),
-                  ),
-                ),
-                GestureDetector(
-                  onTap: togglePlaying,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 8,
+                    Container(
+                      height: 250,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppPadding.small),
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.black.withValues(alpha: 0.4),
+                            Colors.transparent,
+                          ],
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
                         ),
-                      ],
+                      ),
                     ),
-                    padding: const EdgeInsets.all(16),
-                    child: Icon(
-                      isPlaying ? Icons.pause_circle : Icons.play_circle,
-                      size: 70,
-                      color: AppColors.primary2,
+                    GestureDetector(
+                      onTap: () => togglePlaying(actualPlaying),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.1),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(16),
+                        child: Icon(
+                          actualPlaying ? Icons.pause_circle : Icons.play_circle,
+                          size: 70,
+                          color: AppColors.primary2,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppPadding.large),
             Container(

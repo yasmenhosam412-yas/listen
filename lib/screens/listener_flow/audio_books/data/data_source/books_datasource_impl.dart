@@ -75,7 +75,6 @@ class BooksDatasourceImpl extends BooksDatasource {
 
       return resultEntities;
     } catch (e) {
-      print('Error fetching books: $e');
       return [];
     }
   }

@@ -49,7 +49,6 @@ Future<List<BooksEntity>> fetchBooksFromXml(String rssUrl) async {
 
     return books;
   } catch (e) {
-    print('Error parsing XML: $e');
     return [];
   }
 }

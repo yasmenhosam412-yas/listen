@@ -158,9 +158,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
           );
         },
       ),
-      QuranTab(onSelectNew: (EpisodeModel episode, Duration duration, List<EpisodeModel> episodes) {
-        _onSelectNewPodcast(episode, duration, episodes);
-      },),
+      QuranTab(
+        onSelectNew:
+            (
+              EpisodeModel episode,
+              Duration duration,
+              List<EpisodeModel> episodes,
+            ) {
+              _onSelectNewPodcast(episode, duration, episodes);
+            },
+      ),
       FavScreen(
         onSelectNew: (episode, progress, episodes) =>
             _onSelectNewPodcast(episode, progress, episodes),
@@ -318,7 +325,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final playerHeight = screenHeight * 0.3;
+    final playerHeight = screenHeight * 0.238;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -350,6 +357,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                   showMiniPlayer = true;
                 });
 
+                if (!context.mounted) return;
                 context.read<ProfileBloc>().add(
                   GetPodcastEpisodeByUuid(last.episodeModel.uuid),
                 );

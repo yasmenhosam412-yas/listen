@@ -10,6 +10,10 @@ class AppTextStyles {
     fontSize: 14,
     color: Colors.white,
   );
+  static TextStyle font14Grey = GoogleFonts.aclonica(
+    fontSize: 14,
+    color: Colors.grey,
+  );
 
   static TextStyle font16Black = GoogleFonts.aclonica(
     fontSize: 16,

@@ -14,6 +14,7 @@ class SearchGrid extends StatelessWidget {
   final bool isPlaying;
   final EpisodeModel? podcastSelected;
   final List<String> favoriteUuids;
+  final PodcastSeriesModel podcastSeriesModel;
 
   const SearchGrid(
     this.searchResults, {
@@ -21,7 +22,7 @@ class SearchGrid extends StatelessWidget {
     required this.onSelected,
     required this.isPlaying,
     required this.podcastSelected,
-    required this.favoriteUuids,
+    required this.favoriteUuids, required this.podcastSeriesModel,
   });
 
   @override
@@ -69,7 +70,7 @@ class SearchGrid extends StatelessWidget {
                     : [],
                 onSelected: onSelected,
                 podcastSelected: podcastSelected,
-                favUUIDS: favoriteUuids,
+                favUUIDS: favoriteUuids, podcastSeriesModel:podcastSeriesModel
               ),
             );
           },

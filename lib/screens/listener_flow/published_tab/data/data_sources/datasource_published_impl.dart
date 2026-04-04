@@ -99,7 +99,7 @@ class DataSourcePublishImpl extends DataSourcePublished {
       final currentUserId = userID ?? FirebaseAuth.instance.currentUser?.uid;
       if (currentUserId == null) return;
 
-      final bool isOneTime = field == "viewers" || field == "completions";
+      final bool isOneTime = field == "viewers" || field == "completions" || field == "likes";
       final interactionDoc = firebaseFirestore
           .collection("episode_interactions")
           .doc(uuid)

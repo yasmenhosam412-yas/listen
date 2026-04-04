@@ -1,7 +1,5 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:quran/quran.dart' as quran;
-import 'package:quran_library/quran.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/paddings.dart';
@@ -22,95 +20,274 @@ class QuranTab extends StatefulWidget {
 }
 
 class _QuranTabState extends State<QuranTab> {
-  late final List<String> surahs;
+  final TextEditingController _searchController = TextEditingController();
+  List<int> filteredSurahIndices = List.generate(114, (index) => index + 1);
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    surahs = QuranLibrary().getAllSurahs(isArabic: true);
+  void _filterSurahs(String query) {
+    setState(() {
+      if (query.isEmpty) {
+        filteredSurahIndices = List.generate(114, (index) => index + 1);
+      } else {
+        filteredSurahIndices = List.generate(114, (index) => index + 1)
+            .where((index) =>
+                quran.getSurahName(index).toLowerCase().contains(query.toLowerCase()) ||
+                quran.getSurahNameArabic(index).contains(query))
+            .toList();
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppPadding.medium),
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 100),
-            itemCount: surahs.length,
-            itemBuilder: (context, index) {
-              final surahName = surahs[index];
-              final surahNumber = index + 1;
+      backgroundColor: Colors.grey[50],
+      body: CustomScrollView(
+        slivers: [
+          _buildSliverAppBar(),
+          SliverToBoxAdapter(
+            child: _buildSearchBar(),
+          ),
+          _buildSurahList(),
+          const SliverToBoxAdapter(
+            child: SizedBox(height: 120),
+          ),
+        ],
+      ),
+    );
+  }
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Card(
-                  elevation: 4,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppPadding.medium),
+  Widget _buildSliverAppBar() {
+    return SliverAppBar(
+      expandedHeight: 200.0,
+      floating: false,
+      pinned: true,
+      backgroundColor: AppColors.primary2,
+      flexibleSpace: FlexibleSpaceBar(
+        title: Text(
+          "القرآن الكريم",
+          style: AppTextStyles.font16White.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+          ),
+        ),
+        centerTitle: true,
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    AppColors.primary2,
+                    AppColors.primary2.withOpacity(0.8),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              right: -50,
+              top: -50,
+              child: Opacity(
+                opacity: 0.1,
+                child: Icon(
+                  Icons.menu_book,
+                  size: 250,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 20),
+                  const Icon(
+                    Icons.auto_stories,
+                    size: 60,
+                    color: Colors.white,
                   ),
-                  shadowColor: Colors.black26,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppPadding.medium),
-                    onTap: () async {
-                      final url = quran.getAudioURLBySurah(surahNumber);
+                  const SizedBox(height: 10),
+                  Text(
+                    "The Holy Quran",
+                    style: AppTextStyles.font14White.copyWith(
+                      letterSpacing: 2,
+                      fontSize: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
-                      widget.onSelectNew(
-                        EpisodeModel(
-                          uuid: "quran_$surahNumber",
-                          title: surahName,
-                          description: "Surah $surahName",
-                          audioUrl: url,
-                          imageUrl:
-                              "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png", // Placeholder or relevant image
-                        ),
-                        Duration.zero,
-                        [],
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                        horizontal: 20,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppPadding.medium),
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.all(AppPadding.medium),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: TextField(
+          controller: _searchController,
+          onChanged: _filterSurahs,
+          decoration: InputDecoration(
+            hintText: "Search Surah...",
+            hintStyle: TextStyle(color: Colors.grey[400]),
+            prefixIcon: const Icon(Icons.search, color: AppColors.primary2),
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          ),
+        ),
+      ),
+    );
+  }
 
-                        color: Colors.white,
-                        border: Border.all(color: AppColors.primary2, width: 1),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: AppColors.primary2,
-                            child: Text(
-                              surahNumber.toString(),
-                              style: AppTextStyles.font16White.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              surahName,
-                              style: AppTextStyles.font16White.copyWith(
-                                color: AppColors.primary2,
-                              ),
-                            ),
-                          ),
-                          const Icon(Icons.play_arrow, color: Colors.white),
-                        ],
+  Widget _buildSurahList() {
+    if (filteredSurahIndices.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.search_off, size: 80, color: Colors.grey[300]),
+              const SizedBox(height: 16),
+              Text(
+                "No Surah found",
+                style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AppPadding.medium),
+      sliver: SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, index) {
+            final surahNumber = filteredSurahIndices[index];
+            final surahNameAr = quran.getSurahNameArabic(surahNumber);
+            final surahNameEn = quran.getSurahName(surahNumber);
+            final versesCount = quran.getVerseCount(surahNumber);
+            final place = quran.getPlaceOfRevelation(surahNumber);
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.grey.withOpacity(0.1)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.02),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                onTap: () {
+                  final url = quran.getAudioURLBySurah(surahNumber);
+                  widget.onSelectNew(
+                    EpisodeModel(
+                      uuid: "quran_$surahNumber",
+                      title: surahNameAr,
+                      description: "Surah $surahNameEn • $versesCount Verses",
+                      audioUrl: url,
+                      imageUrl:
+                          "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png",
+                    ),
+                    Duration.zero,
+                    [],
+                  );
+                },
+                leading: Container(
+                  width: 45,
+                  height: 45,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary2.withOpacity(0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Text(
+                      surahNumber.toString(),
+                      style: AppTextStyles.font14Black.copyWith(
+                        color: AppColors.primary2,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+                title: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      surahNameEn,
+                      style: AppTextStyles.font16Black.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      surahNameAr,
+                      style: AppTextStyles.font16Black.copyWith(
+                        color: AppColors.primary2,
+                        fontFamily: 'Amiri', // Use a custom Arabic font if available
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4.0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.location_on_outlined, size: 14, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Text(
+                        place,
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.format_list_numbered, size: 14, color: Colors.grey[600]),
+                      const SizedBox(width: 4),
+                      Text(
+                        "$versesCount Verses",
+                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary2,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            );
+          },
+          childCount: filteredSurahIndices.length,
         ),
       ),
     );

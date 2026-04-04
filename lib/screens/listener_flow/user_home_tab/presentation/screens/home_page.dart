@@ -128,12 +128,26 @@ class _PodcastHomePageAllCategoriesState
     }
 
     for (final series in seriesList) {
-      if (_addedSeriesUUIDs.contains(series.uuid)) continue;
       if (series.episodes.isEmpty) continue;
 
       final firstEpisode = series.episodes.first;
+
+      final representative = EpisodeModel(
+        uuid: series.uuid,
+        title: series.name,
+        description: series.description,
+        audioUrl: firstEpisode.audioUrl,
+        imageUrl: series.imageUrl,
+        userId: firstEpisode.userId ?? series.uuid,
+        rating: series.avgRating,
+      );
+
+      _allEpisodesBySeries[series.uuid] = series.episodes;
+      _allEpisodesBySeries[representative.uuid] = series.episodes;
+
+      if (_addedSeriesUUIDs.contains(series.uuid)) continue;
+
       _addedSeriesUUIDs.add(series.uuid);
-      _allEpisodesBySeries[firstEpisode.uuid] = series.episodes;
 
       for (final genreName in series.genres) {
         final genre = Genre.values.firstWhere(
@@ -142,7 +156,7 @@ class _PodcastHomePageAllCategoriesState
         );
 
         _episodesByGenre.putIfAbsent(genre, () => []);
-        _episodesByGenre[genre]!.add(firstEpisode);
+        _episodesByGenre[genre]!.add(representative);
       }
     }
   }
@@ -151,7 +165,7 @@ class _PodcastHomePageAllCategoriesState
     widget.onSelectNew(
       episode,
       Duration.zero,
-      _allEpisodesBySeries[episode.uuid] ?? [],
+      _allEpisodesBySeries[episode.uuid] ?? [episode],
     );
   }
 
@@ -253,7 +267,10 @@ class _PodcastHomePageAllCategoriesState
                             onSelected: _onPodcastSelected,
                             favUUIDS: favState.favListUUIDS,
                             getAllEpisodesFor: (e) =>
-                                _allEpisodesBySeries[e.uuid] ?? [e], isPublished: false,
+                                _allEpisodesBySeries[e.uuid] ?? [e],
+                            getSeriesUuidFor: (e) => e.uuid,
+                            isPublished: false,
+                            podcastSeriesModel: null,
                           ),
                           const SizedBox(height: 24),
                         ],

@@ -1,15 +1,7 @@
-import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
@@ -45,69 +37,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
   double _dragOffset = 0;
   double _sliderValue = 0;
   bool _isDragging = false;
-  Timer? _lastListenTimer;
 
   double _playbackSpeed = 1.0;
   final List<double> _speedOptions = [1.0, 1.5, 2.0];
   int _currentSpeedIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _startLastListenTimer();
-  }
-
-  @override
-  void dispose() {
-    _lastListenTimer?.cancel();
-    super.dispose();
-  }
-
-  void _startLastListenTimer() {
-    _lastListenTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-      _saveLastListen();
-    });
-  }
-
-  void _saveLastListen() {
-    final mediaItem = audioHandler.mediaItem.value;
-    if (mediaItem != null) {
-      final position = audioHandler.player.position;
-      
-      if (position == Duration.zero) return;
-
-      final currentUuid = mediaItem.extras?['uuid'];
-
-      final currentEpisode = widget.episodes.firstWhere(
-        (e) => e.uuid == currentUuid,
-        orElse: () => widget.podcast,
-      );
-
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null) {
-        context.read<HomeBloc>().add(
-          SaveLastListenEvent(
-            episodeModel: currentEpisode,
-            uid: uid,
-            progress: position,
-          ),
-        );
-        
-        context.read<ProfileBloc>().add(
-          SaveUserProgressEvent(
-            UserProgressModel(
-              uid: uid,
-              title: currentEpisode.title,
-              progress: position.inSeconds,
-              imageUrl: currentEpisode.imageUrl,
-              audioUrl: currentEpisode.audioUrl,
-              uuid: currentEpisode.uuid,
-            ),
-          ),
-        );
-      }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,49 +113,59 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
                           return Column(
                             children: [
-                              Slider(
-                                value: _sliderValue.clamp(0.0, 1.0),
-                                onChangeStart: (_) => _isDragging = true,
-                                onChanged: (val) =>
-                                    setState(() => _sliderValue = val),
-                                onChangeEnd: (val) async {
-                                  _isDragging = false;
-                                  final seekTo = Duration(
-                                    milliseconds: (val * total.inMilliseconds)
-                                        .toInt(),
-                                  );
-                                  await audioHandler.seek(seekTo);
-                                  _saveManualProgress(seekTo);
-                                },
-                                activeColor: Colors.white,
-                                inactiveColor: Colors.white54,
+                              SliderTheme(
+                                data: SliderTheme.of(context).copyWith(
+                                  trackHeight: 2,
+                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                                  activeTrackColor: Colors.white,
+                                  inactiveTrackColor: Colors.white24,
+                                  thumbColor: Colors.white,
+                                ),
+                                child: Slider(
+                                  value: _sliderValue.clamp(0.0, 1.0),
+                                  onChangeStart: (_) => _isDragging = true,
+                                  onChanged: (val) =>
+                                      setState(() => _sliderValue = val),
+                                  onChangeEnd: (val) async {
+                                    _isDragging = false;
+                                    final seekTo = Duration(
+                                      milliseconds: (val * total.inMilliseconds)
+                                          .toInt(),
+                                    );
+                                    await audioHandler.seek(seekTo);
+                                  },
+                                ),
                               ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    _formatProgress(position, total),
-                                    style: AppTextStyles.font14White,
-                                  ),
-                                  GestureDetector(
-                                    onTap: () async {
-                                      _currentSpeedIndex =
-                                          (_currentSpeedIndex + 1) %
-                                          _speedOptions.length;
-                                      _playbackSpeed =
-                                          _speedOptions[_currentSpeedIndex];
-                                      await audioHandler.setSpeed(
-                                        _playbackSpeed,
-                                      );
-                                      setState(() {});
-                                    },
-                                    child: Text(
-                                      "${_playbackSpeed}x",
-                                      style: AppTextStyles.font14White,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      _formatProgress(position, total),
+                                      style: AppTextStyles.font14White.copyWith(fontSize: 12),
                                     ),
-                                  ),
-                                ],
+                                    GestureDetector(
+                                      onTap: () async {
+                                        _currentSpeedIndex =
+                                            (_currentSpeedIndex + 1) %
+                                            _speedOptions.length;
+                                        _playbackSpeed =
+                                            _speedOptions[_currentSpeedIndex];
+                                        await audioHandler.setSpeed(
+                                          _playbackSpeed,
+                                        );
+                                        setState(() {});
+                                      },
+                                      child: Text(
+                                        "${_playbackSpeed}x",
+                                        style: AppTextStyles.font14White.copyWith(fontSize: 12),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           );
@@ -237,10 +180,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               Icons.skip_previous,
                               color: Colors.white,
                             ),
-                            onPressed: () {
-                              audioHandler.skipToPrevious();
-                              _saveLastListen();
-                            },
+                            onPressed: () => audioHandler.skipToPrevious(),
                           ),
                           IconButton(
                             icon: const Icon(
@@ -252,7 +192,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               await audioHandler.seek(
                                 pos - const Duration(seconds: 5),
                               );
-                              _saveLastListen();
                             },
                           ),
                           IconButton(
@@ -261,10 +200,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               color: Colors.white,
                               size: 35,
                             ),
-                            onPressed: () {
-                              widget.togglePlayback();
-                              _saveLastListen();
-                            },
+                            onPressed: widget.togglePlayback,
                           ),
                           IconButton(
                             icon: const Icon(
@@ -280,7 +216,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                     ? total
                                     : pos + const Duration(seconds: 5),
                               );
-                              _saveLastListen();
                             },
                           ),
                           IconButton(
@@ -288,10 +223,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                               Icons.skip_next,
                               color: Colors.white,
                             ),
-                            onPressed: () {
-                              audioHandler.skipToNext();
-                              _saveLastListen();
-                            },
+                            onPressed: () => audioHandler.skipToNext(),
                           ),
                         ],
                       ),
@@ -306,28 +238,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  void _saveManualProgress(Duration position) {
-    final mediaItem = audioHandler.mediaItem.value;
-    if (mediaItem != null) {
-      final currentUuid = mediaItem.extras?['uuid'];
-      final currentEpisode = widget.episodes.firstWhere(
-        (e) => e.uuid == currentUuid,
-        orElse: () => widget.podcast,
-      );
-
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid != null) {
-        context.read<HomeBloc>().add(
-          SaveLastListenEvent(
-            episodeModel: currentEpisode,
-            uid: uid,
-            progress: position,
-          ),
-        );
-      }
-    }
-  }
-
   Widget _header(BuildContext context, MediaItem? currentMediaItem) {
     final imageUrl =
         currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
@@ -336,80 +246,65 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
     return Row(
       children: [
-        if (description.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: CachedNetworkImage(
-              imageUrl: imageUrl,
-              width: 85,
-              height: 85,
-              fit: BoxFit.cover,
-              placeholder: (_, __) => Lottie.asset(AppImages.loading),
-              errorWidget: (_, __, ___) =>
-                  const Icon(Icons.error_outline, color: Colors.white),
-            ),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: CachedNetworkImage(
+            imageUrl: imageUrl,
+            width: 60,
+            height: 60,
+            fit: BoxFit.cover,
+            placeholder: (_, __) => Lottie.asset(AppImages.loading),
+            errorWidget: (_, __, ___) =>
+                const Icon(Icons.error_outline, color: Colors.white),
           ),
-          const SizedBox(width: 10),
-          SizedBox(
-            height: 85,
-            width: MediaQuery.sizeOf(context).width * 0.46,
-            child: Html(
-              data: description,
-              style: {
-                "body": Style(color: Colors.white, fontSize: FontSize(14)),
-              },
-            ),
-          ),
-          IconButton(
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => ExpandedPlayer(
-                  podcast: widget.podcast,
-                  togglePlayback: widget.togglePlayback,
-                  podcastEpidsodes: widget.episodes,
-                ),
-              );
-            },
-            icon: Icon(Icons.expand_less_outlined, color: Colors.white),
-            tooltip: "Expand for more options",
-          ),
-        ] else ...[
-          Expanded(
-            child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: CachedNetworkImage(
-                  imageUrl: imageUrl,
-                  width: 85,
-                  height: 85,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => Lottie.asset(AppImages.loading),
-                  errorWidget: (_, __, ___) =>
-                      const Icon(Icons.error_outline, color: Colors.white),
-                ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                currentMediaItem?.title ?? widget.podcast.title,
+                style: AppTextStyles.font14White.copyWith(fontWeight: FontWeight.bold),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-          ),
-          IconButton(
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => ExpandedPlayer(
-                  podcast: widget.podcast,
-                  togglePlayback: widget.togglePlayback,
-                  podcastEpidsodes: widget.episodes,
+              if (description.isNotEmpty)
+                SizedBox(
+                  height: 40,
+                  child: Html(
+                    data: description,
+                    style: {
+                      "body": Style(
+                        color: Colors.white70,
+                        fontSize: FontSize(12),
+                        margin: Margins.zero,
+                        padding: HtmlPaddings.zero,
+                        maxLines: 2,
+                        textOverflow: TextOverflow.ellipsis,
+                      ),
+                    },
+                  ),
                 ),
-              );
-            },
-            icon: Icon(Icons.expand_less_outlined, color: Colors.white),
-            tooltip: "Expand for more options",
+            ],
           ),
-        ],
+        ),
+        IconButton(
+          onPressed: () {
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => ExpandedPlayer(
+                podcast: widget.podcast,
+                togglePlayback: widget.togglePlayback,
+                podcastEpidsodes: widget.episodes,
+              ),
+            );
+          },
+          icon: const Icon(Icons.expand_less_outlined, color: Colors.white),
+          tooltip: "Expand",
+        ),
       ],
     );
   }

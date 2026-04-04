@@ -173,7 +173,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 final results = state.searchResult ?? [];
 
                 final resultsWithEpisodes = results
-                    .where((p) => p.episodes.isNotEmpty)
+                    .where((p) => p.episodes.isNotEmpty || p.uuid.isNotEmpty)
                     .toList();
 
                 if (resultsWithEpisodes.isEmpty) {
@@ -194,6 +194,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               crossAxisCount: 2,
                               crossAxisSpacing: 8,
                               mainAxisSpacing: 8,
+                              childAspectRatio: 0.72,
                             ),
                         itemBuilder: (context, index) {
                           if (index == resultsWithEpisodes.length) {
@@ -204,15 +205,25 @@ class _SearchScreenState extends State<SearchScreen> {
                             );
                           }
 
-                          final podcast = resultsWithEpisodes[index];
+                          final podcastSeries = resultsWithEpisodes[index];
+                          final firstEpisode = podcastSeries.episodes.isNotEmpty
+                              ? podcastSeries.episodes.first
+                              : EpisodeModel(
+                                  uuid: podcastSeries.uuid,
+                                  title: podcastSeries.name,
+                                  description: podcastSeries.description,
+                                  audioUrl: "",
+                                  imageUrl: podcastSeries.imageUrl,
+                                );
 
                           return PodcastGridItem(
-                            podcast: podcast.episodes.first,
-                            allEpisodes: podcast.episodes,
+                            podcast: firstEpisode,
+                            allEpisodes: podcastSeries.episodes,
+                            podcastSeriesUuid: podcastSeries.uuid,
                             onSelected: (episode) =>
-                                _onPodcastSelected(episode, podcast.episodes),
+                                _onPodcastSelected(episode, podcastSeries.episodes),
                             podcastSelected: null,
-                            favUUIDS: favState.favListUUIDS,
+                            favUUIDS: favState.favListUUIDS, podcastSeriesModel: podcastSeries,
                           );
                         },
                       ),

@@ -16,6 +16,11 @@ class HomeState extends Equatable {
   final int currentPage;
   final RequestState lastListenState;
 
+  // Pagination for episodes within a podcast
+  final Map<String, List<EpisodeModel>> podcastEpisodes;
+  final Map<String, int> podcastEpisodesPage;
+  final Map<String, bool> podcastEpisodesHasReachedMax;
+  final RequestState podcastEpisodesRequestState;
 
   const HomeState({
     this.popularContentModel,
@@ -28,6 +33,10 @@ class HomeState extends Equatable {
     this.lastListenEntity,
     this.hasReachedMax = false,
     this.currentPage = 1,
+    this.podcastEpisodes = const {},
+    this.podcastEpisodesPage = const {},
+    this.podcastEpisodesHasReachedMax = const {},
+    this.podcastEpisodesRequestState = RequestState.idle,
   });
 
   HomeState copyWith({
@@ -41,6 +50,10 @@ class HomeState extends Equatable {
     LastListenEntity? lastListenEntity,
     bool? hasReachedMax,
     int? currentPage,
+    Map<String, List<EpisodeModel>>? podcastEpisodes,
+    Map<String, int>? podcastEpisodesPage,
+    Map<String, bool>? podcastEpisodesHasReachedMax,
+    RequestState? podcastEpisodesRequestState,
   }) {
     return HomeState(
       popularContentModel: popularContentModel ?? this.popularContentModel,
@@ -53,19 +66,29 @@ class HomeState extends Equatable {
       lastListenEntity: lastListenEntity ?? this.lastListenEntity,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       currentPage: currentPage ?? this.currentPage,
+      podcastEpisodes: podcastEpisodes ?? this.podcastEpisodes,
+      podcastEpisodesPage: podcastEpisodesPage ?? this.podcastEpisodesPage,
+      podcastEpisodesHasReachedMax:
+          podcastEpisodesHasReachedMax ?? this.podcastEpisodesHasReachedMax,
+      podcastEpisodesRequestState:
+          podcastEpisodesRequestState ?? this.podcastEpisodesRequestState,
     );
   }
 
   @override
   List<Object?> get props => [
-    popularContentModel,
-    searchResult,
-    popularRequestState,
-    favRequestState,
-    error,
-    lastListenEntity,
-    hasReachedMax,
-    currentPage,
-    lastListenState,
-  ];
+        popularContentModel,
+        searchResult,
+        popularRequestState,
+        favRequestState,
+        error,
+        lastListenEntity,
+        hasReachedMax,
+        currentPage,
+        lastListenState,
+        podcastEpisodes,
+        podcastEpisodesPage,
+        podcastEpisodesHasReachedMax,
+        podcastEpisodesRequestState,
+      ];
 }

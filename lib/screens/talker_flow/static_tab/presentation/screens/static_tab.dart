@@ -124,11 +124,13 @@ class _StaticsTabState extends State<StaticsTab> {
           int totalViews = 0;
           int totalCompletions = 0;
           int totalReviews = 0;
+          int totalLikes = 0;
 
           for (var podcast in state.published) {
             totalViews += podcast.viewers;
             totalCompletions += podcast.completions;
             totalReviews += podcast.reviewsCount;
+            totalLikes += podcast.likes;
           }
 
           return SingleChildScrollView(
@@ -140,6 +142,7 @@ class _StaticsTabState extends State<StaticsTab> {
                   totalViews,
                   totalCompletions,
                   totalReviews,
+                  totalLikes,
                 ),
                 const SizedBox(height: 24),
                 Text(
@@ -166,34 +169,48 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildSummarySection(int views, int completions, int reviews) {
-    return Row(
+  Widget _buildSummarySection(
+    int views,
+    int completions,
+    int reviews,
+    int likes,
+  ) {
+    return Column(
       children: [
-        Expanded(
-          child: _buildSummaryCard(
-            AppTexts.views,
-            views.toString(),
-            Icons.remove_red_eye_outlined,
-            AppColors.primary,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSummaryCard(
+                AppTexts.views,
+                views.toString(),
+                Icons.remove_red_eye_outlined,
+                AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildSummaryCard(
+                AppTexts.completions,
+                completions.toString(),
+                Icons.check_circle_outline,
+                Colors.green,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildSummaryCard(
-            AppTexts.completions,
-            completions.toString(),
-            Icons.check_circle_outline,
-            Colors.green,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildSummaryCard(
-            AppTexts.reviews,
-            reviews.toString(),
-            Icons.star_outline,
-            AppColors.amber,
-          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildSummaryCard(
+                AppTexts.reviews,
+                reviews.toString(),
+                Icons.star_outline,
+                AppColors.amber,
+              ),
+            ),
+
+          ],
         ),
       ],
     );
@@ -222,9 +239,19 @@ class _StaticsTabState extends State<StaticsTab> {
         children: [
           Icon(icon, color: color, size: 28),
           const SizedBox(height: 8),
-          Text(value, style: AppTextStyles.font16Black.copyWith(color: color)),
+          Text(
+            value,
+            style: AppTextStyles.font16Black.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(title, style: AppTextStyles.font16Black),
+          Text(
+            title,
+            style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -268,17 +295,16 @@ class _StaticsTabState extends State<StaticsTab> {
                 ),
                 const SizedBox(height: 8),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _buildSmallStat(
                       Icons.remove_red_eye_outlined,
                       podcast.viewers.toString(),
                     ),
-                    const SizedBox(width: 12),
                     _buildSmallStat(
                       Icons.check_circle_outline,
                       podcast.completions.toString(),
                     ),
-                    const SizedBox(width: 12),
                     _buildSmallStat(
                       Icons.star_outline,
                       podcast.reviewsCount.toString(),
@@ -300,7 +326,7 @@ class _StaticsTabState extends State<StaticsTab> {
         const SizedBox(width: 4),
         Text(
           value,
-          style: AppTextStyles.font16Black,
+          style: AppTextStyles.font14Black.copyWith(fontSize: 12),
           textAlign: TextAlign.center,
         ),
       ],

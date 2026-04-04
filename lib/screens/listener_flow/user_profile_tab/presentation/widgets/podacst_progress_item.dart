@@ -1,13 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:lottie/lottie.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_images.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
-class PodcastProgressItem extends StatefulWidget {
+class PodcastProgressItem extends StatelessWidget {
   final EpisodeModel podcast;
   final Function(EpisodeModel, int) onSelected;
   final bool isPlaying;
@@ -22,48 +21,10 @@ class PodcastProgressItem extends StatefulWidget {
   });
 
   @override
-  State<PodcastProgressItem> createState() => _PodcastProgressItemState();
-}
-
-class _PodcastProgressItemState extends State<PodcastProgressItem> {
-  double progressValue = 0.0;
-  Duration? totalDuration;
-  final _player = AudioPlayer();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadDuration();
-  }
-
-  Future<void> _loadDuration() async {
-    try {
-      final duration = await _player.setUrl(widget.podcast.audioUrl);
-      if (mounted && duration != null) {
-        setState(() {
-          totalDuration = duration;
-          progressValue = (widget.progress / duration.inSeconds).clamp(
-            0.0,
-            1.0,
-          );
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading duration: $e');
-    }
-  }
-
-  @override
-  void dispose() {
-    _player.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        widget.onSelected(widget.podcast, widget.progress);
+        onSelected(podcast, progress);
         Navigator.pop(context);
       },
       child: Container(
@@ -90,7 +51,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                 alignment: Alignment.center,
                 children: [
                   CachedNetworkImage(
-                    imageUrl: widget.podcast.imageUrl,
+                    imageUrl: podcast.imageUrl,
                     width: double.infinity,
                     height: 180,
                     fit: BoxFit.cover,
@@ -120,7 +81,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
 
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 300),
-                    child: widget.isPlaying
+                    child: isPlaying
                         ? Lottie.asset(
                             AppImages.podcast,
                             key: const ValueKey("eq"),
@@ -145,19 +106,6 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                             ),
                           ),
                   ),
-
-                  if (totalDuration != null)
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: LinearProgressIndicator(
-                        value: progressValue,
-                        color: AppColors.primary,
-                        backgroundColor: Colors.white.withValues(alpha: 0.3),
-                        minHeight: 4,
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -171,7 +119,7 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    widget.podcast.title,
+                    podcast.title,
                     style: AppTextStyles.font14Black.copyWith(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -184,10 +132,9 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      if (widget.progress > 0)
+                      if (progress > 0)
                         Text(
-                          '${_formatDuration(Duration(seconds: widget.progress))}'
-                          '${totalDuration != null ? ' / ${_formatDuration(totalDuration!)}' : ''}',
+                          'Last position: ${_formatDuration(Duration(seconds: progress))}',
                           style: AppTextStyles.font14Black.copyWith(
                             color: Colors.grey.shade600,
                             fontSize: 12,
@@ -244,5 +191,4 @@ class _PodcastProgressItemState extends State<PodcastProgressItem> {
       return '$minutes:$seconds';
     }
   }
-
 }

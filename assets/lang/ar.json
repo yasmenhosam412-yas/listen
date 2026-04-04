@@ -224,6 +224,7 @@
   "no_data_received": "لم يتم استلام أي بيانات",
   "editPodcast": "تعديل البودكاست",
   "noEpsiodesYet": "لا توجد حلقات بعد",
-  "switchListener": "التبديل لتصبح مستمعًا"
-
+  "switchListener": "التبديل لتصبح مستمعًا",
+  "enterAudioLink": "أدخل رابط الصوت (رابط Google Drive فقط)",
+  "hintLink": "يجب أن يكون الرابط قابلًا للمشاركة مع أي شخص ويمكن الوصول إليه للجميع."
 }

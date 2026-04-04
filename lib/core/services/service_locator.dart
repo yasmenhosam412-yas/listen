@@ -20,7 +20,6 @@ import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource.dart';
 import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource_impl.dart';
 import 'package:liste/screens/listener_flow/audio_books/data/repos/books_repo_impl.dart';
-import 'package:liste/screens/listener_flow/audio_books/domain/repos/book_repo.dart';
 import 'package:liste/screens/listener_flow/audio_books/domain/usecase/get_audio_books_usecase.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
@@ -44,6 +43,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/remote
 import 'package:liste/screens/listener_flow/user_home_tab/data/repositories/home_repository_impl.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/repositiory/home_repository.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_lastlisten_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_search.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
@@ -159,6 +159,7 @@ class ServiceLocator {
     sl.registerLazySingleton(() => UserLoginUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => UserForgetPassUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => AutoLoginUseCase(userRepository: sl()));
+    sl.registerLazySingleton(() => GetPodcastEpisodesUseCase(sl()));
     sl.registerLazySingleton(
       () => SaveUserDatalocalUseCase(userRepository: sl()),
     );
@@ -225,7 +226,7 @@ class ServiceLocator {
         getPodcastPopularByCat: sl(),
         saveLastListenUseCase: sl(),
         getLastListenUseCase: sl(),
-        getPodcastSearch: sl(),
+        getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(),
       ),
     );
 

@@ -19,6 +19,12 @@ abstract class HomeDataSource {
     int limitPerPage = 10,
   });
 
+  Future<List<EpisodeModel>> getPodcastEpisodes(
+    String uuid, {
+    int page = 1,
+    int limitPerPage = 25,
+  });
+
   Future<void> saveLastListen(String uid, EpisodeModel episode, Duration progress);
   Future<Map<String, dynamic>?> getLastListen(String uid);
 }

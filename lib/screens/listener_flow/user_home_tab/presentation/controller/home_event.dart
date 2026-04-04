@@ -71,3 +71,18 @@ class LoadCategoriesAndPopularEvent extends HomeEvent {
 }
 
 class ClearSearchEvent extends HomeEvent {}
+
+class GetPodcastEpisodesEvent extends HomeEvent {
+  final String uuid;
+  final int page;
+  final int limit;
+
+  const GetPodcastEpisodesEvent({
+    required this.uuid,
+    this.page = 1,
+    this.limit = 25,
+  });
+
+  @override
+  List<Object?> get props => [uuid, page, limit];
+}

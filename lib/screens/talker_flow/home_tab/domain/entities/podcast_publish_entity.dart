@@ -4,7 +4,7 @@ class PodcastPublishEntity {
   final String imageUrl;
   final String title;
   final String desc;
-  final String audioUrl;
+  String audioUrl;
   final String userId;
   final String uuid;
   final ListeningCategory category;

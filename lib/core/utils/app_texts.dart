@@ -465,7 +465,16 @@ class AppTexts {
   static String get imageSelected => "image_selected".tr();
 
   static String get publishing => "publishing".tr();
+
   static String get switchListener => "switchListener".tr();
+
+  static String get youtubeLink => "youtube_link".tr();
+
+  static String get or => "or".tr();
+
+  static String get enterYoutubeLink => "enter_youtube_link".tr();
+  static String get hintLink => "hintLink".tr();
+  static String get enterAudioLink => "enterAudioLink".tr();
 
   static String downloadFailed(String error) =>
       "download_failed".tr(args: [error]);

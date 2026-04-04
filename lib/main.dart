@@ -98,7 +98,7 @@ void main() async {
               getUserProfileUseCase: sl(),
               getLastListenUseCase: sl(),
               saveLastListenUseCase: sl(),
-              getPodcastSearch: sl(),
+              getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(),
             ),
           ),
         ],

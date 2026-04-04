@@ -55,7 +55,7 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     if (imagePath != null &&
         imagePath.isNotEmpty &&
         !imagePath.startsWith('http')) {
-      imagePath = await uploadImageToCloudinary(imagePath);
+      imagePath = await CloudinaryService.uploadImage(imagePath);
     }
 
     await firebaseFirestore.collection("podcasts").doc(userId).set(

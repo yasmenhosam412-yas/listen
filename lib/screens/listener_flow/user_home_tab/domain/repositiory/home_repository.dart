@@ -21,6 +21,12 @@ abstract class HomeRepository {
     String lang,
   );
 
+  Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(
+    String uuid, {
+    int page = 1,
+    int limitPerPage = 25,
+  });
+
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,
@@ -28,5 +34,4 @@ abstract class HomeRepository {
   );
 
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid);
-
 }

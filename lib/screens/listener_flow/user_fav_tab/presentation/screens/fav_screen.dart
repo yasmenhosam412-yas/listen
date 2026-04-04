@@ -101,21 +101,36 @@ class _FavScreenState extends State<FavScreen> {
               ),
               itemBuilder: (context, index) {
                 final favItem = state.favListEoisodes[index];
+                
+                final podcastSeriesModel = PodcastSeriesModel(
+                  uuid: favItem.uuid,
+                  name: favItem.subtitle,
+                  description: favItem.description,
+                  imageUrl: favItem.imageUrl,
+                  episodes: favItem.podcastSeries,
+                  genres: const [],
+                  popularityRank: '0',
+                );
+
                 final episode = EpisodeModel(
                   uuid: favItem.uuid,
                   title: favItem.subtitle,
-                  description: favItem.subtitle,
+                  description: favItem.description,
                   audioUrl: favItem.audioUrl,
                   imageUrl: favItem.imageUrl,
+                  rating: podcastSeriesModel.avgRating,
                 );
+
                 return PodcastGridItem(
                   podcast: episode,
                   allEpisodes: favItem.podcastSeries,
+                  podcastSeriesUuid: favItem.uuid,
                   onSelected: (podcast) {
                     _onPodcastSelected(podcast, favItem.podcastSeries);
                   },
                   podcastSelected: selectedPodcast ?? episode,
                   favUUIDS: state.favListUUIDS,
+                  podcastSeriesModel: podcastSeriesModel,
                 );
               },
             ),
