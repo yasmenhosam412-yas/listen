@@ -135,8 +135,7 @@ class AppRouter {
         path: Routes.talkerHome,
         name: Routes.talkerHome,
         pageBuilder: (context, state) {
-          final cat = state.extra as List<String>;
-          return _slideTransition(state, child: TalkerHome(cats: cat));
+          return _slideTransition(state, child: TalkerHome());
         },
       ),
       GoRoute(

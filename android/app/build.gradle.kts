@@ -14,12 +14,15 @@ android {
     ndkVersion = "29.0.14206865"
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+        isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = "11"
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+        }
     }
 
     defaultConfig {
@@ -58,4 +61,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.12.0");
     implementation("androidx.appcompat:appcompat:1.7.0");
     implementation("com.google.android.material:material:1.11.0");
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

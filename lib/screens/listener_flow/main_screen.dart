@@ -325,7 +325,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final screenHeight = MediaQuery.sizeOf(context).height;
-    final playerHeight = screenHeight * 0.238;
+    final playerHeight = screenHeight * 0.2;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,

@@ -1,9 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-
 import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/paddings.dart';
+import '../../../../../core/utils/app_colors.dart';
 
 class PodcastCard extends StatelessWidget {
   final PodcastEpisodePublishModel item;
@@ -12,47 +11,141 @@ class PodcastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: Colors.black, width: 1),
-        borderRadius: BorderRadiusGeometry.circular(10),
-      ),
-      color: Colors.white,
-      child: Column(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.only(
-              topRight: Radius.circular(10),
-              topLeft: Radius.circular(10),
-            ),
-            child: CachedNetworkImage(
-              width: double.infinity,
-              height: MediaQuery.sizeOf(context).height * 0.18,
-              imageUrl: item.imageUrl,
-              fit: BoxFit.cover,
-            ),
-          ),
-          SizedBox(height: AppPadding.small),
-          Text(
-            item.title,
-            style: AppTextStyles.font14Black,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: AppPadding.small),
-          Text(
-            item.desc,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.blueGrey,
-              fontSize: 12,
-              overflow: TextOverflow.ellipsis,
-            ),
-            maxLines: 2,
-            textAlign: TextAlign.center,
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.06),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: Stack(
+              children: [
+                Hero(
+                  tag: item.uuid,
+                  child: Container(
+                    margin: const EdgeInsets.all(8),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: CachedNetworkImage(
+                        width: double.infinity,
+                        height: double.infinity,
+                        imageUrl: item.imageUrl,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: Colors.grey.shade100,
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          color: Colors.grey.shade100,
+                          child: const Icon(Icons.music_note_rounded, color: Colors.grey),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.9),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 4,
+                        )
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.remove_red_eye_rounded, color: AppColors.primary, size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          item.viewers.toString(),
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    style: AppTextStyles.font16Black.copyWith(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  const SizedBox(height: 6),
+                  Expanded(
+                    child: Text(
+                      item.desc,
+                      style: AppTextStyles.font14Grey.copyWith(
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _buildMiniBadge(Icons.favorite_rounded, item.likes.toString(), Colors.pink),
+                      const SizedBox(width: 8),
+                      _buildMiniBadge(Icons.star_rounded, item.reviewsCount.toString(), Colors.orange),
+                    ],
+                  )
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMiniBadge(IconData icon, String value, Color color) {
+    return Row(
+      children: [
+        Icon(icon, size: 12, color: color),
+        const SizedBox(width: 3),
+        Text(
+          value,
+          style: AppTextStyles.font14Black.copyWith(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            color: Colors.grey.shade700,
+          ),
+        ),
+      ],
     );
   }
 }

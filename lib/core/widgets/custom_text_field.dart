@@ -13,6 +13,7 @@ class CustomTextField extends StatefulWidget {
   final int? maxLines;
   final bool? enabled;
   final void Function(String query)? onChanged;
+  final void Function(String query)? onSubmitted;
 
   const CustomTextField({
     super.key,
@@ -26,7 +27,7 @@ class CustomTextField extends StatefulWidget {
     this.eyeColor,
     this.maxLines,
     this.enabled,
-    this.onChanged,
+    this.onChanged, this.onSubmitted,
   });
 
   @override
@@ -53,6 +54,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       enabled: widget.enabled ?? true,
       cursorColor: AppColors.primary,
       onChanged: widget.onChanged,
+      onFieldSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
         hintText: widget.hintText,
         prefixIcon: widget.prefixIcon,

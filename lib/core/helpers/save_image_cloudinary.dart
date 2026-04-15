@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class CloudinaryService {
@@ -26,6 +27,15 @@ class CloudinaryService {
           options: Options(headers: {'Content-Type': 'multipart/form-data'}),
           onSendProgress: onProgress,
         );
+      } on DioException catch (e) {
+        if (e.response != null) {
+          if (kDebugMode) {
+            print("Cloudinary Error Response: ${e.response?.data}");
+          }
+        }
+        if (attempt >= retries) rethrow;
+        attempt++;
+        await Future.delayed(const Duration(seconds: 2));
       } catch (e) {
         if (attempt >= retries) rethrow;
         attempt++;
@@ -40,6 +50,27 @@ class CloudinaryService {
     if (sizeMB > maxSizeMB) {
       throw Exception("File too large (${sizeMB.toStringAsFixed(2)} MB)");
     }
+  }
+
+  /// Appends multiple transformations and forces high-quality MP3 delivery
+  static String applyAudioTransformations(String url, List<String> transformations) {
+    if (transformations.isEmpty) {
+       // Even with no FX, force mp3 for better player compatibility
+       return url.replaceAll(RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false), ".mp3");
+    }
+    
+    // Join transformations with commas
+    final transformationString = transformations.join(",");
+    
+    // 1. Force mp3 extension
+    String deliveredUrl = url.replaceAll(RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false), ".mp3");
+
+    // 2. Insert transformations into the path
+    if (deliveredUrl.contains("/upload/")) {
+       return deliveredUrl.replaceFirst("/upload/", "/upload/$transformationString/");
+    }
+
+    return deliveredUrl;
   }
 
   static Future<String> uploadImage(
@@ -78,13 +109,15 @@ class CloudinaryService {
 
     final response = await _safePost(
       url: endpoint,
-      formDataBuilder: () async => FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          audioPath,
-          filename: file.path.split("/").last,
-        ),
-        'upload_preset': uploadPreset,
-      }),
+      formDataBuilder: () async {
+        return FormData.fromMap({
+          'file': await MultipartFile.fromFile(
+            audioPath,
+            filename: file.path.split("/").last,
+          ),
+          'upload_preset': uploadPreset,
+        });
+      },
       onProgress: onProgress,
     );
 

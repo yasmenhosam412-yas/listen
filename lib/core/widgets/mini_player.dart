@@ -1,7 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_html/flutter_html.dart';
+import 'package:liste/core/utils/paddings.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
@@ -66,22 +66,23 @@ class _MiniPlayerState extends State<MiniPlayer> {
           curve: Curves.easeOut,
           transform: Matrix4.translationValues(0, _dragOffset, 0),
           margin: EdgeInsets.only(
-            bottom: widget.bottomPadding + 90,
-            right: 15,
-            left: 15,
+            bottom: widget.bottomPadding + 95,
+            right: 12,
+            left: 12,
           ),
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           height: widget.height,
           decoration: BoxDecoration(
-            color: AppColors.primary2,
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
+                color: Colors.black.withOpacity(0.12),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
               ),
             ],
+            border: Border.all(color: Colors.grey),
           ),
           child: StreamBuilder<MediaItem?>(
             stream: audioHandler.mediaItem,
@@ -95,138 +96,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   final playing = state?.playing ?? false;
 
                   return Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _header(context, currentMediaItem),
-                      StreamBuilder<Duration>(
-                        stream: audioHandler.player.positionStream,
-                        builder: (context, posSnapshot) {
-                          final position =
-                              posSnapshot.data ?? audioHandler.player.position;
-                          final total =
-                              currentMediaItem?.duration ?? Duration.zero;
-
-                          if (!_isDragging && total.inMilliseconds > 0) {
-                            _sliderValue =
-                                (position.inMilliseconds / total.inMilliseconds)
-                                    .clamp(0.0, 1.0);
-                          }
-
-                          return Column(
-                            children: [
-                              SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 2,
-                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                                  activeTrackColor: Colors.white,
-                                  inactiveTrackColor: Colors.white24,
-                                  thumbColor: Colors.white,
-                                ),
-                                child: Slider(
-                                  value: _sliderValue.clamp(0.0, 1.0),
-                                  onChangeStart: (_) => _isDragging = true,
-                                  onChanged: (val) =>
-                                      setState(() => _sliderValue = val),
-                                  onChangeEnd: (val) async {
-                                    _isDragging = false;
-                                    final seekTo = Duration(
-                                      milliseconds: (val * total.inMilliseconds)
-                                          .toInt(),
-                                    );
-                                    await audioHandler.seek(seekTo);
-                                  },
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      _formatProgress(position, total),
-                                      style: AppTextStyles.font14White.copyWith(fontSize: 12),
-                                    ),
-                                    GestureDetector(
-                                      onTap: () async {
-                                        _currentSpeedIndex =
-                                            (_currentSpeedIndex + 1) %
-                                            _speedOptions.length;
-                                        _playbackSpeed =
-                                            _speedOptions[_currentSpeedIndex];
-                                        await audioHandler.setSpeed(
-                                          _playbackSpeed,
-                                        );
-                                        setState(() {});
-                                      },
-                                      child: Text(
-                                        "${_playbackSpeed}x",
-                                        style: AppTextStyles.font14White.copyWith(fontSize: 12),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 5),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.skip_previous,
-                              color: Colors.white,
-                            ),
-                            onPressed: () => audioHandler.skipToPrevious(),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.replay_5,
-                              color: Colors.white,
-                            ),
-                            onPressed: () async {
-                              final pos = audioHandler.player.position;
-                              await audioHandler.seek(
-                                pos - const Duration(seconds: 5),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(
-                              playing ? Icons.pause_circle : Icons.play_circle,
-                              color: Colors.white,
-                              size: 35,
-                            ),
-                            onPressed: widget.togglePlayback,
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.forward_5,
-                              color: Colors.white,
-                            ),
-                            onPressed: () async {
-                              final pos = audioHandler.player.position;
-                              final total =
-                                  currentMediaItem?.duration ?? Duration.zero;
-                              await audioHandler.seek(
-                                pos + const Duration(seconds: 5) > total
-                                    ? total
-                                    : pos + const Duration(seconds: 5),
-                              );
-                            },
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.skip_next,
-                              color: Colors.white,
-                            ),
-                            onPressed: () => audioHandler.skipToNext(),
-                          ),
-                        ],
-                      ),
+                      _header(context, currentMediaItem, playing),
+                      const SizedBox(height: AppPadding.medium),
+                      _progressSection(currentMediaItem),
+                      _controlsRow(playing, currentMediaItem),
                     ],
                   );
                 },
@@ -238,92 +113,240 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _header(BuildContext context, MediaItem? currentMediaItem) {
-    final imageUrl =
-        currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
-    final description =
-        currentMediaItem?.displayDescription ?? widget.podcast.description;
+  Widget _header(BuildContext context, MediaItem? currentMediaItem, bool playing) {
+    final imageUrl = currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
 
-    return Row(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: CachedNetworkImage(
-            imageUrl: imageUrl,
-            width: 60,
-            height: 60,
-            fit: BoxFit.cover,
-            placeholder: (_, __) => Lottie.asset(AppImages.loading),
-            errorWidget: (_, __, ___) =>
-                const Icon(Icons.error_outline, color: Colors.white),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return InkWell(
+      onTap: () => _expandPlayer(context),
+      child: Row(
+        children: [
+          Stack(
+            alignment: Alignment.center,
             children: [
-              Text(
-                currentMediaItem?.title ?? widget.podcast.title,
-                style: AppTextStyles.font14White.copyWith(fontWeight: FontWeight.bold),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    width: 50,
+                    height: 50,
+                    fit: BoxFit.cover,
+                    placeholder: (_, __) => Lottie.asset(AppImages.loading),
+                    errorWidget: (_, __, ___) => const Icon(Icons.music_note, color: AppColors.primary2),
+                  ),
+                ),
               ),
-              if (description.isNotEmpty)
-                SizedBox(
-                  height: 40,
-                  child: Html(
-                    data: description,
-                    style: {
-                      "body": Style(
-                        color: Colors.white70,
-                        fontSize: FontSize(12),
-                        margin: Margins.zero,
-                        padding: HtmlPaddings.zero,
-                        maxLines: 2,
-                        textOverflow: TextOverflow.ellipsis,
-                      ),
-                    },
+              if (playing)
+                Positioned(
+                  bottom: 2,
+                  right: 2,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                    child: const Icon(Icons.graphic_eq_rounded, size: 12, color: AppColors.primary2),
                   ),
                 ),
             ],
           ),
-        ),
-        IconButton(
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (_) => ExpandedPlayer(
-                podcast: widget.podcast,
-                togglePlayback: widget.togglePlayback,
-                podcastEpidsodes: widget.episodes,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  currentMediaItem?.title ?? widget.podcast.title,
+                  style: AppTextStyles.font14Black.copyWith(fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  playing ? "Now Playing" : "Paused",
+                  style: AppTextStyles.font14Black.copyWith(fontSize: 11, color: Colors.grey.shade500),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: () => _expandPlayer(context),
+            icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Colors.black54, size: 28),
+            tooltip: "Expand",
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _progressSection(MediaItem? currentMediaItem) {
+    return StreamBuilder<Duration>(
+      stream: audioHandler.player.positionStream,
+      builder: (context, posSnapshot) {
+        final position = posSnapshot.data ?? audioHandler.player.position;
+        final total = currentMediaItem?.duration ?? Duration.zero;
+
+        if (!_isDragging && total.inMilliseconds > 0) {
+          _sliderValue = (position.inMilliseconds / total.inMilliseconds)
+              .clamp(0.0, 1.0);
+        }
+
+        return Column(
+          children: [
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
+                activeTrackColor: AppColors.primary2,
+                inactiveTrackColor: AppColors.primary2.withOpacity(0.1),
+                trackShape: const RectangularSliderTrackShape(),
               ),
-            );
+              child: Slider(
+                value: _sliderValue.clamp(0.0, 1.0),
+                onChangeStart: (_) => _isDragging = true,
+                onChanged: (val) => setState(() => _sliderValue = val),
+                onChangeEnd: (val) async {
+                  _isDragging = false;
+                  final seekTo = Duration(
+                      milliseconds: (val * total.inMilliseconds).toInt());
+                  await audioHandler.seek(seekTo);
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(_formatDuration(position),
+                      style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.bold)),
+                  Text(_formatDuration(total),
+                      style: const TextStyle(
+                          fontSize: 10,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _controlsRow(bool playing, MediaItem? currentMediaItem) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _actionButton(
+            icon: Icons.skip_previous_rounded,
+            onPressed: () => audioHandler.skipToPrevious()),
+        _actionButton(
+          icon: Icons.replay_5_rounded,
+          onPressed: () async {
+            final pos = audioHandler.player.position;
+            await audioHandler.seek(pos - const Duration(seconds: 5));
           },
-          icon: const Icon(Icons.expand_less_outlined, color: Colors.white),
-          tooltip: "Expand",
         ),
+        GestureDetector(
+          onTap: widget.togglePlayback,
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+                color: AppColors.primary2, shape: BoxShape.circle),
+            child: Icon(
+                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: Colors.white,
+                size: 28),
+          ),
+        ),
+        _actionButton(
+          icon: Icons.forward_5_rounded,
+          onPressed: () async {
+            final pos = audioHandler.player.position;
+            final total = currentMediaItem?.duration ?? Duration.zero;
+            await audioHandler.seek(pos + const Duration(seconds: 5) > total
+                ? total
+                : pos + const Duration(seconds: 5));
+          },
+        ),
+        _actionButton(
+            icon: Icons.skip_next_rounded,
+            onPressed: () => audioHandler.skipToNext()),
+        _speedButton(),
       ],
     );
   }
 
-  String _formatProgress(Duration position, Duration total) {
+  Widget _actionButton(
+      {required IconData icon, required VoidCallback onPressed}) {
+    return IconButton(
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, color: Colors.black87, size: 24),
+      onPressed: onPressed,
+    );
+  }
+
+  Widget _speedButton() {
+    return GestureDetector(
+      onTap: () async {
+        _currentSpeedIndex = (_currentSpeedIndex + 1) % _speedOptions.length;
+        _playbackSpeed = _speedOptions[_currentSpeedIndex];
+        await audioHandler.setSpeed(_playbackSpeed);
+        setState(() {});
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          color: AppColors.primary2.withOpacity(0.08),
+        ),
+        child: Text(
+          "${_playbackSpeed}x",
+          style: TextStyle(
+              color: AppColors.primary2,
+              fontSize: 11,
+              fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+
+  void _expandPlayer(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ExpandedPlayer(
+        podcast: widget.podcast,
+        togglePlayback: widget.togglePlayback,
+        podcastEpidsodes: widget.episodes,
+      ),
+    );
+  }
+
+  String _formatDuration(Duration d) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
+    final hours = d.inHours;
+    final minutes = d.inMinutes.remainder(60);
+    final seconds = d.inSeconds.remainder(60);
 
-    String format(Duration d) {
-      final hours = d.inHours;
-      final minutes = d.inMinutes.remainder(60);
-      final seconds = d.inSeconds.remainder(60);
-
-      if (hours > 0) {
-        return "${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(seconds)}";
-      } else {
-        return "${twoDigits(minutes)}:${twoDigits(seconds)}";
-      }
+    if (hours > 0) {
+      return "${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(seconds)}";
+    } else {
+      return "${twoDigits(minutes)}:${twoDigits(seconds)}";
     }
-
-    return "${format(position)} / ${format(total)}";
   }
 }

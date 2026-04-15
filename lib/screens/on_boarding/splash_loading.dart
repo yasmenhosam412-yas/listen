@@ -32,9 +32,9 @@ class _SplashScreenState extends State<SplashScreen> {
         listener: (context, state) {
           if (state.requestState == RequestState.loaded) {
             if (state.userType == UserType.listener.name) {
-              context.go(Routes.listenerHome, extra: state.categories);
+              context.go(Routes.listenerHome, extra: []);
             } else if (state.userType == UserType.talker.name) {
-              context.go(Routes.talkerHome, extra: state.categories);
+              context.go(Routes.talkerHome, extra: []);
             } else {
               context.go(Routes.login);
             }

@@ -9,7 +9,6 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
@@ -23,7 +22,9 @@ import '../../../../../core/helpers/save_image_cloudinary.dart';
 import '../../../podcasts_tab/presentation/manager/podcast_bloc.dart';
 
 class PublishTabScreen extends StatefulWidget {
-  const PublishTabScreen({super.key});
+  final String? initialAudioUrl;
+  final String? initialTitle;
+  const PublishTabScreen({super.key, this.initialAudioUrl, this.initialTitle});
 
   @override
   State<PublishTabScreen> createState() => _PublishTabScreenState();
@@ -43,6 +44,12 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialAudioUrl != null) {
+      _driveLinkController.text = widget.initialAudioUrl!;
+    }
+    if (widget.initialTitle != null) {
+      _titleController.text = widget.initialTitle!;
+    }
     context.read<HomeTalkerBloc>().add(GetPodcastEvent());
     _loadEpisodes();
   }
@@ -104,8 +111,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         onProgress: (sent, total) {
           if (total > 0) {
             setState(() {
-              _uploadProgress =
-                  (sent / total) * 0.2;
+              _uploadProgress = (sent / total) * 0.2;
             });
           }
         },
@@ -113,7 +119,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
 
       String audioUrl = '';
       setState(() {
-        _uploadStatus = "Uploading Audio...";
+        _uploadStatus = "Preparing Audio...";
       });
 
       if (_selectedAudio != null) {
@@ -128,47 +134,59 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           },
         );
       } else if (_driveLinkController.text.isNotEmpty) {
-        audioUrl = await CloudinaryService.uploadAudioFromUrl(
-          _driveLinkController.text,
-          onProgress: (sent, total) {
-            if (total > 0) {
-              setState(() {
-                _uploadProgress = 0.2 + (sent / total) * 0.8;
-              });
-            }
-          },
-        );
+        // If it's already a Cloudinary URL (from Inspiration tab), use it directly
+        if (_driveLinkController.text.contains("cloudinary.com")) {
+          audioUrl = _driveLinkController.text;
+          setState(() => _uploadProgress = 1.0);
+        } 
+        // If it's a standard URL (Google Drive, etc.)
+        else if (_driveLinkController.text.startsWith("http")) {
+             audioUrl = await CloudinaryService.uploadAudioFromUrl(
+              _driveLinkController.text,
+              onProgress: (sent, total) {
+                if (total > 0) {
+                  setState(() {
+                    _uploadProgress = 0.2 + (sent / total) * 0.8;
+                  });
+                }
+              },
+            );
+        } else {
+             audioUrl = _driveLinkController.text;
+        }
       }
 
-      final uuid = UUIDv4().toString();
+      final uuid =  UUIDv4().toString();
       if (!mounted) return;
 
       context.read<HomeTalkerBloc>().add(
-        PublishEpisodeTalkerEvent(
-          publishModel: PodcastEpisodePublishModel(
-            imageUrl: imageUrl,
-            title: _titleController.text,
-            desc: _descriptionController.text,
-            audioUrl: audioUrl,
-            userId: FirebaseAuth.instance.currentUser!.uid,
-            uuid: uuid,
-            category: category,
-            viewers: 0,
-            completions: 0,
-            reviewMdoel: [],
-            reviewsCount: 0,
-            likes: 0,
-          ),
-        ),
-      );
+            PublishEpisodeTalkerEvent(
+              publishModel: PodcastEpisodePublishModel(
+                imageUrl: imageUrl,
+                title: _titleController.text,
+                desc: _descriptionController.text,
+                audioUrl: audioUrl,
+                userId: FirebaseAuth.instance.currentUser!.uid,
+                uuid: uuid,
+                category: category,
+                viewers: 0,
+                completions: 0,
+                reviewMdoel: [],
+                reviewsCount: 0,
+                likes: 0,
+              ),
+            ),
+          );
     } catch (e) {
       Toasts.displayToast("${AppTexts.error}: $e");
     } finally {
-      setState(() {
-        _isPublishing = false;
-        _uploadProgress = 0.0;
-        _uploadStatus = "";
-      });
+      if (mounted) {
+        setState(() {
+          _isPublishing = false;
+          _uploadProgress = 0.0;
+          _uploadStatus = "";
+        });
+      }
     }
   }
 
@@ -190,13 +208,14 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Colors.white,
         title: Text(AppTexts.deletee),
         content: Text(AppTexts.sureE),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(AppTexts.cancel, style: TextStyle(color: Colors.black)),
+            child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.black)),
           ),
           TextButton(
             onPressed: () {
@@ -223,6 +242,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       context: context,
       backgroundColor: Colors.white,
       isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => Padding(
           padding: EdgeInsets.only(
@@ -234,9 +256,18 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              spacing: 12,
               children: [
-                Text(AppTexts.editProfile, style: AppTextStyles.font16Black),
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 20),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Text(AppTexts.editProfile, style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 20),
                 GestureDetector(
                   onTap: () async {
                     final picker = ImagePicker();
@@ -248,40 +279,40 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                     }
                   },
                   child: Container(
-                    width: 100,
-                    height: 100,
+                    width: 120,
+                    height: 120,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: Colors.grey.shade200,
+                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.grey.shade100,
+                      border: Border.all(color: Colors.grey.shade300),
                       image: newImage != null
                           ? DecorationImage(
                               image: FileImage(newImage!),
                               fit: BoxFit.cover,
                             )
-                          : (podcast.podcastImage != null &&
-                                    podcast.podcastImage!.isNotEmpty
-                                ? DecorationImage(
-                                    image: NetworkImage(podcast.podcastImage!),
-                                    fit: BoxFit.cover,
-                                  )
-                                : null),
+                          : (podcast.podcastImage != null && podcast.podcastImage!.isNotEmpty
+                              ? DecorationImage(
+                                  image: NetworkImage(podcast.podcastImage!),
+                                  fit: BoxFit.cover,
+                                )
+                              : null),
                     ),
-                    child:
-                        (newImage == null &&
-                            (podcast.podcastImage == null ||
-                                podcast.podcastImage!.isEmpty))
-                        ? const Icon(Icons.add_a_photo)
+                    child: (newImage == null && (podcast.podcastImage == null || podcast.podcastImage!.isEmpty))
+                        ? const Icon(Icons.add_a_photo, size: 30, color: AppColors.primary2)
                         : null,
                   ),
                 ),
+                const SizedBox(height: 24),
                 CustomTextField(
                   controller: titleController,
                   hintText: AppTexts.podcastTitle,
                 ),
+                const SizedBox(height: 12),
                 CustomTextField(
                   controller: descController,
                   hintText: AppTexts.podcastDesc,
                 ),
+                const SizedBox(height: 12),
                 CustomDropdown(
                   hintText: AppTexts.selectCatOne,
                   items: ListeningCategory.values,
@@ -290,30 +321,30 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                     setDialogState(() => category = val);
                   },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
+                  height: 50,
                   child: CustomElevatedButton(
                     backgroundColor: AppColors.primary2,
                     text: AppTexts.saveChanges,
                     onPressed: () {
                       context.read<HomeTalkerBloc>().add(
-                        CreatePodcastEvent(
-                          podcastModel: PodcastModel(
-                            podcastImage:
-                                newImage?.path ?? podcast.podcastImage,
-                            podcastName: titleController.text,
-                            podcastDesc: descController.text,
-                            podcastCategory: category,
-                            podcastId: podcast.podcastId,
-                          ),
-                        ),
-                      );
+                            CreatePodcastEvent(
+                              podcastModel: PodcastModel(
+                                podcastImage: newImage?.path ?? podcast.podcastImage,
+                                podcastName: titleController.text,
+                                podcastDesc: descController.text,
+                                podcastCategory: category,
+                                podcastId: podcast.podcastId,
+                              ),
+                            ),
+                          );
                       Navigator.pop(context);
                     },
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
               ],
             ),
           ),
@@ -338,13 +369,13 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         }
       },
       builder: (context, state) {
-        bool isLoading =
-            state.requestStateGetPodcast == RequestState.loading ||
+        bool isLoading = state.requestStateGetPodcast == RequestState.loading ||
             state.requestStateGetPodcast == RequestState.initial ||
             (state.requestState == RequestState.loading && !_isPublishing);
 
         if (isLoading) {
           return const Scaffold(
+            backgroundColor: Colors.white,
             body: Center(
               child: CircularProgressIndicator(color: AppColors.primary2),
             ),
@@ -357,24 +388,20 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           );
         }
 
-        bool hasPodcast =
-            state.podcastModel != null &&
+        bool hasPodcast = state.podcastModel != null &&
             state.podcastModel?.podcastName != null &&
             state.podcastModel?.podcastName?.isNotEmpty == true;
 
         return Scaffold(
           key: ValueKey(hasPodcast ? 'podcast_active' : 'podcast_none'),
           appBar: AppBar(
+            elevation: 0,
             surfaceTintColor: Colors.transparent,
-            backgroundColor: hasPodcast ? Colors.white : AppColors.primary2,
+            backgroundColor: Colors.white,
             centerTitle: true,
             title: Text(
-              hasPodcast
-                  ? AppTexts.createPodcastEpisode
-                  : AppTexts.createPodcast,
-              style: hasPodcast
-                  ? AppTextStyles.font16Black
-                  : AppTextStyles.font16White,
+              hasPodcast ? AppTexts.createPodcastEpisode : AppTexts.createPodcast,
+              style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold),
             ),
             actions: hasPodcast
                 ? [
@@ -382,18 +409,17 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                       onPressed: () {
                         _showEditPodcastDialog(state.podcastModel!);
                       },
-                      icon: const Icon(Icons.edit, color: AppColors.primary2),
+                      icon: const Icon(Icons.edit_note_rounded, color: AppColors.primary2, size: 28),
                     ),
                     IconButton(
                       onPressed: _showDeleteDialog,
-                      icon: const Icon(Icons.delete, color: Colors.red),
+                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 26),
                     ),
+                    const SizedBox(width: 8),
                   ]
                 : null,
           ),
-          body: hasPodcast
-              ? _buildCreateEpisodeView(state)
-              : _buildCreatePodcastView(state),
+          body: hasPodcast ? _buildCreateEpisodeView(state) : _buildCreatePodcastView(state),
         );
       },
     );
@@ -401,20 +427,28 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
 
   Widget _buildCreatePodcastView(HomeTalkerState state) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20.0),
       child: SingleChildScrollView(
         child: Column(
-          spacing: AppPadding.medium,
           children: [
+            const SizedBox(height: 30),
             Center(
               child: GestureDetector(
                 onTap: _isPublishing ? null : _pickImage,
                 child: Container(
-                  width: MediaQuery.sizeOf(context).width * 0.5,
-                  height: MediaQuery.sizeOf(context).width * 0.7,
+                  width: 160,
+                  height: 200,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                    border: Border.all(color: Colors.grey.shade200),
                     image: _selectedImage != null
                         ? DecorationImage(
                             image: FileImage(_selectedImage!),
@@ -423,19 +457,30 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                         : null,
                   ),
                   child: _selectedImage == null
-                      ? const Icon(Icons.add_a_photo, size: 40)
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.add_a_photo_outlined, size: 40, color: AppColors.primary2),
+                            const SizedBox(height: 8),
+                            Text(AppTexts.addPhoto, style: AppTextStyles.font14Black.copyWith(color: Colors.grey)),
+                          ],
+                        )
                       : null,
                 ),
               ),
             ),
+            const SizedBox(height: 40),
             CustomTextField(
               controller: _titleController,
               hintText: AppTexts.podcastTitle,
             ),
+            const SizedBox(height: 16),
             CustomTextField(
               controller: _descriptionController,
               hintText: AppTexts.podcastDesc,
+              maxLines: 3,
             ),
+            const SizedBox(height: 16),
             CustomDropdown(
               hintText: AppTexts.selectCatOne,
               items: ListeningCategory.values,
@@ -444,32 +489,32 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 setState(() => selectedCategory = val);
               },
             ),
-            Center(
-              child: SizedBox(
-                width: MediaQuery.sizeOf(context).width * 0.9,
-                child: CustomElevatedButton(
-                  backgroundColor: AppColors.primary2,
-                  text: AppTexts.createPodcast,
-                  onPressed: () {
-                    if (_selectedImage?.path.isNotEmpty == true &&
-                        _titleController.text.isNotEmpty &&
-                        _descriptionController.text.isNotEmpty &&
-                        selectedCategory != null) {
-                      context.read<HomeTalkerBloc>().add(
-                        CreatePodcastEvent(
-                          podcastModel: PodcastModel(
-                            podcastImage: _selectedImage?.path ?? "",
-                            podcastName: _titleController.text,
-                            podcastDesc: _descriptionController.text,
-                            podcastCategory: selectedCategory,
+            const SizedBox(height: 40),
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: CustomElevatedButton(
+                backgroundColor: AppColors.primary2,
+                text: AppTexts.createPodcast,
+                onPressed: () {
+                  if (_selectedImage?.path.isNotEmpty == true &&
+                      _titleController.text.isNotEmpty &&
+                      _descriptionController.text.isNotEmpty &&
+                      selectedCategory != null) {
+                    context.read<HomeTalkerBloc>().add(
+                          CreatePodcastEvent(
+                            podcastModel: PodcastModel(
+                              podcastImage: _selectedImage?.path ?? "",
+                              podcastName: _titleController.text,
+                              podcastDesc: _descriptionController.text,
+                              podcastCategory: selectedCategory,
+                            ),
                           ),
-                        ),
-                      );
-                    } else {
-                      Toasts.displayToast(AppTexts.pleaseEnterAllFields);
-                    }
-                  },
-                ),
+                        );
+                  } else {
+                    Toasts.displayToast(AppTexts.pleaseEnterAllFields);
+                  }
+                },
               ),
             ),
           ],
@@ -483,114 +528,142 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       children: [
         SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: IntrinsicHeight(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: GestureDetector(
-                      onTap: _isPublishing ? null : _pickImage,
-                      child: Container(
-                        width: MediaQuery.sizeOf(context).width * 0.5,
-                        height: MediaQuery.sizeOf(context).width * 0.7,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          color: Colors.grey.shade200,
-                          image: _selectedImage != null
-                              ? DecorationImage(
-                                  image: FileImage(_selectedImage!),
-                                  fit: BoxFit.cover,
-                                )
-                              : null,
-                        ),
-                        child: _selectedImage == null
-                            ? const Icon(Icons.add_a_photo, size: 40)
-                            : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  CustomTextField(
-                    controller: _titleController,
-                    hintText: AppTexts.title,
-                    enabled: !_isPublishing,
-                  ),
-                  const SizedBox(height: 12),
-                  CustomTextField(
-                    controller: _descriptionController,
-                    maxLines: 4,
-                    hintText: AppTexts.description,
-                    enabled: !_isPublishing,
-                  ),
-                  const SizedBox(height: 12),
-                  GestureDetector(
-                    onTap: _isPublishing ? null : _pickAudio,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: _isPublishing ? null : _pickImage,
                     child: Container(
-                      height: 60,
+                      width: 140,
+                      height: 180,
                       decoration: BoxDecoration(
-                        color: Colors.grey[100],
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade400),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _selectedAudio == null
-                                ? Icons.audiotrack
-                                : Icons.check_circle,
-                            color: AppColors.primary2,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            _selectedAudio == null
-                                ? AppTexts.selectAudioFile
-                                : AppTexts.audioSelected,
+                        borderRadius: BorderRadius.circular(20),
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.05),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
                         ],
+                        border: Border.all(color: Colors.grey.shade200),
+                        image: _selectedImage != null
+                            ? DecorationImage(
+                                image: FileImage(_selectedImage!),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
                       ),
+                      child: _selectedImage == null
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(Icons.add_a_photo_outlined, size: 36, color: AppColors.primary2),
+                                const SizedBox(height: 8),
+                                Text(AppTexts.addPhoto,
+                                    style: AppTextStyles.font14Black.copyWith(color: Colors.grey, fontSize: 12)),
+                              ],
+                            )
+                          : null,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12.0),
+                ),
+                const SizedBox(height: 30),
+                CustomTextField(
+                  controller: _titleController,
+                  hintText: AppTexts.title,
+                  enabled: !_isPublishing,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  controller: _descriptionController,
+                  maxLines: 4,
+                  hintText: AppTexts.description,
+                  enabled: !_isPublishing,
+                ),
+                const SizedBox(height: 20),
+                GestureDetector(
+                  onTap: _isPublishing ? null : _pickAudio,
+                  child: Container(
+                    height: 65,
+                    decoration: BoxDecoration(
+                      color: _selectedAudio == null ? Colors.white : AppColors.primary2.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _selectedAudio == null ? Colors.grey.shade300 : AppColors.primary2,
+                        width: 1.5,
+                      ),
+                    ),
                     child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Expanded(child: Divider()),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            AppTexts.or,
-                            style: AppTextStyles.font14Black.copyWith(
-                              color: Colors.grey,
-                            ),
+                        Icon(
+                          _selectedAudio == null ? Icons.audio_file_outlined : Icons.check_circle_rounded,
+                          color: AppColors.primary2,
+                          size: 28,
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          _selectedAudio == null ? AppTexts.selectAudioFile : AppTexts.audioSelected,
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: _selectedAudio == null ? Colors.black87 : AppColors.primary2,
                           ),
                         ),
-                        const Expanded(child: Divider()),
                       ],
                     ),
                   ),
-                  Center(
-                    child: Text(
-                      AppTexts.hintLink,
-
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.font16Black.copyWith(fontSize: 14),
-                    ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20.0),
+                  child: Row(
+                    children: [
+                      Expanded(child: Divider()),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16.0),
+                        child: Text("OR", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                      ),
+                      Expanded(child: Divider()),
+                    ],
                   ),
-                  SizedBox(height: AppPadding.small),
-                  CustomTextField(
-                    controller: _driveLinkController,
-                    hintText: AppTexts.enterAudioLink,
-                    enabled: !_isPublishing,
-                    onChanged: (val) {
-                      if (val.isNotEmpty) {
-                        setState(() => _selectedAudio = null);
-                      }
-                    },
+                ),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
                   ),
-                  const SizedBox(height: 20),
-                  CustomElevatedButton(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.info_outline, color: Colors.amber, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          AppTexts.hintLink,
+                          style: AppTextStyles.font14Black.copyWith(fontSize: 12, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  controller: _driveLinkController,
+                  hintText: AppTexts.enterAudioLink,
+                  enabled: !_isPublishing,
+                  onChanged: (val) {
+                    if (val.isNotEmpty) {
+                      setState(() => _selectedAudio = null);
+                    }
+                  },
+                ),
+                const SizedBox(height: 40),
+                SizedBox(
+                  height: 55,
+                  child: CustomElevatedButton(
                     onPressed: _isPublishing
                         ? null
                         : () {
@@ -600,24 +673,25 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                               Toasts.displayToast(AppTexts.pleaseSelect);
                             }
                           },
-                    text: _isPublishing
-                        ? AppTexts.loading
-                        : AppTexts.publishPodcast,
+                    text: _isPublishing ? AppTexts.loading : AppTexts.publishPodcast,
                     backgroundColor: AppColors.primary2,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 30),
+              ],
             ),
           ),
         ),
-        AnimatedOpacity(
-          opacity: _isPublishing ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 300),
-          child: IgnorePointer(
-            ignoring: !_isPublishing,
-            child: Container(
-              color: Colors.black.withValues(alpha: 0.5),
-              child: Center(
+        if (_isPublishing)
+          Container(
+            color: Colors.black.withValues(alpha: 0.6),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(30),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -625,31 +699,40 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                       alignment: Alignment.center,
                       children: [
                         SizedBox(
-                          width: 80,
-                          height: 80,
+                          width: 100,
+                          height: 100,
                           child: CircularProgressIndicator(
                             value: _uploadProgress,
                             color: AppColors.primary2,
-                            strokeWidth: 6,
-                            backgroundColor: Colors.white24,
+                            strokeWidth: 8,
+                            backgroundColor: Colors.grey.shade100,
+                            strokeCap: StrokeCap.round,
                           ),
                         ),
                         Text(
                           "${(_uploadProgress * 100).toInt()}%",
-                          style: AppTextStyles.font16White.copyWith(
+                          style: AppTextStyles.font16Black.copyWith(
                             fontWeight: FontWeight.bold,
+                            fontSize: 18,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    Text(_uploadStatus, style: AppTextStyles.font16White),
+                    const SizedBox(height: 24),
+                    Text(
+                      _uploadStatus,
+                      style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      "Please wait while we process your file",
+                      style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }

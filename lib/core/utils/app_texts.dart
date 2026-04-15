@@ -473,8 +473,110 @@ class AppTexts {
   static String get or => "or".tr();
 
   static String get enterYoutubeLink => "enter_youtube_link".tr();
+
   static String get hintLink => "hintLink".tr();
+
   static String get enterAudioLink => "enterAudioLink".tr();
+
+  static String get addPhoto => "addPhoto".tr();
+
+  static String get inspiration => "inspiration".tr();
+
+  static String get keepGoingTalker => "keep_going_talker".tr();
+
+  static String get whatToTalkAbout => "what_to_talk_about".tr();
+
+  static String get suggestedTopics => "suggested_topics".tr();
+
+  static String get podcastFactory => "podcast_factory".tr();
+
+  static String get voiceEnhancement => "voice_enhancement".tr();
+
+  static String get reduceNoise => "reduce_noise".tr();
+
+  static String get boostBass => "boost_bass".tr();
+
+  static String get crystalClear => "crystal_clear".tr();
+
+  static String get objectOfTheDay => "object_of_the_day".tr();
+
+  static String get objectSuggestion => "object_suggestion".tr();
+
+  static String get tryNow => "try_now".tr();
+
+  static String get enhancingAudio => "enhancing_audio".tr();
+
+  static String get enhancementSuccess => "enhancement_success".tr();
+
+  static String get startRecording => "start_recording".tr();
+
+  static String get stopRecording => "stop_recording".tr();
+
+  static String get recordingInProgress => "recording_in_progress".tr();
+
+  static String get uploadPodcast => "upload_podcast".tr();
+
+  static String get podcastStudio => "podcast_studio".tr();
+
+  static String get ideationLab => "ideation_lab".tr();
+
+  static String get whatIsBigIdea => "what_is_big_idea".tr();
+
+  static String get helpDevelopingIdea => "help_developing_idea".tr();
+
+  static String get fullEpisodeScript => "full_episode_script".tr();
+
+  static String get generateFull => "generate_full".tr();
+
+  static String get aiScriptHint => "ai_script_hint".tr();
+
+  static String get readFullScript => "read_full_script".tr();
+
+  static String get montageEnhancements => "montage_enhancements".tr();
+
+  static String get magicMaster => "magic_master".tr();
+
+  static String get clarityBoost => "clarity_boost".tr();
+
+  static String get clarityBoostDesc => "clarity_boost_desc".tr();
+
+  static String get radioDeep => "radio_deep".tr();
+
+  static String get radioDeepDesc => "radio_deep_desc".tr();
+
+  static String get dynamicPace => "dynamic_pace".tr();
+
+  static String get dynamicPaceDesc => "dynamic_pace_desc".tr();
+
+  static String get proStudioReverb => "pro_studio_reverb".tr();
+
+  static String get proStudioReverbDesc => "pro_studio_reverb_desc".tr();
+
+  static String get uploadClean => "upload_clean".tr();
+
+  static String get masterPublish => "master_publish".tr();
+
+  static String get startStudioRecording => "start_studio_recording".tr();
+
+  static String get recording => "recording".tr();
+
+  static String get recordAnotherTake => "record_another_take".tr();
+
+  static String get masteringEpisode => "mastering_episode".tr();
+
+  static String get applyingFxSyncing => "applying_fx_syncing".tr();
+
+  static String get studioPlanner => "studio_planner".tr();
+
+  static String get developEpisodeIdeaHint => "develop_episode_idea_hint".tr();
+
+  static String get applyAsEpisodeScript => "apply_as_episode_script".tr();
+
+  static String get recordingSaved => "recording_saved".tr();
+
+  static String get recordFirst => "record_first".tr();
+
+  static String get magicMontageApplied => "magic_montage_applied".tr();
 
   static String downloadFailed(String error) =>
       "download_failed".tr(args: [error]);

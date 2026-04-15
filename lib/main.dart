@@ -4,9 +4,12 @@ import 'package:audio_service/audio_service.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -23,15 +26,49 @@ import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_tal
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:quran_library/quran.dart';
+import 'package:upgrader/upgrader.dart';
 import 'core/global/audio_handler.dart';
 import 'firebase_options.dart';
 
 late final PodcastAudioHandler audioHandler;
 
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  debugPrint("Handling a background message: ${message.messageId}");
+}
+
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+    FlutterLocalNotificationsPlugin();
+
+const AndroidNotificationChannel channel = AndroidNotificationChannel(
+  'high_importance_channel', // id
+  'High Importance Notifications', // title
+  description: 'This channel is used for important notifications.',
+  // description
+  importance: Importance.high,
+);
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Background message handler
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // Local notifications setup
+  await flutterLocalNotificationsPlugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >()
+      ?.createNotificationChannel(channel);
+
+  await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+    alert: true,
+    badge: true,
+    sound: true,
+  );
 
   await EasyLocalization.ensureInitialized();
   await ServiceLocator().init();
@@ -98,7 +135,8 @@ void main() async {
               getUserProfileUseCase: sl(),
               getLastListenUseCase: sl(),
               saveLastListenUseCase: sl(),
-              getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(),
+              getPodcastSearch: sl(),
+              getPodcastEpisodesUseCase: sl(),
             ),
           ),
         ],
@@ -123,6 +161,69 @@ class _MainAppState extends State<MainApp> {
   void initState() {
     super.initState();
     _initDeepLinks();
+    _initFirebaseMessaging();
+  }
+
+  Future<void> _initFirebaseMessaging() async {
+    FirebaseMessaging messaging = FirebaseMessaging.instance;
+
+    NotificationSettings settings = await messaging.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+
+    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+      debugPrint('User granted permission');
+    }
+
+    try {
+      String? token = await messaging.getToken();
+      debugPrint("FCM Token: $token");
+    } catch (e) {
+      debugPrint("FCM Token Error: $e");
+    }
+
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      RemoteNotification? notification = message.notification;
+      AndroidNotification? android = message.notification?.android;
+
+      if (notification != null && android != null && !kIsWeb) {
+        flutterLocalNotificationsPlugin.show(
+          title: notification.title,
+          body: notification.body,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(
+              channel.id,
+              channel.name,
+              channelDescription: channel.description,
+              icon: 'mipmap/logo',
+            ),
+          ),
+          id: notification.hashCode,
+        );
+      }
+    });
+
+    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      debugPrint("Message clicked!");
+      _handleNotificationClick(message);
+    });
+
+    RemoteMessage? initialMessage = await FirebaseMessaging.instance
+        .getInitialMessage();
+    if (initialMessage != null) {
+      _handleNotificationClick(initialMessage);
+    }
+  }
+
+  void _handleNotificationClick(RemoteMessage message) {
+    if (message.data['episodeId'] != null) {
+      final episodeId = message.data['episodeId'];
+      AppRouter.instance.router.go(
+        "${Routes.listenerHome}?episodeId=$episodeId",
+      );
+    }
   }
 
   Future<void> _initDeepLinks() async {
@@ -213,6 +314,12 @@ class _MainAppState extends State<MainApp> {
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: context.locale,
+      builder: (context, child) {
+        return UpgradeAlert(
+          upgrader: Upgrader(durationUntilAlertAgain: const Duration(days: 1)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

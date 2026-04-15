@@ -126,16 +126,16 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
 
     on<DeleteEvent>((event, emit) async {
       final oldPlan = state.userPlan;
-      final updatedPlan =
-          state.userPlan?.where((element) => element.uuid != event.uuid).toList();
+      final updatedPlan = state.userPlan
+          ?.where((element) => element.uuid != event.uuid)
+          .toList();
 
       emit(state.copyWith(userPlan: updatedPlan));
 
       final result = await deleteUseCase(event.uuid, event.uid);
       result.fold(
-        (failure) => emit(
-          state.copyWith(userPlan: oldPlan, error: failure.message),
-        ),
+        (failure) =>
+            emit(state.copyWith(userPlan: oldPlan, error: failure.message)),
         (_) {
           // Optimistically updated
         },
@@ -144,7 +144,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
 
     on<SaveUserPlanEvent>((event, emit) async {
       final oldPlan = state.userPlan ?? [];
-      
+
       if (oldPlan.any((e) => e.uuid == event.userPlan.uuid)) {
         return;
       }
@@ -156,11 +156,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final result = await saveUserPlanUseCase(event.uid, event.userPlan);
 
       result.fold(
-        (failure) => emit(
-          state.copyWith(userPlan: oldPlan, error: failure.message),
-        ),
-        (_) {
-        },
+        (failure) =>
+            emit(state.copyWith(userPlan: oldPlan, error: failure.message)),
+        (_) {},
       );
     });
 
@@ -189,6 +187,31 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       result.fold(
         (failure) => emit(state.copyWith(error: failure.message)),
         (_) {},
+      );
+    });
+
+    on<EditUserProfileEvent>((event, emit) async {
+      emit(state.copyWith(profileEditState: RequestState.loading));
+
+      final result = await editUserProfileUseCase(
+        event.uid,
+        event.username,
+        event.image,
+      );
+
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            profileEditState: RequestState.error,
+            error: failure.message,
+          ),
+        ),
+        (user) => emit(
+          state.copyWith(
+            profileEditState: RequestState.loaded,
+            userModel: user,
+          ),
+        ),
       );
     });
 

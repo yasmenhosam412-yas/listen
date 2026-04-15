@@ -1,4 +1,6 @@
 class ApiConsts {
+  static const String geminiApiKey = "AIzaSyAEsd4GHYLcAIBdtIgEn5Ev27I-t0Dtg7g";
+
   static final keys = [
     {
       'apiKey':
