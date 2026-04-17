@@ -212,7 +212,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                   uuid: podcastSeries.uuid,
                                   title: podcastSeries.name,
                                   description: podcastSeries.description,
-                                  audioUrl: "",
+                                  mediaUrl: "",
                                   imageUrl: podcastSeries.imageUrl,
                                 );
 

@@ -56,7 +56,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
     } else {
       final favModel = FavModel(
         uuid: event.episode.uuid,
-        audioUrl: event.episode.audioUrl,
+        audioUrl: event.episode.mediaUrl,
         imageUrl: event.episode.imageUrl,
         subtitle: event.episode.title,
         podcastSeries: event.podcastSerisec,

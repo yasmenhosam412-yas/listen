@@ -136,7 +136,7 @@ class _PodcastHomePageAllCategoriesState
         uuid: series.uuid,
         title: series.name,
         description: series.description,
-        audioUrl: firstEpisode.audioUrl,
+        mediaUrl: firstEpisode.mediaUrl,
         imageUrl: series.imageUrl,
         userId: firstEpisode.userId ?? series.uuid,
         rating: series.avgRating,

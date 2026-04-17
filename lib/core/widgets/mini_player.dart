@@ -1,7 +1,14 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
@@ -39,8 +46,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
   bool _isDragging = false;
 
   double _playbackSpeed = 1.0;
-  final List<double> _speedOptions = [1.0, 1.5, 2.0];
-  int _currentSpeedIndex = 0;
+  final List<double> _speedOptions = [0.5, 1.0, 1.5, 2.0];
+  int _currentSpeedIndex = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -113,8 +120,114 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _header(BuildContext context, MediaItem? currentMediaItem, bool playing) {
-    final imageUrl = currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
+  Widget _transcriptButton(BuildContext context, MediaItem? currentMediaItem) {
+    return SizedBox(
+      width: double.infinity,
+      height: 32,
+      child: OutlinedButton.icon(
+        onPressed: () => _showTranscriptDialog(context, currentMediaItem),
+        icon: const Icon(Icons.description_outlined, size: 16),
+        label: Text(
+          "Show Transcript",
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary2,
+          side: const BorderSide(color: AppColors.primary2, width: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+
+  void _showTranscriptDialog(
+    BuildContext context,
+    MediaItem? currentMediaItem,
+  ) {
+    final uuid = widget.podcast.uuid;
+    final homeBloc = context.read<HomeBloc>();
+    homeBloc.add(GetPodcastEpisodeEvent(uuid: uuid));
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => BlocProvider.value(
+        value: homeBloc,
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.6,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          expand: false,
+          builder: (context, scrollController) => BlocBuilder<HomeBloc, HomeState>(
+            builder: (context, state) {
+              return Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      AppTexts.fullEpisodeScript,
+                      style: AppTextStyles.font16Black.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: state.transcriptRequestState == RequestState.loading
+                        ? const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary2,
+                            ),
+                          )
+                        : ListView(
+                            controller: scrollController,
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            children: [
+                              Text(
+                                (state.currentTranscript != null &&
+                                        state.currentTranscript!.isNotEmpty)
+                                    ? state.currentTranscript!
+                                    : "Transcript not available for this episode.",
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  height: 1.6,
+                                ),
+                              ),
+                              const SizedBox(height: 40),
+                            ],
+                          ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(
+    BuildContext context,
+    MediaItem? currentMediaItem,
+    bool playing,
+  ) {
+    final imageUrl =
+        currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
 
     return InkWell(
       onTap: () => _expandPlayer(context),
@@ -142,7 +255,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     height: 50,
                     fit: BoxFit.cover,
                     placeholder: (_, __) => Lottie.asset(AppImages.loading),
-                    errorWidget: (_, __, ___) => const Icon(Icons.music_note, color: AppColors.primary2),
+                    errorWidget: (_, __, ___) =>
+                        const Icon(Icons.music_note, color: AppColors.primary2),
                   ),
                 ),
               ),
@@ -152,8 +266,15 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   right: 2,
                   child: Container(
                     padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(Icons.graphic_eq_rounded, size: 12, color: AppColors.primary2),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.graphic_eq_rounded,
+                      size: 12,
+                      color: AppColors.primary2,
+                    ),
                   ),
                 ),
             ],
@@ -165,21 +286,30 @@ class _MiniPlayerState extends State<MiniPlayer> {
               children: [
                 Text(
                   currentMediaItem?.title ?? widget.podcast.title,
-                  style: AppTextStyles.font14Black.copyWith(fontWeight: FontWeight.bold),
+                  style: AppTextStyles.font14Black.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 2),
                 Text(
                   playing ? "Now Playing" : "Paused",
-                  style: AppTextStyles.font14Black.copyWith(fontSize: 11, color: Colors.grey.shade500),
+                  style: AppTextStyles.font14Black.copyWith(
+                    fontSize: 11,
+                    color: Colors.grey.shade500,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
             onPressed: () => _expandPlayer(context),
-            icon: const Icon(Icons.keyboard_arrow_up_rounded, color: Colors.black54, size: 28),
+            icon: const Icon(
+              Icons.keyboard_arrow_up_rounded,
+              color: Colors.black54,
+              size: 28,
+            ),
             tooltip: "Expand",
           ),
         ],
@@ -195,8 +325,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final total = currentMediaItem?.duration ?? Duration.zero;
 
         if (!_isDragging && total.inMilliseconds > 0) {
-          _sliderValue = (position.inMilliseconds / total.inMilliseconds)
-              .clamp(0.0, 1.0);
+          _sliderValue = (position.inMilliseconds / total.inMilliseconds).clamp(
+            0.0,
+            1.0,
+          );
         }
 
         return Column(
@@ -217,7 +349,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 onChangeEnd: (val) async {
                   _isDragging = false;
                   final seekTo = Duration(
-                      milliseconds: (val * total.inMilliseconds).toInt());
+                    milliseconds: (val * total.inMilliseconds).toInt(),
+                  );
                   await audioHandler.seek(seekTo);
                 },
               ),
@@ -227,16 +360,22 @@ class _MiniPlayerState extends State<MiniPlayer> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(_formatDuration(position),
-                      style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold)),
-                  Text(_formatDuration(total),
-                      style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.bold)),
+                  Text(
+                    _formatDuration(position),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    _formatDuration(total),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Colors.grey,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -251,8 +390,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _actionButton(
-            icon: Icons.skip_previous_rounded,
-            onPressed: () => audioHandler.skipToPrevious()),
+          icon: Icons.skip_previous_rounded,
+          onPressed: () => audioHandler.skipToPrevious(),
+        ),
         _actionButton(
           icon: Icons.replay_5_rounded,
           onPressed: () async {
@@ -265,11 +405,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: const BoxDecoration(
-                color: AppColors.primary2, shape: BoxShape.circle),
+              color: AppColors.primary2,
+              shape: BoxShape.circle,
+            ),
             child: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 28),
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
           ),
         ),
         _actionButton(
@@ -277,21 +420,26 @@ class _MiniPlayerState extends State<MiniPlayer> {
           onPressed: () async {
             final pos = audioHandler.player.position;
             final total = currentMediaItem?.duration ?? Duration.zero;
-            await audioHandler.seek(pos + const Duration(seconds: 5) > total
-                ? total
-                : pos + const Duration(seconds: 5));
+            await audioHandler.seek(
+              pos + const Duration(seconds: 5) > total
+                  ? total
+                  : pos + const Duration(seconds: 5),
+            );
           },
         ),
         _actionButton(
-            icon: Icons.skip_next_rounded,
-            onPressed: () => audioHandler.skipToNext()),
+          icon: Icons.skip_next_rounded,
+          onPressed: () => audioHandler.skipToNext(),
+        ),
         _speedButton(),
       ],
     );
   }
 
-  Widget _actionButton(
-      {required IconData icon, required VoidCallback onPressed}) {
+  Widget _actionButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
     return IconButton(
       visualDensity: VisualDensity.compact,
       icon: Icon(icon, color: Colors.black87, size: 24),
@@ -316,9 +464,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
         child: Text(
           "${_playbackSpeed}x",
           style: TextStyle(
-              color: AppColors.primary2,
-              fontSize: 11,
-              fontWeight: FontWeight.bold),
+            color: AppColors.primary2,
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
@@ -345,8 +494,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
     if (hours > 0) {
       return "${twoDigits(hours)}:${twoDigits(minutes)}:${twoDigits(seconds)}";
-    } else {
-      return "${twoDigits(minutes)}:${twoDigits(seconds)}";
     }
+    return "${twoDigits(minutes)}:${twoDigits(seconds)}";
   }
 }

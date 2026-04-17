@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 

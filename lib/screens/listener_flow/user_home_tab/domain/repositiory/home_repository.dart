@@ -27,6 +27,8 @@ abstract class HomeRepository {
     int limitPerPage = 25,
   });
 
+  Future<Either<Failure, EpisodeModel?>> getPodcastEpisode(String uuid);
+
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,

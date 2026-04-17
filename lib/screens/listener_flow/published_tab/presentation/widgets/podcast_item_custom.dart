@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/enums.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
 
@@ -24,7 +25,8 @@ class PodcastCardCustom extends StatelessWidget {
               uuid: item.uuid,
               title: item.title,
               description: item.desc,
-              audioUrl: item.audioUrl,
+              mediaUrl: item.mediaUrl,
+              // Changed to mediaUrl
               imageUrl: item.imageUrl,
             ),
             podcastSerisec: [],
@@ -104,7 +106,7 @@ class PodcastCardCustom extends StatelessWidget {
                 ),
               ),
 
-              // Subtle play icon
+              // Subtle play/video icon
               Positioned(
                 top: 10,
                 right: 10,
@@ -114,8 +116,10 @@ class PodcastCardCustom extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   padding: const EdgeInsets.all(6),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
+                  child: Icon(
+                    item.contentType == ContentType.video
+                        ? Icons.play_circle_outline_rounded
+                        : Icons.play_arrow_rounded,
                     color: Colors.black87,
                     size: 22,
                   ),

@@ -70,6 +70,18 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
       setState(() {
         _messages.add({"role": "ai", "text": reply ?? "No response"});
       });
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 429 ||
+          e.message?.contains("429") == true ||
+          e.response?.data.toString().contains("RATE_LIMIT_EXCEEDED") == true) {
+        setState(() {
+          _messages.add({"role": "ai", "text": AppTexts.rateLimitExceeded});
+        });
+      } else {
+        setState(() {
+          _messages.add({"role": "ai", "text": "Error: ${e.message}"});
+        });
+      }
     } catch (e) {
       setState(() {
         _messages.add({"role": "ai", "text": "Error: $e"});
@@ -186,7 +198,7 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                               fontSize: 14,
                             ),
                           ),
-                          if (!isUser && index > 0) ...[
+                          if (!isUser && index > 0 && msg["text"] != AppTexts.rateLimitExceeded) ...[
                             const SizedBox(height: 12),
                             ElevatedButton(
                               onPressed: () =>

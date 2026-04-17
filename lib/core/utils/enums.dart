@@ -2,6 +2,8 @@ import 'package:liste/core/utils/app_texts.dart';
 
 enum UserType { listener, talker }
 
+enum ContentType { audio, video }
+
 enum ListeningCategory {
   science,
   education,
@@ -117,8 +119,6 @@ extension ListeningCategoryExtension on ListeningCategory {
   }
 }
 
-
-
 extension GenreExtension on Genre {
   String get displayName {
     switch (this) {
@@ -177,8 +177,6 @@ extension GenreExtension on Genre {
     }
   }
 }
-
-
 
 extension ListeningCategoryToGenre on ListeningCategory {
   List<Genre> get genres {
@@ -241,21 +239,13 @@ extension ListeningCategoryToGenre on ListeningCategory {
         return [Genre.PODCASTSERIES_TV_AND_FILM];
     }
   }
-
-
-
-
 }
-
-
 
 extension ListeningCategoryX on ListeningCategory {
   bool isSelected(List<String> selected) {
     return selected.contains(name);
   }
 }
-
-
 
 enum Genre {
   PODCASTSERIES_ARTS,
@@ -285,8 +275,6 @@ enum Genre {
   PODCASTSERIES_TRUE_CRIME,
   PODCASTSERIES_TV_AND_FILM,
 }
-
-
 
 enum GoalType {
   daily,

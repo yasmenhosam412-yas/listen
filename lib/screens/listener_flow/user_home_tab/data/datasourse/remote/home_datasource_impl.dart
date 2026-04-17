@@ -202,6 +202,31 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
   }
 
   @override
+  Future<EpisodeModel?> getPodcastEpisode(String uuid) async {
+    const String query = """
+query GetPodcastEpisode(\$uuid: ID!) {
+  getPodcastEpisode(uuid: \$uuid) {
+    uuid
+    transcript
+  }
+}
+""";
+
+    final variables = {"uuid": uuid};
+
+    final data = await _postGraphQL(query, variables);
+    final episodeJson = data["getPodcastEpisode"];
+
+    if (episodeJson == null) return null;
+
+    if (episodeJson['transcript'] is List) {
+      episodeJson['transcript'] = (episodeJson['transcript'] as List).join("\n");
+    }
+
+    return EpisodeModel.fromJson(Map<String, dynamic>.from(episodeJson));
+  }
+
+  @override
   Future<void> saveLastListen(
     String uid,
     EpisodeModel episode,

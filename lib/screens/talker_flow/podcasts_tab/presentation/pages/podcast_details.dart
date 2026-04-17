@@ -8,7 +8,6 @@ import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
@@ -17,6 +16,8 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
+import 'package:video_player/video_player.dart';
+import 'package:chewie/chewie.dart';
 
 class PodcastDetails extends StatefulWidget {
   final PodcastEpisodePublishModel podcastDetailsModel;
@@ -29,11 +30,53 @@ class PodcastDetails extends StatefulWidget {
 
 class _PodcastDetailsState extends State<PodcastDetails> {
   late PodcastEpisodePublishModel currentModel;
+  VideoPlayerController? _videoPlayerController;
+  ChewieController? _chewieController;
+  bool _isVideoInitialized = false;
 
   @override
   void initState() {
     super.initState();
     currentModel = widget.podcastDetailsModel;
+    if (currentModel.contentType == ContentType.video) {
+      _initializeVideo();
+    }
+  }
+
+  Future<void> _initializeVideo() async {
+    _videoPlayerController = VideoPlayerController.networkUrl(
+      Uri.parse(currentModel.mediaUrl),
+    );
+
+    try {
+      await _videoPlayerController!.initialize();
+      _chewieController = ChewieController(
+        videoPlayerController: _videoPlayerController!,
+        autoPlay: false,
+        looping: false,
+        aspectRatio: _videoPlayerController!.value.aspectRatio,
+        materialProgressColors: ChewieProgressColors(
+          playedColor: AppColors.primary2,
+          handleColor: AppColors.primary2,
+          backgroundColor: Colors.grey,
+          bufferedColor: Colors.white.withValues(alpha: 0.3),
+        ),
+        placeholder: Container(color: Colors.black),
+        autoInitialize: true,
+      );
+      setState(() {
+        _isVideoInitialized = true;
+      });
+    } catch (e) {
+      debugPrint("Video initialization failed: $e");
+    }
+  }
+
+  @override
+  void dispose() {
+    _videoPlayerController?.dispose();
+    _chewieController?.dispose();
+    super.dispose();
   }
 
   void togglePlaying(bool isPlaying) {
@@ -41,12 +84,12 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       audioHandler.pause();
     } else {
       final currentItem = audioHandler.mediaItem.value;
-      if (currentItem?.id == currentModel.audioUrl) {
+      if (currentItem?.id == currentModel.mediaUrl) {
         audioHandler.play();
       } else {
         audioHandler.updateMediaItem(
           MediaItem(
-            id: currentModel.audioUrl,
+            id: currentModel.mediaUrl,
             title: currentModel.title,
             artUri: Uri.parse(currentModel.imageUrl),
             displayDescription: currentModel.desc,
@@ -125,7 +168,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 10,
                               offset: const Offset(0, 5),
                             )
@@ -199,10 +242,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 imageUrl: imageUrl,
                                 title: titleController.text,
                                 desc: descController.text,
-                                audioUrl: currentModel.audioUrl,
+                                mediaUrl: currentModel.mediaUrl,
                                 userId: currentModel.userId,
                                 uuid: currentModel.uuid,
                                 category: currentModel.category,
+                                contentType: currentModel.contentType,
                                 reviewsCount: currentModel.reviewsCount,
                                 viewers: currentModel.viewers,
                                 completions: currentModel.completions,
@@ -254,7 +298,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             icon: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppColors.primary2.withOpacity(0.1),
+                color: AppColors.primary2.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.edit_rounded, color: AppColors.primary2, size: 20),
@@ -291,7 +335,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.amber.withOpacity(0.1),
+                          color: Colors.amber.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -340,13 +384,23 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildHeroSection() {
+    if (currentModel.contentType == ContentType.video) {
+      return Container(
+        height: 300,
+        color: Colors.black,
+        child: _isVideoInitialized && _chewieController != null
+            ? Chewie(controller: _chewieController!)
+            : const Center(child: CircularProgressIndicator(color: AppColors.primary2)),
+      );
+    }
+
     return StreamBuilder<PlaybackState>(
       stream: audioHandler.playbackState,
       builder: (context, snapshot) {
         final playbackState = snapshot.data;
         final isPlaying = playbackState?.playing ?? false;
         final mediaItem = audioHandler.mediaItem.value;
-        final isCurrentItem = mediaItem?.id == currentModel.audioUrl;
+        final isCurrentItem = mediaItem?.id == currentModel.mediaUrl;
         final actualPlaying = isPlaying && isCurrentItem;
 
         return Stack(
@@ -369,8 +423,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Colors.black.withOpacity(0.1),
-                        Colors.black.withOpacity(0.6),
+                        Colors.black.withValues(alpha: 0.1),
+                        Colors.black.withValues(alpha: 0.6),
                       ],
                     ),
                   ),
@@ -382,9 +436,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withOpacity(0.5), width: 2),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
                 ),
                 child: Icon(
                   actualPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
@@ -408,7 +462,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -417,37 +471,47 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.primary2.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              currentModel.category.displayName.toUpperCase(),
-              style: AppTextStyles.font14Black.copyWith(
-                color: AppColors.primary2,
-                fontSize: 10,
-                letterSpacing: 1.2,
-                fontWeight: FontWeight.w900,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.primary2.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  currentModel.category.name.toUpperCase(),
+                  style: AppTextStyles.font14Black.copyWith(
+                    color: AppColors.primary2,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
+                  ),
+                ),
               ),
-            ),
+              Icon(
+                currentModel.contentType == ContentType.audio 
+                  ? Icons.mic_rounded 
+                  : Icons.videocam_rounded,
+                color: Colors.grey,
+                size: 20,
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Text(
             currentModel.title,
             style: AppTextStyles.font16Black.copyWith(
+              fontSize: 24,
               fontWeight: FontWeight.w900,
-              fontSize: 22,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
             currentModel.desc,
             style: AppTextStyles.font14Black.copyWith(
               color: Colors.grey.shade600,
-              height: 1.6,
-              fontSize: 14,
+              height: 1.5,
             ),
           ),
         ],
@@ -460,7 +524,16 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       children: [
         Expanded(
           child: _buildStatCard(
-            Icons.bolt_rounded,
+            Icons.remove_red_eye_rounded,
+            currentModel.viewers.toString(),
+            AppTexts.views,
+            Colors.blue,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildStatCard(
+            Icons.check_circle_rounded,
             currentModel.completions.toString(),
             AppTexts.completions,
             Colors.green,
@@ -469,19 +542,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         const SizedBox(width: 12),
         Expanded(
           child: _buildStatCard(
-            Icons.remove_red_eye_rounded,
-            currentModel.viewers.toString(),
-            AppTexts.views,
-            AppColors.primary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildStatCard(
             Icons.favorite_rounded,
             currentModel.likes.toString(),
             "Likes",
-            Colors.pink,
+            Colors.red,
           ),
         ),
       ],
@@ -492,105 +556,23 @@ class _PodcastDetailsState extends State<PodcastDetails> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: color.withValues(alpha: 0.05),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: color.withValues(alpha: 0.1)),
       ),
       child: Column(
         children: [
-          Icon(icon, color: color, size: 20),
+          Icon(icon, color: color, size: 24),
           const SizedBox(height: 8),
           Text(
             value,
-            style: AppTextStyles.font16Black.copyWith(
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
-            ),
+            style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.w900),
           ),
           Text(
             label,
             style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade500,
+              color: Colors.grey.shade600,
               fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReviewItem({
-    required String username,
-    required double rating,
-    required String comment,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.primary2.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  username.isNotEmpty ? username[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: AppColors.primary2,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      username,
-                      style: AppTextStyles.font14Black.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    Row(
-                      children: List.generate(
-                        5,
-                        (index) => Icon(
-                          index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: Colors.amber,
-                          size: 14,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            comment,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade700,
-              height: 1.5,
             ),
           ),
         ],
@@ -600,20 +582,59 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
   Widget _buildNoReviews() {
     return Container(
+      padding: const EdgeInsets.symmetric(vertical: 40),
       width: double.infinity,
-      padding: const EdgeInsets.all(32),
       decoration: BoxDecoration(
-        color: Colors.grey.withOpacity(0.05),
+        color: Colors.grey.shade50,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade200, style: BorderStyle.none),
+        border: Border.all(color: Colors.grey.shade100),
       ),
       child: Column(
         children: [
-          Icon(Icons.rate_review_outlined, color: Colors.grey.shade300, size: 48),
+          Icon(Icons.rate_review_outlined, size: 48, color: Colors.grey.shade300),
           const SizedBox(height: 12),
           Text(
             "No reviews yet",
-            style: TextStyle(color: Colors.grey.shade500, fontWeight: FontWeight.bold),
+            style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewItem({required String username, required double rating, required String comment}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.shade100),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                username,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Row(
+                children: List.generate(5, (index) {
+                  return Icon(
+                    index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: Colors.amber,
+                    size: 16,
+                  );
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            comment,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
           ),
         ],
       ),

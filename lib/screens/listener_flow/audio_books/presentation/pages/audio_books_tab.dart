@@ -208,7 +208,7 @@ class _QuranTabState extends State<QuranTab> {
                       uuid: "quran_$surahNumber",
                       title: surahNameAr,
                       description: "Surah $surahNameEn • $versesCount Verses",
-                      audioUrl: url,
+                      mediaUrl: url,
                       imageUrl:
                           "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png",
                     ),

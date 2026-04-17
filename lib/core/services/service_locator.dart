@@ -84,6 +84,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_e
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
+import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
 import '../../screens/listener_flow/user_profile_tab/domain/usecases/get_user_progress.dart';
 import '../../screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 
@@ -136,7 +137,7 @@ class ServiceLocator {
       () => UserRepositoryImpl(remoteDataSource: sl(), localDataSource: sl()),
     );
     sl.registerLazySingleton<HomeRepository>(
-      () => HomeRepositoryImpl(homeDataSource: sl(), localDataSourceHome: sl()),
+      () => HomeRepositoryImpl(remoteDataSource: sl(), localDataSourceHome: sl()),
     );
     sl.registerLazySingleton<ProfileRepository>(
       () => ProfileRepoImpl(remoteProfileDataSourse: sl()),
@@ -174,6 +175,9 @@ class ServiceLocator {
     sl.registerLazySingleton(() => GetPodcastSearch(homeRepository: sl()));
     sl.registerLazySingleton(
       () => SaveUserPlanUseCase(profileRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => GetPodcastEpisodeUseCase(sl()),
     );
     sl.registerLazySingleton(
       () => GetPodcastByCategories(profileRepository: sl()),
@@ -226,7 +230,7 @@ class ServiceLocator {
         getPodcastPopularByCat: sl(),
         saveLastListenUseCase: sl(),
         getLastListenUseCase: sl(),
-        getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(),
+        getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(),
       ),
     );
 

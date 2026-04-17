@@ -145,7 +145,7 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
     
     final favModel = FavModel(
       uuid: episode.uuid,
-      audioUrl: episode.audioUrl,
+      audioUrl: episode.mediaUrl,
       imageUrl: episode.imageUrl,
       subtitle: episode.title,
       description: episode.description,

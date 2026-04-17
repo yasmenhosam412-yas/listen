@@ -1,10 +1,6 @@
-import 'dart:async';
-
-import 'package:audio_service/audio_service.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
@@ -12,16 +8,15 @@ import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_content.dart';
 
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
-import '../../../../../main.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
 import '../manager/publish_bloc.dart';
 import '../manager/publish_state.dart';
+import 'channel_details_screen.dart';
 
 class PublishedTab extends StatefulWidget {
   final Function(
@@ -72,6 +67,7 @@ class _PublishedTabState extends State<PublishedTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey.shade50,
       body: SafeArea(
         child: BlocBuilder<PublishBloc, PublishState>(
           builder: (context, state) {
@@ -103,36 +99,16 @@ class _PublishedTabState extends State<PublishedTab> {
               );
             }
 
-            final Map<String, List<EpisodeModel>> representativeEpisodesByCategory = {};
-            final Map<String, List<EpisodeModel>> seriesEpisodesMap = {};
+            final Map<String, List<PodcastSeriesModel>> seriesByCategory = {};
 
             for (var item in state.publishedPodcasts) {
-              final firstEpisode = item.episodes.isNotEmpty ? item.episodes.first : null;
-              final representative = EpisodeModel(
-                uuid: item.uuid,
-                title: item.name,
-                description: item.description,
-                audioUrl: firstEpisode?.audioUrl ?? "",
-                imageUrl: item.imageUrl,
-                userId: firstEpisode?.userId ?? item.uuid,
-                rating: item.avgRating,
-              );
-
-              seriesEpisodesMap[item.uuid] = item.episodes;
-              
-              for (var ep in item.episodes) {
-                seriesEpisodesMap[ep.uuid] = item.episodes;
-              }
-
               final categories = item.genres.where((g) => g.isNotEmpty).toList();
               if (categories.isEmpty) {
                 categories.add(ListeningCategory.podcasts.name);
               }
 
               for (var category in categories) {
-                representativeEpisodesByCategory
-                    .putIfAbsent(category, () => [])
-                    .add(representative);
+                seriesByCategory.putIfAbsent(category, () => []).add(item);
               }
             }
 
@@ -151,41 +127,150 @@ class _PublishedTabState extends State<PublishedTab> {
                       top: 12,
                       bottom: MediaQuery.of(context).padding.bottom + 100,
                     ),
-                    itemCount: representativeEpisodesByCategory.length,
+                    itemCount: seriesByCategory.length,
                     itemBuilder: (context, index) {
-                      final categoryKey = representativeEpisodesByCategory.keys
-                          .elementAt(index);
-                      final episodes =
-                          representativeEpisodesByCategory[categoryKey]!;
+                      final categoryKey = seriesByCategory.keys.elementAt(index);
+                      final seriesList = seriesByCategory[categoryKey]!;
                       final displayName = _getCategoryDisplayName(categoryKey);
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            displayName,
-                            style: AppTextStyles.font16Black.copyWith(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  displayName,
+                                  style: AppTextStyles.font16Black.copyWith(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 20,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          PodcastContentSingle(
-                            episodes: episodes,
-                            onSelected: (podcast) {
-                              if (podcast.audioUrl.isNotEmpty) {
-                                _onPodcastSelected(
-                                  podcast,
-                                  seriesEpisodesMap[podcast.uuid] ?? [],
+                          SizedBox(
+                            height: 220,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: seriesList.length,
+                              clipBehavior: Clip.none,
+                              itemBuilder: (context, sIndex) {
+                                final series = seriesList[sIndex];
+                                return GestureDetector(
+                                  onTap: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => ChannelDetailsScreen(
+                                          series: series,
+                                          onSelectNew: widget.onSelectNew,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  child: Container(
+                                    width: 160,
+                                    margin: const EdgeInsets.only(right: 16),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(24),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.04),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Stack(
+                                          children: [
+                                            Hero(
+                                              tag: series.uuid,
+                                              child: ClipRRect(
+                                                borderRadius: const BorderRadius.vertical(
+                                                    top: Radius.circular(24)),
+                                                child: CachedNetworkImage(
+                                                  imageUrl: series.imageUrl,
+                                                  height: 130,
+                                                  width: 160,
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              ),
+                                            ),
+                                            Positioned(
+                                              top: 10,
+                                              right: 10,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8, vertical: 4),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withOpacity(0.6),
+                                                  borderRadius: BorderRadius.circular(12),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(Icons.star_rounded,
+                                                        color: Colors.amber, size: 14),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      series.avgRating.toStringAsFixed(1),
+                                                      style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.bold),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.all(12),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                series.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTextStyles.font14Black.copyWith(
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 15),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Row(
+                                                children: [
+                                                  Icon(Icons.video_library_outlined,
+                                                      size: 14, color: Colors.grey.shade400),
+                                                  const SizedBox(width: 6),
+                                                  Text(
+                                                    "${series.episodes.length} Items",
+                                                    style: TextStyle(
+                                                        color: Colors.grey.shade500,
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w500),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 );
-                              }
-                            },
-                            favUUIDS: favState.favListUUIDS,
-                            getAllEpisodesFor: (e) =>
-                                seriesEpisodesMap[e.uuid] ?? [],
-                            isPublished: true, podcastSeriesModel: null,
+                              },
+                            ),
                           ),
-                          const SizedBox(height: 24),
+                          const SizedBox(height: 28),
                         ],
                       );
                     },
@@ -197,41 +282,5 @@ class _PublishedTabState extends State<PublishedTab> {
         ),
       ),
     );
-  }
-
-  Future<void> _onPodcastSelected(
-    EpisodeModel podcast,
-    List<EpisodeModel> episodes,
-  ) async {
-    final mediaItem = audioHandler.mediaItem.value;
-    if (mediaItem?.extras?['uuid'] == podcast.uuid) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primary,
-          content: Text(AppTexts.alreadyPlaying),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
-    final progress = await PodcastProgressStore().getProgress(podcast.uuid);
-    
-    await audioHandler.updateMediaItem(
-      MediaItem(
-        id: podcast.audioUrl,
-        title: podcast.title,
-        artUri: Uri.parse(podcast.imageUrl),
-        displayDescription: podcast.description,
-        extras: {
-          'uuid': podcast.uuid,
-          'userId': podcast.userId,
-          'progress': progress?.inSeconds ?? 0,
-        },
-      ),
-    );
-    
-    audioHandler.play();
-    widget.onSelectNew(podcast, progress ?? Duration.zero, episodes);
   }
 }

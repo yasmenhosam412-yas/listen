@@ -46,7 +46,7 @@ class SearchGrid extends StatelessWidget {
               uuid: episode.uuid,
               title: episode.name,
               description: episode.description,
-              audioUrl: episode.audioUrl,
+              mediaUrl: episode.audioUrl,
               imageUrl: episode.imageUrl,
             );
 

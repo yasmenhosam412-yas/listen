@@ -15,6 +15,7 @@ class CloudinaryService {
     required Future<FormData> Function() formDataBuilder,
     int retries = 2,
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken, // Added cancelToken
   }) async {
     int attempt = 0;
 
@@ -24,16 +25,22 @@ class CloudinaryService {
         return await _dio.post(
           url,
           data: formData,
+          cancelToken: cancelToken, // Pass cancelToken to Dio
           options: Options(headers: {'Content-Type': 'multipart/form-data'}),
           onSendProgress: onProgress,
         );
       } on DioException catch (e) {
-        if (e.response != null) {
-          if (kDebugMode) {
-            print("Cloudinary Error Response: ${e.response?.data}");
+        if (CancelToken.isCancel(e)) rethrow; // Don't retry if cancelled
+        if (attempt >= retries) {
+          if (e.response?.statusCode == 404) {
+            throw "Resource not found. Please check your link or file.";
           }
+          if (e.response != null) {
+            final errorMsg = e.response?.data?['error']?['message'] ?? e.message;
+            throw "Upload failed: $errorMsg";
+          }
+          rethrow;
         }
-        if (attempt >= retries) rethrow;
         attempt++;
         await Future.delayed(const Duration(seconds: 2));
       } catch (e) {
@@ -46,28 +53,37 @@ class CloudinaryService {
 
   static void _validateFile(String path, {double maxSizeMB = 25}) {
     final file = File(path);
+    if (!file.existsSync()) throw "File not found at path: $path";
     final sizeMB = file.lengthSync() / (1024 * 1024);
     if (sizeMB > maxSizeMB) {
-      throw Exception("File too large (${sizeMB.toStringAsFixed(2)} MB)");
+      throw "File too large (${sizeMB.toStringAsFixed(2)} MB). Max limit is ${maxSizeMB}MB.";
     }
   }
 
   /// Appends multiple transformations and forces high-quality MP3 delivery
-  static String applyAudioTransformations(String url, List<String> transformations) {
+  static String applyAudioTransformations(
+    String url,
+    List<String> transformations,
+  ) {
     if (transformations.isEmpty) {
-       // Even with no FX, force mp3 for better player compatibility
-       return url.replaceAll(RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false), ".mp3");
+      return url.replaceAll(
+        RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false),
+        ".mp3",
+      );
     }
-    
-    // Join transformations with commas
-    final transformationString = transformations.join(",");
-    
-    // 1. Force mp3 extension
-    String deliveredUrl = url.replaceAll(RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false), ".mp3");
 
-    // 2. Insert transformations into the path
+    final transformationString = transformations.join(",");
+
+    String deliveredUrl = url.replaceAll(
+      RegExp(r'\.(m4a|mp4|aac|wav|webm)$', caseSensitive: false),
+      ".mp3",
+    );
+
     if (deliveredUrl.contains("/upload/")) {
-       return deliveredUrl.replaceFirst("/upload/", "/upload/$transformationString/");
+      return deliveredUrl.replaceFirst(
+        "/upload/",
+        "/upload/$transformationString/",
+      );
     }
 
     return deliveredUrl;
@@ -76,6 +92,7 @@ class CloudinaryService {
   static Future<String> uploadImage(
     String imagePath, {
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken, // Added cancelToken
   }) async {
     _validateFile(imagePath, maxSizeMB: 10);
 
@@ -86,52 +103,68 @@ class CloudinaryService {
         'upload_preset': uploadPreset,
       }),
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return response.data['secure_url'];
     } else {
-      throw Exception("Image upload failed: ${response.data}");
+      throw "Image upload failed. Please try again.";
     }
   }
 
-  static Future<String> uploadAudio(
-    String audioPath, {
+  static Future<String> uploadMedia(
+    String mediaPath, {
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken, // Added cancelToken
   }) async {
-    final file = File(audioPath);
+    final file = File(mediaPath);
+    _validateFile(mediaPath, maxSizeMB: 200);
     final sizeMB = file.lengthSync() / (1024 * 1024);
 
-    final endpoint =
-        sizeMB > 200
-            ? "https://api.cloudinary.com/v1_1/$cloudName/video/upload_large"
-            : "https://api.cloudinary.com/v1_1/$cloudName/video/upload";
+    final endpoint = sizeMB > 100
+        ? "https://api.cloudinary.com/v1_1/$cloudName/video/upload_large"
+        : "https://api.cloudinary.com/v1_1/$cloudName/video/upload";
 
     final response = await _safePost(
       url: endpoint,
       formDataBuilder: () async {
         return FormData.fromMap({
           'file': await MultipartFile.fromFile(
-            audioPath,
+            mediaPath,
             filename: file.path.split("/").last,
           ),
           'upload_preset': uploadPreset,
         });
       },
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return response.data['secure_url'];
     } else {
-      throw Exception("Audio upload failed: ${response.data}");
+      throw "Media upload failed. Please check your connection.";
     }
   }
+
+  static Future<String> uploadAudio(
+    String audioPath, {
+    void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async => uploadMedia(audioPath, onProgress: onProgress, cancelToken: cancelToken);
+
+  static Future<String> uploadVideo(
+    String videoPath, {
+    void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async => uploadMedia(videoPath, onProgress: onProgress, cancelToken: cancelToken);
 
   static Future<String> uploadAudioBytes(
     Uint8List bytes, {
     String filename = 'audio.webm',
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final response = await _safePost(
       url: "https://api.cloudinary.com/v1_1/$cloudName/video/upload",
@@ -140,28 +173,32 @@ class CloudinaryService {
         'upload_preset': uploadPreset,
       }),
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return response.data['secure_url'];
     } else {
-      throw Exception(
-        "Audio upload from bytes failed: ${response.statusCode} ${response.data}",
-      );
+      throw "Audio upload failed.";
     }
   }
 
-  static Future<String> uploadAudioFromUrl(
-    String audioUrl, {
+  static Future<String> uploadMediaFromUrl(
+    String mediaUrl, {
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     try {
-      audioUrl = audioUrl.trim();
+      mediaUrl = mediaUrl.trim();
       String? tempPath;
 
-      if (audioUrl.contains("drive.google.com")) {
+      if (mediaUrl.contains("youtube.com") || mediaUrl.contains("youtu.be")) {
+        throw "YouTube links are not supported directly. Please upload the file.";
+      }
+
+      if (mediaUrl.contains("drive.google.com")) {
         final regex = RegExp(r'/d/([a-zA-Z0-9_-]+)');
-        final match = regex.firstMatch(audioUrl);
+        final match = regex.firstMatch(mediaUrl);
 
         if (match != null && match.groupCount >= 1) {
           final fileId = match.group(1);
@@ -170,55 +207,70 @@ class CloudinaryService {
 
           final response = await http.get(Uri.parse(directUrl));
           if (response.statusCode != 200) {
-            throw Exception("Failed to download audio from Google Drive");
+            throw "Failed to access file from Google Drive.";
           }
 
           final tempDir = Directory.systemTemp;
           tempPath =
-              '${tempDir.path}/audio_${DateTime.now().millisecondsSinceEpoch}.mp3';
+              '${tempDir.path}/media_${DateTime.now().millisecondsSinceEpoch}.mp3';
           final tempFile = File(tempPath);
           await tempFile.writeAsBytes(response.bodyBytes);
 
-          audioUrl = tempPath;
+          mediaUrl = tempPath;
         } else {
-          throw Exception("Invalid Google Drive URL");
+          throw "Invalid Google Drive URL.";
         }
       }
       String uploadedUrl;
       if (tempPath != null) {
-        uploadedUrl = await CloudinaryService.uploadAudio(
-          audioUrl,
+        uploadedUrl = await CloudinaryService.uploadMedia(
+          mediaUrl,
           onProgress: onProgress,
+          cancelToken: cancelToken,
         );
         File(tempPath).deleteSync();
       } else {
-        uploadedUrl = await CloudinaryService.uploadAudioFromDirectUrl(
-          audioUrl,
+        uploadedUrl = await CloudinaryService.uploadMediaFromDirectUrl(
+          mediaUrl,
           onProgress: onProgress,
+          cancelToken: cancelToken,
         );
       }
 
       return uploadedUrl;
     } catch (e) {
+      if (e is DioException) {
+        if (e.response?.statusCode == 404) {
+          throw "The resource was not found (404).";
+        }
+      }
       rethrow;
     }
   }
 
-  static Future<String> uploadAudioFromDirectUrl(
+  static Future<String> uploadAudioFromUrl(
     String audioUrl, {
     void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
+  }) async => uploadMediaFromUrl(audioUrl, onProgress: onProgress, cancelToken: cancelToken);
+
+  static Future<String> uploadMediaFromDirectUrl(
+    String mediaUrl, {
+    void Function(int sent, int total)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     final response = await _safePost(
-      url: "https://api.cloudinary.com/v1_1/$cloudName/raw/upload",
+      url: "https://api.cloudinary.com/v1_1/$cloudName/video/upload",
       formDataBuilder: () async =>
-          FormData.fromMap({'file': audioUrl, 'upload_preset': uploadPreset}),
+          FormData.fromMap({'file': mediaUrl, 'upload_preset': uploadPreset}),
       onProgress: onProgress,
+      cancelToken: cancelToken,
     );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return response.data['secure_url'];
     } else {
-      throw Exception("Audio upload from URL failed: ${response.data}");
+      throw "External media upload failed.";
     }
   }
 }

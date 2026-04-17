@@ -20,8 +20,6 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../../core/widgets/download_button.dart';
@@ -82,7 +80,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     final newQueue = episodes
         .map(
           (e) => MediaItem(
-            id: e.audioUrl,
+            id: e.mediaUrl,
             title: e.title,
             artUri: Uri.parse(e.imageUrl),
             displayDescription: e.description,
@@ -114,7 +112,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.1),
+        color: Colors.white.withValues(alpha: 0.1),
         shape: BoxShape.circle,
       ),
       child: IconButton(
@@ -198,7 +196,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             width: 50,
                             height: 5,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
@@ -223,7 +221,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         borderRadius: BorderRadius.circular(30),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withOpacity(0.4),
+                                            color: Colors.black.withValues(alpha: 0.4),
                                             blurRadius: 25,
                                             offset: const Offset(0, 15),
                                           ),
@@ -258,7 +256,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         data: currentItem?.displayDescription ?? widget.podcast.description,
                                         style: {
                                           "body": Style(
-                                            color: Colors.white.withOpacity(0.7),
+                                            color: Colors.white.withValues(alpha: 0.7),
                                             fontSize: FontSize(15),
                                             textAlign: TextAlign.center,
                                             margin: Margins.zero,
@@ -288,7 +286,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
                                               overlayShape: const RoundSliderOverlayShape(overlayRadius: 20),
                                               activeTrackColor: Colors.white,
-                                              inactiveTrackColor: Colors.white.withOpacity(0.2),
+                                              inactiveTrackColor: Colors.white.withValues(alpha: 0.2),
                                               thumbColor: Colors.white,
                                             ),
                                             child: Slider(
@@ -314,7 +312,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                 Text(
                                                   _formatDuration(position),
                                                   style: TextStyle(
-                                                    color: Colors.white.withOpacity(0.6),
+                                                    color: Colors.white.withValues(alpha: 0.6),
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w500,
                                                   ),
@@ -322,7 +320,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                 Text(
                                                   _formatDuration(total),
                                                   style: TextStyle(
-                                                    color: Colors.white.withOpacity(0.6),
+                                                    color: Colors.white.withValues(alpha: 0.6),
                                                     fontSize: 13,
                                                     fontWeight: FontWeight.w500,
                                                   ),
@@ -400,7 +398,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         }
                                       }, AppTexts.share),
                                       DownloadButton(
-                                        fileUrl: currentItem?.id ?? widget.podcast.audioUrl,
+                                        fileUrl: currentItem?.id ?? widget.podcast.mediaUrl,
                                         fileName: '${currentItem?.title ?? widget.podcast.title}.mp3',
                                       ),
                                       _actionButton(Icons.playlist_add_rounded, () {
@@ -446,7 +444,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                           final progress = await PodcastProgressStore().getProgress(episode.uuid);
                                           audioHandler.updateMediaItem(
                                             MediaItem(
-                                              id: episode.audioUrl,
+                                              id: episode.mediaUrl,
                                               title: episode.title,
                                               artUri: Uri.parse(episode.imageUrl),
                                               displayDescription: episode.description,
@@ -463,9 +461,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                           duration: const Duration(milliseconds: 300),
                                           padding: const EdgeInsets.all(14),
                                           decoration: BoxDecoration(
-                                            color: isPlaying ? Colors.white.withOpacity(0.12) : Colors.white.withOpacity(0.04),
+                                            color: isPlaying ? Colors.white.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.04),
                                             borderRadius: BorderRadius.circular(20),
-                                            border: isPlaying ? Border.all(color: Colors.white.withOpacity(0.2)) : null,
+                                            border: isPlaying ? Border.all(color: Colors.white.withValues(alpha: 0.2)) : null,
                                           ),
                                           child: Row(
                                             children: [
@@ -494,7 +492,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                     const SizedBox(height: 6),
                                                     Text(
                                                       episode.description.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
-                                                      style: AppTextStyles.font14White.copyWith(color: Colors.white.withOpacity(0.5), fontSize: 12),
+                                                      style: AppTextStyles.font14White.copyWith(color: Colors.white.withValues(alpha: 0.5), fontSize: 12),
                                                       maxLines: 2,
                                                       overflow: TextOverflow.ellipsis,
                                                     ),

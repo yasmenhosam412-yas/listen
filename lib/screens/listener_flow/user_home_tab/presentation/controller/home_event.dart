@@ -86,3 +86,12 @@ class GetPodcastEpisodesEvent extends HomeEvent {
   @override
   List<Object?> get props => [uuid, page, limit];
 }
+
+class GetPodcastEpisodeEvent extends HomeEvent {
+  final String uuid;
+
+  const GetPodcastEpisodeEvent({required this.uuid});
+
+  @override
+  List<Object?> get props => [uuid];
+}

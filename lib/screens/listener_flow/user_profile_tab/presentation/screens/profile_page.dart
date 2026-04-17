@@ -576,7 +576,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       uuid: "",
                       title: '',
                       description: '',
-                      audioUrl: '',
+                      mediaUrl: '',
                       imageUrl: '',
                     ),
                 Duration.zero,

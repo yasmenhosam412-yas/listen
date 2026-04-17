@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
@@ -28,6 +29,24 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(userId)
           .collection("episodes_published")
           .add(podcastData.toJson());
+
+      // Get Podcast Details to send notification
+      final podcastDoc = await firebaseFirestore.collection("podcasts").doc(userId).get();
+      if (podcastDoc.exists) {
+        final podcastName = podcastDoc.data()?['podcastName'] ?? "New Episode";
+        
+        // Trigger REAL notification via FCM API
+        await NotificationService().sendNotification(
+          topic: "podcast_$userId",
+          title: "New Episode from $podcastName",
+          body: podcastData.title,
+          data: {
+            "podcastId": userId,
+            "episodeId": podcastData.uuid,
+            "type": "new_episode"
+          },
+        );
+      }
 
       final querySnapshot = await firebaseFirestore
           .collection("podcasts")

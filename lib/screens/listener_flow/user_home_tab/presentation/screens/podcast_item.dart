@@ -55,14 +55,14 @@ class PodcastGridItem extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
           border: Border.all(
             color: isFav
-                ? AppColors.redBlood.withOpacity(0.5)
+                ? AppColors.redBlood.withValues(alpha: 0.5)
                 : Colors.transparent,
             width: 1.5,
           ),
@@ -103,7 +103,7 @@ class PodcastGridItem extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.7),
+                              color: Colors.black.withValues(alpha: 0.7),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
@@ -137,7 +137,7 @@ class PodcastGridItem extends StatelessWidget {
                             },
                             child: CircleAvatar(
                               radius: 16,
-                              backgroundColor: Colors.white.withOpacity(0.9),
+                              backgroundColor: Colors.white.withValues(alpha: 0.9),
                               child: Icon(
                                 isFav ? Icons.favorite : Icons.favorite_border,
                                 color: Colors.redAccent,
@@ -176,7 +176,7 @@ class PodcastGridItem extends StatelessWidget {
                             : AppTexts.noEpsiodesYet,
                         style: AppTextStyles.font14Black.copyWith(
                           fontSize: 11,
-                          color: AppColors.primary2.withOpacity(0.8),
+                          color: AppColors.primary2.withValues(alpha: 0.8),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
@@ -357,7 +357,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                             borderRadius: BorderRadius.circular(18),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
+                                color: Colors.black.withValues(alpha: 0.08),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -392,7 +392,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                         begin: Alignment.bottomCenter,
                                         end: Alignment.topCenter,
                                         colors: [
-                                          Colors.black.withOpacity(.7),
+                                          Colors.black.withValues(alpha: .7),
                                           Colors.transparent,
                                         ],
                                       ),

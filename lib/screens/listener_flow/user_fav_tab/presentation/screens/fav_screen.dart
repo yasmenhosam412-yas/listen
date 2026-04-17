@@ -116,7 +116,7 @@ class _FavScreenState extends State<FavScreen> {
                   uuid: favItem.uuid,
                   title: favItem.subtitle,
                   description: favItem.description,
-                  audioUrl: favItem.audioUrl,
+                  mediaUrl: favItem.audioUrl,
                   imageUrl: favItem.imageUrl,
                   rating: podcastSeriesModel.avgRating,
                 );

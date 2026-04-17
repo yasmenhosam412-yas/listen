@@ -6,6 +6,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_po
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -18,6 +19,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final SaveLastListenUseCase saveLastListenUseCase;
   final GetPodcastSearch getPodcastSearch;
   final GetPodcastEpisodesUseCase getPodcastEpisodesUseCase;
+  final GetPodcastEpisodeUseCase getPodcastEpisodeUseCase;
 
   HomeBloc({
     required this.getPodcastPopularByCat,
@@ -26,6 +28,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this.saveLastListenUseCase,
     required this.getPodcastSearch,
     required this.getPodcastEpisodesUseCase,
+    required this.getPodcastEpisodeUseCase,
   }) : super(const HomeState()) {
     on<GetPodcastPopular>(_onGetPodcastPopular);
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
@@ -33,6 +36,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<GetLastListenEvent>(_onGetLastListen);
     on<ClearSearchEvent>(_onClearSearch);
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
+    on<GetPodcastEpisodeEvent>(_onGetPodcastEpisode);
   }
 
   void _onClearSearch(ClearSearchEvent event, Emitter<HomeState> emit) {
@@ -253,6 +257,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             podcastEpisodesRequestState: RequestState.loaded,
           ),
         );
+      },
+    );
+  }
+
+  Future<void> _onGetPodcastEpisode(
+    GetPodcastEpisodeEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    emit(state.copyWith(transcriptRequestState: RequestState.loading));
+    final response = await getPodcastEpisodeUseCase.call(event.uuid);
+
+    response.fold(
+      (failure) {
+        print("objectF");
+        emit(
+          state.copyWith(
+            transcriptRequestState: RequestState.error,
+            error: failure.message,
+          ),
+        );
+      },
+      (episode) {
+        print("objectT${episode?.transcript}");
+        emit(state.copyWith(
+          transcriptRequestState: RequestState.loaded,
+          currentTranscript: episode?.transcript,
+        ));
       },
     );
   }

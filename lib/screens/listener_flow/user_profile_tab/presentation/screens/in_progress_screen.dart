@@ -151,7 +151,7 @@ class _InProgressScreenState extends State<InProgressScreen> {
                         RegExp(r'<[^>]*>|&[^;]+;'),
                         ' ',
                       ),
-                      audioUrl: episode.audioUrl,
+                      mediaUrl: episode.audioUrl,
                       imageUrl: episode.imageUrl,
                       description: "",
                     );

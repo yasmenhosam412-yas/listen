@@ -13,10 +13,11 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     required super.imageUrl,
     required super.title,
     required super.desc,
-    required super.audioUrl,
+    required super.mediaUrl, // Changed from audioUrl
     required super.userId,
     required super.uuid,
     required super.category,
+    super.contentType, // Added contentType
     required this.reviewsCount,
     required this.viewers,
     required this.completions,
@@ -29,7 +30,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       imageUrl: json['imageUrl'] ?? '',
       title: json['title'] ?? '',
       desc: json['desc'] ?? '',
-      audioUrl: json['audioUrl'] ?? '',
+      mediaUrl: json['mediaUrl'] ?? json['audioUrl'] ?? '', // Handle both for migration
       userId: json['userId'] ?? '',
       uuid: json['uuid'] ?? '',
       category: json['category'] != null
@@ -38,6 +39,12 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
               orElse: () => ListeningCategory.podcasts,
             )
           : ListeningCategory.podcasts,
+      contentType: json['contentType'] != null
+          ? ContentType.values.firstWhere(
+              (e) => e.name == json['contentType'],
+              orElse: () => ContentType.audio,
+            )
+          : ContentType.audio,
       completions: json['completions'] ?? 0,
       reviewsCount: json['reviews_count'] ?? 0,
       viewers: json['viewers'] ?? 0,
@@ -54,10 +61,11 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'imageUrl': imageUrl,
       'title': title,
       'desc': desc,
-      'audioUrl': audioUrl,
+      'mediaUrl': mediaUrl,
       'userId': userId,
       'uuid': uuid,
       'category': category.name,
+      'contentType': contentType.name,
       'reviews': reviewMdoel.map((e) => e.toMap()).toList(),
       'reviews_count': reviewsCount,
       'viewers': viewers,

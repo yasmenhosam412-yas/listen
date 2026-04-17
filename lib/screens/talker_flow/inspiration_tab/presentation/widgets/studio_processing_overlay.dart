@@ -4,7 +4,8 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
 class StudioProcessingOverlay extends StatelessWidget {
-  const StudioProcessingOverlay({super.key});
+  final VoidCallback onCancel;
+  const StudioProcessingOverlay({super.key, required this.onCancel});
 
   @override
   Widget build(BuildContext context) {

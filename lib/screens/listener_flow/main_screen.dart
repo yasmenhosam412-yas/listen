@@ -117,7 +117,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
             UserProgressModel(
               uid: FirebaseAuth.instance.currentUser!.uid,
               uuid: currentPodcast!.uuid,
-              audioUrl: currentPodcast!.audioUrl,
+              audioUrl: currentPodcast!.mediaUrl,
               imageUrl: currentPodcast!.imageUrl,
               progress: totalSeconds,
               title: currentPodcast!.title,
@@ -214,7 +214,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _loadAndPlayAudio(EpisodeModel podcast, {int progress = 0}) {
     try {
       final mediaItem = MediaItem(
-        id: podcast.audioUrl,
+        id: podcast.mediaUrl,
         album: "Listen",
         title: podcast.title,
         artUri: podcast.imageUrl.isNotEmpty
@@ -277,7 +277,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
           title: podcast.title,
           progress: position.inSeconds,
           imageUrl: podcast.imageUrl,
-          audioUrl: podcast.audioUrl,
+          audioUrl: podcast.mediaUrl,
           uuid: podcast.uuid,
         ),
       ),
@@ -334,10 +334,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
         listeners: [
           BlocListener<HomeBloc, HomeState>(
             listener: (context, state) async {
-              // Priority 1: Handle deep linked episode (handled by ProfileBloc listener)
               if (widget.episodeId != null) return;
 
-              // Priority 2: Standard last listen restoration
               if (state.lastListenState == RequestState.loaded &&
                   state.lastListenEntity != null &&
                   currentPodcast == null) {
@@ -415,7 +413,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _initializeLastListenInHandler(EpisodeModel podcast, Duration position) {
     try {
       final mediaItem = MediaItem(
-        id: podcast.audioUrl,
+        id: podcast.mediaUrl,
         album: "Listen",
         title: podcast.title,
         artUri: podcast.imageUrl.isNotEmpty
@@ -482,7 +480,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                     final remoteProgress = state.lastListenEntity?.position;
 
                     if (lastEpisode != null &&
-                        lastEpisode.audioUrl.isNotEmpty) {
+                        lastEpisode.mediaUrl.isNotEmpty) {
                       final localProgress = await _progressStore.getProgress(
                         lastEpisode.uuid,
                       );

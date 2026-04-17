@@ -90,6 +90,8 @@ class AppTexts {
 
   static String get unexpectedError => 'unexpected_error'.tr();
 
+  static String get rateLimitExceeded => 'rate_limit_exceeded'.tr();
+
   static String get wrongEmailPass => 'wrongEmailPass'.tr();
 
   static String get unknownRole => 'unknownRole'.tr();

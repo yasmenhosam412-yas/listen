@@ -1,24 +1,29 @@
 import 'package:equatable/equatable.dart';
+import '../../../../../core/utils/enums.dart';
 
 class EpisodeModel extends Equatable {
   final String uuid;
   final String title;
   final String description;
-  final String audioUrl;
+  final String mediaUrl;
   final String imageUrl;
   final String? source;
   final String? userId;
   final double rating;
+  final ContentType contentType;
+  final String? transcript;
 
   const EpisodeModel({
     required this.uuid,
     required this.title,
     required this.description,
-    required this.audioUrl,
+    required this.mediaUrl,
     required this.imageUrl,
     this.source,
     this.userId,
     this.rating = 0.0,
+    this.contentType = ContentType.audio, // Default to audio
+    this.transcript,
   });
 
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
@@ -38,11 +43,18 @@ class EpisodeModel extends Equatable {
       uuid: json['uuid'] ?? "",
       title: json['subtitle'] ?? json['name'] ?? json['title'] ?? "",
       description: json['description'] ?? json['desc'] ?? "",
-      audioUrl: json['audioUrl'] ?? "",
+      mediaUrl: json['mediaUrl'] ?? json['audioUrl'] ?? "",
       imageUrl: json['imageUrl'] ?? "",
       source: json['source'] ?? "",
       userId: json['userId'] ?? "",
       rating: calculatedRating,
+      contentType: json['contentType'] != null
+          ? ContentType.values.firstWhere(
+              (e) => e.name == json['contentType'],
+              orElse: () => ContentType.audio,
+            )
+          : ContentType.audio,
+      transcript: json['transcript'],
     );
   }
 
@@ -51,11 +63,13 @@ class EpisodeModel extends Equatable {
       'uuid': uuid,
       'title': title,
       'description': description,
-      'audioUrl': audioUrl,
+      'mediaUrl': mediaUrl,
       'imageUrl': imageUrl,
       "source": source,
       "userId": userId,
       "rating": rating,
+      "contentType": contentType.name,
+      "transcript": transcript,
     };
   }
 
@@ -98,7 +112,7 @@ class PodcastSeriesModel {
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
     final episodesRaw = json['episodes'] ?? json['podcasts'];
     final List<dynamic> episodesJson = episodesRaw is List ? episodesRaw : [];
-    
+
     final episodes = episodesJson
         .map((e) {
           final map = Map<String, dynamic>.from(e);
@@ -114,8 +128,8 @@ class PodcastSeriesModel {
       popularityRank: json['popularityRank']?.toString() ?? "0",
       imageUrl: json['imageUrl'] ?? json['podcastImage'] ?? "",
       episodes: episodes,
-      genres: json['genres'] != null 
-          ? List<String>.from(json['genres']) 
+      genres: json['genres'] != null
+          ? List<String>.from(json['genres'])
           : (json['podcastCategory'] != null ? [json['podcastCategory'].toString()] : []),
     );
   }

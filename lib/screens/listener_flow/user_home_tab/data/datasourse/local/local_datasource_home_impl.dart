@@ -87,7 +87,7 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
       uuid: "",
       title: "",
       description: "",
-      audioUrl: "",
+      mediaUrl: "",
       imageUrl: "",
     ),
     position: Duration.zero,

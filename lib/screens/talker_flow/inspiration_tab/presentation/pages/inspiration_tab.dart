@@ -42,6 +42,7 @@ class _InspirationTabState extends State<InspirationTab> {
   Timer? _recordTimer;
   String? _lastRecordPath;
   bool _isUploading = false;
+  CancelToken? _cancelToken;
 
   final _recorder = AudioRecorder();
   final List<String> _objects = [
@@ -75,6 +76,7 @@ class _InspirationTabState extends State<InspirationTab> {
     _recordTimer?.cancel();
     _recorder.dispose();
     _topicController.dispose();
+    _cancelToken?.cancel();
     super.dispose();
   }
 
@@ -129,6 +131,14 @@ class _InspirationTabState extends State<InspirationTab> {
       setState(() {
         _aiTranscript = text ?? "No response from AI";
       });
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 429 ||
+          e.message?.contains("429") == true ||
+          e.response?.data.toString().contains("RATE_LIMIT_EXCEEDED") == true) {
+        Toasts.displayToast(AppTexts.rateLimitExceeded);
+      } else {
+        Toasts.displayToast("Gemini Error: ${e.message}");
+      }
     } catch (e) {
       Toasts.displayToast("Gemini Error: $e");
     } finally {
@@ -186,12 +196,27 @@ class _InspirationTabState extends State<InspirationTab> {
     }
   }
 
+  void _cancelUpload() {
+    if (_cancelToken != null && !_cancelToken!.isCancelled) {
+      _cancelToken!.cancel("User cancelled upload");
+      setState(() => _isUploading = false);
+      Toasts.displayToast("Upload cancelled");
+    }
+  }
+
   Future<void> _uploadAndRedirect() async {
     if (_lastRecordPath == null) return;
 
-    setState(() => _isUploading = true);
+    setState(() {
+      _isUploading = true;
+      _cancelToken = CancelToken();
+    });
+    
     try {
-      String url = await CloudinaryService.uploadAudio(_lastRecordPath!);
+      String url = await CloudinaryService.uploadAudio(
+        _lastRecordPath!,
+        cancelToken: _cancelToken,
+      );
 
       if (_selectedEffects.isNotEmpty) {
         url = CloudinaryService.applyAudioTransformations(
@@ -205,6 +230,7 @@ class _InspirationTabState extends State<InspirationTab> {
         widget.onUploadSuccess!(url, _topicController.text);
       }
     } catch (e) {
+      if (e is DioException && CancelToken.isCancel(e)) return;
       Toasts.displayToast("Upload Failed: $e");
     } finally {
       if (mounted) setState(() => _isUploading = false);
@@ -219,9 +245,9 @@ class _InspirationTabState extends State<InspirationTab> {
     setState(() {
       _selectedEffects.clear();
       _selectedEffects.addAll([
-        "e_volume:max,e_volume:10", // Clarity
-        "e_pitch:-8,e_volume:30", // Depth
-        "e_accelerate:5", // Engagement
+        "e_volume:max,e_volume:10",
+        "e_pitch:-8,e_volume:30",
+        "e_accelerate:5",
       ]);
     });
     Toasts.displayToast(AppTexts.magicMontageApplied);
@@ -275,60 +301,86 @@ class _InspirationTabState extends State<InspirationTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.8,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (_, controller) => Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-          ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(10),
-                ),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setModalState) {
+          return DraggableScrollableSheet(
+            initialChildSize: 0.8,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            builder: (_, controller) => Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
               ),
-              const SizedBox(height: 24),
-              Row(
+              padding: const EdgeInsets.all(24),
+              child: Column(
                 children: [
-                  Text(
-                    AppTexts.fullEpisodeScript,
-                    style: AppTextStyles.font16Black
-                        .copyWith(fontWeight: FontWeight.w900),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Text(
+                        AppTexts.fullEpisodeScript,
+                        style: AppTextStyles.font16Black.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: ListView(
+                      controller: controller,
+                      children: [
+                        Text(
+                          _aiTranscript,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            height: 1.8,
+                            color: Colors.black87,
+                          ),
+                          textAlign: TextAlign.right,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildMainRecordButton(
+                    onToggleRecord: () async {
+                      if (_isRecording) {
+                        await _stopRecording();
+                      } else {
+                        await _startRecording();
+                        // Sync modal UI during recording
+                        Timer.periodic(const Duration(seconds: 1), (timer) {
+                          if (!_isRecording) {
+                            timer.cancel();
+                          } else {
+                            if (context.mounted) setModalState(() {});
+                          }
+                        });
+                      }
+                      setModalState(() {});
+                      setState(() {}); // Update background too
+                    },
                   ),
                 ],
               ),
-              const Divider(),
-              Expanded(
-                child: ListView(
-                  controller: controller,
-                  children: [
-                    Text(
-                      _aiTranscript,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.8,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -336,10 +388,10 @@ class _InspirationTabState extends State<InspirationTab> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FB),
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.white,
+        backgroundColor: Colors.white,
         centerTitle: false,
         title: Text(
           AppTexts.podcastStudio,
@@ -409,7 +461,8 @@ class _InspirationTabState extends State<InspirationTab> {
               ],
             ),
           ),
-          if (_isUploading) const StudioProcessingOverlay(),
+          if (_isUploading) 
+             StudioProcessingOverlay(onCancel: _cancelUpload),
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -454,7 +507,7 @@ class _InspirationTabState extends State<InspirationTab> {
     );
   }
 
-  Widget _buildMainRecordButton() {
+  Widget _buildMainRecordButton({VoidCallback? onToggleRecord}) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -469,9 +522,10 @@ class _InspirationTabState extends State<InspirationTab> {
         ],
       ),
       child: ElevatedButton(
-        onPressed: _isUploading
-            ? null
-            : (_isRecording ? _stopRecording : _startRecording),
+        onPressed: onToggleRecord ??
+            (_isUploading
+                ? null
+                : (_isRecording ? _stopRecording : _startRecording)),
         style: ElevatedButton.styleFrom(
           backgroundColor: _isRecording ? Colors.redAccent : Colors.white,
           foregroundColor: _isRecording ? Colors.white : AppColors.primary2,

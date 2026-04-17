@@ -22,6 +22,10 @@ class HomeState extends Equatable {
   final Map<String, bool> podcastEpisodesHasReachedMax;
   final RequestState podcastEpisodesRequestState;
 
+  // Transcript state
+  final String? currentTranscript;
+  final RequestState transcriptRequestState;
+
   const HomeState({
     this.popularContentModel,
     this.searchResult,
@@ -37,6 +41,8 @@ class HomeState extends Equatable {
     this.podcastEpisodesPage = const {},
     this.podcastEpisodesHasReachedMax = const {},
     this.podcastEpisodesRequestState = RequestState.idle,
+    this.currentTranscript,
+    this.transcriptRequestState = RequestState.idle,
   });
 
   HomeState copyWith({
@@ -54,6 +60,8 @@ class HomeState extends Equatable {
     Map<String, int>? podcastEpisodesPage,
     Map<String, bool>? podcastEpisodesHasReachedMax,
     RequestState? podcastEpisodesRequestState,
+    String? currentTranscript,
+    RequestState? transcriptRequestState,
   }) {
     return HomeState(
       popularContentModel: popularContentModel ?? this.popularContentModel,
@@ -72,6 +80,9 @@ class HomeState extends Equatable {
           podcastEpisodesHasReachedMax ?? this.podcastEpisodesHasReachedMax,
       podcastEpisodesRequestState:
           podcastEpisodesRequestState ?? this.podcastEpisodesRequestState,
+      currentTranscript: currentTranscript ?? this.currentTranscript,
+      transcriptRequestState:
+          transcriptRequestState ?? this.transcriptRequestState,
     );
   }
 
@@ -81,6 +92,7 @@ class HomeState extends Equatable {
         searchResult,
         popularRequestState,
         favRequestState,
+        searchRequestState,
         error,
         lastListenEntity,
         hasReachedMax,
@@ -90,5 +102,7 @@ class HomeState extends Equatable {
         podcastEpisodesPage,
         podcastEpisodesHasReachedMax,
         podcastEpisodesRequestState,
+        currentTranscript,
+        transcriptRequestState,
       ];
 }

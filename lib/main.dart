@@ -28,6 +28,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:quran_library/quran.dart';
 import 'package:upgrader/upgrader.dart';
 import 'core/global/audio_handler.dart';
+import 'core/services/notification_service.dart';
 import 'firebase_options.dart';
 
 late final PodcastAudioHandler audioHandler;
@@ -53,6 +54,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await NotificationService().init();
 
   // Background message handler
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
@@ -136,7 +138,7 @@ void main() async {
               getLastListenUseCase: sl(),
               saveLastListenUseCase: sl(),
               getPodcastSearch: sl(),
-              getPodcastEpisodesUseCase: sl(),
+              getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(),
             ),
           ),
         ],

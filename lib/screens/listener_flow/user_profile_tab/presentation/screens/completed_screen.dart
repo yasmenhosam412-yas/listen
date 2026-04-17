@@ -88,7 +88,7 @@ class _CompletedScreenState extends State<CompletedScreen> {
                         RegExp(r'<[^>]*>|&[^;]+;'),
                         ' ',
                       ),
-                      audioUrl: episode.audioUrl,
+                      mediaUrl: episode.audioUrl,
                       imageUrl: episode.imageUrl,
                       description: "",
                     );
