@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../core/utils/enums.dart';
 
 class EpisodeModel extends Equatable {
@@ -12,6 +13,7 @@ class EpisodeModel extends Equatable {
   final double rating;
   final ContentType contentType;
   final String? transcript;
+  final List<ReviewModel>? reviews;
 
   const EpisodeModel({
     required this.uuid,
@@ -22,8 +24,8 @@ class EpisodeModel extends Equatable {
     this.source,
     this.userId,
     this.rating = 0.0,
-    this.contentType = ContentType.audio, // Default to audio
-    this.transcript,
+    this.contentType = ContentType.audio,
+    this.transcript, this.reviews,
   });
 
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,7 @@ class EpisodeModel extends Equatable {
             )
           : ContentType.audio,
       transcript: json['transcript'],
+      reviews: json['reviews'] != null ? List<ReviewModel>.from(json['reviews'].map((x) => ReviewModel.fromMap(x))) : null,
     );
   }
 

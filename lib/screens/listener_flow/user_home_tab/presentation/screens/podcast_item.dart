@@ -6,7 +6,6 @@ import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
-import 'package:lottie/lottie.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -24,6 +23,7 @@ class PodcastGridItem extends StatelessWidget {
   final bool? published;
   final double? avgRating;
   final PodcastSeriesModel? podcastSeriesModel;
+  final bool hideEpisodes;
 
   const PodcastGridItem({
     super.key,
@@ -36,6 +36,7 @@ class PodcastGridItem extends StatelessWidget {
     this.published,
     this.avgRating,
     this.podcastSeriesModel,
+    this.hideEpisodes = false,
   });
 
   @override
@@ -48,8 +49,7 @@ class PodcastGridItem extends StatelessWidget {
           ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
         );
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+      child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
@@ -83,8 +83,21 @@ class PodcastGridItem extends StatelessWidget {
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
-                      placeholder: (context, url) =>
-                          Center(child: Lottie.asset(AppImages.loading)),
+                      memCacheHeight: 300,
+                      memCacheWidth: 300,
+                      placeholder: (context, url) => Container(
+                        color: Colors.grey.shade200,
+                        child: const Center(
+                          child: SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary2),
+                            ),
+                          ),
+                        ),
+                      ),
                       errorWidget: (context, url, error) => Container(
                         color: Colors.grey.shade100,
                         child: Center(
@@ -161,36 +174,37 @@ class PodcastGridItem extends StatelessWidget {
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: InkWell(
-                onTap: (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
-                    ? () => showEpisodesDialog(context)
-                    : null,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
-                            ? AppTexts.allEpisodes
-                            : AppTexts.noEpsiodesYet,
-                        style: AppTextStyles.font14Black.copyWith(
-                          fontSize: 11,
-                          color: AppColors.primary2.withValues(alpha: 0.8),
-                          fontWeight: FontWeight.w500,
+            if (!hideEpisodes)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: InkWell(
+                  onTap: (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
+                      ? () => showEpisodesDialog(context)
+                      : null,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
+                              ? AppTexts.allEpisodes
+                              : AppTexts.noEpsiodesYet,
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontSize: 11,
+                            color: AppColors.primary2.withValues(alpha: 0.8),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                    ),
-                    if (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
-                      Icon(
-                        Icons.arrow_forward_ios,
-                        size: 10,
-                        color: AppColors.primary2,
-                      ),
-                  ],
+                      if (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          size: 10,
+                          color: AppColors.primary2,
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -319,7 +333,9 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                   if (episodes.isEmpty &&
                       state.podcastEpisodesRequestState ==
                           RequestState.loading) {
-                    return Center(child: Lottie.asset(AppImages.loading));
+                    return const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary2),
+                    );
                   }
 
                   return GridView.builder(
@@ -341,8 +357,15 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         ),
                     itemBuilder: (context, index) {
                       if (index >= episodes.length) {
-                        return Center(
-                          child: Lottie.asset(AppImages.loading, height: 50),
+                        return const Center(
+                          child: SizedBox(
+                            width: 30,
+                            height: 30,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary2,
+                            ),
+                          ),
                         );
                       }
                       final episode = episodes[index];
@@ -372,8 +395,16 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                   width: double.infinity,
                                   height: double.infinity,
                                   fit: BoxFit.cover,
-                                  placeholder: (context, url) => Center(
-                                    child: Lottie.asset(AppImages.loading),
+                                  memCacheHeight: 400,
+                                  memCacheWidth: 400,
+                                  placeholder: (context, url) => Container(
+                                    color: Colors.grey.shade200,
+                                    child: const Center(
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.primary2,
+                                      ),
+                                    ),
                                   ),
                                   errorWidget: (context, url, error) =>
                                       Image.asset(

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:quran/quran.dart' as quran;
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
@@ -81,7 +85,7 @@ class _QuranTabState extends State<QuranTab> {
                   end: Alignment.bottomCenter,
                   colors: [
                     AppColors.primary2,
-                    AppColors.primary2.withOpacity(0.8),
+                    AppColors.primary2.withValues(alpha: 0.8),
                   ],
                 ),
               ),
@@ -91,7 +95,7 @@ class _QuranTabState extends State<QuranTab> {
               top: -50,
               child: Opacity(
                 opacity: 0.1,
-                child: Icon(
+                child: const Icon(
                   Icons.menu_book,
                   size: 250,
                   color: Colors.white,
@@ -134,7 +138,7 @@ class _QuranTabState extends State<QuranTab> {
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -184,16 +188,26 @@ class _QuranTabState extends State<QuranTab> {
             final surahNameEn = quran.getSurahName(surahNumber);
             final versesCount = quran.getVerseCount(surahNumber);
             final place = quran.getPlaceOfRevelation(surahNumber);
+            final uuid = "quran_$surahNumber";
+
+            final episode = EpisodeModel(
+              uuid: uuid,
+              title: surahNameAr,
+              description: "Surah $surahNameEn • $versesCount Verses",
+              mediaUrl: quran.getAudioURLBySurah(surahNumber),
+              imageUrl:
+                  "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png",
+            );
 
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withOpacity(0.1)),
+                border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.02),
+                    color: Colors.black.withValues(alpha: 0.02),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -202,16 +216,8 @@ class _QuranTabState extends State<QuranTab> {
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 onTap: () {
-                  final url = quran.getAudioURLBySurah(surahNumber);
                   widget.onSelectNew(
-                    EpisodeModel(
-                      uuid: "quran_$surahNumber",
-                      title: surahNameAr,
-                      description: "Surah $surahNameEn • $versesCount Verses",
-                      mediaUrl: url,
-                      imageUrl:
-                          "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png",
-                    ),
+                    episode,
                     Duration.zero,
                     [],
                   );
@@ -220,7 +226,7 @@ class _QuranTabState extends State<QuranTab> {
                   width: 45,
                   height: 45,
                   decoration: BoxDecoration(
-                    color: AppColors.primary2.withOpacity(0.1),
+                    color: AppColors.primary2.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Center(
@@ -246,7 +252,7 @@ class _QuranTabState extends State<QuranTab> {
                       surahNameAr,
                       style: AppTextStyles.font16Black.copyWith(
                         color: AppColors.primary2,
-                        fontFamily: 'Amiri', // Use a custom Arabic font if available
+                        fontFamily: 'Amiri',
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -272,17 +278,39 @@ class _QuranTabState extends State<QuranTab> {
                     ],
                   ),
                 ),
-                trailing: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary2,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.play_arrow_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    BlocBuilder<FavBloc, FavState>(
+                      builder: (context, state) {
+                        final isFav = state.favListUUIDS.contains(uuid);
+                        return IconButton(
+                          onPressed: () {
+                            context.read<FavBloc>().add(
+                              ToggleFavEvent(episode: episode, podcastSerisec: const []),
+                            );
+                          },
+                          icon: Icon(
+                            isFav ? Icons.favorite : Icons.favorite_border,
+                            color: isFav ? Colors.red : Colors.grey,
+                            size: 24,
+                          ),
+                        );
+                      },
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary2,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );

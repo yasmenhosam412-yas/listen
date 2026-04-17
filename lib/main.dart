@@ -25,7 +25,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
-import 'package:quran_library/quran.dart';
 import 'package:upgrader/upgrader.dart';
 import 'core/global/audio_handler.dart';
 import 'core/services/notification_service.dart';
@@ -75,7 +74,6 @@ void main() async {
   await EasyLocalization.ensureInitialized();
   await ServiceLocator().init();
 
-  QuranLibrary().init();
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -138,7 +136,8 @@ void main() async {
               getLastListenUseCase: sl(),
               saveLastListenUseCase: sl(),
               getPodcastSearch: sl(),
-              getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(),
+              getPodcastEpisodesUseCase: sl(),
+              getPodcastEpisodeUseCase: sl(),
             ),
           ),
         ],
@@ -311,6 +310,7 @@ class _MainAppState extends State<MainApp> {
           selectionColor: AppColors.primary2.withValues(alpha: 0.3),
           selectionHandleColor: AppColors.primary2,
         ),
+        dialogTheme: DialogThemeData(backgroundColor: Colors.white),
       ),
       routerConfig: AppRouter.instance.router,
       localizationsDelegates: context.localizationDelegates,
@@ -318,6 +318,12 @@ class _MainAppState extends State<MainApp> {
       locale: context.locale,
       builder: (context, child) {
         return UpgradeAlert(
+          navigatorKey: AppRouter.instance.navigatorKey,
+          showIgnore: false,
+          barrierDismissible: false,
+          showReleaseNotes: true,
+          cupertinoButtonTextStyle: TextStyle(color: AppColors.primary2),
+          dialogStyle: UpgradeDialogStyle.material,
           upgrader: Upgrader(durationUntilAlertAgain: const Duration(days: 1)),
           child: child ?? const SizedBox.shrink(),
         );

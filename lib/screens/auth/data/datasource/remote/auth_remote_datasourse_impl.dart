@@ -33,7 +33,7 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
 
       final uid = result.user!.uid;
 
-      final userDoc = await FirebaseFirestore.instance
+      final userDoc = await firestore
           .collection('users')
           .doc(uid)
           .get();
@@ -115,5 +115,11 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
       image: userEntity.image,
       listeningCategories: userEntity.listeningCategories,
     );
+  }
+
+  @override
+  Future<String> getUserType(String uid) async {
+    final doc = await firestore.collection("users").doc(uid).get();
+    return doc.data()?['type'] ?? '';
   }
 }

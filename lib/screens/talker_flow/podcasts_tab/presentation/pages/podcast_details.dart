@@ -18,6 +18,7 @@ import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
 import 'package:video_player/video_player.dart';
 import 'package:chewie/chewie.dart';
+import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 class PodcastDetails extends StatefulWidget {
   final PodcastEpisodePublishModel podcastDetailsModel;
@@ -32,6 +33,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   late PodcastEpisodePublishModel currentModel;
   VideoPlayerController? _videoPlayerController;
   ChewieController? _chewieController;
+  YoutubePlayerController? _youtubeController;
   bool _isVideoInitialized = false;
 
   @override
@@ -40,6 +42,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
     currentModel = widget.podcastDetailsModel;
     if (currentModel.contentType == ContentType.video) {
       _initializeVideo();
+    } else if (currentModel.contentType == ContentType.youtube) {
+      _initializeYoutube();
     }
   }
 
@@ -72,10 +76,27 @@ class _PodcastDetailsState extends State<PodcastDetails> {
     }
   }
 
+  void _initializeYoutube() {
+    final videoId = YoutubePlayer.convertUrlToId(currentModel.mediaUrl);
+    if (videoId != null) {
+      _youtubeController = YoutubePlayerController(
+        initialVideoId: videoId,
+        flags: const YoutubePlayerFlags(
+          autoPlay: false,
+          mute: false,
+        ),
+      );
+      setState(() {
+        _isVideoInitialized = true;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _videoPlayerController?.dispose();
     _chewieController?.dispose();
+    _youtubeController?.dispose();
     super.dispose();
   }
 
@@ -394,6 +415,20 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       );
     }
 
+    if (currentModel.contentType == ContentType.youtube) {
+      return Container(
+        height: 300,
+        color: Colors.black,
+        child: _isVideoInitialized && _youtubeController != null
+            ? YoutubePlayer(
+                controller: _youtubeController!,
+                showVideoProgressIndicator: true,
+                progressIndicatorColor: AppColors.primary2,
+              )
+            : const Center(child: CircularProgressIndicator(color: AppColors.primary2)),
+      );
+    }
+
     return StreamBuilder<PlaybackState>(
       stream: audioHandler.playbackState,
       builder: (context, snapshot) {
@@ -454,6 +489,13 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildMainInfoCard() {
+    IconData typeIcon = Icons.mic_rounded;
+    if (currentModel.contentType == ContentType.video) {
+      typeIcon = Icons.videocam_rounded;
+    } else if (currentModel.contentType == ContentType.youtube) {
+      typeIcon = Icons.play_circle_filled;
+    }
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -490,10 +532,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 ),
               ),
               Icon(
-                currentModel.contentType == ContentType.audio 
-                  ? Icons.mic_rounded 
-                  : Icons.videocam_rounded,
-                color: Colors.grey,
+                typeIcon,
+                color: currentModel.contentType == ContentType.youtube ? Colors.red : Colors.grey,
                 size: 20,
               ),
             ],

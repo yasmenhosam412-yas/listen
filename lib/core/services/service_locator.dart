@@ -13,6 +13,7 @@ import 'package:liste/screens/auth/data/repositories/user_repository_impl.dart';
 import 'package:liste/screens/auth/domain/repository/user_repository.dart';
 import 'package:liste/screens/auth/domain/usecases/auto_login_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/forget_pass_usecase.dart';
+import 'package:liste/screens/auth/domain/usecases/get_user_type_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
@@ -160,6 +161,7 @@ class ServiceLocator {
     sl.registerLazySingleton(() => UserLoginUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => UserForgetPassUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => AutoLoginUseCase(userRepository: sl()));
+    sl.registerLazySingleton(() => GetUserTypeUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => GetPodcastEpisodesUseCase(sl()));
     sl.registerLazySingleton(
       () => SaveUserDatalocalUseCase(userRepository: sl()),
@@ -223,7 +225,7 @@ class ServiceLocator {
           GetAudioBooksUsecase(bookRepo: BooksRepoImpl(booksDatasource: sl())),
     );
 
-    sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl()));
+    sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()));
     sl.registerFactory(
       () => HomeBloc(
         getUserProfileUseCase: sl(),

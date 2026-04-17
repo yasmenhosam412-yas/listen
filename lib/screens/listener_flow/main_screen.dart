@@ -221,7 +221,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
             ? Uri.tryParse(podcast.imageUrl)
             : null,
         displayDescription: podcast.description,
-        extras: {'uuid': podcast.uuid, 'progress': progress},
+        extras: {
+          'uuid': podcast.uuid,
+          'progress': progress,
+          'contentType': podcast.contentType.name,
+          'userId': podcast.userId,
+        },
       );
 
       audioHandler.updateMediaItem(mediaItem);
@@ -316,7 +321,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       builder: (_) => ExpandedPlayer(
         podcast: currentPodcast!,
         togglePlayback: _toggleMiniPlayerPlayback,
-        podcastEpidsodes: currentPodcastEpisodes,
+        podcastEpisodes: currentPodcastEpisodes,
       ),
     );
   }
@@ -420,7 +425,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
             ? Uri.tryParse(podcast.imageUrl)
             : null,
         displayDescription: podcast.description,
-        extras: {'uuid': podcast.uuid, 'progress': position.inSeconds},
+        extras: {
+          'uuid': podcast.uuid,
+          'progress': position.inSeconds,
+          'contentType': podcast.contentType.name,
+          'userId': podcast.userId,
+        },
       );
       audioHandler.updateMediaItem(mediaItem);
     } catch (e) {

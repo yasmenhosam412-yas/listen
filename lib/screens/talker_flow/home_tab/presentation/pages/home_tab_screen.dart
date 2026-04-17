@@ -174,7 +174,10 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         _uploadStatus = "Preparing Media...";
       });
 
-      if (_selectedFile != null) {
+      if (_contentType == ContentType.youtube) {
+        mediaUrl = _driveLinkController.text;
+        setState(() => _uploadProgress = 1.0);
+      } else if (_selectedFile != null) {
         mediaUrl = await CloudinaryService.uploadMedia(
           _selectedFile!.path,
           cancelToken: _cancelToken,
@@ -630,19 +633,21 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               children: [
                 _buildContentTypeSelector(),
                 const SizedBox(height: 24),
-                if (_selectedFile != null && _contentType == ContentType.video && _chewieController != null)
-                   Container(
-                     height: 200,
-                     margin: const EdgeInsets.only(bottom: 24),
-                     decoration: BoxDecoration(
-                       borderRadius: BorderRadius.circular(16),
-                       color: Colors.black,
-                     ),
-                     child: ClipRRect(
-                       borderRadius: BorderRadius.circular(16),
-                       child: Chewie(controller: _chewieController!),
-                     ),
-                   ),
+                if (_selectedFile != null &&
+                    _contentType == ContentType.video &&
+                    _chewieController != null)
+                  Container(
+                    height: 200,
+                    margin: const EdgeInsets.only(bottom: 24),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: Colors.black,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Chewie(controller: _chewieController!),
+                    ),
+                  ),
                 Center(
                   child: GestureDetector(
                     onTap: _isPublishing ? null : _pickImage,
@@ -704,112 +709,113 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                   enabled: !_isPublishing,
                 ),
                 const SizedBox(height: 20),
-                GestureDetector(
-                  onTap: _isPublishing ? null : _pickFile,
-                  child: Container(
-                    height: 65,
-                    decoration: BoxDecoration(
-                      color:
-                          _selectedFile == null
-                              ? Colors.white
-                              : AppColors.primary2.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color:
+                if (_contentType != ContentType.youtube) ...[
+                  GestureDetector(
+                    onTap: _isPublishing ? null : _pickFile,
+                    child: Container(
+                      height: 65,
+                      decoration: BoxDecoration(
+                        color: _selectedFile == null
+                            ? Colors.white
+                            : AppColors.primary2.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: _selectedFile == null
+                              ? Colors.grey.shade300
+                              : AppColors.primary2,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
                             _selectedFile == null
-                                ? Colors.grey.shade300
-                                : AppColors.primary2,
-                        width: 1.5,
+                                ? (_contentType == ContentType.audio
+                                      ? Icons.audio_file_outlined
+                                      : Icons.video_file_outlined)
+                                : Icons.check_circle_rounded,
+                            color: AppColors.primary2,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            _selectedFile == null
+                                ? (_contentType == ContentType.audio
+                                      ? AppTexts.selectAudioFile
+                                      : "Select Video File")
+                                : (_contentType == ContentType.audio
+                                      ? AppTexts.audioSelected
+                                      : "Video Selected"),
+                            style: AppTextStyles.font14Black.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _selectedFile == null
+                                  ? Colors.black87
+                                  : AppColors.primary2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20.0),
+                    child: Row(
+                      children: [
+                        Expanded(child: Divider()),
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Text(
+                            "OR",
+                            style: TextStyle(
+                              color: Colors.grey,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: Divider()),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.amber.withValues(alpha: 0.3),
                       ),
                     ),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          _selectedFile == null
-                              ? (_contentType == ContentType.audio
-                                  ? Icons.audio_file_outlined
-                                  : Icons.video_file_outlined)
-                              : Icons.check_circle_rounded,
-                          color: AppColors.primary2,
-                          size: 28,
+                        const Icon(
+                          Icons.info_outline,
+                          color: Colors.amber,
+                          size: 20,
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          _selectedFile == null
-                              ? (_contentType == ContentType.audio
-                                  ? AppTexts.selectAudioFile
-                                  : "Select Video File")
-                              : (_contentType == ContentType.audio
-                                  ? AppTexts.audioSelected
-                                  : "Video Selected"),
-                          style: AppTextStyles.font14Black.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color:
-                                _selectedFile == null
-                                    ? Colors.black87
-                                    : AppColors.primary2,
+                        Expanded(
+                          child: Text(
+                            "Enter a direct link to your media (Google Drive, Dropbox, etc.)",
+                            style: AppTextStyles.font14Black.copyWith(
+                              fontSize: 12,
+                              height: 1.4,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20.0),
-                  child: Row(
-                    children: [
-                      Expanded(child: Divider()),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16.0),
-                        child: Text(
-                          "OR",
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      Expanded(child: Divider()),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.amber.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.info_outline,
-                        color: Colors.amber,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          "Enter a direct link to your media (Google Drive, Dropbox, etc.)",
-                          style: AppTextStyles.font14Black.copyWith(
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+                ],
                 CustomTextField(
                   controller: _driveLinkController,
-                  hintText: "Paste link here...",
+                  hintText: _contentType == ContentType.youtube
+                      ? "Paste YouTube link here..."
+                      : "Paste link here...",
                   enabled: !_isPublishing,
                   onChanged: (val) {
-                    if (val.isNotEmpty) {
+                    if (val.isNotEmpty && _contentType != ContentType.youtube) {
                       setState(() => _selectedFile = null);
                     }
                   },
@@ -818,16 +824,15 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 SizedBox(
                   height: 55,
                   child: CustomElevatedButton(
-                    onPressed:
-                        _isPublishing
-                            ? null
-                            : () {
-                              if (state.podcastModel?.podcastCategory != null) {
-                                _publish(state.podcastModel!.podcastCategory!);
-                              } else {
-                                Toasts.displayToast(AppTexts.pleaseSelect);
-                              }
-                            },
+                    onPressed: _isPublishing
+                        ? null
+                        : () {
+                            if (state.podcastModel?.podcastCategory != null) {
+                              _publish(state.podcastModel!.podcastCategory!);
+                            } else {
+                              Toasts.displayToast(AppTexts.pleaseSelect);
+                            }
+                          },
                     text: _isPublishing ? AppTexts.loading : "Publish Content",
                     backgroundColor: AppColors.primary2,
                   ),
@@ -945,6 +950,21 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               }),
             ),
           ),
+          Expanded(
+            child: _buildTypeButton(
+              title: "YouTube",
+              icon: Icons.play_circle_outline,
+              isSelected: _contentType == ContentType.youtube,
+              onTap: () => setState(() {
+                _contentType = ContentType.youtube;
+                _selectedFile = null;
+                _previewVideoController?.dispose();
+                _chewieController?.dispose();
+                _previewVideoController = null;
+                _chewieController = null;
+              }),
+            ),
+          ),
         ],
       ),
     );
@@ -963,16 +983,15 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          boxShadow:
-              isSelected
-                  ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                  : null,
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

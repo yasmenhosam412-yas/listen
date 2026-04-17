@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +23,16 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    context.read<AuthBloc>().add(UserAutoLoginEvent());
+    _checkAuth();
+  }
+
+  void _checkAuth() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      context.read<AuthBloc>().add(FetchUserTypeEvent(user.uid));
+    } else {
+      context.read<AuthBloc>().add(UserAutoLoginEvent());
+    }
   }
 
   @override

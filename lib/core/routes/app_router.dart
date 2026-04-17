@@ -28,7 +28,10 @@ class AppRouter {
 
   static final AppRouter instance = AppRouter._privateConstructor();
 
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
   late final GoRouter router = GoRouter(
+    navigatorKey: navigatorKey,
     initialLocation: (FirebaseAuth.instance.currentUser != null)
         ? Routes.splash
         : Routes.onbording,
@@ -46,7 +49,7 @@ class AppRouter {
         pageBuilder: (context, state) => CustomTransitionPage(
           key: state.pageKey,
           child: BlocProvider(
-            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl()),
+            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(),sl()),
             child: const SplashScreen(),
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
@@ -76,7 +79,7 @@ class AppRouter {
           state,
           child: BlocProvider(
             create: (BuildContext context) =>
-                AuthBloc(sl(), sl(), sl(), sl(), sl()),
+                AuthBloc(sl(), sl(), sl(), sl(), sl(),sl()),
             child: Signup(),
           ),
         ),

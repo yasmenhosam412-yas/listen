@@ -19,4 +19,6 @@ abstract class UserRepository {
   Future<Either<Failure, String>> saveUserData(LocalUserDataEntity localEntity);
 
   Future<Either<Failure, LocalUserDataEntity>> getUserData();
+
+  Future<Either<Failure, String>> getUserType(String uid);
 }

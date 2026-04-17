@@ -270,7 +270,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     response.fold(
       (failure) {
-        print("objectF");
         emit(
           state.copyWith(
             transcriptRequestState: RequestState.error,
@@ -279,7 +278,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
       },
       (episode) {
-        print("objectT${episode?.transcript}");
         emit(state.copyWith(
           transcriptRequestState: RequestState.loaded,
           currentTranscript: episode?.transcript,

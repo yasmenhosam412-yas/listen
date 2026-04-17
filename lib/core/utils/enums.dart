@@ -2,7 +2,7 @@ import 'package:liste/core/utils/app_texts.dart';
 
 enum UserType { listener, talker }
 
-enum ContentType { audio, video }
+enum ContentType { audio, video, youtube }
 
 enum ListeningCategory {
   science,

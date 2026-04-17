@@ -18,7 +18,6 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   final Dio _dio = Dio();
 
-  static const String _serverKey = 'YOUR_FCM_SERVER_KEY';
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',

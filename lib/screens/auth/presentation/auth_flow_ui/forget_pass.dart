@@ -36,7 +36,7 @@ class _ForgetPassState extends State<ForgetPass> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => AuthBloc(sl(), sl(), sl(),sl(),sl()),
+      create: (context) => AuthBloc(sl(), sl(), sl(),sl(),sl(),sl()),
       child: Scaffold(
         body: Center(
           child: SingleChildScrollView(

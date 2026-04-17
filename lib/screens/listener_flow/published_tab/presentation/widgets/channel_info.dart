@@ -1,0 +1,208 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+
+class ChannelInfo extends StatefulWidget {
+  final PodcastSeriesModel series;
+
+  const ChannelInfo({super.key, required this.series});
+
+  @override
+  State<ChannelInfo> createState() => _ChannelInfoState();
+}
+
+class _ChannelInfoState extends State<ChannelInfo> {
+  bool isSubscribed = false;
+  bool _isSubscribing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkSubscriptionStatus();
+  }
+
+  void _checkSubscriptionStatus() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      final doc = await FirebaseFirestore.instance
+          .collection("users")
+          .doc(uid)
+          .collection("subscriptions")
+          .doc(widget.series.uuid)
+          .get();
+      if (mounted) {
+        setState(() {
+          isSubscribed = doc.exists;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.series.name,
+                      style: AppTextStyles.font16Black.copyWith(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.series.genres.join(' • '),
+                      style: TextStyle(
+                        color: AppColors.primary2.withOpacity(0.8),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _buildRatingBadge(),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            widget.series.description,
+            style: TextStyle(
+              color: Colors.grey.shade700,
+              height: 1.5,
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 24),
+          _buildChannelActions(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRatingBadge() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.amber.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
+          const SizedBox(width: 4),
+          Text(
+            widget.series.avgRating.toStringAsFixed(1),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChannelActions() {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildMainActionButton(
+            _isSubscribing
+                ? Icons.sync_rounded
+                : (isSubscribed
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_none_rounded),
+            _isSubscribing
+                ? "Processing..."
+                : (isSubscribed ? "Subscribed" : "Subscribe"),
+            isPrimary: !isSubscribed,
+            onTap: _isSubscribing
+                ? null
+                : () async {
+                    final uid = FirebaseAuth.instance.currentUser?.uid;
+                    if (uid == null) {
+                      Toasts.displayToast("Please login first");
+                      return;
+                    }
+
+                    setState(() => _isSubscribing = true);
+
+                    final topic = "podcast_${widget.series.uuid}";
+                    final subscriptionRef = FirebaseFirestore.instance
+                        .collection("users")
+                        .doc(uid)
+                        .collection("subscriptions")
+                        .doc(widget.series.uuid);
+
+                    try {
+                      if (isSubscribed) {
+                        await FirebaseMessaging.instance
+                            .unsubscribeFromTopic(topic);
+                        await subscriptionRef.delete();
+                        Toasts.displayToast("Unsubscribed from notifications");
+                      } else {
+                        await FirebaseMessaging.instance.subscribeToTopic(topic);
+                        await subscriptionRef.set({
+                          'subscribedAt': FieldValue.serverTimestamp(),
+                        });
+                        Toasts.displayToast("Subscribed to notifications!");
+                      }
+                      if (mounted) {
+                        setState(() => isSubscribed = !isSubscribed);
+                      }
+                    } catch (e) {
+                      Toasts.displayToast("Error: ${e.toString()}");
+                    } finally {
+                      if (mounted) {
+                        setState(() => _isSubscribing = false);
+                      }
+                    }
+                  },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMainActionButton(
+    IconData icon,
+    String label, {
+    bool isPrimary = true,
+    VoidCallback? onTap,
+  }) {
+    return ElevatedButton.icon(
+      onPressed: onTap,
+      icon: _isSubscribing && label == "Processing..." 
+          ? const SizedBox(
+              width: 20, 
+              height: 20, 
+              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)
+            )
+          : Icon(icon, size: 20),
+      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: isPrimary ? AppColors.primary2 : Colors.grey.shade100,
+        foregroundColor: isPrimary ? Colors.white : Colors.black87,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+    );
+  }
+}

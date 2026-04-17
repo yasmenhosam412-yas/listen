@@ -10,4 +10,5 @@ abstract class AuthRemoteDataSource {
   Future<UserModel> signup(SignupEntity signupData);
   Future<void> forgetPassword(ForgetPassEntity forgetPassData);
   Future<UserModel> saveUserData(UserEntity userEntity);
+  Future<String> getUserType(String uid);
 }

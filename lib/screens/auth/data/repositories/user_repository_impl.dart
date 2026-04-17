@@ -72,4 +72,14 @@ class UserRepositoryImpl extends UserRepository {
       return Left(AuthFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, String>> getUserType(String uid) async {
+    try {
+      final type = await remoteDataSource.getUserType(uid);
+      return Right(type);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

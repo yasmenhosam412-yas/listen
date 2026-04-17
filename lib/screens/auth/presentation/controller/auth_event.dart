@@ -44,6 +44,11 @@ class UserAutoLoginEvent extends AuthEvent {
   const UserAutoLoginEvent();
 }
 
+class FetchUserTypeEvent extends AuthEvent {
+  final String uid;
+  const FetchUserTypeEvent(this.uid);
+}
+
 class SaveUserForAutoLoginEvent extends AuthEvent {
   final String uid;
   final String type;

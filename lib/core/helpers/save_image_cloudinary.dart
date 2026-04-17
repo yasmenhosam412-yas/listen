@@ -25,18 +25,19 @@ class CloudinaryService {
         return await _dio.post(
           url,
           data: formData,
-          cancelToken: cancelToken, // Pass cancelToken to Dio
+          cancelToken: cancelToken,
           options: Options(headers: {'Content-Type': 'multipart/form-data'}),
           onSendProgress: onProgress,
         );
       } on DioException catch (e) {
-        if (CancelToken.isCancel(e)) rethrow; // Don't retry if cancelled
+        if (CancelToken.isCancel(e)) rethrow;
         if (attempt >= retries) {
           if (e.response?.statusCode == 404) {
             throw "Resource not found. Please check your link or file.";
           }
           if (e.response != null) {
-            final errorMsg = e.response?.data?['error']?['message'] ?? e.message;
+            final errorMsg =
+                e.response?.data?['error']?['message'] ?? e.message;
             throw "Upload failed: $errorMsg";
           }
           rethrow;
@@ -152,13 +153,15 @@ class CloudinaryService {
     String audioPath, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async => uploadMedia(audioPath, onProgress: onProgress, cancelToken: cancelToken);
+  }) async =>
+      uploadMedia(audioPath, onProgress: onProgress, cancelToken: cancelToken);
 
   static Future<String> uploadVideo(
     String videoPath, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async => uploadMedia(videoPath, onProgress: onProgress, cancelToken: cancelToken);
+  }) async =>
+      uploadMedia(videoPath, onProgress: onProgress, cancelToken: cancelToken);
 
   static Future<String> uploadAudioBytes(
     Uint8List bytes, {
@@ -252,7 +255,11 @@ class CloudinaryService {
     String audioUrl, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async => uploadMediaFromUrl(audioUrl, onProgress: onProgress, cancelToken: cancelToken);
+  }) async => uploadMediaFromUrl(
+    audioUrl,
+    onProgress: onProgress,
+    cancelToken: cancelToken,
+  );
 
   static Future<String> uploadMediaFromDirectUrl(
     String mediaUrl, {
