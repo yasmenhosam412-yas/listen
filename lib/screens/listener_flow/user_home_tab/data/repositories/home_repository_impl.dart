@@ -1,5 +1,4 @@
 import 'package:dartz/dartz.dart';
-import 'package:google_generative_ai/google_generative_ai.dart';
 import 'package:liste/core/errors/failure.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/local/local_datasourse_home.dart';
@@ -25,7 +24,7 @@ class HomeRepositoryImpl extends HomeRepository {
     try {
       final result = await remoteDataSource.getUserProfileCategories(uid);
       return Right(result);
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -47,7 +46,7 @@ class HomeRepositoryImpl extends HomeRepository {
         limitPerPage: limitPerPage,
       );
       return Right(result);
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -62,7 +61,7 @@ class HomeRepositoryImpl extends HomeRepository {
     try {
       final result = await remoteDataSource.searchPodcasts(query, lang);
       return Right(result);
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -82,7 +81,7 @@ class HomeRepositoryImpl extends HomeRepository {
         limitPerPage: limitPerPage,
       );
       return Right(result);
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -94,8 +93,7 @@ class HomeRepositoryImpl extends HomeRepository {
     try {
       final result = await remoteDataSource.getPodcastEpisode(uuid);
       return Right(result);
-
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -111,7 +109,7 @@ class HomeRepositoryImpl extends HomeRepository {
     try {
       await remoteDataSource.saveLastListen(uid, lastEpisode, progress);
       return const Right(null);
-    } on ServerException catch (failure) {
+    } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -147,6 +145,22 @@ class HomeRepositoryImpl extends HomeRepository {
       } catch (innerException) {
         return Left(ServerFailure(e.toString()));
       }
+    }
+  }
+
+  @override
+  Future<Either<Failure, EpisodeModel?>> getPodcastDeep(
+    String uid,
+    String type,
+    String channelId,
+  ) async {
+    try {
+      final right = await remoteDataSource.getPodcastDeep(uid, type, channelId);
+      return Right(right);
+    } on ServerFailure catch (failure) {
+      return Left(ServerFailure(failure.message));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
     }
   }
 }

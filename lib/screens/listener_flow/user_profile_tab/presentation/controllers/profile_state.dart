@@ -21,6 +21,7 @@ class ProfileState extends Equatable {
   final List<UserProgressModel>? userCompltedModel;
   final int? userProgressModelCount;
   final List<EpisodeModel>? episodes;
+  final EpisodeModel? episodeModel;
 
   const ProfileState({
     this.userModel,
@@ -37,7 +38,7 @@ class ProfileState extends Equatable {
     this.completedState = RequestState.loading,
     this.userProgressModelCount,
     this.episodes,
-    this.episodesState = RequestState.initial,  this.clearState = RequestState.initial,
+    this.episodesState = RequestState.initial,  this.clearState = RequestState.initial, this.episodeModel,
   });
 
   ProfileState copyWith({
@@ -57,6 +58,7 @@ class ProfileState extends Equatable {
     RequestState? completedState,
     RequestState? clearState,
     RequestState? episodesState,
+    EpisodeModel? episodeModel
   }) {
     return ProfileState(
       userModel: userModel ?? this.userModel,
@@ -75,7 +77,8 @@ class ProfileState extends Equatable {
           userProgressModelCount ?? this.userProgressModelCount,
       episodes: episodes ?? this.episodes,
       episodesState: episodesState ?? this.episodesState,
-      clearState: clearState ?? this.clearState
+      clearState: clearState ?? this.clearState,
+      episodeModel: episodeModel ?? this.episodeModel
     );
   }
 
@@ -96,6 +99,7 @@ class ProfileState extends Equatable {
     episodes,
     profileEditPassState,
     episodesState,
-    clearState
+    clearState,
+    episodeModel
   ];
 }

@@ -381,7 +381,7 @@ class _SignupState extends State<Signup> {
                         if (value == null || value.isEmpty) {
                           return AppTexts.validatorNameRequired;
                         }
-                        if (!AppRegex.username.hasMatch(value)) {
+                        if (value.length < 3 || value.length > 16) {
                           return AppTexts.validatorNameInvalid;
                         }
                         return null;

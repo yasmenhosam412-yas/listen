@@ -16,15 +16,15 @@ class HomeState extends Equatable {
   final int currentPage;
   final RequestState lastListenState;
 
-  // Pagination for episodes within a podcast
   final Map<String, List<EpisodeModel>> podcastEpisodes;
   final Map<String, int> podcastEpisodesPage;
   final Map<String, bool> podcastEpisodesHasReachedMax;
   final RequestState podcastEpisodesRequestState;
 
-  // Transcript state
   final String? currentTranscript;
   final RequestState transcriptRequestState;
+  final EpisodeModel? deepEpisode;
+  final RequestState deepState;
 
   const HomeState({
     this.popularContentModel,
@@ -43,6 +43,7 @@ class HomeState extends Equatable {
     this.podcastEpisodesRequestState = RequestState.idle,
     this.currentTranscript,
     this.transcriptRequestState = RequestState.idle,
+    this.deepEpisode, this.deepState = RequestState.loading,
   });
 
   HomeState copyWith({
@@ -62,6 +63,8 @@ class HomeState extends Equatable {
     RequestState? podcastEpisodesRequestState,
     String? currentTranscript,
     RequestState? transcriptRequestState,
+    EpisodeModel? deepEpisode,
+    RequestState? deepState
   }) {
     return HomeState(
       popularContentModel: popularContentModel ?? this.popularContentModel,
@@ -83,26 +86,30 @@ class HomeState extends Equatable {
       currentTranscript: currentTranscript ?? this.currentTranscript,
       transcriptRequestState:
           transcriptRequestState ?? this.transcriptRequestState,
+      deepEpisode: deepEpisode ?? this.deepEpisode,
+      deepState: deepState ?? this.deepState
     );
   }
 
   @override
   List<Object?> get props => [
-        popularContentModel,
-        searchResult,
-        popularRequestState,
-        favRequestState,
-        searchRequestState,
-        error,
-        lastListenEntity,
-        hasReachedMax,
-        currentPage,
-        lastListenState,
-        podcastEpisodes,
-        podcastEpisodesPage,
-        podcastEpisodesHasReachedMax,
-        podcastEpisodesRequestState,
-        currentTranscript,
-        transcriptRequestState,
-      ];
+    popularContentModel,
+    searchResult,
+    popularRequestState,
+    favRequestState,
+    searchRequestState,
+    error,
+    lastListenEntity,
+    hasReachedMax,
+    currentPage,
+    lastListenState,
+    podcastEpisodes,
+    podcastEpisodesPage,
+    podcastEpisodesHasReachedMax,
+    podcastEpisodesRequestState,
+    currentTranscript,
+    transcriptRequestState,
+    deepEpisode,
+    deepState
+  ];
 }

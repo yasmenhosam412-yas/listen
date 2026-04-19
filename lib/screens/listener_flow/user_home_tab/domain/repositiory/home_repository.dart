@@ -36,4 +36,5 @@ abstract class HomeRepository {
   );
 
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid);
+  Future<Either<Failure, EpisodeModel?>> getPodcastDeep(String uid,String type,String channelId);
 }

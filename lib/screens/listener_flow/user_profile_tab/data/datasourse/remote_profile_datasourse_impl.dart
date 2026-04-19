@@ -74,17 +74,23 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   @override
   Future<List<EpisodeModel>> getPodcastEpisodes(String uuid) async {
     final query = '''
-    query GetMultipleEpisodes(\$uuids: [ID!]!) {
-      getMultiplePodcastEpisodes(uuids: \$uuids) {
+    query GetPodcastEpisode(\$uuid: ID!) {
+      getPodcastEpisode(uuid: \$uuid) {
         uuid
+        name
+        subtitle
+        description
+        audioUrl
+        imageUrl
         podcastSeries {
           uuid
-          episodes {
+          episodes(limitPerPage: 25) {
             uuid
-            audioUrl
-            imageUrl
+            name
             subtitle
             description
+            audioUrl
+            imageUrl
           }
         }
       }
@@ -92,26 +98,42 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   ''';
 
     final variables = {
-      'uuids': [uuid],
+      'uuid': uuid,
     };
 
     final data = await _postGraphQL(query, variables);
 
-    if (data == null || data['getMultiplePodcastEpisodes'] == null) {
+    if (data == null || data['getPodcastEpisode'] == null) {
+      if (kDebugMode) print("Taddy API: No episode found for UUID: $uuid");
       return [];
     }
 
-    final podcasts = data['getMultiplePodcastEpisodes'] as List<dynamic>;
-    if (podcasts.isEmpty || podcasts[0]['podcastSeries'] == null) {
-      return [];
+    final episodeData = Map<String, dynamic>.from(data['getPodcastEpisode']);
+    final List<EpisodeModel> episodes = [];
+
+    if (episodeData['podcastSeries'] != null) {
+      episodeData['userId'] = episodeData['podcastSeries']['uuid'];
     }
 
-    final episodesJson =
-        podcasts[0]['podcastSeries']['episodes'] as List<dynamic>;
+    episodes.add(EpisodeModel.fromJson(episodeData));
 
-    return episodesJson
-        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    if (episodeData['podcastSeries'] != null &&
+        episodeData['podcastSeries']['episodes'] != null) {
+      final relatedEpisodesJson =
+          episodeData['podcastSeries']['episodes'] as List<dynamic>;
+      for (var e in relatedEpisodesJson) {
+        final epMap = Map<String, dynamic>.from(e);
+        // Ensure userId is present in related episodes too
+        epMap['userId'] = episodeData['podcastSeries']['uuid'];
+
+        final ep = EpisodeModel.fromJson(epMap);
+        if (ep.uuid != uuid) {
+          episodes.add(ep);
+        }
+      }
+    }
+
+    return episodes;
   }
 
   @override
@@ -158,9 +180,6 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
           .get();
 
       if (snapshot.docs.isEmpty) {
-        if (kDebugMode) {
-          print("No episodes found for user $uid");
-        }
         return [];
       }
 

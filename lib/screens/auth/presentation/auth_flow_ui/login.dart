@@ -40,7 +40,7 @@ class _LoginState extends State<Login> {
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (BuildContext context) {
-        return AuthBloc(sl(), sl(), sl(), sl(), sl(),sl());
+        return AuthBloc(sl(), sl(), sl(), sl(), sl(), sl());
       },
       child: Scaffold(
         body: SingleChildScrollView(

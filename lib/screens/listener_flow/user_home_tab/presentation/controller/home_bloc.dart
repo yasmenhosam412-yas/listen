@@ -7,6 +7,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_us
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -20,6 +21,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetPodcastSearch getPodcastSearch;
   final GetPodcastEpisodesUseCase getPodcastEpisodesUseCase;
   final GetPodcastEpisodeUseCase getPodcastEpisodeUseCase;
+  final GetPodcastDeepUsecase getPodcastDeepUsecase;
 
   HomeBloc({
     required this.getPodcastPopularByCat,
@@ -29,6 +31,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this.getPodcastSearch,
     required this.getPodcastEpisodesUseCase,
     required this.getPodcastEpisodeUseCase,
+    required this.getPodcastDeepUsecase,
   }) : super(const HomeState()) {
     on<GetPodcastPopular>(_onGetPodcastPopular);
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
@@ -37,6 +40,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<ClearSearchEvent>(_onClearSearch);
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
     on<GetPodcastEpisodeEvent>(_onGetPodcastEpisode);
+    on<GetPodcastDeepEvent>(_onGetDeepEpisode);
   }
 
   void _onClearSearch(ClearSearchEvent event, Emitter<HomeState> emit) {
@@ -282,6 +286,31 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           transcriptRequestState: RequestState.loaded,
           currentTranscript: episode?.transcript,
         ));
+      },
+    );
+  }
+
+  Future<void> _onGetDeepEpisode(
+    GetPodcastDeepEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    emit(state.copyWith(deepState: RequestState.loading));
+    final response = await getPodcastDeepUsecase.call(
+      event.uuid,
+      event.type,
+      event.channelId,
+    );
+
+    response.fold(
+      (failure) {
+        emit(
+          state.copyWith(deepState: RequestState.error, error: failure.message),
+        );
+      },
+      (episode) {
+        emit(
+          state.copyWith(deepState: RequestState.loaded, deepEpisode: episode),
+        );
       },
     );
   }

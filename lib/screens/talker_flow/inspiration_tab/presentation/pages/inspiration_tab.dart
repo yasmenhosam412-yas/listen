@@ -36,7 +36,6 @@ class _InspirationTabState extends State<InspirationTab> {
   bool _isGeneratingAI = false;
   final TextEditingController _topicController = TextEditingController();
 
-  // Recording states
   bool _isRecording = false;
   int _recordDuration = 0;
   Timer? _recordTimer;
@@ -211,7 +210,7 @@ class _InspirationTabState extends State<InspirationTab> {
       _isUploading = true;
       _cancelToken = CancelToken();
     });
-    
+
     try {
       String url = await CloudinaryService.uploadAudio(
         _lastRecordPath!,
@@ -461,8 +460,7 @@ class _InspirationTabState extends State<InspirationTab> {
               ],
             ),
           ),
-          if (_isUploading) 
-             StudioProcessingOverlay(onCancel: _cancelUpload),
+          if (_isUploading) StudioProcessingOverlay(onCancel: _cancelUpload),
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
@@ -522,7 +520,8 @@ class _InspirationTabState extends State<InspirationTab> {
         ],
       ),
       child: ElevatedButton(
-        onPressed: onToggleRecord ??
+        onPressed:
+            onToggleRecord ??
             (_isUploading
                 ? null
                 : (_isRecording ? _stopRecording : _startRecording)),

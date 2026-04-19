@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:liste/core/utils/api_consts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/remote/home_datasource.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/user_catgeories.dart';
@@ -114,7 +115,9 @@ query GetPopularContent(
       return PopularContentModel(popularityRankId: "", podcastSeries: []);
     }
 
-    return PopularContentModel.fromJson(Map<String, dynamic>.from(popularContent));
+    return PopularContentModel.fromJson(
+      Map<String, dynamic>.from(popularContent),
+    );
   }
 
   @override
@@ -198,7 +201,9 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
     }
 
     final List<dynamic> episodesJson = series["episodes"];
-    return episodesJson.map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e))).toList();
+    return episodesJson
+        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   @override
@@ -207,23 +212,36 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
 query GetPodcastEpisode(\$uuid: ID!) {
   getPodcastEpisode(uuid: \$uuid) {
     uuid
-    transcript
+    name
+    subtitle
+    description
+    audioUrl
+    imageUrl
+    podcastSeries {
+      uuid
+    }
   }
 }
 """;
 
     final variables = {"uuid": uuid};
 
-    final data = await _postGraphQL(query, variables);
-    final episodeJson = data["getPodcastEpisode"];
+    try {
+      final data = await _postGraphQL(query, variables);
+      final episodeData = data["getPodcastEpisode"];
+      if (episodeData == null) return null;
 
-    if (episodeJson == null) return null;
+      final episodeJson = Map<String, dynamic>.from(episodeData);
 
-    if (episodeJson['transcript'] is List) {
-      episodeJson['transcript'] = (episodeJson['transcript'] as List).join("\n");
+      if (episodeJson['podcastSeries'] != null) {
+        episodeJson['userId'] = episodeJson['podcastSeries']['uuid'];
+      }
+
+      return EpisodeModel.fromJson(episodeJson);
+    } catch (e) {
+      if (kDebugMode) print("HomeDataSource: Error fetching episode $uuid: $e");
+      return null;
     }
-
-    return EpisodeModel.fromJson(Map<String, dynamic>.from(episodeJson));
   }
 
   @override
@@ -244,5 +262,153 @@ query GetPodcastEpisode(\$uuid: ID!) {
     final doc = await firestore.collection("last_listen").doc(uid).get();
     final data = doc.data();
     return data != null ? Map<String, dynamic>.from(data) : null;
+  }
+
+  @override
+  Future<EpisodeModel?> getPodcastDeep(
+    String uid,
+    String type,
+    String channelId,
+  ) async {
+    if (kDebugMode) {
+      print(
+        "HomeDataSource: Fetching deep episode UID: $uid, Channel: $channelId, Type: $type",
+      );
+    }
+
+    final firebaseEpisode = await _searchFirebase(uid, channelId);
+    if (firebaseEpisode != null) return firebaseEpisode;
+
+    if (kDebugMode)
+      print("HomeDataSource: Searching Taddy API (Episode) for $uid");
+    final taddyEpisode = await getPodcastEpisode(uid);
+    if (taddyEpisode != null) return taddyEpisode;
+
+    if (kDebugMode)
+      print("HomeDataSource: Searching Taddy API (Series Fallback) for $uid");
+    final seriesEpisodes = await getPodcastEpisodes(
+      uid,
+      page: 1,
+      limitPerPage: 1,
+    );
+    if (seriesEpisodes.isNotEmpty) {
+      final ep = seriesEpisodes.first;
+      return EpisodeModel(
+        uuid: ep.uuid,
+        title: ep.title,
+        description: ep.description,
+        mediaUrl: ep.mediaUrl,
+        imageUrl: ep.imageUrl,
+        userId: uid,
+        contentType: ep.contentType,
+      );
+    }
+
+    if (kDebugMode) print("HomeDataSource: Episode not found anywhere: $uid");
+    return null;
+  }
+
+  Future<EpisodeModel?> _searchFirebase(String uid, String channelId) async {
+    try {
+      if (channelId.isNotEmpty) {
+        final docRef = firestore
+            .collection("podcasts")
+            .doc(channelId)
+            .collection("episodes_published");
+
+        final direct = await docRef.doc(uid).get();
+        if (direct.exists)
+          return EpisodeModel.fromJson(_prepareFirebaseData(direct, channelId));
+
+        final uuidQ = await docRef.where("uuid", isEqualTo: uid).limit(1).get();
+        if (uuidQ.docs.isNotEmpty)
+          return EpisodeModel.fromJson(
+            _prepareFirebaseData(uuidQ.docs.first, channelId),
+          );
+      }
+      final seriesDoc = await firestore.collection("podcasts").doc(uid).get();
+      if (seriesDoc.exists) {
+        final eps = await seriesDoc.reference
+            .collection("episodes_published")
+            .limit(1)
+            .get();
+        if (eps.docs.isNotEmpty)
+          return EpisodeModel.fromJson(
+            _prepareFirebaseData(eps.docs.first, uid),
+          );
+      }
+
+      try {
+        final groupUUID = await firestore
+            .collectionGroup("episodes_published")
+            .where("uuid", isEqualTo: uid)
+            .limit(1)
+            .get();
+        if (groupUUID.docs.isNotEmpty) {
+          final doc = groupUUID.docs.first;
+          return EpisodeModel.fromJson(
+            _prepareFirebaseData(doc, doc.reference.parent.parent?.id),
+          );
+        }
+      } catch (e) {
+        if (!e.toString().contains("failed-precondition")) rethrow;
+      }
+
+      if (kDebugMode)
+        print(
+          "HomeDataSource: Missing index. Scanning all podcasts manually for $uid...",
+        );
+      final allPods = await firestore.collection("podcasts").get();
+      for (var pDoc in allPods.docs) {
+        final subQ = await pDoc.reference
+            .collection("episodes_published")
+            .where("uuid", isEqualTo: uid)
+            .limit(1)
+            .get();
+        if (subQ.docs.isNotEmpty)
+          return EpisodeModel.fromJson(
+            _prepareFirebaseData(subQ.docs.first, pDoc.id),
+          );
+
+        final subDirect = await pDoc.reference
+            .collection("episodes_published")
+            .doc(uid)
+            .get();
+        if (subDirect.exists)
+          return EpisodeModel.fromJson(
+            _prepareFirebaseData(subDirect, pDoc.id),
+          );
+
+        final data = pDoc.data();
+        if (data['podcasts'] is List) {
+          final list = data['podcasts'] as List;
+          final ep = list.firstWhere(
+            (p) => p is Map && (p['uuid'] == uid || p['id'] == uid),
+            orElse: () => null,
+          );
+          if (ep != null) {
+            final epMap = Map<String, dynamic>.from(ep);
+            epMap['userId'] ??= pDoc.id;
+            epMap['source'] = "Published";
+            return EpisodeModel.fromJson(epMap);
+          }
+        }
+      }
+    } catch (e) {
+      if (kDebugMode)
+        print("HomeDataSource: Firebase Search Critical Error: $e");
+    }
+    return null;
+  }
+
+  Map<String, dynamic> _prepareFirebaseData(
+    DocumentSnapshot doc,
+    String? channelId,
+  ) {
+    final data = Map<String, dynamic>.from(doc.data() as Map);
+    data['uuid'] ??= doc.id;
+    data['userId'] ??= channelId;
+    data['source'] = "Published";
+    return data;
   }
 }

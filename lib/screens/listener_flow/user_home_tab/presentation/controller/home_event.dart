@@ -95,3 +95,18 @@ class GetPodcastEpisodeEvent extends HomeEvent {
   @override
   List<Object?> get props => [uuid];
 }
+
+class GetPodcastDeepEvent extends HomeEvent {
+  final String uuid;
+  final String type;
+  final String channelId;
+
+  const GetPodcastDeepEvent({
+    required this.uuid,
+    required this.type,
+    required this.channelId,
+  });
+
+  @override
+  List<Object?> get props => [uuid,type,channelId];
+}

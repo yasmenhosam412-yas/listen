@@ -138,6 +138,7 @@ void main() async {
               getPodcastSearch: sl(),
               getPodcastEpisodesUseCase: sl(),
               getPodcastEpisodeUseCase: sl(),
+              getPodcastDeepUsecase: sl(),
             ),
           ),
         ],
@@ -219,10 +220,12 @@ class _MainAppState extends State<MainApp> {
   }
 
   void _handleNotificationClick(RemoteMessage message) {
-    if (message.data['episodeId'] != null) {
-      final episodeId = message.data['episodeId'];
+    final episodeId = message.data['episodeId'] ?? message.data['uuid'];
+    if (episodeId != null) {
+      final type = message.data['type'] ?? "";
+      final channelId = message.data['channelId'] ?? "";
       AppRouter.instance.router.go(
-        "${Routes.listenerHome}?episodeId=$episodeId",
+        "${Routes.listenerHome}?episodeId=$episodeId&type=$type&channelId=$channelId",
       );
     }
   }
@@ -249,8 +252,12 @@ class _MainAppState extends State<MainApp> {
     try {
       final uri = Uri.parse(link);
       String? uuid;
+      final type = uri.queryParameters['type'] ?? "";
+      final channelId = uri.queryParameters['channelId'] ?? "";
 
-      if (uri.scheme == 'lovatoon') {
+      if (uri.host.contains('liste-2556d')) {
+        uuid = uri.queryParameters['uuid'];
+      } else if (uri.scheme == 'lovatoon') {
         if (uri.host.isNotEmpty && uri.host != 'uuid') {
           uuid = uri.host;
         } else if (uri.pathSegments.isNotEmpty) {
@@ -260,23 +267,23 @@ class _MainAppState extends State<MainApp> {
         uuid = uri.pathSegments.isNotEmpty
             ? uri.pathSegments.last
             : uri.queryParameters['uuid'];
-      } else if (uri.host == 'liste-2556d.web.app') {
-        uuid = uri.queryParameters['uuid'];
       }
 
       if (uuid != null && uuid.isNotEmpty) {
         debugPrint("Extracted UUID for navigation: $uuid");
 
-        Future.delayed(const Duration(milliseconds: 1000), () {
+        Future.delayed(const Duration(milliseconds: 500), () {
           if (!mounted) return;
 
           try {
             final router = AppRouter.instance.router;
             if (FirebaseAuth.instance.currentUser != null) {
               debugPrint(
-                "Deep link navigation: User logged in, going to listenerHome with episodeId=$uuid",
+                "Deep link navigation: User logged in, going to listenerHome with episodeId=$uuid&type=$type&channelId=$channelId",
               );
-              router.go("${Routes.listenerHome}?episodeId=$uuid");
+              router.go(
+                "${Routes.listenerHome}?episodeId=$uuid&type=$type&channelId=$channelId",
+              );
             } else {
               debugPrint(
                 "Deep link navigation: User not logged in, going to login",
@@ -310,7 +317,7 @@ class _MainAppState extends State<MainApp> {
           selectionColor: AppColors.primary2.withValues(alpha: 0.3),
           selectionHandleColor: AppColors.primary2,
         ),
-        dialogTheme: DialogThemeData(backgroundColor: Colors.white),
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
       ),
       routerConfig: AppRouter.instance.router,
       localizationsDelegates: context.localizationDelegates,
@@ -322,9 +329,12 @@ class _MainAppState extends State<MainApp> {
           showIgnore: false,
           barrierDismissible: false,
           showReleaseNotes: true,
-          cupertinoButtonTextStyle: TextStyle(color: AppColors.primary2),
+          cupertinoButtonTextStyle: const TextStyle(color: AppColors.primary2),
           dialogStyle: UpgradeDialogStyle.material,
-          upgrader: Upgrader(durationUntilAlertAgain: const Duration(days: 1)),
+          upgrader: Upgrader(
+            durationUntilAlertAgain: Duration.zero,
+            debugLogging: true,
+          ),
           child: child ?? const SizedBox.shrink(),
         );
       },

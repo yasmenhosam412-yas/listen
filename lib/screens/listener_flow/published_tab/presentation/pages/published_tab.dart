@@ -159,6 +159,10 @@ class _PublishedTabState extends State<PublishedTab> {
                               clipBehavior: Clip.none,
                               itemBuilder: (context, sIndex) {
                                 final series = seriesList[sIndex];
+                                final hasYoutube = series.episodes.any((e) => e.contentType == ContentType.youtube);
+                                final hasVideo = series.episodes.any((e) => e.contentType == ContentType.video);
+                                final hasRss = series.episodes.any((e) => e.contentType == ContentType.rss);
+
                                 return GestureDetector(
                                   onTap: () {
                                     Navigator.push(
@@ -230,6 +234,25 @@ class _PublishedTabState extends State<PublishedTab> {
                                                 ),
                                               ),
                                             ),
+                                            if (hasYoutube || hasVideo || hasRss)
+                                              Positioned(
+                                                bottom: 8,
+                                                left: 8,
+                                                child: Row(
+                                                  children: [
+                                                    if (hasYoutube)
+                                                      _buildTypeBadge(Icons.play_circle_filled, Colors.red),
+                                                    if (hasVideo)
+                                                      const SizedBox(width: 4),
+                                                    if (hasVideo)
+                                                      _buildTypeBadge(Icons.videocam_rounded, Colors.blue),
+                                                    if (hasRss)
+                                                      const SizedBox(width: 4),
+                                                    if (hasRss)
+                                                      _buildTypeBadge(Icons.rss_feed_rounded, Colors.green),
+                                                  ],
+                                                ),
+                                              ),
                                           ],
                                         ),
                                         Padding(
@@ -281,6 +304,18 @@ class _PublishedTabState extends State<PublishedTab> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _buildTypeBadge(IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
+      ),
+      child: Icon(icon, color: color, size: 14),
     );
   }
 }

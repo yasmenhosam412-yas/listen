@@ -1,4 +1,3 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
@@ -22,6 +21,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../../../core/widgets/download_button.dart';
 import '../../../../../main.dart';
+import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
+import '../../../user_fav_tab/presentation/controller/fav_event.dart';
 
 class ExpandedPlayer extends StatefulWidget {
   final EpisodeModel podcast;
@@ -496,11 +497,23 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         if (currentUuid.isNotEmpty) {
                                           final link =
                                               "https://liste-2556d.web.app/redirect.html?uuid=$currentUuid";
-                                          Share.share(
-                                            "share_message".tr(args: [link]),
-                                          );
+                                          Share.share(link);
                                         }
                                       }, AppTexts.share),
+                                      _actionButton(Icons.favorite, () {
+                                        final currentEpisode = episodes
+                                            .firstWhere(
+                                              (e) => e.uuid == currentUuid,
+                                              orElse: () => widget.podcast,
+                                            );
+
+                                        context.read<FavBloc>().add(
+                                          ToggleFavEvent(
+                                            episode: currentEpisode,
+                                            podcastSerisec: [],
+                                          ),
+                                        );
+                                      }, AppTexts.addToFav),
                                       DownloadButton(
                                         fileUrl:
                                             currentItem?.id ??

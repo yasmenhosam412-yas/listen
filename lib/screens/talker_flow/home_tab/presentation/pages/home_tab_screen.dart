@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -21,8 +22,6 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:uuid_v4/uuid_v4.dart';
 import '../../../../../core/helpers/save_image_cloudinary.dart';
 import '../../../podcasts_tab/presentation/manager/podcast_bloc.dart';
-import 'package:video_player/video_player.dart';
-import 'package:chewie/chewie.dart';
 
 class PublishTabScreen extends StatefulWidget {
   final String? initialAudioUrl;
@@ -47,9 +46,6 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   ContentType _contentType = ContentType.audio;
   CancelToken? _cancelToken;
 
-  VideoPlayerController? _previewVideoController;
-  ChewieController? _chewieController;
-
   @override
   void initState() {
     super.initState();
@@ -69,8 +65,6 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
 
   @override
   void dispose() {
-    _previewVideoController?.dispose();
-    _chewieController?.dispose();
     super.dispose();
   }
 
@@ -88,29 +82,12 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         });
 
         if (_contentType == ContentType.video) {
-          _setupVideoPreview(result.files.single.path!);
+          // _setupVideoPreview(result.files.single.path!);
         }
       }
     } catch (e) {
       Toasts.displayToast("${AppTexts.error}: $e");
     }
-  }
-
-  Future<void> _setupVideoPreview(String path) async {
-    _previewVideoController?.dispose();
-    _chewieController?.dispose();
-
-    _previewVideoController = VideoPlayerController.file(File(path));
-    await _previewVideoController!.initialize();
-
-    _chewieController = ChewieController(
-      videoPlayerController: _previewVideoController!,
-      autoPlay: false,
-      looping: false,
-      aspectRatio: _previewVideoController!.value.aspectRatio,
-    );
-
-    setState(() {});
   }
 
   Future<void> _pickImage() async {
@@ -138,64 +115,76 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   }
 
   Future<void> _publish(ListeningCategory category) async {
-    if (_titleController.text.isEmpty ||
-        _descriptionController.text.isEmpty ||
-        (_selectedFile == null && _driveLinkController.text.isEmpty) ||
-        _selectedImage == null) {
-      Toasts.displayToast(
-        AppTexts.pleaseFillAllFields,
-        backGround: AppColors.primary2,
-      );
-      return;
+    if (_contentType == ContentType.rss) {
+      if (_driveLinkController.text.isEmpty) {
+        Toasts.displayToast("Please enter RSS feed link");
+        return;
+      }
+    } else {
+      if (_titleController.text.isEmpty ||
+          _descriptionController.text.isEmpty ||
+          (_selectedFile == null && _driveLinkController.text.isEmpty) ||
+          _selectedImage == null) {
+        Toasts.displayToast(
+          AppTexts.pleaseFillAllFields,
+          backGround: AppColors.primary2,
+        );
+        return;
+      }
     }
 
     setState(() {
       _isPublishing = true;
       _uploadProgress = 0.0;
-      _uploadStatus = "Uploading Image...";
+      _uploadStatus = _contentType == ContentType.rss
+          ? "Processing RSS..."
+          : "Uploading Image...";
       _cancelToken = CancelToken();
     });
 
     try {
-      final imageUrl = await CloudinaryService.uploadImage(
-        _selectedImage!.path,
-        cancelToken: _cancelToken,
-        onProgress: (sent, total) {
-          if (total > 0) {
-            setState(() {
-              _uploadProgress = (sent / total) * 0.2;
-            });
-          }
-        },
-      );
+      String imageUrl = '';
+      String title = _titleController.text;
+      String desc = _descriptionController.text;
+      String mediaUrl = _driveLinkController.text;
 
-      String mediaUrl = '';
-      setState(() {
-        _uploadStatus = "Preparing Media...";
-      });
-
-      if (_contentType == ContentType.youtube) {
-        mediaUrl = _driveLinkController.text;
-        setState(() => _uploadProgress = 1.0);
-      } else if (_selectedFile != null) {
-        mediaUrl = await CloudinaryService.uploadMedia(
-          _selectedFile!.path,
+      if (_contentType == ContentType.rss) {
+        final metadata = await RssParser.getMetadata(mediaUrl);
+        if (metadata != null) {
+          title = metadata.title;
+          desc = metadata.description;
+          imageUrl = metadata.imageUrl;
+        } else {
+          Toasts.displayToast(
+            "Could not fetch RSS metadata. Please check the link.",
+          );
+          setState(() => _isPublishing = false);
+          return;
+        }
+      } else {
+        imageUrl = await CloudinaryService.uploadImage(
+          _selectedImage!.path,
           cancelToken: _cancelToken,
           onProgress: (sent, total) {
             if (total > 0) {
               setState(() {
-                _uploadProgress = 0.2 + (sent / total) * 0.8;
+                _uploadProgress = (sent / total) * 0.2;
               });
             }
           },
         );
-      } else if (_driveLinkController.text.isNotEmpty) {
-        if (_driveLinkController.text.contains("cloudinary.com")) {
+
+        setState(() {
+          _uploadStatus = "Preparing Media...";
+        });
+
+        if (_contentType == ContentType.youtube) {
           mediaUrl = _driveLinkController.text;
           setState(() => _uploadProgress = 1.0);
-        } else if (_driveLinkController.text.startsWith("http")) {
-          mediaUrl = await CloudinaryService.uploadMediaFromUrl(
-            _driveLinkController.text,
+        } else if (_selectedFile != null) {
+          mediaUrl = await CloudinaryService.uploadMedia(
+            _selectedFile!.path,
+            cancelToken: _cancelToken,
             onProgress: (sent, total) {
               if (total > 0) {
                 setState(() {
@@ -204,8 +193,24 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               }
             },
           );
-        } else {
-          mediaUrl = _driveLinkController.text;
+        } else if (_driveLinkController.text.isNotEmpty) {
+          if (_driveLinkController.text.contains("cloudinary.com")) {
+            mediaUrl = _driveLinkController.text;
+            setState(() => _uploadProgress = 1.0);
+          } else if (_driveLinkController.text.startsWith("http")) {
+            mediaUrl = await CloudinaryService.uploadMediaFromUrl(
+              _driveLinkController.text,
+              onProgress: (sent, total) {
+                if (total > 0) {
+                  setState(() {
+                    _uploadProgress = 0.2 + (sent / total) * 0.8;
+                  });
+                }
+              },
+            );
+          } else {
+            mediaUrl = _driveLinkController.text;
+          }
         }
       }
 
@@ -216,8 +221,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         PublishEpisodeTalkerEvent(
           publishModel: PodcastEpisodePublishModel(
             imageUrl: imageUrl,
-            title: _titleController.text,
-            desc: _descriptionController.text,
+            title: title,
+            desc: desc,
             mediaUrl: mediaUrl,
             userId: FirebaseAuth.instance.currentUser!.uid,
             uuid: uuid,
@@ -234,10 +239,12 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
       Toasts.displayToast("${AppTexts.error}: $e");
+      if (mounted) {
+        setState(() => _isPublishing = false);
+      }
     } finally {
       if (mounted) {
         setState(() {
-          _isPublishing = false;
           _uploadProgress = 0.0;
           _uploadStatus = "";
         });
@@ -249,16 +256,13 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     _titleController.clear();
     _descriptionController.clear();
     _driveLinkController.clear();
-    _previewVideoController?.dispose();
-    _chewieController?.dispose();
     setState(() {
       _selectedFile = null;
       _selectedImage = null;
       _isPublishing = false;
       _uploadProgress = 0.0;
+      _uploadStatus = "";
       selectedCategory = null;
-      _previewVideoController = null;
-      _chewieController = null;
     });
   }
 
@@ -281,6 +285,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           ),
           TextButton(
             onPressed: () {
+              setState(() => _isPublishing = true);
               homeTalkerBloc.add(DeletePodcastEvent());
               Navigator.pop(context);
             },
@@ -436,8 +441,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         if (state.requestState == RequestState.loaded) {
           if (_isPublishing) {
             Toasts.displayToast(AppTexts.podcastPublishedSuccessfully);
+            _resetFields();
           }
-          _resetFields();
         }
         if (state.requestState == RequestState.error) {
           Toasts.displayToast(state.errorMessage);
@@ -594,26 +599,29 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               height: 55,
               child: CustomElevatedButton(
                 backgroundColor: AppColors.primary2,
-                text: "Create Channel",
-                onPressed: () {
-                  if (_selectedImage?.path.isNotEmpty == true &&
-                      _titleController.text.isNotEmpty &&
-                      _descriptionController.text.isNotEmpty &&
-                      selectedCategory != null) {
-                    context.read<HomeTalkerBloc>().add(
-                      CreatePodcastEvent(
-                        podcastModel: PodcastModel(
-                          podcastImage: _selectedImage?.path ?? "",
-                          podcastName: _titleController.text,
-                          podcastDesc: _descriptionController.text,
-                          podcastCategory: selectedCategory,
-                        ),
-                      ),
-                    );
-                  } else {
-                    Toasts.displayToast(AppTexts.pleaseEnterAllFields);
-                  }
-                },
+                text: _isPublishing ? AppTexts.loading : "Create Channel",
+                onPressed: _isPublishing
+                    ? null
+                    : () {
+                        if (_selectedImage?.path.isNotEmpty == true &&
+                            _titleController.text.isNotEmpty &&
+                            _descriptionController.text.isNotEmpty &&
+                            selectedCategory != null) {
+                          setState(() => _isPublishing = true);
+                          context.read<HomeTalkerBloc>().add(
+                            CreatePodcastEvent(
+                              podcastModel: PodcastModel(
+                                podcastImage: _selectedImage?.path ?? "",
+                                podcastName: _titleController.text,
+                                podcastDesc: _descriptionController.text,
+                                podcastCategory: selectedCategory,
+                              ),
+                            ),
+                          );
+                        } else {
+                          Toasts.displayToast(AppTexts.pleaseEnterAllFields);
+                        }
+                      },
               ),
             ),
           ],
@@ -633,83 +641,128 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               children: [
                 _buildContentTypeSelector(),
                 const SizedBox(height: 24),
-                if (_selectedFile != null &&
-                    _contentType == ContentType.video &&
-                    _chewieController != null)
-                  Container(
-                    height: 200,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      color: Colors.black,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Chewie(controller: _chewieController!),
-                    ),
-                  ),
-                Center(
-                  child: GestureDetector(
-                    onTap: _isPublishing ? null : _pickImage,
-                    child: Container(
-                      width: 140,
-                      height: 180,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                        border: Border.all(color: Colors.grey.shade200),
-                        image: _selectedImage != null
-                            ? DecorationImage(
-                                image: FileImage(_selectedImage!),
-                                fit: BoxFit.cover,
+
+                if (_contentType != ContentType.rss)
+                  Center(
+                    child: GestureDetector(
+                      onTap: _isPublishing ? null : _pickImage,
+                      child: Container(
+                        width: 140,
+                        height: 180,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          color: Colors.white,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                          border: Border.all(color: Colors.grey.shade200),
+                          image: _selectedImage != null
+                              ? DecorationImage(
+                                  image: FileImage(_selectedImage!),
+                                  fit: BoxFit.cover,
+                                )
+                              : null,
+                        ),
+                        child: _selectedImage == null
+                            ? Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.add_a_photo_outlined,
+                                    size: 36,
+                                    color: AppColors.primary2,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    "Cover Photo",
+                                    style: AppTextStyles.font14Black.copyWith(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               )
                             : null,
                       ),
-                      child: _selectedImage == null
-                          ? Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.add_a_photo_outlined,
-                                  size: 36,
-                                  color: AppColors.primary2,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  "Cover Photo",
-                                  style: AppTextStyles.font14Black.copyWith(
-                                    color: Colors.grey,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : null,
                     ),
                   ),
-                ),
                 const SizedBox(height: 30),
-                CustomTextField(
-                  controller: _titleController,
-                  hintText: AppTexts.title,
-                  enabled: !_isPublishing,
-                ),
-                const SizedBox(height: 16),
-                CustomTextField(
-                  controller: _descriptionController,
-                  maxLines: 4,
-                  hintText: AppTexts.description,
-                  enabled: !_isPublishing,
-                ),
-                const SizedBox(height: 20),
-                if (_contentType != ContentType.youtube) ...[
+                if (_contentType != ContentType.rss) ...[
+                  CustomTextField(
+                    controller: _titleController,
+                    hintText: AppTexts.title,
+                    enabled: !_isPublishing,
+                  ),
+                  const SizedBox(height: 16),
+                  CustomTextField(
+                    controller: _descriptionController,
+                    maxLines: 4,
+                    hintText: AppTexts.description,
+                    enabled: !_isPublishing,
+                  ),
+                  const SizedBox(height: 20),
+                ],
+                if (_contentType == ContentType.rss) ...[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary2.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.primary2.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.rss_feed_rounded,
+                              color: AppColors.primary2,
+                              size: 24,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              "What is RSS?",
+                              style: AppTextStyles.font16Black.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary2,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          "RSS (Really Simple Syndication) allows you to sync your entire podcast from other platforms (like Spotify for Podcasters, RSS.com, etc.) automatically.",
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontSize: 13,
+                            height: 1.5,
+                            color: Colors.black87,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          "• Automatically imports all episodes.\n"
+                          "• Fetches title, description, and cover photo from your feed.\n"
+                          "• Keeps your channel updated whenever you publish elsewhere.",
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontSize: 12,
+                            height: 1.6,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                if (_contentType != ContentType.youtube &&
+                    _contentType != ContentType.rss) ...[
                   GestureDetector(
                     onTap: _isPublishing ? null : _pickFile,
                     child: Container(
@@ -812,10 +865,14 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                   controller: _driveLinkController,
                   hintText: _contentType == ContentType.youtube
                       ? "Paste YouTube link here..."
+                      : _contentType == ContentType.rss
+                      ? "Paste RSS feed link here..."
                       : "Paste link here...",
                   enabled: !_isPublishing,
                   onChanged: (val) {
-                    if (val.isNotEmpty && _contentType != ContentType.youtube) {
+                    if (val.isNotEmpty &&
+                        _contentType != ContentType.youtube &&
+                        _contentType != ContentType.rss) {
                       setState(() => _selectedFile = null);
                     }
                   },
@@ -922,50 +979,57 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         color: Colors.grey.shade100,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildTypeButton(
-              title: "Audio",
-              icon: Icons.mic_none_rounded,
-              isSelected: _contentType == ContentType.audio,
-              onTap: () => setState(() {
-                _contentType = ContentType.audio;
-                _selectedFile = null;
-                _previewVideoController?.dispose();
-                _chewieController?.dispose();
-                _previewVideoController = null;
-                _chewieController = null;
-              }),
-            ),
-          ),
-          Expanded(
-            child: _buildTypeButton(
-              title: "Video",
-              icon: Icons.videocam_outlined,
-              isSelected: _contentType == ContentType.video,
-              onTap: () => setState(() {
-                _contentType = ContentType.video;
-                _selectedFile = null;
-              }),
-            ),
-          ),
-          Expanded(
-            child: _buildTypeButton(
-              title: "YouTube",
-              icon: Icons.play_circle_outline,
-              isSelected: _contentType == ContentType.youtube,
-              onTap: () => setState(() {
-                _contentType = ContentType.youtube;
-                _selectedFile = null;
-                _previewVideoController?.dispose();
-                _chewieController?.dispose();
-                _previewVideoController = null;
-                _chewieController = null;
-              }),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Row(
+            children: [
+              Expanded(
+                child: _buildTypeButton(
+                  title: "Audio",
+                  icon: Icons.mic_none_rounded,
+                  isSelected: _contentType == ContentType.audio,
+                  onTap: () => setState(() {
+                    _contentType = ContentType.audio;
+                    _selectedFile = null;
+                  }),
+                ),
+              ),
+              Expanded(
+                child: _buildTypeButton(
+                  title: "Video",
+                  icon: Icons.videocam_outlined,
+                  isSelected: _contentType == ContentType.video,
+                  onTap: () => setState(() {
+                    _contentType = ContentType.video;
+                    _selectedFile = null;
+                  }),
+                ),
+              ),
+              Expanded(
+                child: _buildTypeButton(
+                  title: "YouTube",
+                  icon: Icons.play_circle_outline,
+                  isSelected: _contentType == ContentType.youtube,
+                  onTap: () => setState(() {
+                    _contentType = ContentType.youtube;
+                    _selectedFile = null;
+                  }),
+                ),
+              ),
+              Expanded(
+                child: _buildTypeButton(
+                  title: "RSS",
+                  icon: Icons.rss_feed_rounded,
+                  isSelected: _contentType == ContentType.rss,
+                  onTap: () => setState(() {
+                    _contentType = ContentType.rss;
+                    _selectedFile = null;
+                  }),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -993,7 +1057,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 ]
               : null,
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -1001,12 +1066,16 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               size: 20,
               color: isSelected ? AppColors.primary2 : Colors.grey,
             ),
-            const SizedBox(width: 8),
-            Text(
-              title,
-              style: AppTextStyles.font14Black.copyWith(
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? AppColors.primary2 : Colors.grey,
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                title,
+                style: AppTextStyles.font14Black.copyWith(
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: isSelected ? AppColors.primary2 : Colors.grey,
+                  fontSize: 11,
+                ),
               ),
             ),
           ],

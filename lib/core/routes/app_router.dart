@@ -49,7 +49,7 @@ class AppRouter {
         pageBuilder: (context, state) => CustomTransitionPage(
           key: state.pageKey,
           child: BlocProvider(
-            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(),sl()),
+            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
             child: const SplashScreen(),
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
@@ -79,7 +79,7 @@ class AppRouter {
           state,
           child: BlocProvider(
             create: (BuildContext context) =>
-                AuthBloc(sl(), sl(), sl(), sl(), sl(),sl()),
+                AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
             child: Signup(),
           ),
         ),
@@ -98,6 +98,8 @@ class AppRouter {
               ? state.extra as List<String>
               : <String>[];
           final episodeId = state.queryParameters['episodeId'];
+          final type = state.queryParameters['type'];
+          final channelId = state.queryParameters['channelId'];
 
           return _slideTransition(
             state,
@@ -109,12 +111,20 @@ class AppRouter {
                     getPodcastPopularByCat: sl(),
                     getLastListenUseCase: sl(),
                     saveLastListenUseCase: sl(),
-                    getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(),
+                    getPodcastSearch: sl(),
+                    getPodcastEpisodesUseCase: sl(),
+                    getPodcastEpisodeUseCase: sl(),
+                    getPodcastDeepUsecase: sl(),
                   ),
                 ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
-              child: MainScreenListener(categories: cat, episodeId: episodeId),
+              child: MainScreenListener(
+                categories: cat,
+                episodeId: episodeId,
+                type: type,
+                channelId: channelId,
+              ),
             ),
           );
         },
@@ -165,7 +175,10 @@ class AppRouter {
                 getUserProfileUseCase: sl(),
                 getLastListenUseCase: sl(),
                 saveLastListenUseCase: sl(),
-                getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(),
+                getPodcastSearch: sl(),
+                getPodcastEpisodesUseCase: sl(),
+                getPodcastEpisodeUseCase: sl(),
+                getPodcastDeepUsecase: sl(),
               ),
               child: SearchScreen(onSelectNew: args['new'], lang: args['lang']),
             ),

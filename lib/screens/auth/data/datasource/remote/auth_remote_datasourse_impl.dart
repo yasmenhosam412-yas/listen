@@ -91,7 +91,9 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
       listeningCategories: signupData.favouriteCategories,
     );
 
-    return await saveUserData(userData);
+    final userModel = await saveUserData(userData);
+    await auth.signOut();
+    return userModel;
   }
 
   @override

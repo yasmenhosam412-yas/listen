@@ -8,7 +8,6 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
@@ -29,7 +28,8 @@ class FavScreen extends StatefulWidget {
   State<FavScreen> createState() => _FavScreenState();
 }
 
-class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMixin {
+class _FavScreenState extends State<FavScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _mainTabController;
   EpisodeModel? selectedPodcast;
 
@@ -60,7 +60,10 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
           unselectedLabelColor: Colors.grey,
           indicatorColor: AppColors.primary2,
           indicatorWeight: 3,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          labelStyle: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
           tabs: const [
             Tab(text: "Podcasts"),
             Tab(text: "Published"),
@@ -93,7 +96,7 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
           }
 
           final allFavs = state.favListEoisodes;
-          
+
           final podcasts = allFavs.where((item) {
             final ep = _mapToEpisode(item, _mapToSeries(item));
             return ep.source != "Published" && !ep.uuid.startsWith("quran");
@@ -112,7 +115,7 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
           return TabBarView(
             controller: _mainTabController,
             children: [
-              _buildFavGrid(podcasts, state.favListUUIDS),
+              _buildFavGrid(podcasts, state.favListUUIDS,hideEpisodes: true),
               _buildPublishedView(published, state.favListUUIDS),
               _buildFavGrid(quranItems, state.favListUUIDS, hideEpisodes: true),
             ],
@@ -135,7 +138,10 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
             unselectedLabelColor: Colors.grey,
             indicatorColor: AppColors.primary2,
             indicatorWeight: 2,
-            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            labelStyle: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
             tabs: const [
               Tab(text: "All"),
               Tab(text: "Audio"),
@@ -187,17 +193,6 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
         final series = _mapToSeries(favItem);
         final episode = _mapToEpisode(favItem, series);
 
-        if (episode.contentType == ContentType.youtube) {
-          return YoutubeFavWidget(
-            episode: episode,
-            onDelete: () {
-              context.read<FavBloc>().add(
-                ToggleFavEvent(episode: episode, podcastSerisec: favItem.podcastSeries),
-              );
-            },
-          );
-        }
-
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           height: 110,
@@ -218,7 +213,9 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.horizontal(left: Radius.circular(16)),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(16),
+                  ),
                   child: Image.network(
                     episode.imageUrl,
                     width: 110,
@@ -234,14 +231,19 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
                       children: [
                         Text(
                           episode.title,
-                          style: AppTextStyles.font14Black.copyWith(fontWeight: FontWeight.bold),
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           episode.description,
-                          style: AppTextStyles.font14Black.copyWith(fontSize: 11, color: Colors.grey),
+                          style: AppTextStyles.font14Black.copyWith(
+                            fontSize: 11,
+                            color: Colors.grey,
+                          ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -249,14 +251,26 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
                         Row(
                           children: [
                             Icon(
-                              episode.contentType == ContentType.audio ? Icons.mic : Icons.videocam,
+                              episode.contentType == ContentType.audio
+                                  ? Icons.mic
+                                  : episode.contentType == ContentType.youtube
+                                      ? Icons.play_circle_filled
+                                      : Icons.videocam,
                               size: 14,
-                              color: AppColors.primary2,
+                              color: episode.contentType == ContentType.youtube
+                                  ? Colors.red
+                                  : AppColors.primary2,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               episode.contentType.name.toUpperCase(),
-                              style: TextStyle(fontSize: 10, color: AppColors.primary2, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: episode.contentType == ContentType.youtube
+                                    ? Colors.red
+                                    : AppColors.primary2,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
@@ -267,7 +281,10 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
                 IconButton(
                   onPressed: () {
                     context.read<FavBloc>().add(
-                      ToggleFavEvent(episode: episode, podcastSerisec: favItem.podcastSeries),
+                      ToggleFavEvent(
+                        episode: episode,
+                        podcastSerisec: favItem.podcastSeries,
+                      ),
                     );
                   },
                   icon: const Icon(Icons.favorite, color: Colors.red, size: 20),
@@ -280,7 +297,11 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
     );
   }
 
-  Widget _buildFavGrid(List<dynamic> items, List<String> favUUIDs, {bool hideEpisodes = false}) {
+  Widget _buildFavGrid(
+    List<dynamic> items,
+    List<String> favUUIDs, {
+    bool hideEpisodes = false,
+  }) {
     if (items.isEmpty) return _buildEmptyState();
 
     return Padding(
@@ -309,6 +330,7 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
             favUUIDS: favUUIDs,
             podcastSeriesModel: series,
             hideEpisodes: hideEpisodes,
+
           );
         },
       ),
@@ -357,30 +379,38 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
       orElse: () => null,
     );
 
-    EpisodeModel ep = foundEpisode ?? EpisodeModel(
-      uuid: favItem.uuid,
-      title: favItem.subtitle,
-      description: favItem.description,
-      mediaUrl: favItem.audioUrl,
-      imageUrl: favItem.imageUrl,
-      rating: series.avgRating,
-      source: favItem.podcastSeries.isNotEmpty ? favItem.podcastSeries.first.source : null,
-      contentType: (favItem.audioUrl.contains("youtube.com") || favItem.audioUrl.contains("youtu.be"))
-          ? ContentType.youtube 
-          : ContentType.audio,
-    );
+    EpisodeModel ep =
+        foundEpisode ??
+        EpisodeModel(
+          uuid: favItem.uuid,
+          title: favItem.subtitle,
+          description: favItem.description,
+          mediaUrl: favItem.audioUrl,
+          imageUrl: favItem.imageUrl,
+          rating: series.avgRating,
+          source: favItem.podcastSeries.isNotEmpty
+              ? favItem.podcastSeries.first.source
+              : null,
+          contentType:
+              (favItem.audioUrl.contains("youtube.com") ||
+                  favItem.audioUrl.contains("youtu.be"))
+              ? ContentType.youtube
+              : ContentType.audio,
+        );
 
-    if (ep.contentType != ContentType.youtube && (ep.mediaUrl.contains("youtube.com") || ep.mediaUrl.contains("youtu.be"))) {
-       ep = EpisodeModel(
-          uuid: ep.uuid,
-          title: ep.title,
-          description: ep.description,
-          mediaUrl: ep.mediaUrl,
-          imageUrl: ep.imageUrl,
-          rating: ep.rating,
-          source: ep.source,
-          contentType: ContentType.youtube,
-       );
+    if (ep.contentType != ContentType.youtube &&
+        (ep.mediaUrl.contains("youtube.com") ||
+            ep.mediaUrl.contains("youtu.be"))) {
+      ep = EpisodeModel(
+        uuid: ep.uuid,
+        title: ep.title,
+        description: ep.description,
+        mediaUrl: ep.mediaUrl,
+        imageUrl: ep.imageUrl,
+        rating: ep.rating,
+        source: ep.source,
+        contentType: ContentType.youtube,
+      );
     }
     return ep;
   }
@@ -418,102 +448,5 @@ class _FavScreenState extends State<FavScreen> with SingleTickerProviderStateMix
       selectedPodcast = podcast;
     });
     widget.onSelectNew(podcast, Duration.zero, episodes);
-  }
-}
-
-class YoutubeFavWidget extends StatefulWidget {
-  final EpisodeModel episode;
-  final VoidCallback onDelete;
-
-  const YoutubeFavWidget({super.key, required this.episode, required this.onDelete});
-
-  @override
-  State<YoutubeFavWidget> createState() => _YoutubeFavWidgetState();
-}
-
-class _YoutubeFavWidgetState extends State<YoutubeFavWidget> {
-  late YoutubePlayerController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    final videoId = YoutubePlayer.convertUrlToId(widget.episode.mediaUrl);
-    _controller = YoutubePlayerController(
-      initialVideoId: videoId ?? '',
-      flags: const YoutubePlayerFlags(autoPlay: false, mute: false),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-                child: YoutubePlayer(
-                  controller: _controller,
-                  showVideoProgressIndicator: true,
-                  progressIndicatorColor: AppColors.primary2,
-                ),
-              ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: CircleAvatar(
-                  backgroundColor: Colors.white.withValues(alpha: 0.8),
-                  child: IconButton(
-                    onPressed: widget.onDelete,
-                    icon: const Icon(Icons.favorite, color: Colors.red, size: 20),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.episode.title,
-                  style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  widget.episode.description,
-                  style: AppTextStyles.font14Black.copyWith(fontSize: 13, color: Colors.grey.shade600),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

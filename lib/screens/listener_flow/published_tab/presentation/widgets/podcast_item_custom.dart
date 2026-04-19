@@ -26,7 +26,6 @@ class PodcastCardCustom extends StatelessWidget {
               title: item.title,
               description: item.desc,
               mediaUrl: item.mediaUrl,
-              // Changed to mediaUrl
               imageUrl: item.imageUrl,
             ),
             podcastSerisec: [],

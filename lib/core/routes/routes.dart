@@ -11,4 +11,5 @@ class Routes{
   static const String podcastDetails = "/podcast_details";
   static const String search = "/search";
   static const String settings = "/settings";
+  static const String deepLinkEpisode = "/deepLinkEpisode";
 }

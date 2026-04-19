@@ -17,7 +17,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/completed_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import '../../../../../core/utils/bloc_enum.dart';
-import '../../../../../core/utils/enums.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
 class ListenerProfilePage extends StatefulWidget {
@@ -25,7 +24,8 @@ class ListenerProfilePage extends StatefulWidget {
     EpisodeModel episode,
     Duration duration,
     List<EpisodeModel> episodes,
-  ) onSelectNew;
+  )
+  onSelectNew;
 
   const ListenerProfilePage({super.key, required this.onSelectNew});
 
@@ -58,8 +58,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
         backgroundColor: Colors.grey.shade50,
         body: BlocBuilder<ProfileBloc, ProfileState>(
           builder: (context, state) {
-            final bool isInitialLoading = (state.profileState == RequestState.loading && state.userModel == null) ||
-                (state.planState == RequestState.loading && state.userPlan == null);
+            final bool isInitialLoading =
+                (state.profileState == RequestState.loading &&
+                    state.userModel == null) ||
+                (state.planState == RequestState.loading &&
+                    state.userPlan == null);
 
             if (isInitialLoading) {
               return const Center(
@@ -74,7 +77,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 60, color: Colors.redAccent),
+                      const Icon(
+                        Icons.error_outline,
+                        size: 60,
+                        color: Colors.redAccent,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         state.error ?? AppTexts.failedLoadProfile,
@@ -101,10 +108,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      if (state.userModel?.type == UserType.listener.name) ...[
-                        _buildBecomeTalkerBanner(state.userModel?.listeningCategories ?? []),
-                        const SizedBox(height: 24),
-                      ],
+                      _buildBecomeTalkerBanner(
+                        state.userModel?.listeningCategories ?? [],
+                      ),
+                      const SizedBox(height: 24),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -115,10 +122,14 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          if (state.userPlan != null && state.userPlan!.isNotEmpty)
+                          if (state.userPlan != null &&
+                              state.userPlan!.isNotEmpty)
                             Text(
                               "${state.userPlan!.length} Items",
-                              style: AppTextStyles.font14Black.copyWith(color: AppColors.primary2, fontWeight: FontWeight.w600),
+                              style: AppTextStyles.font14Black.copyWith(
+                                color: AppColors.primary2,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                         ],
                       ),
@@ -179,15 +190,24 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   children: [
                     Text(
                       "Profile",
-                      style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold, fontSize: 22),
+                      style: AppTextStyles.font16Black.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 22,
+                      ),
                     ),
                     Row(
                       children: [
                         IconButton(
                           onPressed: () => context.setLocale(
-                            context.locale.languageCode == "ar" ? const Locale("en") : const Locale("ar"),
+                            context.locale.languageCode == "ar"
+                                ? const Locale("en")
+                                : const Locale("ar"),
                           ),
-                          icon: const Icon(Icons.translate_rounded, color: Colors.black87, size: 22),
+                          icon: const Icon(
+                            Icons.translate_rounded,
+                            color: Colors.black87,
+                            size: 22,
+                          ),
                         ),
                         IconButton(
                           onPressed: () async {
@@ -197,7 +217,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                             );
                             if (mounted) refresh();
                           },
-                          icon: const Icon(Icons.settings_outlined, color: Colors.black87, size: 22),
+                          icon: const Icon(
+                            Icons.settings_outlined,
+                            color: Colors.black87,
+                            size: 22,
+                          ),
                         ),
                       ],
                     ),
@@ -219,11 +243,16 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                           height: 100,
                           width: 100,
                           fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(color: Colors.grey.shade100),
+                          placeholder: (context, url) =>
+                              Container(color: Colors.grey.shade100),
                           errorWidget: (context, url, error) => CircleAvatar(
                             backgroundColor: Colors.grey.shade100,
                             radius: 50,
-                            child: const Icon(Icons.person, size: 50, color: AppColors.primary2),
+                            child: const Icon(
+                              Icons.person,
+                              size: 50,
+                              color: AppColors.primary2,
+                            ),
                           ),
                         ),
                       ),
@@ -234,7 +263,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                         color: AppColors.primary2,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
+                      child: const Icon(
+                        Icons.check_circle_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
                     ),
                   ],
                 ),
@@ -248,7 +281,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                 ),
                 const SizedBox(height: 4),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary2.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -269,7 +305,12 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   children: [
                     _buildStat(
                       AppTexts.favourites,
-                      context.watch<FavBloc>().state.favListUUIDS.length.toString(),
+                      context
+                          .watch<FavBloc>()
+                          .state
+                          .favListUUIDS
+                          .length
+                          .toString(),
                       Icons.favorite_rounded,
                       Colors.redAccent,
                       () {},
@@ -349,7 +390,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   color: Colors.white.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.mic_external_on_rounded, color: Colors.white, size: 24),
+                child: const Icon(
+                  Icons.mic_external_on_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -358,11 +403,17 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   children: [
                     Text(
                       "Become a Creator",
-                      style: AppTextStyles.font16White.copyWith(fontWeight: FontWeight.bold, fontSize: 18),
+                      style: AppTextStyles.font16White.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
                     ),
                     Text(
                       "Share your voice with the world",
-                      style: AppTextStyles.font14Black.copyWith(color: Colors.white.withValues(alpha: 0.8), fontSize: 12),
+                      style: AppTextStyles.font14Black.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
@@ -380,7 +431,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: AppColors.primary2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 elevation: 0,
               ),
               child: const Text(
@@ -395,11 +448,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
   }
 
   Widget _buildDivider() {
-    return Container(
-      height: 30,
-      width: 1,
-      color: Colors.grey.shade200,
-    );
+    return Container(height: 30, width: 1, color: Colors.grey.shade200);
   }
 
   void _showBottomSheet(Widget screen) {
@@ -410,7 +459,8 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
-      builder: (_) => BlocProvider.value(value: context.read<ProfileBloc>(), child: screen),
+      builder: (_) =>
+          BlocProvider.value(value: context.read<ProfileBloc>(), child: screen),
     );
   }
 
@@ -424,7 +474,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     widget.onSelectNew(episode, lastProgress ?? duration, episodes);
   }
 
-  Widget _buildStat(String label, String value, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildStat(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -477,18 +533,28 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
               color: Colors.grey.shade50,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.playlist_add_rounded, size: 40, color: Colors.grey.shade300),
+            child: Icon(
+              Icons.playlist_add_rounded,
+              size: 40,
+              color: Colors.grey.shade300,
+            ),
           ),
           const SizedBox(height: 16),
           Text(
             AppTexts.noPlansYet,
-            style: AppTextStyles.font16Black.copyWith(color: Colors.grey.shade400, fontWeight: FontWeight.w500),
+            style: AppTextStyles.font16Black.copyWith(
+              color: Colors.grey.shade400,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             "Start adding episodes to your plan to listen later",
             textAlign: TextAlign.center,
-            style: AppTextStyles.font14Black.copyWith(color: Colors.grey.shade400, fontSize: 12),
+            style: AppTextStyles.font14Black.copyWith(
+              color: Colors.grey.shade400,
+              fontSize: 12,
+            ),
           ),
         ],
       ),
@@ -521,7 +587,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(20),
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
               leading: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
@@ -540,16 +609,21 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                     width: 65,
                     height: 65,
                     fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(color: Colors.grey.shade100),
+                    placeholder: (context, url) =>
+                        Container(color: Colors.grey.shade100),
                     errorWidget: (_, __, ___) => Container(
                       color: Colors.grey.shade100,
-                      child: const Icon(Icons.mic_none_rounded, color: Colors.grey),
+                      child: const Icon(
+                        Icons.mic_none_rounded,
+                        color: Colors.grey,
+                      ),
                     ),
                   ),
                 ),
               ),
               title: Text(
-                episode?.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ') ?? "",
+                episode?.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ') ??
+                    "",
                 style: AppTextStyles.font16Black.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 15,
@@ -561,11 +635,19 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Text(
                   "Tap to continue listening",
-                  style: AppTextStyles.font14Black.copyWith(color: AppColors.primary2, fontSize: 11, fontWeight: FontWeight.w600),
+                  style: AppTextStyles.font14Black.copyWith(
+                    color: AppColors.primary2,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               trailing: IconButton(
-                icon: const Icon(Icons.remove_circle_outline_rounded, color: Colors.redAccent, size: 24),
+                icon: const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  color: Colors.redAccent,
+                  size: 24,
+                ),
                 onPressed: () {
                   _showDeleteConfirmDialog(context, episode);
                 },
@@ -594,14 +676,28 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           backgroundColor: Colors.white,
-          title: Text(AppTexts.delete, style: const TextStyle(fontWeight: FontWeight.bold)),
-          content: Text(AppTexts.sureE, style: const TextStyle(color: Colors.black54)),
+          title: Text(
+            AppTexts.delete,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            AppTexts.sureE,
+            style: const TextStyle(color: Colors.black54),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+              child: Text(
+                AppTexts.cancel,
+                style: const TextStyle(
+                  color: Colors.grey,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
             Container(
               margin: const EdgeInsets.only(left: 8),
@@ -610,11 +706,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                 text: AppTexts.yes,
                 onPressed: () {
                   context.read<ProfileBloc>().add(
-                        DeleteEvent(
-                          episode?.uuid ?? "",
-                          FirebaseAuth.instance.currentUser!.uid,
-                        ),
-                      );
+                    DeleteEvent(
+                      episode?.uuid ?? "",
+                      FirebaseAuth.instance.currentUser!.uid,
+                    ),
+                  );
                   Navigator.pop(context);
                 },
               ),

@@ -42,135 +42,93 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
           )
           .timeout(const Duration(seconds: 10));
 
-      if (kDebugMode) {
-        print("🔹 GraphQL Response (${response.statusCode}): ${response.data}");
-      }
-
       if (response.statusCode == 200) {
         final data = response.data["data"];
         if (data == null) {
-          if (kDebugMode) {
-            print("⚠️ GraphQL returned null 'data' field: ${response.data}");
-          }
           throw Exception("GraphQL response contains null data.");
         }
         return data;
       } else if (response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
-        if (kDebugMode) {
-          print("⚠️ API rate limit exceeded. Switching to next key...");
-        }
         ApiConsts.nextKey();
         attempts++;
-        continue;
       } else {
-        throw Exception(
-          "Server error: ${response.statusCode} → ${response.data}",
-        );
+        throw Exception("Server error: ${response.statusCode}");
       }
     }
 
-    throw Exception("All API keys exceeded their rate limits.");
+    throw Exception("All API keys exceeded.");
   }
 
   @override
   Future<List<FavModel>> getUserFav() async {
     try {
-      final String userId = auth.currentUser!.uid;
+      final uid = auth.currentUser!.uid;
 
-      final DocumentSnapshot<Map<String, dynamic>> snapshot = await firestore
-          .collection('favs')
-          .doc(userId)
-          .get();
+      final doc = await firestore.collection('favs').doc(uid).get();
 
-      if (!snapshot.exists) return [];
+      if (!doc.exists) return [];
 
-      final List<dynamic> favList = snapshot.data()?['favs'] ?? [];
-      final List<FavModel> favorites = [];
-      final List<String> taddyUuids = [];
+      final List<dynamic> favs = doc.data()?['favs'] ?? [];
 
-      for (var item in favList) {
-        if (item is Map<String, dynamic>) {
-          favorites.add(FavModel.fromJson(item));
-        } else if (item is String) {
-          taddyUuids.add(item);
+      return favs.map((e) {
+        if (e is Map<String, dynamic>) {
+          return FavModel.fromJson(e);
         }
-      }
-
-      if (taddyUuids.isNotEmpty) {
-        final query = '''
-          query GetMultipleEpisodes(\$uuids: [ID!]!) {
-            getMultiplePodcastEpisodes(uuids: \$uuids) {
-              uuid
-              audioUrl
-              imageUrl
-              subtitle
-              description
-              podcastSeries {
-                uuid
-                episodes {
-                  uuid
-                  audioUrl
-                  imageUrl
-                  subtitle
-                  description
-                }
-              }
-            }
-          }
-        ''';
-
-        final variables = {"uuids": taddyUuids};
-        final data = await _postGraphQL(query, variables);
-
-        final episodesRaw =
-            data["getMultiplePodcastEpisodes"] as List<dynamic>? ?? [];
-        favorites.addAll(episodesRaw.map((e) => FavModel.fromJson(e)).toList());
-      }
-
-      return favorites;
+        return FavModel(
+          uuid: e.toString(),
+          audioUrl: '',
+          imageUrl: '',
+          subtitle: '',
+          description: '',
+          podcastSeries: [],
+        );
+      }).toList();
     } catch (e) {
       if (kDebugMode) {
-        print('Error fetching favorites: $e');
+        print("getUserFav error: $e");
       }
       return [];
     }
   }
 
   @override
-  Future<void> toggleFav(EpisodeModel episode, List<EpisodeModel> series) async {
-    final uid = auth.currentUser!.uid;
+  Future<void> toggleFav(
+    EpisodeModel episode,
+    List<EpisodeModel> series,
+  ) async {
+    
+
+    final uid = auth.currentUser?.uid;
     final docRef = firestore.collection("favs").doc(uid);
 
     final doc = await docRef.get();
-    
-    final favModel = FavModel(
-      uuid: episode.uuid,
-      audioUrl: episode.mediaUrl,
-      imageUrl: episode.imageUrl,
-      subtitle: episode.title,
-      description: episode.description,
-      podcastSeries: series,
-    );
-    
-    final episodeData = favModel.toJson();
+
+    final favData = {
+      "uuid": episode.uuid,
+      "audioUrl": episode.mediaUrl,
+      "imageUrl": episode.imageUrl,
+      "subtitle": episode.title,
+      "description": episode.description,
+      "seriesId": episode.uuid,
+    };
 
     if (doc.exists) {
       final List<dynamic> favs = List<dynamic>.from(doc.data()?['favs'] ?? []);
-      final int index = favs.indexWhere((item) {
-        if (item is String) return item == episode.uuid;
-        if (item is Map) return item['uuid'] == episode.uuid;
-        return false;
-      });
+
+      final index = favs.indexWhere(
+        (item) => item is Map && item['uuid'] == episode.uuid,
+      );
 
       if (index != -1) {
         favs.removeAt(index);
       } else {
-        favs.add(episodeData);
+        favs.add(favData);
       }
-      await docRef.update({'favs': favs});
+
+      await docRef.update({"favs": favs});
     } else {
       await docRef.set({
-        'favs': [episodeData],
+        "favs": [favData],
       });
     }
   }

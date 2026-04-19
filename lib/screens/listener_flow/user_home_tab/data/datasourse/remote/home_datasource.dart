@@ -26,6 +26,7 @@ abstract class HomeDataSource {
   });
 
   Future<EpisodeModel?> getPodcastEpisode(String uuid);
+  Future<EpisodeModel?> getPodcastDeep(String uid,String type,String channelId);
 
   Future<void> saveLastListen(String uid, EpisodeModel episode, Duration progress);
   Future<Map<String, dynamic>?> getLastListen(String uid);

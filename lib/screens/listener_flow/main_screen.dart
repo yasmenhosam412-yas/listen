@@ -32,11 +32,15 @@ import 'user_home_tab/presentation/screens/expanded_player.dart';
 class MainScreenListener extends StatefulWidget {
   final List<String> categories;
   final String? episodeId;
+  final String? type;
+  final String? channelId;
 
   const MainScreenListener({
     super.key,
     required this.categories,
     this.episodeId,
+    this.type,
+    this.channelId,
   });
 
   @override
@@ -60,6 +64,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   @override
   void initState() {
     super.initState();
+
     _initializePages();
     _listenToAudioHandler();
 
@@ -69,8 +74,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
       );
 
       if (widget.episodeId != null) {
-        context.read<ProfileBloc>().add(
-          GetPodcastEpisodeByUuid(widget.episodeId!),
+        debugPrint(
+          "MainScreenListener: Fetching episode by deep link: ${widget.episodeId}",
+        );
+        context.read<HomeBloc>().add(
+          GetPodcastDeepEvent(
+            uuid: widget.episodeId!,
+            type: widget.type ?? "",
+            channelId: widget.channelId ?? "",
+          ),
         );
       }
     });
@@ -80,8 +92,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void didUpdateWidget(covariant MainScreenListener oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.episodeId != null && widget.episodeId != oldWidget.episodeId) {
-      context.read<ProfileBloc>().add(
-        GetPodcastEpisodeByUuid(widget.episodeId!),
+      debugPrint("MainScreenListener: Episode ID updated: ${widget.episodeId}");
+      context.read<HomeBloc>().add(
+        GetPodcastDeepEvent(
+          uuid: widget.episodeId!,
+          type: widget.type ?? "",
+          channelId: widget.channelId ?? "",
+        ),
       );
     }
   }
@@ -289,33 +306,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
     );
   }
 
-  void _checkAndPlayDeepLink(ProfileState state) {
-    if (widget.episodeId != null &&
-        widget.episodeId != _lastHandledEpisodeId &&
-        state.episodes != null &&
-        state.episodes!.isNotEmpty) {
-      final linkedEpisode = state.episodes!.firstWhere(
-        (e) => e.uuid == widget.episodeId,
-        orElse: () => state.episodes!.first,
-      );
-
-      if (linkedEpisode.uuid == widget.episodeId) {
-        _lastHandledEpisodeId = widget.episodeId;
-        _onSelectNewPodcast(linkedEpisode, Duration.zero, state.episodes!);
-
-        Future.delayed(const Duration(milliseconds: 200), () {
-          if (mounted) {
-            _showExpandedPlayer();
-          }
-        });
-      }
-    }
-  }
-
   void _showExpandedPlayer() {
     if (currentPodcast == null) return;
     showModalBottomSheet(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => ExpandedPlayer(
@@ -339,6 +334,37 @@ class _MainScreenListenerState extends State<MainScreenListener>
         listeners: [
           BlocListener<HomeBloc, HomeState>(
             listener: (context, state) async {
+              // Deep Link Handling Result
+              if (state.deepState == RequestState.loaded) {
+                if (state.deepEpisode != null) {
+                  if (state.deepEpisode!.uuid != _lastHandledEpisodeId) {
+                    _lastHandledEpisodeId = state.deepEpisode!.uuid;
+                    debugPrint(
+                      "MainScreenListener: Deep Episode loaded: ${state.deepEpisode!.title}",
+                    );
+                    _onSelectNewPodcast(state.deepEpisode!, Duration.zero, []);
+                    Future.delayed(const Duration(milliseconds: 500), () {
+                      if (mounted) _showExpandedPlayer();
+                    });
+                  }
+                } else if (widget.episodeId != null &&
+                    _lastHandledEpisodeId != widget.episodeId) {
+                  // Only show error if we were actually expecting a deep link
+                  _lastHandledEpisodeId = widget.episodeId;
+                  Toasts.displayToast(
+                    "Episode not found",
+                    backGround: Colors.red,
+                  );
+                }
+              }
+
+              if (state.deepState == RequestState.error) {
+                Toasts.displayToast(
+                  state.error ?? "Error loading episode",
+                  backGround: Colors.red,
+                );
+              }
+
               if (widget.episodeId != null) return;
 
               if (state.lastListenState == RequestState.loaded &&
@@ -378,8 +404,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
           ),
           BlocListener<ProfileBloc, ProfileState>(
             listener: (context, state) {
-              _checkAndPlayDeepLink(state);
-
               if (state.episodes != null && state.episodes!.isNotEmpty) {
                 if (currentPodcast != null &&
                     state.episodes!.any(
@@ -393,20 +417,34 @@ class _MainScreenListenerState extends State<MainScreenListener>
             },
           ),
         ],
-        child: Stack(
-          children: [
-            IndexedStack(index: currentIndex, children: _pages),
-            if (showMiniPlayer && currentPodcast != null)
-              MiniPlayer(
-                podcast: currentPodcast!,
-                togglePlayback: _toggleMiniPlayerPlayback,
-                bottomPadding: bottomPadding,
-                height: playerHeight,
-                onHide: () => setState(() => showMiniPlayer = false),
-                episodes: currentPodcastEpisodes,
-              ),
-            _buildBottomNavigation(bottomPadding),
-          ],
+        child: BlocBuilder<HomeBloc, HomeState>(
+          builder: (context, state) {
+            return Stack(
+              children: [
+                IndexedStack(index: currentIndex, children: _pages),
+                if (state.deepState == RequestState.loading && widget.episodeId != null)
+                  Container(
+                    color: Colors.black.withOpacity(0.3),
+                    child: const Center(
+                      child: CircularProgressIndicator(color: Colors.white),
+                    ),
+                  ),
+                if (showMiniPlayer && currentPodcast != null)
+                  GestureDetector(
+                    onTap: _showExpandedPlayer,
+                    child: MiniPlayer(
+                      podcast: currentPodcast!,
+                      togglePlayback: _toggleMiniPlayerPlayback,
+                      bottomPadding: bottomPadding,
+                      height: playerHeight,
+                      onHide: () => setState(() => showMiniPlayer = false),
+                      episodes: currentPodcastEpisodes,
+                    ),
+                  ),
+                _buildBottomNavigation(bottomPadding),
+              ],
+            );
+          },
         ),
       ),
       floatingActionButton: showMiniPlayer

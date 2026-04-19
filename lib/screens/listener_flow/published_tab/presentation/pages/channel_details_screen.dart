@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/main.dart';
@@ -12,13 +13,8 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../core/utils/enums.dart';
-import 'package:video_player/video_player.dart';
-import 'package:chewie/chewie.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
-
 import '../widgets/episode_item.dart';
 import '../widgets/comments_bottom_sheet.dart';
-import '../widgets/video_overlay.dart';
 import '../widgets/channel_info.dart';
 import '../widgets/sliver_app_bar_delegate.dart';
 
@@ -48,24 +44,65 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
   EpisodeModel? currentPodcast;
   List<EpisodeModel> currentPodcastEpisodes = [];
 
-  VideoPlayerController? _videoPlayerController;
-  ChewieController? _chewieController;
-  YoutubePlayerController? _youtubeController;
-  bool _isVideoPlaying = false;
-  EpisodeModel? _activeVideoEpisode;
+  List<EpisodeModel> _allEpisodes = [];
+  bool _isLoadingRss = false;
 
   @override
   void initState() {
     super.initState();
+    _allEpisodes = List.from(widget.series.episodes);
     _tabController = TabController(length: 3, vsync: this);
     _listenToAudioHandler();
+    _checkAndFetchRss();
+    _prefetchContent();
+  }
+
+  void _prefetchContent() {
+    final urls = _allEpisodes
+        .where((e) => e.contentType == ContentType.youtube)
+        .map((e) => e.mediaUrl)
+        .toList();
+    if (urls.isNotEmpty) {
+      audioHandler.prefetch(urls);
+    }
+  }
+
+  Future<void> _checkAndFetchRss() async {
+    final rssEpisodes = widget.series.episodes
+        .where((e) => e.contentType == ContentType.rss)
+        .toList();
+    if (rssEpisodes.isNotEmpty) {
+      setState(() => _isLoadingRss = true);
+      try {
+        List<EpisodeModel> fetchedItems = [];
+        for (var rssEp in rssEpisodes) {
+          final items = await RssParser.parseRss(
+            rssEp.mediaUrl,
+            userId: rssEp.userId,
+          );
+          if (items.isNotEmpty) {
+            fetchedItems.addAll(items);
+            _allEpisodes.removeWhere((e) => e.uuid == rssEp.uuid);
+          }
+        }
+        if (fetchedItems.isNotEmpty) {
+          setState(() {
+            _allEpisodes.addAll(fetchedItems);
+          });
+          _prefetchContent();
+        }
+      } catch (e) {
+        debugPrint("Error fetching RSS: $e");
+      } finally {
+        if (mounted) {
+          setState(() => _isLoadingRss = false);
+        }
+      }
+    }
   }
 
   @override
   void dispose() {
-    _videoPlayerController?.dispose();
-    _chewieController?.dispose();
-    _youtubeController?.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -74,14 +111,14 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
     final mediaItem = audioHandler.mediaItem.value;
     if (mediaItem != null) {
       final uuid = mediaItem.extras?['uuid'];
-      final ep = widget.series.episodes.cast<EpisodeModel?>().firstWhere(
+      final ep = _allEpisodes.cast<EpisodeModel?>().firstWhere(
         (e) => e?.uuid == uuid,
         orElse: () => null,
       );
       if (ep != null) {
         setState(() {
           currentPodcast = ep;
-          currentPodcastEpisodes = widget.series.episodes;
+          currentPodcastEpisodes = _allEpisodes;
           showMiniPlayer = true;
         });
       }
@@ -97,75 +134,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
     }
   }
 
-  Future<void> _playVideo(EpisodeModel episode) async {
-    await audioHandler.stop();
-    setState(() {
-      showMiniPlayer = false;
-      _isVideoPlaying = true;
-      _activeVideoEpisode = episode;
-    });
-
-    _videoPlayerController?.dispose();
-    _chewieController?.dispose();
-    _youtubeController?.dispose();
-
-    if (episode.contentType == ContentType.youtube) {
-      final videoId = YoutubePlayer.convertUrlToId(episode.mediaUrl);
-      if (videoId != null) {
-        _youtubeController = YoutubePlayerController(
-          initialVideoId: videoId,
-          flags: const YoutubePlayerFlags(autoPlay: true, mute: false),
-        );
-      } else {
-        Toasts.displayToast("Invalid YouTube link");
-        _closeVideo();
-        return;
-      }
-    } else {
-      _videoPlayerController = VideoPlayerController.networkUrl(
-        Uri.parse(episode.mediaUrl),
-      );
-
-      await _videoPlayerController!.initialize();
-
-      _chewieController = ChewieController(
-        videoPlayerController: _videoPlayerController!,
-        autoPlay: true,
-        looping: false,
-        aspectRatio: _videoPlayerController!.value.aspectRatio,
-        materialProgressColors: ChewieProgressColors(
-          playedColor: AppColors.primary2,
-          handleColor: AppColors.primary2,
-          backgroundColor: Colors.grey,
-          bufferedColor: Colors.white.withOpacity(0.3),
-        ),
-        placeholder: Container(color: Colors.black),
-        autoInitialize: true,
-      );
-    }
-
-    setState(() {});
-
-    if (mounted) {
-      context.read<PublishBloc>().add(
-        StaticsEvent(
-          userId: episode.userId ?? "",
-          uuid: episode.uuid,
-          field: "viewers",
-        ),
-      );
-    }
-  }
-
-  void _closeVideo() {
-    _videoPlayerController?.pause();
-    _youtubeController?.pause();
-    setState(() {
-      _isVideoPlaying = false;
-      _activeVideoEpisode = null;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -176,6 +144,17 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
             slivers: [
               _buildAppBar(),
               SliverToBoxAdapter(child: ChannelInfo(series: widget.series)),
+              if (_isLoadingRss)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary2,
+                      ),
+                    ),
+                  ),
+                ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: SliverAppBarDelegate(
@@ -189,7 +168,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
                     tabs: const [
                       Tab(text: "All"),
                       Tab(text: "Audio"),
-                      Tab(text: "Video & YT"),
+                      Tab(text: "Video"),
                     ],
                   ),
                 ),
@@ -198,14 +177,19 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
                 child: TabBarView(
                   controller: _tabController,
                   children: [
-                    _buildEpisodesList(widget.series.episodes),
+                    _buildEpisodesList(_allEpisodes),
                     _buildEpisodesList(
-                      widget.series.episodes
-                          .where((e) => e.contentType == ContentType.audio)
+                      _allEpisodes
+                          .where(
+                            (e) =>
+                                e.contentType == ContentType.audio ||
+                                e.contentType == ContentType.rss ||
+                                e.contentType == ContentType.youtube,
+                          )
                           .toList(),
                     ),
                     _buildEpisodesList(
-                      widget.series.episodes
+                      _allEpisodes
                           .where(
                             (e) =>
                                 e.contentType == ContentType.video ||
@@ -218,35 +202,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
               ),
             ],
           ),
-          if (_isVideoPlaying)
-            VideoOverlay(
-              activeVideoEpisode: _activeVideoEpisode,
-              youtubeController: _youtubeController,
-              chewieController: _chewieController,
-              onClose: _closeVideo,
-              onLike: () {
-                if (_activeVideoEpisode != null) {
-                  context.read<PublishBloc>().add(
-                    StaticsEvent(
-                      userId: _activeVideoEpisode!.userId ?? "",
-                      uuid: _activeVideoEpisode!.uuid,
-                      field: "likes",
-                    ),
-                  );
-                  Toasts.displayToast("Liked video!");
-                }
-              },
-              onComment: () {
-                if (_activeVideoEpisode != null) {
-                  _showCommentsSheet(
-                    _activeVideoEpisode!.uuid,
-                    _activeVideoEpisode!.userId ?? "",
-                    _activeVideoEpisode?.reviews ?? [],
-                  );
-                }
-              },
-            ),
-          if (showMiniPlayer && currentPodcast != null && !_isVideoPlaying)
+          if (showMiniPlayer && currentPodcast != null)
             MiniPlayer(
               podcast: currentPodcast!,
               togglePlayback: _togglePlayback,
@@ -286,20 +242,14 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
           children: [
             Hero(
               tag: widget.series.uuid,
-              child: Image.network(
-                widget.series.imageUrl,
-                fit: BoxFit.cover,
-              ),
+              child: Image.network(widget.series.imageUrl, fit: BoxFit.cover),
             ),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withOpacity(0.9),
-                  ],
+                  colors: [Colors.transparent, Colors.black.withOpacity(0.9)],
                 ),
               ),
             ),
@@ -321,11 +271,8 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      builder: (context) => CommentsBottomSheet(
-        uuid: uuid,
-        userId: userId,
-        reviews: reviews,
-      ),
+      builder: (context) =>
+          CommentsBottomSheet(uuid: uuid, userId: userId, reviews: reviews),
     );
   }
 
@@ -357,67 +304,68 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
       itemCount: episodes.length,
       itemBuilder: (context, index) {
         final ep = episodes[index];
+
         return EpisodeItem(
           ep: ep,
-          allEpisodes: widget.series.episodes,
+          allEpisodes: _allEpisodes,
           onTap: () {
-            if (ep.contentType == ContentType.video ||
-                ep.contentType == ContentType.youtube) {
-              _playVideo(ep);
+            if (ep.contentType == ContentType.rss) {
+              Toasts.displayToast("Loading RSS feed...");
+              _checkAndFetchRss();
             } else {
               _onEpisodeSelected(ep);
             }
           },
           onLike: (e) {
             context.read<PublishBloc>().add(
-                  StaticsEvent(
-                    userId: e.userId ?? "",
-                    uuid: e.uuid,
-                    field: "likes",
-                  ),
-                );
+              StaticsEvent(
+                userId: e.userId ?? "",
+                uuid: e.uuid,
+                field: "likes",
+              ),
+            );
             Toasts.displayToast("Liked!");
           },
-          onComment: (e) => _showCommentsSheet(e.uuid, e.userId ?? "", e.reviews ?? []),
+          onComment: (e) =>
+              _showCommentsSheet(e.uuid, e.userId ?? "", e.reviews ?? []),
           onMiniPlayer: (e) => _onEpisodeSelected(e),
         );
       },
     );
   }
 
-  Future<void> _onEpisodeSelected(EpisodeModel podcast) async {
-    _closeVideo();
+  void _onEpisodeSelected(EpisodeModel podcast) async {
     final progress = await PodcastProgressStore().getProgress(podcast.uuid);
 
     setState(() {
       currentPodcast = podcast;
-      currentPodcastEpisodes = widget.series.episodes;
+      currentPodcastEpisodes = _allEpisodes;
       showMiniPlayer = true;
-      _isVideoPlaying = false;
     });
 
-    await audioHandler.updateMediaItem(
-      MediaItem(
-        id: podcast.mediaUrl,
-        title: podcast.title,
-        artUri: Uri.parse(podcast.imageUrl),
-        displayDescription: podcast.description,
-        extras: {
-          'uuid': podcast.uuid,
-          'userId': podcast.userId,
-          'progress': progress?.inSeconds ?? 0,
-          'contentType': podcast.contentType.name,
-        },
-      ),
+    // Start loading and playback without blocking UI
+    unawaited(
+      audioHandler
+          .updateMediaItem(
+            MediaItem(
+              id: podcast.mediaUrl,
+              title: podcast.title,
+              artUri: Uri.parse(podcast.imageUrl),
+              displayDescription: podcast.description,
+              extras: {
+                'uuid': podcast.uuid,
+                'userId': podcast.userId,
+                'progress': progress?.inSeconds ?? 0,
+                'contentType': podcast.contentType.name,
+              },
+            ),
+          )
+          .then((_) => audioHandler.play()),
     );
 
-    audioHandler.play();
-    widget.onSelectNew(
-      podcast,
-      progress ?? Duration.zero,
-      widget.series.episodes,
-    );
+    widget.onSelectNew(podcast, progress ?? Duration.zero, _allEpisodes);
 
+    if (!mounted) return;
     context.read<PublishBloc>().add(
       StaticsEvent(
         userId: podcast.userId ?? "",

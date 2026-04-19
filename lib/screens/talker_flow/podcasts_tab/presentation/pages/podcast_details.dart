@@ -16,9 +16,6 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
-import 'package:video_player/video_player.dart';
-import 'package:chewie/chewie.dart';
-import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 
 class PodcastDetails extends StatefulWidget {
   final PodcastEpisodePublishModel podcastDetailsModel;
@@ -31,72 +28,15 @@ class PodcastDetails extends StatefulWidget {
 
 class _PodcastDetailsState extends State<PodcastDetails> {
   late PodcastEpisodePublishModel currentModel;
-  VideoPlayerController? _videoPlayerController;
-  ChewieController? _chewieController;
-  YoutubePlayerController? _youtubeController;
-  bool _isVideoInitialized = false;
 
   @override
   void initState() {
     super.initState();
     currentModel = widget.podcastDetailsModel;
-    if (currentModel.contentType == ContentType.video) {
-      _initializeVideo();
-    } else if (currentModel.contentType == ContentType.youtube) {
-      _initializeYoutube();
-    }
-  }
-
-  Future<void> _initializeVideo() async {
-    _videoPlayerController = VideoPlayerController.networkUrl(
-      Uri.parse(currentModel.mediaUrl),
-    );
-
-    try {
-      await _videoPlayerController!.initialize();
-      _chewieController = ChewieController(
-        videoPlayerController: _videoPlayerController!,
-        autoPlay: false,
-        looping: false,
-        aspectRatio: _videoPlayerController!.value.aspectRatio,
-        materialProgressColors: ChewieProgressColors(
-          playedColor: AppColors.primary2,
-          handleColor: AppColors.primary2,
-          backgroundColor: Colors.grey,
-          bufferedColor: Colors.white.withValues(alpha: 0.3),
-        ),
-        placeholder: Container(color: Colors.black),
-        autoInitialize: true,
-      );
-      setState(() {
-        _isVideoInitialized = true;
-      });
-    } catch (e) {
-      debugPrint("Video initialization failed: $e");
-    }
-  }
-
-  void _initializeYoutube() {
-    final videoId = YoutubePlayer.convertUrlToId(currentModel.mediaUrl);
-    if (videoId != null) {
-      _youtubeController = YoutubePlayerController(
-        initialVideoId: videoId,
-        flags: const YoutubePlayerFlags(
-          autoPlay: false,
-          mute: false,
-        ),
-      );
-      setState(() {
-        _isVideoInitialized = true;
-      });
-    }
   }
 
   @override
   void dispose() {
-    _videoPlayerController?.dispose();
-    _chewieController?.dispose();
-    _youtubeController?.dispose();
     super.dispose();
   }
 
@@ -405,30 +345,6 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildHeroSection() {
-    if (currentModel.contentType == ContentType.video) {
-      return Container(
-        height: 300,
-        color: Colors.black,
-        child: _isVideoInitialized && _chewieController != null
-            ? Chewie(controller: _chewieController!)
-            : const Center(child: CircularProgressIndicator(color: AppColors.primary2)),
-      );
-    }
-
-    if (currentModel.contentType == ContentType.youtube) {
-      return Container(
-        height: 300,
-        color: Colors.black,
-        child: _isVideoInitialized && _youtubeController != null
-            ? YoutubePlayer(
-                controller: _youtubeController!,
-                showVideoProgressIndicator: true,
-                progressIndicatorColor: AppColors.primary2,
-              )
-            : const Center(child: CircularProgressIndicator(color: AppColors.primary2)),
-      );
-    }
-
     return StreamBuilder<PlaybackState>(
       stream: audioHandler.playbackState,
       builder: (context, snapshot) {

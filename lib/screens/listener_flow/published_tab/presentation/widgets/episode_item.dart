@@ -29,8 +29,10 @@ class EpisodeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    bool isVideo = ep.contentType == ContentType.video || ep.contentType == ContentType.youtube;
-    
+    bool isVideo =
+        ep.contentType == ContentType.video ||
+        ep.contentType == ContentType.youtube;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -124,7 +126,9 @@ class EpisodeItem extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(
-              isYoutube ? Icons.play_circle_filled : Icons.play_circle_fill_rounded,
+              isYoutube
+                  ? Icons.play_circle_filled
+                  : Icons.play_circle_fill_rounded,
               color: isYoutube ? Colors.red : Colors.white,
               size: 40,
             ),
@@ -140,8 +144,10 @@ class EpisodeItem extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
               ),
-              child: const Icon(
-                Icons.mic_rounded,
+              child: Icon(
+                ep.contentType == ContentType.rss
+                    ? Icons.rss_feed_rounded
+                    : Icons.mic_rounded,
                 color: AppColors.primary2,
                 size: 16,
               ),
@@ -160,6 +166,9 @@ class EpisodeItem extends StatelessWidget {
     } else if (ep.contentType == ContentType.youtube) {
       color = Colors.red;
       label = "YOUTUBE";
+    } else if (ep.contentType == ContentType.rss) {
+      color = Colors.green;
+      label = "RSS";
     }
 
     return Container(
@@ -198,12 +207,6 @@ class EpisodeItem extends StatelessWidget {
                 label: "Comment",
                 onTap: () => onComment(ep),
               ),
-              if (ep.contentType == ContentType.video || ep.contentType == ContentType.youtube)
-                _ActionLink(
-                  icon: Icons.play_circle_outline_rounded,
-                  label: "Mini Player",
-                  onTap: () => onMiniPlayer?.call(ep),
-                ),
             ],
           ),
         ),
@@ -267,11 +270,8 @@ class _BookmarkButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           onPressed: () {
             context.read<FavBloc>().add(
-                  ToggleFavEvent(
-                    episode: ep,
-                    podcastSerisec: allEpisodes,
-                  ),
-                );
+              ToggleFavEvent(episode: ep, podcastSerisec: allEpisodes),
+            );
           },
           icon: Icon(
             isFaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,

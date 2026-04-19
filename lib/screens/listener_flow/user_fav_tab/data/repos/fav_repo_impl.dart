@@ -35,7 +35,7 @@ class FavRepoImpl extends FavRepo {
       return Right(response);
     } catch (e) {
       if (kDebugMode) {
-        print(e.toString());
+        print("dddddddddd :${e.toString()}");
       }
       return Left(ServerFailure(e.toString()));
     }

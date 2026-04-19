@@ -95,14 +95,17 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 builder: (context, snapshot) {
                   final state = snapshot.data;
                   final playing = state?.playing ?? false;
+                  final processingState = state?.processingState ?? AudioProcessingState.idle;
+                  final isLoading = processingState == AudioProcessingState.loading || 
+                                  processingState == AudioProcessingState.buffering;
 
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _header(context, currentMediaItem, playing),
+                      _header(context, currentMediaItem, playing, isLoading),
                       const SizedBox(height: AppPadding.medium),
                       _progressSection(currentMediaItem),
-                      _controlsRow(playing, currentMediaItem),
+                      _controlsRow(playing, currentMediaItem, isLoading),
                     ],
                   );
                 },
@@ -131,6 +134,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
     BuildContext context,
     MediaItem? currentMediaItem,
     bool playing,
+    bool isLoading,
   ) {
     final imageUrl =
         currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
@@ -204,12 +208,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isYoutube
+                  isLoading ? "Preparing media..." : (isYoutube
                       ? "YouTube Video"
-                      : (playing ? "Now Playing" : "Paused"),
+                      : (playing ? "Now Playing" : "Paused")),
                   style: AppTextStyles.font14Black.copyWith(
                     fontSize: 11,
-                    color: Colors.grey.shade500,
+                    color: isLoading ? AppColors.primary2 : Colors.grey.shade500,
                   ),
                 ),
               ],
@@ -230,11 +234,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   Widget _progressSection(MediaItem? currentMediaItem) {
-    final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
-    if (contentTypeStr == ContentType.youtube.name) {
-      return const SizedBox(height: 10);
-    }
-
     return StreamBuilder<Duration>(
       stream: audioHandler.player.positionStream,
       builder: (context, posSnapshot) {
@@ -302,10 +301,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _controlsRow(bool playing, MediaItem? currentMediaItem) {
-    final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
-    final isYoutube = contentTypeStr == ContentType.youtube.name;
-
+  Widget _controlsRow(bool playing, MediaItem? currentMediaItem, bool isLoading) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -320,24 +316,30 @@ class _MiniPlayerState extends State<MiniPlayer> {
             await audioHandler.seek(pos - const Duration(seconds: 5));
           },
         ),
-        if (!isYoutube)
-          GestureDetector(
-            onTap: widget.togglePlayback,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: const BoxDecoration(
-                color: AppColors.primary2,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
+        GestureDetector(
+          onTap: isLoading ? null : widget.togglePlayback,
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+              color: AppColors.primary2,
+              shape: BoxShape.circle,
             ),
-          )
-        else
-          const SizedBox(width: 48), // Placeholder when YouTube is playing
+            child: isLoading 
+                ? const SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Icon(
+                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
+          ),
+        ),
         _actionButton(
           icon: Icons.forward_5_rounded,
           onPressed: () async {
@@ -354,7 +356,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
           icon: Icons.skip_next_rounded,
           onPressed: () => audioHandler.skipToNext(),
         ),
-        if (!isYoutube) _speedButton(),
+        _speedButton(),
       ],
     );
   }

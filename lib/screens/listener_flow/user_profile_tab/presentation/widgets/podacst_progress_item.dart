@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:lottie/lottie.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_images.dart';
@@ -153,13 +154,13 @@ class PodcastProgressItem extends StatelessWidget {
                         child: Row(
                           children: [
                             Icon(
-                              Icons.podcasts_rounded,
+                              podcast.contentType == ContentType.rss ? Icons.rss_feed_rounded : Icons.podcasts_rounded,
                               color: AppColors.primary,
                               size: 16,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              "Podcast",
+                              podcast.contentType == ContentType.rss ? "RSS" : "Podcast",
                               style: AppTextStyles.font14Black.copyWith(
                                 color: AppColors.primary,
                                 fontSize: 12,
