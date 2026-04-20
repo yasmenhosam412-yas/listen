@@ -28,12 +28,14 @@ class ExpandedPlayer extends StatefulWidget {
   final EpisodeModel podcast;
   final List<EpisodeModel> podcastEpisodes;
   final VoidCallback togglePlayback;
+  final String source;
 
   const ExpandedPlayer({
     super.key,
     required this.podcast,
     required this.togglePlayback,
     required this.podcastEpisodes,
+    required this.source,
   });
 
   @override
@@ -86,7 +88,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             title: e.title,
             artUri: Uri.parse(e.imageUrl),
             displayDescription: e.description,
-            extras: {'uuid': e.uuid, 'userId': e.userId},
+            extras: {
+              'uuid': e.uuid,
+              'userId': e.userId,
+              'contentType': e.contentType.name,
+            },
           ),
         )
         .toList();
@@ -199,16 +205,22 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       ),
                       child: Column(
                         children: [
-                          const SizedBox(height: 12),
-                          Container(
-                            width: 50,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(10),
+                          const SizedBox(height: 8),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 10,
+                            ),
+                            child: Container(
+                              width: 40,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 15),
+                          const SizedBox(height: 10),
                           Expanded(
                             child: NotificationListener<ScrollNotification>(
                               onNotification: (notification) {
@@ -231,10 +243,10 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     child: Container(
                                       width:
                                           MediaQuery.sizeOf(context).width *
-                                          0.75,
+                                          0.85,
                                       height:
                                           MediaQuery.sizeOf(context).width *
-                                          0.75,
+                                          0.85,
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(30),
                                         boxShadow: [
@@ -509,7 +521,25 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
                                         context.read<FavBloc>().add(
                                           ToggleFavEvent(
-                                            episode: currentEpisode,
+                                            episode: EpisodeModel(
+                                              uuid: currentEpisode.uuid,
+                                              title: currentEpisode.title,
+                                              description:
+                                                  currentEpisode.description,
+                                              mediaUrl: currentEpisode.mediaUrl,
+                                              imageUrl: currentEpisode.imageUrl,
+                                              source:
+                                                  (currentEpisode.source !=
+                                                          null &&
+                                                      currentEpisode
+                                                          .source!
+                                                          .isNotEmpty)
+                                                  ? currentEpisode.source
+                                                  : widget.source,
+                                              contentType:
+                                                  currentEpisode.contentType,
+                                              userId: currentEpisode.userId,
+                                            ),
                                             podcastSerisec: [],
                                           ),
                                         );
@@ -606,6 +636,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                                 'userId': episode.userId,
                                                 'progress':
                                                     progress?.inSeconds ?? 0,
+                                                'contentType':
+                                                    episode.contentType.name,
                                               },
                                             ),
                                           );

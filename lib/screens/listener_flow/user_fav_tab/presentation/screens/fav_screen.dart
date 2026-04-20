@@ -1,17 +1,19 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
+
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
+import '../../../published_tab/presentation/widgets/video_overlay.dart';
 import '../../../user_home_tab/presentation/screens/podcast_item.dart';
 
 class FavScreen extends StatefulWidget {
@@ -31,6 +33,7 @@ class FavScreen extends StatefulWidget {
 class _FavScreenState extends State<FavScreen>
     with SingleTickerProviderStateMixin {
   late TabController _mainTabController;
+
   EpisodeModel? selectedPodcast;
 
   @override
@@ -48,7 +51,6 @@ class _FavScreenState extends State<FavScreen>
 
   @override
   Widget build(BuildContext context) {
-    context.locale;
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
@@ -97,14 +99,16 @@ class _FavScreenState extends State<FavScreen>
 
           final allFavs = state.favListEoisodes;
 
+
+
           final podcasts = allFavs.where((item) {
             final ep = _mapToEpisode(item, _mapToSeries(item));
-            return ep.source != "Published" && !ep.uuid.startsWith("quran");
+            return ep.source != "Published" && !ep.uuid.startsWith("quran") && ep.source != "RSS";
           }).toList();
 
           final published = allFavs.where((item) {
             final ep = _mapToEpisode(item, _mapToSeries(item));
-            return ep.source == "Published";
+            return ep.source == "Published" || ep.source == "RSS";
           }).toList();
 
           final quranItems = allFavs.where((item) {
@@ -115,7 +119,7 @@ class _FavScreenState extends State<FavScreen>
           return TabBarView(
             controller: _mainTabController,
             children: [
-              _buildFavGrid(podcasts, state.favListUUIDS,hideEpisodes: true),
+              _buildFavGrid(podcasts, state.favListUUIDS, hideEpisodes: true),
               _buildPublishedView(published, state.favListUUIDS),
               _buildFavGrid(quranItems, state.favListUUIDS, hideEpisodes: true),
             ],
@@ -128,58 +132,7 @@ class _FavScreenState extends State<FavScreen>
   Widget _buildPublishedView(List<dynamic> items, List<String> favUUIDs) {
     if (items.isEmpty) return _buildEmptyState();
 
-    return DefaultTabController(
-      length: 4,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            labelColor: AppColors.primary2,
-            unselectedLabelColor: Colors.grey,
-            indicatorColor: AppColors.primary2,
-            indicatorWeight: 2,
-            labelStyle: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-            ),
-            tabs: const [
-              Tab(text: "All"),
-              Tab(text: "Audio"),
-              Tab(text: "Video"),
-              Tab(text: "YouTube"),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _buildPublishedContent(items, favUUIDs),
-                _buildPublishedContent(
-                  items.where((item) {
-                    final ep = _mapToEpisode(item, _mapToSeries(item));
-                    return ep.contentType == ContentType.audio;
-                  }).toList(),
-                  favUUIDs,
-                ),
-                _buildPublishedContent(
-                  items.where((item) {
-                    final ep = _mapToEpisode(item, _mapToSeries(item));
-                    return ep.contentType == ContentType.video;
-                  }).toList(),
-                  favUUIDs,
-                ),
-                _buildPublishedContent(
-                  items.where((item) {
-                    final ep = _mapToEpisode(item, _mapToSeries(item));
-                    return ep.contentType == ContentType.youtube;
-                  }).toList(),
-                  favUUIDs,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return _buildPublishedContent(items, favUUIDs);
   }
 
   Widget _buildPublishedContent(List<dynamic> items, List<String> favUUIDs) {
@@ -225,27 +178,27 @@ class _FavScreenState extends State<FavScreen>
                 ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(12.0),
+                    padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           episode.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.font14Black.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           episode.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.font14Black.copyWith(
                             fontSize: 11,
                             color: Colors.grey,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         const Spacer(),
                         Row(
@@ -254,21 +207,16 @@ class _FavScreenState extends State<FavScreen>
                               episode.contentType == ContentType.audio
                                   ? Icons.mic
                                   : episode.contentType == ContentType.youtube
-                                      ? Icons.play_circle_filled
-                                      : Icons.videocam,
+                                  ? Icons.play_circle
+                                  : Icons.videocam,
                               size: 14,
-                              color: episode.contentType == ContentType.youtube
-                                  ? Colors.red
-                                  : AppColors.primary2,
+                              color: AppColors.primary2,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               episode.contentType.name.toUpperCase(),
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 10,
-                                color: episode.contentType == ContentType.youtube
-                                    ? Colors.red
-                                    : AppColors.primary2,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -281,10 +229,7 @@ class _FavScreenState extends State<FavScreen>
                 IconButton(
                   onPressed: () {
                     context.read<FavBloc>().add(
-                      ToggleFavEvent(
-                        episode: episode,
-                        podcastSerisec: favItem.podcastSeries,
-                      ),
+                      ToggleFavEvent(episode: episode, podcastSerisec: []),
                     );
                   },
                   icon: const Icon(Icons.favorite, color: Colors.red, size: 20),
@@ -304,56 +249,49 @@ class _FavScreenState extends State<FavScreen>
   }) {
     if (items.isEmpty) return _buildEmptyState();
 
-    return Padding(
-      padding: const EdgeInsets.all(10.0),
-      child: GridView.builder(
-        itemCount: items.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 0.8,
-        ),
-        itemBuilder: (context, index) {
-          final favItem = items[index];
-          final series = _mapToSeries(favItem);
-          final episode = _mapToEpisode(favItem, series);
-
-          return PodcastGridItem(
-            podcast: episode,
-            allEpisodes: favItem.podcastSeries,
-            podcastSeriesUuid: favItem.uuid,
-            onSelected: (podcast) {
-              _onPodcastSelected(podcast, favItem.podcastSeries);
-            },
-            podcastSelected: selectedPodcast ?? episode,
-            favUUIDS: favUUIDs,
-            podcastSeriesModel: series,
-            hideEpisodes: hideEpisodes,
-
-          );
-        },
+    return GridView.builder(
+      padding: const EdgeInsets.all(10),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.8,
       ),
+      itemBuilder: (context, index) {
+        final favItem = items[index];
+        final series = _mapToSeries(favItem);
+        final episode = _mapToEpisode(favItem, series);
+
+        return PodcastGridItem(
+          podcast: episode,
+          allEpisodes: favItem.podcastSeries,
+          podcastSeriesUuid: favItem.uuid,
+          podcastSelected: selectedPodcast ?? episode,
+          favUUIDS: favUUIDs,
+          podcastSeriesModel: series,
+          hideEpisodes: hideEpisodes,
+          onSelected: (podcast) {
+            _onPodcastSelected(podcast, favItem.podcastSeries);
+          },
+        );
+      },
     );
   }
 
   Widget _buildEmptyState() {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
+    return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Image.asset(AppImages.doubleTab, width: 150, height: 150),
-          Center(
-            child: Text(
-              AppTexts.noFavYet,
-              style: AppTextStyles.font14Black.copyWith(
-                fontSize: 16,
-                color: Colors.grey,
-                height: 1.8,
-              ),
-              textAlign: TextAlign.center,
+          const SizedBox(height: 10),
+          Text(
+            AppTexts.noFavYet,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.font14Black.copyWith(
+              color: Colors.grey,
+              fontSize: 16,
             ),
           ),
         ],
@@ -373,80 +311,44 @@ class _FavScreenState extends State<FavScreen>
     );
   }
 
-  EpisodeModel _mapToEpisode(dynamic favItem, PodcastSeriesModel series) {
+  EpisodeModel _mapToEpisode(FavModel favItem, PodcastSeriesModel series) {
     final foundEpisode = favItem.podcastSeries.cast<EpisodeModel?>().firstWhere(
       (e) => e?.uuid == favItem.uuid,
       orElse: () => null,
     );
 
-    EpisodeModel ep =
-        foundEpisode ??
+    return foundEpisode ??
         EpisodeModel(
           uuid: favItem.uuid,
           title: favItem.subtitle,
           description: favItem.description,
           mediaUrl: favItem.audioUrl,
           imageUrl: favItem.imageUrl,
-          rating: series.avgRating,
-          source: favItem.podcastSeries.isNotEmpty
-              ? favItem.podcastSeries.first.source
-              : null,
-          contentType:
-              (favItem.audioUrl.contains("youtube.com") ||
-                  favItem.audioUrl.contains("youtu.be"))
+          rating: 0,
+          source: favItem.source,
+          contentType: (favItem.audioUrl.contains("youtube") || favItem.audioUrl.contains("youtu.be"))
               ? ContentType.youtube
               : ContentType.audio,
         );
+  }
 
-    if (ep.contentType != ContentType.youtube &&
-        (ep.mediaUrl.contains("youtube.com") ||
-            ep.mediaUrl.contains("youtu.be"))) {
-      ep = EpisodeModel(
-        uuid: ep.uuid,
-        title: ep.title,
-        description: ep.description,
-        mediaUrl: ep.mediaUrl,
-        imageUrl: ep.imageUrl,
-        rating: ep.rating,
-        source: ep.source,
-        contentType: ContentType.youtube,
-      );
-    }
-    return ep;
+  void _showVideoOverlay(EpisodeModel episode) {
+    showDialog(
+      context: context,
+      builder: (context) => VideoOverlay(activeVideoEpisode: episode),
+    );
   }
 
   void _onPodcastSelected(EpisodeModel podcast, List<EpisodeModel> episodes) {
-    if (selectedPodcast?.uuid == podcast.uuid) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.primary,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: Row(
-            children: [
-              const Icon(Icons.info_outline, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  AppTexts.alreadyPlaying,
-                  style: AppTextStyles.font14White.copyWith(fontSize: 12),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 3),
-        ),
-      );
+    if (podcast.contentType == ContentType.youtube) {
+      _showVideoOverlay(podcast);
       return;
     }
 
-    setState(() {
-      selectedPodcast = podcast;
-    });
+    if (selectedPodcast?.uuid == podcast.uuid) return;
+
+    setState(() => selectedPodcast = podcast);
+
     widget.onSelectNew(podcast, Duration.zero, episodes);
   }
 }

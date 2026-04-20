@@ -60,7 +60,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         imageUrl: event.episode.imageUrl,
         subtitle: event.episode.title,
         podcastSeries: event.podcastSerisec,
-        description: event.episode.description,
+        description: event.episode.description, source: event.episode.source ?? "",
       );
 
       final newEpisodes = List<FavModel>.from(state.favListEoisodes)

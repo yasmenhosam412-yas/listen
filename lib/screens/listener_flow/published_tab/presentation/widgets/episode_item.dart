@@ -16,6 +16,7 @@ class EpisodeItem extends StatelessWidget {
   final Function(EpisodeModel) onLike;
   final Function(EpisodeModel) onComment;
   final Function(EpisodeModel)? onMiniPlayer;
+  final Function(EpisodeModel)? onYoutubeLink;
 
   const EpisodeItem({
     super.key,
@@ -25,6 +26,7 @@ class EpisodeItem extends StatelessWidget {
     required this.onLike,
     required this.onComment,
     this.onMiniPlayer,
+    this.onYoutubeLink,
   });
 
   @override
@@ -165,7 +167,7 @@ class EpisodeItem extends StatelessWidget {
       label = "VIDEO";
     } else if (ep.contentType == ContentType.youtube) {
       color = Colors.red;
-      label = "YOUTUBE";
+      label = "YOUTUBE LINK";
     } else if (ep.contentType == ContentType.rss) {
       color = Colors.green;
       label = "RSS";
@@ -269,8 +271,10 @@ class _BookmarkButton extends StatelessWidget {
           constraints: const BoxConstraints(),
           padding: EdgeInsets.zero,
           onPressed: () {
+
+
             context.read<FavBloc>().add(
-              ToggleFavEvent(episode: ep, podcastSerisec: allEpisodes),
+              ToggleFavEvent(episode: ep, podcastSerisec: []),
             );
           },
           icon: Icon(

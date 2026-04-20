@@ -24,7 +24,7 @@ class EpisodeModel extends Equatable {
     this.source,
     this.userId,
     this.rating = 0.0,
-    this.contentType = ContentType.audio,
+    this.contentType = ContentType.podcast,
     this.transcript, this.reviews,
   });
 
@@ -53,9 +53,9 @@ class EpisodeModel extends Equatable {
       contentType: json['contentType'] != null
           ? ContentType.values.firstWhere(
               (e) => e.name == json['contentType'],
-              orElse: () => ContentType.audio,
+              orElse: () => ContentType.podcast,
             )
-          : ContentType.audio,
+          : ContentType.podcast,
       transcript: json['transcript'],
       reviews: json['reviews'] != null ? List<ReviewModel>.from(json['reviews'].map((x) => ReviewModel.fromMap(x))) : null,
     );

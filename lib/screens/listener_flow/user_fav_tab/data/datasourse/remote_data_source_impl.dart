@@ -1,9 +1,7 @@
-import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:liste/core/utils/api_consts.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/datasourse/remote_datasourse_fav.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../models/fav_model.dart';
@@ -19,45 +17,6 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
     required this.firestore,
   });
 
-  Future<Map<String, dynamic>> _postGraphQL(
-    String query,
-    Map<String, dynamic> variables,
-  ) async {
-    int attempts = 0;
-    final maxAttempts = ApiConsts.keys.length;
-
-    while (attempts < maxAttempts) {
-      final response = await dio
-          .post(
-            "https://api.taddy.org/graphql",
-            data: jsonEncode({"query": query, "variables": variables}),
-            options: Options(
-              headers: {
-                "Content-Type": "application/json",
-                "X-USER-ID": ApiConsts.current['userId']!,
-                "X-API-KEY": ApiConsts.current['apiKey']!,
-              },
-              validateStatus: (_) => true,
-            ),
-          )
-          .timeout(const Duration(seconds: 10));
-
-      if (response.statusCode == 200) {
-        final data = response.data["data"];
-        if (data == null) {
-          throw Exception("GraphQL response contains null data.");
-        }
-        return data;
-      } else if (response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
-        ApiConsts.nextKey();
-        attempts++;
-      } else {
-        throw Exception("Server error: ${response.statusCode}");
-      }
-    }
-
-    throw Exception("All API keys exceeded.");
-  }
 
   @override
   Future<List<FavModel>> getUserFav() async {
@@ -80,7 +39,7 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
           imageUrl: '',
           subtitle: '',
           description: '',
-          podcastSeries: [],
+          podcastSeries: [], source: '',
         );
       }).toList();
     } catch (e) {
@@ -96,8 +55,6 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
     EpisodeModel episode,
     List<EpisodeModel> series,
   ) async {
-    
-
     final uid = auth.currentUser?.uid;
     final docRef = firestore.collection("favs").doc(uid);
 
@@ -110,6 +67,8 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
       "subtitle": episode.title,
       "description": episode.description,
       "seriesId": episode.uuid,
+      "contentType": episode.contentType.name,
+      "source": episode.source,
     };
 
     if (doc.exists) {

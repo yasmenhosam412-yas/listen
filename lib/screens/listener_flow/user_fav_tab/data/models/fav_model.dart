@@ -8,6 +8,7 @@ class FavModel {
   final String imageUrl;
   final String subtitle;
   final String description;
+  final String source;
   final List<EpisodeModel> podcastSeries;
 
   FavModel({
@@ -16,7 +17,7 @@ class FavModel {
     required this.imageUrl,
     required this.subtitle,
     required this.description,
-    required this.podcastSeries,
+    required this.podcastSeries, required this.source,
   });
 
   factory FavModel.fromJson(Map<String, dynamic> json) {
@@ -49,6 +50,7 @@ class FavModel {
       subtitle: json['subtitle'] ?? json['title'] ?? '',
       description: json['description'] ?? "",
       podcastSeries: episodes,
+      source: json['source']
     );
   }
 
@@ -69,6 +71,7 @@ class FavModel {
     String? imageUrl,
     String? subtitle,
     String? description,
+    String? source,
     List<EpisodeModel>? podcastSeries,
   }) {
     return FavModel(
@@ -77,7 +80,7 @@ class FavModel {
       imageUrl: imageUrl ?? this.imageUrl,
       subtitle: subtitle ?? this.subtitle,
       description: description ?? this.description,
-      podcastSeries: podcastSeries ?? this.podcastSeries,
+      podcastSeries: podcastSeries ?? this.podcastSeries, source: source ?? this.source,
     );
   }
 }

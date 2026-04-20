@@ -13,10 +13,10 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../core/utils/enums.dart';
-import '../widgets/episode_item.dart';
-import '../widgets/comments_bottom_sheet.dart';
 import '../widgets/channel_info.dart';
-import '../widgets/sliver_app_bar_delegate.dart';
+import '../widgets/comments_bottom_sheet.dart';
+import '../widgets/episode_item.dart';
+import '../widgets/video_overlay.dart';
 
 class ChannelDetailsScreen extends StatefulWidget {
   final PodcastSeriesModel series;
@@ -37,9 +37,7 @@ class ChannelDetailsScreen extends StatefulWidget {
   State<ChannelDetailsScreen> createState() => _ChannelDetailsScreenState();
 }
 
-class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   bool showMiniPlayer = false;
   EpisodeModel? currentPodcast;
   List<EpisodeModel> currentPodcastEpisodes = [];
@@ -51,45 +49,37 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
   void initState() {
     super.initState();
     _allEpisodes = List.from(widget.series.episodes);
-    _tabController = TabController(length: 3, vsync: this);
     _listenToAudioHandler();
     _checkAndFetchRss();
-    _prefetchContent();
-  }
-
-  void _prefetchContent() {
-    final urls = _allEpisodes
-        .where((e) => e.contentType == ContentType.youtube)
-        .map((e) => e.mediaUrl)
-        .toList();
-    if (urls.isNotEmpty) {
-      audioHandler.prefetch(urls);
-    }
   }
 
   Future<void> _checkAndFetchRss() async {
     final rssEpisodes = widget.series.episodes
         .where((e) => e.contentType == ContentType.rss)
         .toList();
+
     if (rssEpisodes.isNotEmpty) {
       setState(() => _isLoadingRss = true);
+
       try {
         List<EpisodeModel> fetchedItems = [];
+
         for (var rssEp in rssEpisodes) {
           final items = await RssParser.parseRss(
             rssEp.mediaUrl,
             userId: rssEp.userId,
           );
+
           if (items.isNotEmpty) {
             fetchedItems.addAll(items);
             _allEpisodes.removeWhere((e) => e.uuid == rssEp.uuid);
           }
         }
+
         if (fetchedItems.isNotEmpty) {
           setState(() {
             _allEpisodes.addAll(fetchedItems);
           });
-          _prefetchContent();
         }
       } catch (e) {
         debugPrint("Error fetching RSS: $e");
@@ -101,20 +91,17 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
     }
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
   void _listenToAudioHandler() {
     final mediaItem = audioHandler.mediaItem.value;
+
     if (mediaItem != null) {
       final uuid = mediaItem.extras?['uuid'];
+
       final ep = _allEpisodes.cast<EpisodeModel?>().firstWhere(
         (e) => e?.uuid == uuid,
         orElse: () => null,
       );
+
       if (ep != null) {
         setState(() {
           currentPodcast = ep;
@@ -125,13 +112,50 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
     }
   }
 
-  void _togglePlayback() async {
-    final playing = audioHandler.playbackState.value.playing;
-    if (playing) {
-      await audioHandler.pause();
-    } else {
-      await audioHandler.play();
-    }
+  void _onEpisodeSelected(EpisodeModel podcast) async {
+    final progress = await PodcastProgressStore().getProgress(podcast.uuid);
+
+    setState(() {
+      currentPodcast = podcast;
+      currentPodcastEpisodes = _allEpisodes;
+      showMiniPlayer = true;
+    });
+
+    unawaited(
+      audioHandler.updateMediaItem(
+        MediaItem(
+          id: podcast.mediaUrl,
+          title: podcast.title,
+          artUri: Uri.parse(podcast.imageUrl),
+          displayDescription: podcast.description,
+          extras: {
+            'uuid': podcast.uuid,
+            'userId': podcast.userId,
+            'progress': progress?.inSeconds ?? 0,
+            'contentType': podcast.contentType.name,
+          },
+        ),
+      ),
+    );
+
+    widget.onSelectNew(podcast, progress ?? Duration.zero, _allEpisodes);
+
+    if (!mounted) return;
+
+    context.read<PublishBloc>().add(
+      StaticsEvent(
+        userId: podcast.userId ?? "",
+        uuid: podcast.uuid,
+        field: "viewers",
+      ),
+    );
+  }
+
+  void _showVideoOverlay(EpisodeModel episode) {
+    showDialog(
+      context: context,
+      builder: (context) => VideoOverlay(activeVideoEpisode: episode),
+    );
   }
 
   @override
@@ -143,11 +167,13 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
           CustomScrollView(
             slivers: [
               _buildAppBar(),
+
               SliverToBoxAdapter(child: ChannelInfo(series: widget.series)),
+
               if (_isLoadingRss)
                 const SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.all(16.0),
+                    padding: EdgeInsets.all(16),
                     child: Center(
                       child: CircularProgressIndicator(
                         color: AppColors.primary2,
@@ -155,53 +181,49 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
                     ),
                   ),
                 ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: SliverAppBarDelegate(
-                  TabBar(
-                    controller: _tabController,
-                    labelColor: AppColors.primary2,
-                    unselectedLabelColor: Colors.grey,
-                    indicatorColor: AppColors.primary2,
-                    indicatorWeight: 3,
-                    labelStyle: const TextStyle(fontWeight: FontWeight.bold),
-                    tabs: const [
-                      Tab(text: "All"),
-                      Tab(text: "Audio"),
-                      Tab(text: "Video"),
-                    ],
-                  ),
-                ),
-              ),
-              SliverFillRemaining(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildEpisodesList(_allEpisodes),
-                    _buildEpisodesList(
-                      _allEpisodes
-                          .where(
-                            (e) =>
-                                e.contentType == ContentType.audio ||
-                                e.contentType == ContentType.rss ||
-                                e.contentType == ContentType.youtube,
-                          )
-                          .toList(),
+
+              SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final ep = _allEpisodes[index];
+
+                  return EpisodeItem(
+                    ep: ep,
+                    allEpisodes: _allEpisodes,
+                    onTap: () {
+                      if (ep.contentType == ContentType.rss) {
+                        Toasts.displayToast("Loading RSS feed...");
+                        _checkAndFetchRss();
+                      } else if (ep.contentType == ContentType.youtube) {
+                        _showVideoOverlay(ep);
+                      } else {
+                        _onEpisodeSelected(ep);
+                      }
+                    },
+                    onLike: (e) {
+                      context.read<PublishBloc>().add(
+                        StaticsEvent(
+                          userId: e.userId ?? "",
+                          uuid: e.uuid,
+                          field: "likes",
+                        ),
+                      );
+                      Toasts.displayToast("Liked!");
+                    },
+                    onComment: (e) => _showCommentsSheet(
+                      e.uuid,
+                      e.userId ?? "",
+                      e.reviews ?? [],
                     ),
-                    _buildEpisodesList(
-                      _allEpisodes
-                          .where(
-                            (e) =>
-                                e.contentType == ContentType.video ||
-                                e.contentType == ContentType.youtube,
-                          )
-                          .toList(),
-                    ),
-                  ],
-                ),
+                    onMiniPlayer: (e) => _onEpisodeSelected(e),
+                    onYoutubeLink: (e) {
+                      _showVideoOverlay(e);
+                    },
+                  );
+                }, childCount: _allEpisodes.length),
               ),
             ],
           ),
+
           if (showMiniPlayer && currentPodcast != null)
             MiniPlayer(
               podcast: currentPodcast!,
@@ -210,6 +232,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
               height: 160,
               onHide: () => setState(() => showMiniPlayer = false),
               episodes: currentPodcastEpisodes,
+              source: 'Published',
             ),
         ],
       ),
@@ -222,20 +245,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
       pinned: true,
       elevation: 0,
       backgroundColor: AppColors.primary2,
-      leading: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: CircleAvatar(
-          backgroundColor: Colors.black26,
-          child: IconButton(
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: Colors.white,
-              size: 18,
-            ),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ),
-      ),
       flexibleSpace: FlexibleSpaceBar(
         background: Stack(
           fit: StackFit.expand,
@@ -271,107 +280,23 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      builder: (context) =>
-          CommentsBottomSheet(uuid: uuid, userId: userId, reviews: reviews),
-    );
-  }
-
-  Widget _buildEpisodesList(List<EpisodeModel> episodes) {
-    if (episodes.isEmpty) {
-      return Center(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.layers_clear_outlined,
-                size: 64,
-                color: Colors.grey.shade300,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                "No elements found in this category",
-                style: TextStyle(color: Colors.grey),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.only(left: 20, right: 20, top: 16, bottom: 200),
-      itemCount: episodes.length,
-      itemBuilder: (context, index) {
-        final ep = episodes[index];
-
-        return EpisodeItem(
-          ep: ep,
-          allEpisodes: _allEpisodes,
-          onTap: () {
-            if (ep.contentType == ContentType.rss) {
-              Toasts.displayToast("Loading RSS feed...");
-              _checkAndFetchRss();
-            } else {
-              _onEpisodeSelected(ep);
-            }
-          },
-          onLike: (e) {
-            context.read<PublishBloc>().add(
-              StaticsEvent(
-                userId: e.userId ?? "",
-                uuid: e.uuid,
-                field: "likes",
-              ),
-            );
-            Toasts.displayToast("Liked!");
-          },
-          onComment: (e) =>
-              _showCommentsSheet(e.uuid, e.userId ?? "", e.reviews ?? []),
-          onMiniPlayer: (e) => _onEpisodeSelected(e),
+      builder: (context) {
+        return CommentsBottomSheet(
+          uuid: uuid,
+          userId: userId,
+          reviews: reviews,
         );
       },
     );
   }
 
-  void _onEpisodeSelected(EpisodeModel podcast) async {
-    final progress = await PodcastProgressStore().getProgress(podcast.uuid);
+  void _togglePlayback() async {
+    final playing = audioHandler.playbackState.value.playing;
 
-    setState(() {
-      currentPodcast = podcast;
-      currentPodcastEpisodes = _allEpisodes;
-      showMiniPlayer = true;
-    });
-
-    // Start loading and playback without blocking UI
-    unawaited(
-      audioHandler
-          .updateMediaItem(
-            MediaItem(
-              id: podcast.mediaUrl,
-              title: podcast.title,
-              artUri: Uri.parse(podcast.imageUrl),
-              displayDescription: podcast.description,
-              extras: {
-                'uuid': podcast.uuid,
-                'userId': podcast.userId,
-                'progress': progress?.inSeconds ?? 0,
-                'contentType': podcast.contentType.name,
-              },
-            ),
-          )
-          .then((_) => audioHandler.play()),
-    );
-
-    widget.onSelectNew(podcast, progress ?? Duration.zero, _allEpisodes);
-
-    if (!mounted) return;
-    context.read<PublishBloc>().add(
-      StaticsEvent(
-        userId: podcast.userId ?? "",
-        uuid: podcast.uuid,
-        field: "viewers",
-      ),
-    );
+    if (playing) {
+      await audioHandler.pause();
+    } else {
+      await audioHandler.play();
+    }
   }
 }

@@ -56,6 +56,7 @@ class PodcastContentSingle extends StatelessWidget {
               avgRating:
                   avgRating ?? (episode.rating > 0 ? episode.rating : null),
               podcastSeriesModel: podcastSeriesModel,
+              hideEpisodes: false,
             ),
           );
         },
