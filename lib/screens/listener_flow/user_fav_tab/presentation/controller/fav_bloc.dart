@@ -32,7 +32,7 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         state.copyWith(
           requestState: RequestState.loaded,
           favListEoisodes: episodes,
-          favListUUIDS: episodes.map((e) => e.uuid).toList(),
+          favListUUIDS: episodes.map((e) => e.uuid ?? "").toList(),
         ),
       ),
     );

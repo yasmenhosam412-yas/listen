@@ -326,7 +326,7 @@ class _InspirationTabState extends State<InspirationTab> {
                   Row(
                     children: [
                       Text(
-                        AppTexts.fullEpisodeScript,
+                        "Full Episode Script",
                         style: AppTextStyles.font16Black.copyWith(
                           fontWeight: FontWeight.w900,
                         ),

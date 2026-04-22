@@ -3,21 +3,22 @@ import 'package:flutter/foundation.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
 class FavModel {
-  final String uuid;
-  final String audioUrl;
-  final String imageUrl;
-  final String subtitle;
-  final String description;
-  final String source;
+  final String? uuid;
+  final String? audioUrl;
+  final String? imageUrl;
+  final String? subtitle;
+  final String? description;
+  final String? source;
   final List<EpisodeModel> podcastSeries;
 
   FavModel({
-    required this.uuid,
-    required this.audioUrl,
-    required this.imageUrl,
-    required this.subtitle,
-    required this.description,
-    required this.podcastSeries, required this.source,
+    this.uuid,
+    this.audioUrl,
+    this.imageUrl,
+    this.subtitle,
+    this.description,
+    required this.podcastSeries,
+    this.source,
   });
 
   factory FavModel.fromJson(Map<String, dynamic> json) {
@@ -50,7 +51,7 @@ class FavModel {
       subtitle: json['subtitle'] ?? json['title'] ?? '',
       description: json['description'] ?? "",
       podcastSeries: episodes,
-      source: json['source']
+      source: json['source'],
     );
   }
 
@@ -80,7 +81,8 @@ class FavModel {
       imageUrl: imageUrl ?? this.imageUrl,
       subtitle: subtitle ?? this.subtitle,
       description: description ?? this.description,
-      podcastSeries: podcastSeries ?? this.podcastSeries, source: source ?? this.source,
+      podcastSeries: podcastSeries ?? this.podcastSeries,
+      source: source ?? this.source,
     );
   }
 }

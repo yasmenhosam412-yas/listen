@@ -8,6 +8,7 @@ class UserProgressModel extends UserProgress {
     required super.progress,
     required super.imageUrl,
     required super.title,
+    super.updatedAt,
   });
 
   Map<String, dynamic> toMap() {
@@ -18,7 +19,7 @@ class UserProgressModel extends UserProgress {
       'progress': progress,
       'imageUrl': imageUrl,
       'title': title,
-      'updatedAt': DateTime.now().toIso8601String(),
+      'updatedAt': updatedAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
     };
   }
 
@@ -32,6 +33,7 @@ class UserProgressModel extends UserProgress {
           : int.tryParse(map['progress']?.toString() ?? '0') ?? 0,
       imageUrl: map['imageUrl']?.toString() ?? '',
       title: map['title']?.toString() ?? '',
+      updatedAt: map['updatedAt'] != null ? DateTime.tryParse(map['updatedAt']) : null,
     );
   }
 
@@ -42,6 +44,7 @@ class UserProgressModel extends UserProgress {
     int? progress,
     String? imageUrl,
     String? title,
+    DateTime? updatedAt,
   }) {
     return UserProgressModel(
       uid: uid ?? this.uid,
@@ -50,6 +53,7 @@ class UserProgressModel extends UserProgress {
       progress: progress ?? this.progress,
       imageUrl: imageUrl ?? this.imageUrl,
       title: title ?? this.title,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 }

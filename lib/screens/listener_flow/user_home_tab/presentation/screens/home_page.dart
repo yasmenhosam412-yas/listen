@@ -10,8 +10,8 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_content.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_lang_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/models/popular_content_model.dart';
@@ -45,7 +45,7 @@ class _PodcastHomePageAllCategoriesState
   bool _isFetchingMore = false;
   bool _hasMore = true;
 
-  final Map<Genre, List<EpisodeModel>> _episodesByGenre = {};
+  final List<EpisodeModel> _allPodcasts = [];
   final Map<String, List<EpisodeModel>> _allEpisodesBySeries = {};
   final Set<String> _addedSeriesUUIDs = {};
 
@@ -56,7 +56,7 @@ class _PodcastHomePageAllCategoriesState
 
     _scrollController.addListener(() {
       if (_scrollController.position.pixels >=
-              _scrollController.position.maxScrollExtent - 300 &&
+              _scrollController.position.maxScrollExtent - 400 &&
           !_isFetchingMore &&
           _hasMore) {
         _loadMore();
@@ -87,7 +87,7 @@ class _PodcastHomePageAllCategoriesState
       setState(() {
         _currentPage = 1;
         _hasMore = true;
-        _episodesByGenre.clear();
+        _allPodcasts.clear();
         _allEpisodesBySeries.clear();
         _addedSeriesUUIDs.clear();
       });
@@ -120,12 +120,13 @@ class _PodcastHomePageAllCategoriesState
   }
 
   void _processSeriesList(List<PodcastSeriesModel> seriesList) {
-    if (seriesList.length < _limit) {
+    if (seriesList.isEmpty || seriesList.length < _limit) {
       _hasMore = false;
     }
 
     for (final series in seriesList) {
       if (series.episodes.isEmpty) continue;
+      if (_addedSeriesUUIDs.contains(series.uuid)) continue;
 
       final firstEpisode = series.episodes.first;
 
@@ -140,21 +141,8 @@ class _PodcastHomePageAllCategoriesState
       );
 
       _allEpisodesBySeries[series.uuid] = series.episodes;
-      _allEpisodesBySeries[representative.uuid] = series.episodes;
-
-      if (_addedSeriesUUIDs.contains(series.uuid)) continue;
-
       _addedSeriesUUIDs.add(series.uuid);
-
-      for (final genreName in series.genres) {
-        final genre = Genre.values.firstWhere(
-          (g) => g.name == genreName,
-          orElse: () => Genre.PODCASTSERIES_ARTS,
-        );
-
-        _episodesByGenre.putIfAbsent(genre, () => []);
-        _episodesByGenre[genre]!.add(representative);
-      }
+      _allPodcasts.add(representative);
     }
   }
 
@@ -185,11 +173,11 @@ class _PodcastHomePageAllCategoriesState
         }
       },
       builder: (context, state) {
-        if (state.popularRequestState == RequestState.loading && _episodesByGenre.isEmpty) {
+        if (state.popularRequestState == RequestState.loading && _allPodcasts.isEmpty) {
           return const Center(child: GridShimmer());
         }
 
-        if (_episodesByGenre.isEmpty) {
+        if (_allPodcasts.isEmpty) {
           return Center(
             child: Container(
               height: MediaQuery.sizeOf(context).height * 0.35,
@@ -220,15 +208,12 @@ class _PodcastHomePageAllCategoriesState
           );
         }
 
-        final genreEntries = _episodesByGenre.entries.toList();
-
         return BlocBuilder<FavBloc, FavState>(
           builder: (context, favState) {
             return SafeArea(
               child: CustomScrollView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                cacheExtent: 1500,
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
@@ -243,34 +228,29 @@ class _PodcastHomePageAllCategoriesState
                   const SliverToBoxAdapter(child: SizedBox(height: AppPadding.small)),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    sliver: SliverList(
+                    sliver: SliverGrid(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 0.7,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                      ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
-                          final entry = genreEntries[index];
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                entry.key.displayName,
-                                style: AppTextStyles.font16Black.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              PodcastContentSingle(
-                                episodes: entry.value,
-                                onSelected: _onPodcastSelected,
-                                favUUIDS: favState.favListUUIDS,
-                                getAllEpisodesFor: (e) => _allEpisodesBySeries[e.uuid] ?? [e],
-                                getSeriesUuidFor: (e) => e.uuid,
-                                isPublished: false,
-                                podcastSeriesModel: null,
-                              ),
-                              const SizedBox(height: 24),
-                            ],
+                          final episode = _allPodcasts[index];
+                          return PodcastGridItem(
+                            podcast: episode,
+                            published: false,
+                            allEpisodes: _allEpisodesBySeries[episode.uuid] ?? [episode],
+                            podcastSeriesUuid: episode.uuid,
+                            podcastSelected: null,
+                            favUUIDS: favState.favListUUIDS,
+                            onSelected: _onPodcastSelected,
+                            avgRating: episode.rating > 0 ? episode.rating : null,
+                            hideEpisodes: false,
                           );
                         },
-                        childCount: genreEntries.length,
+                        childCount: _allPodcasts.length,
                       ),
                     ),
                   ),

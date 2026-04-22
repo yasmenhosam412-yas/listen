@@ -35,31 +35,30 @@ class _PodcastDetailsState extends State<PodcastDetails> {
     currentModel = widget.podcastDetailsModel;
   }
 
-  @override
-  void dispose() {
-    super.dispose();
+  String _stripHtmlTags(String htmlText) {
+    RegExp exp = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
+    return htmlText.replaceAll(exp, '').trim();
   }
 
-  void togglePlaying(bool isPlaying) {
+  void togglePlaying(PodcastEpisodePublishModel model, bool isPlaying) {
     if (isPlaying) {
       audioHandler.pause();
     } else {
       final currentItem = audioHandler.mediaItem.value;
-      if (currentItem?.id == currentModel.mediaUrl) {
+      if (currentItem?.id == model.mediaUrl) {
         audioHandler.play();
       } else {
-        audioHandler.updateMediaItem(
-          MediaItem(
-            id: currentModel.mediaUrl,
-            title: currentModel.title,
-            artUri: Uri.parse(currentModel.imageUrl),
-            displayDescription: currentModel.desc,
-            extras: {
-              'uuid': currentModel.uuid,
-              'userId': currentModel.userId,
-            },
-          ),
-        ).then((_) => audioHandler.play());
+        audioHandler
+            .updateMediaItem(
+              MediaItem(
+                id: model.mediaUrl,
+                title: model.title,
+                artUri: Uri.parse(model.imageUrl),
+                displayDescription: _stripHtmlTags(model.desc),
+                extras: {'uuid': model.uuid, 'userId': model.userId},
+              ),
+            )
+            .then((_) => audioHandler.play());
       }
     }
   }
@@ -132,7 +131,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                               color: Colors.black.withValues(alpha: 0.1),
                               blurRadius: 10,
                               offset: const Offset(0, 5),
-                            )
+                            ),
                           ],
                           color: Colors.grey.shade200,
                           image: newImage != null
@@ -147,7 +146,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                   fit: BoxFit.cover,
                                 ),
                         ),
-                        child: (newImage == null && currentModel.imageUrl.isEmpty)
+                        child:
+                            (newImage == null && currentModel.imageUrl.isEmpty)
                             ? const Icon(Icons.add_a_photo_rounded, size: 40)
                             : null,
                       ),
@@ -160,8 +160,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                             color: AppColors.primary2,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.camera_alt_rounded,
-                              color: Colors.white, size: 20),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ],
@@ -213,6 +216,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 completions: currentModel.completions,
                                 reviewMdoel: currentModel.reviewMdoel,
                                 likes: currentModel.likes,
+                                isFromRss: currentModel.isFromRss,
                               );
 
                               if (!context.mounted) return;
@@ -243,231 +247,218 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
         scrolledUnderElevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: Text(
-          AppTexts.podcastDetails,
-          style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.w900),
-        ),
-        centerTitle: true,
-        actions: [
-          IconButton(
-            onPressed: _showEditEpisodeDialog,
-            icon: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.primary2.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.edit_rounded, color: AppColors.primary2, size: 20),
-            ),
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: Colors.black,
+            size: 20,
           ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        actions: [
+          if (currentModel.contentType != ContentType.rss && !currentModel.isFromRss)
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, color: AppColors.primary2),
+              onPressed: _showEditEpisodeDialog,
+            ),
           const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildHeroSection(),
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildMainInfoCard(),
-                  const SizedBox(height: 24),
-                  _buildStatsRow(),
-                  const SizedBox(height: 32),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        AppTexts.userReviews,
-                        style: AppTextStyles.font16Black.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
+            _buildHeader(),
+            _buildStats(),
+            _buildDescription(),
+            if (currentModel.reviewMdoel.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 32, 24, 16),
+                child: Text(
+                  "Reviews",
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                ),
+              ),
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                itemCount: currentModel.reviewMdoel.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 16),
+                itemBuilder: (context, index) {
+                  final review = currentModel.reviewMdoel[index];
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade50,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
-                            const SizedBox(width: 4),
-                            Text(
-                              currentModel.reviewsCount.toString(),
-                              style: const TextStyle(
-                                color: Colors.amber,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                            CircleAvatar(
+                              backgroundColor: AppColors.primary2.withOpacity(0.1),
+                              child: Text(
+                                review.username.isNotEmpty
+                                    ? review.username[0].toUpperCase()
+                                    : 'A',
+                                style: const TextStyle(
+                                  color: AppColors.primary2,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    review.username,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  Row(
+                                    children: List.generate(
+                                      5,
+                                      (i) => Icon(
+                                        Icons.star_rounded,
+                                        size: 16,
+                                        color: i < review.rating
+                                            ? Colors.orange
+                                            : Colors.grey.shade300,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (currentModel.reviewMdoel.isEmpty)
-                    _buildNoReviews()
-                  else
-                    ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: currentModel.reviewMdoel.length,
-                      physics: const NeverScrollableScrollPhysics(),
-                      separatorBuilder: (context, index) => const SizedBox(height: 16),
-                      itemBuilder: (context, index) {
-                        final item = currentModel.reviewMdoel[index];
-                        return _buildReviewItem(
-                          username: item.username,
-                          rating: double.tryParse(item.rating.toString()) ?? 0.0,
-                          comment: item.comment,
-                        );
-                      },
+                        if (review.comment.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            review.comment,
+                            style: TextStyle(
+                              color: Colors.grey.shade700,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  const SizedBox(height: 40),
-                ],
+                  );
+                },
               ),
-            ),
+            ],
+            const SizedBox(height: 40),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildHeroSection() {
-    return StreamBuilder<PlaybackState>(
-      stream: audioHandler.playbackState,
-      builder: (context, snapshot) {
-        final playbackState = snapshot.data;
-        final isPlaying = playbackState?.playing ?? false;
-        final mediaItem = audioHandler.mediaItem.value;
-        final isCurrentItem = mediaItem?.id == currentModel.mediaUrl;
-        final actualPlaying = isPlaying && isCurrentItem;
-
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            Hero(
-              tag: currentModel.uuid,
-              child: Container(
-                height: 300,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  image: DecorationImage(
-                    image: CachedNetworkImageProvider(currentModel.imageUrl),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                child: Container(
+  Widget _buildHeader() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 200,
+                  height: 200,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.1),
-                        Colors.black.withValues(alpha: 0.6),
-                      ],
+                    borderRadius: BorderRadius.circular(32),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(32),
+                    child: CachedNetworkImage(
+                      imageUrl: currentModel.imageUrl,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) =>
+                          Container(color: Colors.grey.shade100),
+                      errorWidget: (context, url, error) =>
+                          const Icon(Icons.mic_rounded, size: 50),
                     ),
                   ),
                 ),
-              ),
-            ),
-            GestureDetector(
-              onTap: () => togglePlaying(actualPlaying),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
-                ),
-                child: Icon(
-                  actualPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  size: 60,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+                if (currentModel.contentType != ContentType.rss && !currentModel.isFromRss)
+                  StreamBuilder<PlaybackState>(
+                    stream: audioHandler.playbackState,
+                    builder: (context, snapshot) {
+                      final playing = snapshot.data?.playing ?? false;
+                      final mediaItem = audioHandler.mediaItem.value;
+                      final isThisItem = mediaItem?.id == currentModel.mediaUrl;
+                      final isActuallyPlaying = playing && isThisItem;
 
-  Widget _buildMainInfoCard() {
-    IconData typeIcon = Icons.mic_rounded;
-    if (currentModel.contentType == ContentType.video) {
-      typeIcon = Icons.videocam_rounded;
-    } else if (currentModel.contentType == ContentType.youtube) {
-      typeIcon = Icons.play_circle_filled;
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary2.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  currentModel.category.name.toUpperCase(),
-                  style: AppTextStyles.font14Black.copyWith(
-                    color: AppColors.primary2,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 10,
+                      return GestureDetector(
+                        onTap: () =>
+                            togglePlaying(currentModel, isActuallyPlaying),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary2.withOpacity(0.9),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isActuallyPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 40,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ),
-              ),
-              Icon(
-                typeIcon,
-                color: currentModel.contentType == ContentType.youtube ? Colors.red : Colors.grey,
-                size: 20,
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           Text(
             currentModel.title,
+            textAlign: TextAlign.center,
             style: AppTextStyles.font16Black.copyWith(
               fontSize: 24,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            currentModel.desc,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade600,
-              height: 1.5,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.primary2.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              currentModel.category.name.toUpperCase(),
+              style: AppTextStyles.font14Black.copyWith(
+                color: AppColors.primary2,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -475,122 +466,64 @@ class _PodcastDetailsState extends State<PodcastDetails> {
     );
   }
 
-  Widget _buildStatsRow() {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildStatCard(
+  Widget _buildStats() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildStatItem(
             Icons.remove_red_eye_rounded,
             currentModel.viewers.toString(),
             AppTexts.views,
-            Colors.blue,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildStatCard(
-            Icons.check_circle_rounded,
+          _buildStatItem(
+            Icons.bolt_rounded,
             currentModel.completions.toString(),
             AppTexts.completions,
-            Colors.green,
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _buildStatCard(
+          _buildStatItem(
             Icons.favorite_rounded,
             currentModel.likes.toString(),
-            "Likes",
-            Colors.red,
+            AppTexts.likes,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatItem(IconData icon, String value, String label) {
+    return Column(
+      children: [
+        Icon(icon, color: Colors.grey.shade400, size: 24),
+        const SizedBox(height: 8),
+        Text(
+          value,
+          style: AppTextStyles.font16Black.copyWith(
+            fontWeight: FontWeight.w900,
           ),
         ),
+        Text(label, style: AppTextStyles.font14Grey.copyWith(fontSize: 12)),
       ],
     );
   }
 
-  Widget _buildStatCard(IconData icon, String value, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.1)),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.w900),
-          ),
-          Text(
-            label,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade600,
-              fontSize: 10,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNoReviews() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.grey.shade100),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.rate_review_outlined, size: 48, color: Colors.grey.shade300),
-          const SizedBox(height: 12),
-          Text(
-            "No reviews yet",
-            style: TextStyle(color: Colors.grey.shade400, fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReviewItem({required String username, required double rating, required String comment}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-      ),
+  Widget _buildDescription() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                username,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Row(
-                children: List.generate(5, (index) {
-                  return Icon(
-                    index < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                    color: Colors.amber,
-                    size: 16,
-                  );
-                }),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
           Text(
-            comment,
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            AppTexts.description,
+            style: AppTextStyles.font16Black.copyWith(
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            currentModel.desc,
+            style: AppTextStyles.font14Grey.copyWith(height: 1.6),
           ),
         ],
       ),

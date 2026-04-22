@@ -4,7 +4,8 @@ import '../utils/app_colors.dart';
 class CustomTextField extends StatefulWidget {
   final TextEditingController? controller;
   final String? hintText;
-  final Icon? prefixIcon;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
   final bool obscureText;
   final TextInputType keyboardType;
   final String? Function(String?)? validator;
@@ -14,12 +15,14 @@ class CustomTextField extends StatefulWidget {
   final bool? enabled;
   final void Function(String query)? onChanged;
   final void Function(String query)? onSubmitted;
+  final TextInputAction? textInputAction;
 
   const CustomTextField({
     super.key,
     this.controller,
     this.hintText,
     this.prefixIcon,
+    this.suffixIcon,
     this.obscureText = false,
     this.keyboardType = TextInputType.text,
     this.validator,
@@ -27,7 +30,9 @@ class CustomTextField extends StatefulWidget {
     this.eyeColor,
     this.maxLines,
     this.enabled,
-    this.onChanged, this.onSubmitted,
+    this.onChanged,
+    this.onSubmitted,
+    this.textInputAction,
   });
 
   @override
@@ -55,6 +60,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       cursorColor: AppColors.primary,
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onSubmitted,
+      textInputAction: widget.textInputAction,
       decoration: InputDecoration(
         hintText: widget.hintText,
         prefixIcon: widget.prefixIcon,
@@ -70,14 +76,24 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   });
                 },
               )
-            : null,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12.0)),
+            : widget.suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16.0),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16.0),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12.0),
+          borderRadius: BorderRadius.circular(16.0),
           borderSide: BorderSide(
             color: widget.borderColor ?? AppColors.primary,
+            width: 1.5,
           ),
         ),
+        filled: true,
+        fillColor: Colors.grey.shade50,
         contentPadding: const EdgeInsets.symmetric(
           vertical: 14,
           horizontal: 16,

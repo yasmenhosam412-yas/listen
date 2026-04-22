@@ -163,4 +163,44 @@ class HomeRepositoryImpl extends HomeRepository {
       return Left(ServerFailure(e.toString()));
     }
   }
+
+  @override
+  Future<Either<Failure, void>> saveSearchHistory(String query) async {
+    try {
+      await localDataSourceHome.saveSearchHistory(query);
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<String>>> getSearchHistory() async {
+    try {
+      final result = await localDataSourceHome.getSearchHistory();
+      return Right(result);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> clearSearchHistory() async {
+    try {
+      await localDataSourceHome.clearSearchHistory();
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> removeSearchQuery(String query) async {
+    try {
+      await localDataSourceHome.removeSearchQuery(query);
+      return const Right(null);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
 }

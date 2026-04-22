@@ -9,6 +9,11 @@ class PodcastCard extends StatelessWidget {
 
   const PodcastCard({super.key, required this.item});
 
+  String _stripHtmlTags(String htmlText) {
+    RegExp exp = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
+    return htmlText.replaceAll(exp, '').trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -106,7 +111,7 @@ class PodcastCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Expanded(
                     child: Text(
-                      item.desc,
+                      _stripHtmlTags(item.desc),
                       style: AppTextStyles.font14Grey.copyWith(
                         fontSize: 11,
                         height: 1.4,

@@ -27,6 +27,7 @@ class CommentsBottomSheet extends StatefulWidget {
 
 class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
   final TextEditingController commentController = TextEditingController();
+  double _selectedRating = 5.0;
 
   @override
   void dispose() {
@@ -40,6 +41,10 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
     
     return Container(
       padding: EdgeInsets.fromLTRB(24, 24, 24, bottomInset + 24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,11 +61,29 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
           ),
           const SizedBox(height: 24),
           Text(
-            "Comments",
+            "Reviews & Comments",
             style: AppTextStyles.font16Black.copyWith(
               fontWeight: FontWeight.w900,
               fontSize: 20,
             ),
+          ),
+          const SizedBox(height: 16),
+          // Rating Selector
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(5, (index) {
+              return GestureDetector(
+                onTap: () => setState(() => _selectedRating = index + 1.0),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                  child: Icon(
+                    index < _selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: Colors.amber,
+                    size: 32,
+                  ),
+                ),
+              );
+            }),
           ),
           const SizedBox(height: 20),
           Flexible(
@@ -73,7 +96,7 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 40.0),
                         child: Text(
-                          "No comments yet. Start the conversation!",
+                          "No reviews yet. Be the first to rate!",
                           style: TextStyle(color: Colors.grey),
                         ),
                       ),
@@ -84,6 +107,7 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                       separatorBuilder: (_, __) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final review = widget.reviews[index];
+                        double rating = double.tryParse(review.rating.toString()) ?? 0.0;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -105,14 +129,30 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    review.username.isEmpty
-                                        ? "Anonymous"
-                                        : review.username,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        review.username.isEmpty
+                                            ? "Anonymous"
+                                            : review.username,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      Row(
+                                        children: List.generate(5, (starIndex) {
+                                          return Icon(
+                                            starIndex < rating
+                                                ? Icons.star_rounded
+                                                : Icons.star_outline_rounded,
+                                            color: Colors.amber,
+                                            size: 12,
+                                          );
+                                        }),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
@@ -138,7 +178,7 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                 child: TextField(
                   controller: commentController,
                   decoration: InputDecoration(
-                    hintText: "Write a comment...",
+                    hintText: "Share your thoughts...",
                     filled: true,
                     fillColor: Colors.grey.shade50,
                     border: OutlineInputBorder(
@@ -162,6 +202,8 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                     final currentUserId =
                         FirebaseAuth.instance.currentUser?.uid ?? "";
 
+                    print(widget.uuid);
+
                     context.read<PublishBloc>().add(
                           StaticsEvent(
                             userId: widget.userId,
@@ -170,11 +212,11 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                             username: username,
                             review: commentController.text,
                             userID: currentUserId,
-                            rate: 5.0,
+                            rate: _selectedRating,
                           ),
                         );
                     Navigator.pop(context);
-                    Toasts.displayToast("Comment posted!");
+                    Toasts.displayToast("Review submitted!");
                   }
                 },
                 icon: const Icon(Icons.send_rounded),

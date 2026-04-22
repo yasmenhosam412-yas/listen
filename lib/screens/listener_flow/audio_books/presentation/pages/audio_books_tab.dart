@@ -242,18 +242,22 @@ class _QuranTabState extends State<QuranTab> {
                 title: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      surahNameEn,
-                      style: AppTextStyles.font16Black.copyWith(
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        surahNameEn,
+                        style: AppTextStyles.font16Black.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
-                    Text(
-                      surahNameAr,
-                      style: AppTextStyles.font16Black.copyWith(
-                        color: AppColors.primary2,
-                        fontFamily: 'Amiri',
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        surahNameAr,
+                        style: AppTextStyles.font16Black.copyWith(
+                          color: AppColors.primary2,
+                          fontFamily: 'Amiri',
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],

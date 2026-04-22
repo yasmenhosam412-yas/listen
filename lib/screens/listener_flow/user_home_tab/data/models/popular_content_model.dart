@@ -28,16 +28,50 @@ class EpisodeModel extends Equatable {
     this.transcript, this.reviews,
   });
 
+  EpisodeModel copyWith({
+    String? uuid,
+    String? title,
+    String? description,
+    String? mediaUrl,
+    String? imageUrl,
+    String? source,
+    String? userId,
+    double? rating,
+    ContentType? contentType,
+    String? transcript,
+    List<ReviewModel>? reviews,
+  }) {
+    return EpisodeModel(
+      uuid: uuid ?? this.uuid,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      mediaUrl: mediaUrl ?? this.mediaUrl,
+      imageUrl: imageUrl ?? this.imageUrl,
+      source: source ?? this.source,
+      userId: userId ?? this.userId,
+      rating: rating ?? this.rating,
+      contentType: contentType ?? this.contentType,
+      transcript: transcript ?? this.transcript,
+      reviews: reviews ?? this.reviews,
+    );
+  }
+
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
     double calculatedRating = 0.0;
-    if (json['reviews'] != null && json['reviews'] is List) {
+    if (json['rating'] != null) {
+      calculatedRating = (json['rating'] as num).toDouble();
+    } else if (json['reviews'] != null && json['reviews'] is List) {
       final reviews = json['reviews'] as List;
       if (reviews.isNotEmpty) {
         double total = 0;
+        int count = 0;
         for (var r in reviews) {
-          total += (r['rating'] ?? 0.0).toDouble();
+          if (r['rating'] != null) {
+            total += (r['rating'] as num).toDouble();
+            count++;
+          }
         }
-        calculatedRating = total / reviews.length;
+        if (count > 0) calculatedRating = total / count;
       }
     }
 
@@ -87,6 +121,7 @@ class PodcastSeriesModel {
   final String popularityRank;
   final String imageUrl;
   final List<String> genres;
+  final double? rating;
   List<EpisodeModel> episodes;
 
   PodcastSeriesModel({
@@ -97,9 +132,11 @@ class PodcastSeriesModel {
     required this.imageUrl,
     required this.episodes,
     required this.genres,
+    this.rating,
   });
 
   double get avgRating {
+    if (rating != null && rating! > 0) return rating!;
     if (episodes.isEmpty) return 0.0;
     double total = 0;
     int count = 0;
@@ -131,6 +168,7 @@ class PodcastSeriesModel {
       popularityRank: json['popularityRank']?.toString() ?? "0",
       imageUrl: json['imageUrl'] ?? json['podcastImage'] ?? "",
       episodes: episodes,
+      rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
       genres: json['genres'] != null
           ? List<String>.from(json['genres'])
           : (json['podcastCategory'] != null ? [json['podcastCategory'].toString()] : []),
@@ -145,6 +183,7 @@ class PodcastSeriesModel {
       'popularityRank': popularityRank,
       'imageUrl': imageUrl,
       'genres': genres,
+      'rating': rating,
       'episodes': episodes.map((e) => e.toJson()).toList(),
     };
   }
@@ -167,7 +206,7 @@ class PopularContentModel {
         .toList();
 
     return PopularContentModel(
-      popularityRankId: json['popularityRankId'] ?? "",
+      popularityRankId: json['popularityRankId'] ?? json['topChartsId'] ?? "",
       podcastSeries: seriesList,
     );
   }

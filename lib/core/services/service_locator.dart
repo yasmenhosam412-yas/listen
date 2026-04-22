@@ -84,9 +84,13 @@ import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/delete_e
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
+import '../../screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
+import '../../screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
+import '../../screens/listener_flow/user_home_tab/domain/usecases/remove_search_query_usecase.dart';
+import '../../screens/listener_flow/user_home_tab/domain/usecases/save_search_history_usecase.dart';
 import '../../screens/listener_flow/user_profile_tab/domain/usecases/get_user_progress.dart';
 import '../../screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 
@@ -139,7 +143,8 @@ class ServiceLocator {
       () => UserRepositoryImpl(remoteDataSource: sl(), localDataSource: sl()),
     );
     sl.registerLazySingleton<HomeRepository>(
-      () => HomeRepositoryImpl(remoteDataSource: sl(), localDataSourceHome: sl()),
+      () =>
+          HomeRepositoryImpl(remoteDataSource: sl(), localDataSourceHome: sl()),
     );
     sl.registerLazySingleton<ProfileRepository>(
       () => ProfileRepoImpl(remoteProfileDataSourse: sl()),
@@ -179,9 +184,7 @@ class ServiceLocator {
     sl.registerLazySingleton(
       () => SaveUserPlanUseCase(profileRepository: sl()),
     );
-    sl.registerLazySingleton(
-      () => GetPodcastEpisodeUseCase(sl()),
-    );
+    sl.registerLazySingleton(() => GetPodcastEpisodeUseCase(sl()));
     sl.registerLazySingleton(
       () => GetPodcastByCategories(profileRepository: sl()),
     );
@@ -226,6 +229,18 @@ class ServiceLocator {
       () =>
           GetAudioBooksUsecase(bookRepo: BooksRepoImpl(booksDatasource: sl())),
     );
+    sl.registerLazySingleton(
+      () => SaveSearchHistoryUseCase(homeRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => GetSearchHistoryUseCase(homeRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => ClearSearchHistoryUseCase(homeRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => RemoveSearchQueryUseCase(homeRepository: sl()),
+    );
 
     sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()));
     sl.registerFactory(
@@ -234,7 +249,14 @@ class ServiceLocator {
         getPodcastPopularByCat: sl(),
         saveLastListenUseCase: sl(),
         getLastListenUseCase: sl(),
-        getPodcastSearch: sl(), getPodcastEpisodesUseCase: sl(), getPodcastEpisodeUseCase: sl(), getPodcastDeepUsecase: sl(),
+        getPodcastSearch: sl(),
+        getPodcastEpisodesUseCase: sl(),
+        getPodcastEpisodeUseCase: sl(),
+        getPodcastDeepUsecase: sl(),
+        saveSearchHistoryUseCase: sl(),
+        getSearchHistoryUseCase: sl(),
+        clearSearchHistoryUseCase: sl(),
+        removeSearchQueryUseCase: sl(),
       ),
     );
 

@@ -52,8 +52,12 @@ class GetPodcastSearchEvent extends HomeEvent {
   final String lang;
   final int page;
   final int limit;
+  final bool saveToHistory;
 
-  const GetPodcastSearchEvent(this.query, this.lang, this.page, this.limit);
+  const GetPodcastSearchEvent(this.query, this.lang, this.page, this.limit, {this.saveToHistory = true});
+
+  @override
+  List<Object?> get props => [query, lang, page, limit, saveToHistory];
 }
 
 class LoadCategoriesAndPopularEvent extends HomeEvent {
@@ -109,4 +113,16 @@ class GetPodcastDeepEvent extends HomeEvent {
 
   @override
   List<Object?> get props => [uuid,type,channelId];
+}
+
+class GetSearchHistoryEvent extends HomeEvent {}
+
+class ClearSearchHistoryEvent extends HomeEvent {}
+
+class RemoveSearchQueryEvent extends HomeEvent {
+  final String query;
+  const RemoveSearchQueryEvent(this.query);
+
+  @override
+  List<Object?> get props => [query];
 }

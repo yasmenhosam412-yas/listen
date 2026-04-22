@@ -1,15 +1,23 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../../core/routes/routes.dart';
+import '../../../../../core/utils/bloc_enum.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
@@ -22,12 +30,129 @@ class StaticsTab extends StatefulWidget {
 }
 
 class _StaticsTabState extends State<StaticsTab> {
+  List<PodcastEpisodePublishModel> _expandedItems = [];
+  bool _isLoadingRss = false;
+  String? _lastPublishedUuids;
+
   @override
   void initState() {
     super.initState();
     context.read<ProfileBloc>().add(
-          GetUserProfileEvent(uid: FirebaseAuth.instance.currentUser!.uid),
-        );
+      GetUserProfileEvent(uid: FirebaseAuth.instance.currentUser!.uid),
+    );
+  }
+
+  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items) async {
+    if (items.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _expandedItems = [];
+          _isLoadingRss = false;
+        });
+      }
+      return;
+    }
+
+    bool hasRss = items.any((e) => e.contentType == ContentType.rss);
+    if (!hasRss) {
+      if (mounted) {
+        setState(() {
+          _expandedItems = items;
+          _isLoadingRss = false;
+        });
+      }
+      return;
+    }
+
+    if (mounted) setState(() => _isLoadingRss = true);
+
+    List<PodcastEpisodePublishModel> result = [];
+    for (var item in items) {
+      result.add(item);
+
+      if (item.contentType == ContentType.rss) {
+        try {
+          // Check Cache First
+          final cached = await RssCacheManager().getCachedPodcastEpisodes(
+            item.mediaUrl,
+          );
+          if (cached != null) {
+            result.addAll(cached);
+            continue;
+          }
+
+          final episodes = await RssParser.parseRss(
+            item.mediaUrl,
+            userId: item.userId,
+          );
+
+          List<PodcastEpisodePublishModel> fetchedItems = [];
+          for (var ep in episodes) {
+            // Fetch interactions from Firebase for each RSS episode
+            final interactionDoc = await FirebaseFirestore.instance
+                .collection("episode_interactions")
+                .doc(ep.uuid)
+                .get();
+
+            List<ReviewModel> reviews = [];
+            int revCount = 0;
+            int likes = 0;
+            int views = 0;
+            int completions = 0;
+
+            if (interactionDoc.exists) {
+              final data = interactionDoc.data()!;
+              revCount = data['reviews_count'] ?? 0;
+              likes = data['likes'] ?? 0;
+              views = data['viewers'] ?? 0;
+              completions = data['completions'] ?? 0;
+
+              final revSnap = await interactionDoc.reference
+                  .collection("reviews")
+                  .get();
+              reviews = revSnap.docs
+                  .map((d) => ReviewModel.fromMap(d.data()))
+                  .toList();
+            }
+
+            fetchedItems.add(
+              PodcastEpisodePublishModel(
+                imageUrl: ep.imageUrl.isNotEmpty ? ep.imageUrl : item.imageUrl,
+                title: ep.title,
+                desc: ep.description,
+                mediaUrl: ep.mediaUrl,
+                userId: ep.userId ?? item.userId,
+                uuid: ep.uuid,
+                category: item.category,
+                contentType: ContentType.audio,
+                reviewsCount: revCount,
+                viewers: views,
+                completions: completions,
+                likes: likes,
+                reviewMdoel: reviews,
+              ),
+            );
+          }
+
+          if (fetchedItems.isNotEmpty) {
+            result.addAll(fetchedItems);
+            await RssCacheManager().cachePodcastEpisodes(
+              item.mediaUrl,
+              fetchedItems,
+            );
+          }
+        } catch (e) {
+          debugPrint("Error expanding RSS: $e");
+        }
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _expandedItems = result;
+        _isLoadingRss = false;
+      });
+    }
   }
 
   @override
@@ -95,10 +220,10 @@ class _StaticsTabState extends State<StaticsTab> {
                     );
                     if (mounted) {
                       context.read<ProfileBloc>().add(
-                            GetUserProfileEvent(
-                              uid: FirebaseAuth.instance.currentUser!.uid,
-                            ),
-                          );
+                        GetUserProfileEvent(
+                          uid: FirebaseAuth.instance.currentUser!.uid,
+                        ),
+                      );
                     }
                   },
                 );
@@ -117,9 +242,23 @@ class _StaticsTabState extends State<StaticsTab> {
           const SizedBox(width: 8),
         ],
       ),
-      body: BlocBuilder<PodcastBloc, PodcastTalkerState>(
+      body: BlocConsumer<PodcastBloc, PodcastTalkerState>(
+        listener: (context, state) {
+          final currentUuids = state.published.map((e) => e.uuid).join(',');
+          if (_lastPublishedUuids != currentUuids) {
+            _lastPublishedUuids = currentUuids;
+            _expandRssItems(state.published);
+          }
+        },
         builder: (context, state) {
-          if (state.published.isEmpty) {
+          final isInitialLoading = state.requestState == RequestState.loading;
+          final listToDisplay = isInitialLoading
+              ? _getMockList()
+              : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
+                    ? _expandedItems
+                    : state.published);
+
+          if (listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss) {
             return _buildEmptyState();
           }
 
@@ -128,58 +267,97 @@ class _StaticsTabState extends State<StaticsTab> {
           int totalReviews = 0;
           int totalLikes = 0;
 
-          for (var podcast in state.published) {
-            totalViews += podcast.viewers;
-            totalCompletions += podcast.completions;
-            totalReviews += podcast.reviewsCount;
-            totalLikes += podcast.likes;
+          if (!isInitialLoading) {
+            for (var podcast in listToDisplay) {
+              totalViews += podcast.viewers;
+              totalCompletions += podcast.completions;
+              totalReviews += podcast.reviewsCount;
+              totalLikes += podcast.likes;
+            }
           }
 
           return RefreshIndicator(
             onRefresh: () async {
               context.read<ProfileBloc>().add(
-                    GetUserProfileEvent(
-                        uid: FirebaseAuth.instance.currentUser!.uid),
-                  );
+                GetUserProfileEvent(
+                  uid: FirebaseAuth.instance.currentUser!.uid,
+                ),
+              );
             },
             color: AppColors.primary2,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildSectionHeader("Overview", null),
-                  const SizedBox(height: 16),
-                  _buildSummaryGrid(
-                    totalViews,
-                    totalCompletions,
-                    totalReviews,
-                    totalLikes,
-                  ),
-                  const SizedBox(height: 32),
-                  _buildSectionHeader(
-                    AppTexts.episodePerformance,
-                    "${state.published.length} Episodes",
-                  ),
-                  const SizedBox(height: 16),
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: state.published.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 16),
-                    itemBuilder: (context, index) {
-                      final podcast = state.published[index];
-                      return _buildPodcastStatCard(podcast);
-                    },
-                  ),
-                  const SizedBox(height: 40),
-                ],
+            backgroundColor: Colors.white,
+            child: Skeletonizer(
+              enabled: isInitialLoading || _isLoadingRss,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader("Overview", null),
+                    const SizedBox(height: 16),
+                    _buildSummaryGrid(
+                      totalViews,
+                      totalCompletions,
+                      totalReviews,
+                      totalLikes,
+                    ),
+                    const SizedBox(height: 32),
+                    _buildSectionHeader(
+                      AppTexts.episodePerformance,
+                      "${listToDisplay.length} Episodes",
+                    ),
+                    const SizedBox(height: 16),
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: listToDisplay.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 16),
+                      itemBuilder: (context, index) {
+                        final podcast = listToDisplay[index];
+                        return InkWell(
+                          onTap: isInitialLoading
+                              ? null
+                              : () => context.push(
+                                  Routes.podcastDetails,
+                                  extra: podcast,
+                                ),
+                          borderRadius: BorderRadius.circular(20),
+                          child: _buildPodcastStatCard(podcast),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 40),
+                  ],
+                ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  List<PodcastEpisodePublishModel> _getMockList() {
+    return List.generate(
+      5,
+      (index) => PodcastEpisodePublishModel(
+        imageUrl: '',
+        title: 'Loading Podcast Title',
+        desc: 'Loading Description...',
+        mediaUrl: '',
+        userId: '',
+        uuid: '$index',
+        category: ListeningCategory.podcasts,
+        reviewsCount: 0,
+        viewers: 0,
+        completions: 0,
+        likes: 0,
+        reviewMdoel: [],
       ),
     );
   }
@@ -196,7 +374,9 @@ class _StaticsTabState extends State<StaticsTab> {
         icon: Icon(icon, size: 22, color: color ?? Colors.black87),
         style: IconButton.styleFrom(
           backgroundColor: Colors.grey.withValues(alpha: 0.05),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
@@ -233,12 +413,7 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildSummaryGrid(
-    int views,
-    int completions,
-    int reviews,
-    int likes,
-  ) {
+  Widget _buildSummaryGrid(int views, int completions, int reviews, int likes) {
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
@@ -264,86 +439,59 @@ class _StaticsTabState extends State<StaticsTab> {
         _buildSummaryCard(
           AppTexts.reviews,
           reviews.toString(),
-          Icons.auto_awesome_rounded,
+          Icons.comment_rounded,
           Colors.orange,
           const Color(0xFFFFF3E0),
         ),
         _buildSummaryCard(
-          "Likes",
+          AppTexts.likes,
           likes.toString(),
           Icons.favorite_rounded,
-          Colors.pink,
-          const Color(0xFFFCE4EC),
+          Colors.redAccent,
+          const Color(0xFFFFEBEE),
         ),
       ],
     );
   }
 
   Widget _buildSummaryCard(
-    String title,
+    String label,
     String value,
     IconData icon,
     Color color,
     Color bgColor,
   ) {
     return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bgColor,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
-      child: Stack(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            right: -10,
-            top: -10,
-            child: Icon(
-              icon,
-              size: 80,
-              color: color.withValues(alpha: 0.03),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: AppTextStyles.font16Black.copyWith(
+              fontWeight: FontWeight.w900,
+              fontSize: 22,
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: bgColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: color, size: 20),
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      value,
-                      style: AppTextStyles.font16Black.copyWith(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 22,
-                      ),
-                    ),
-                    Text(
-                      title,
-                      style: AppTextStyles.font14Black.copyWith(
-                        color: Colors.grey.shade500,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          Text(
+            label,
+            style: AppTextStyles.font14Grey.copyWith(
+              fontWeight: FontWeight.w600,
+              color: color.withValues(alpha: 0.8),
             ),
           ),
         ],
@@ -351,7 +499,7 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildPodcastStatCard(dynamic podcast) {
+  Widget _buildPodcastStatCard(PodcastEpisodePublishModel podcast) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -366,114 +514,77 @@ class _StaticsTabState extends State<StaticsTab> {
           ),
         ],
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            Stack(
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              podcast.imageUrl,
+              width: 60,
+              height: 60,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => Container(
+                width: 60,
+                height: 60,
+                color: Colors.grey.shade200,
+                child: const Icon(Icons.mic_rounded, color: Colors.grey),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    podcast.imageUrl,
-                    width: 70,
-                    height: 70,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      width: 70,
-                      height: 70,
-                      color: Colors.grey[100],
-                      child: const Icon(Icons.music_note_rounded, color: Colors.grey),
-                    ),
+                Text(
+                  podcast.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.font14Black.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _buildMiniStat(
+                      Icons.remove_red_eye_rounded,
+                      podcast.viewers.toString(),
                     ),
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.green,
-                        shape: BoxShape.circle,
-                      ),
+                    const SizedBox(width: 12),
+                    _buildMiniStat(
+                      Icons.bolt_rounded,
+                      podcast.completions.toString(),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    _buildMiniStat(
+                      Icons.favorite_rounded,
+                      podcast.likes.toString(),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    podcast.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.font16Black.copyWith(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildSmallStat(
-                        Icons.remove_red_eye_outlined,
-                        podcast.viewers.toString(),
-                        AppColors.primary,
-                      ),
-                      _buildSmallStat(
-                        Icons.bolt_rounded,
-                        podcast.completions.toString(),
-                        Colors.green,
-                      ),
-                      _buildSmallStat(
-                        Icons.auto_awesome_rounded,
-                        podcast.reviewsCount.toString(),
-                        Colors.orange,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+        ],
       ),
     );
   }
 
-  Widget _buildSmallStat(IconData icon, String value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 6),
-          Text(
-            value,
-            style: AppTextStyles.font14Black.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              color: Colors.black87,
-            ),
+  Widget _buildMiniStat(IconData icon, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: Colors.grey.shade400),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: AppTextStyles.font14Grey.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -483,32 +594,35 @@ class _StaticsTabState extends State<StaticsTab> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            padding: const EdgeInsets.all(30),
+            padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: Colors.grey.shade50,
+              color: Colors.white,
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 20,
+                ),
+              ],
             ),
             child: Icon(
               Icons.analytics_outlined,
-              size: 80,
+              size: 64,
               color: Colors.grey.shade300,
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            AppTexts.noStatsYet,
+            "No data yet",
             style: AppTextStyles.font16Black.copyWith(
               color: Colors.grey.shade600,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.w900,
             ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            "Start publishing to see your growth",
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade400,
-            ),
+            "Stats will appear once you have listeners",
+            style: AppTextStyles.font14Grey,
           ),
         ],
       ),

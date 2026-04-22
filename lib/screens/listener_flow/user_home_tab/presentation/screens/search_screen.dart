@@ -7,6 +7,7 @@ import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../data/models/popular_content_model.dart';
 import '../controller/home_bloc.dart';
@@ -32,7 +33,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final ScrollController _scrollController = ScrollController();
   Timer? _debounce;
 
-  static const int _pageSize = 50;
+  static const int _pageSize = 20;
 
   int _currentPage = 1;
   bool _isFetchingMore = false;
@@ -43,6 +44,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    context.read<HomeBloc>().add(GetSearchHistoryEvent());
   }
 
   @override
@@ -56,7 +58,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _onSearchChanged(String query) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
-    _debounce = Timer(const Duration(milliseconds: 400), () {
+    _debounce = Timer(const Duration(milliseconds: 500), () {
       final trimmed = query.trim();
 
       if (trimmed == _lastQuery) return;
@@ -74,6 +76,18 @@ class _SearchScreenState extends State<SearchScreen> {
         GetPodcastSearchEvent(trimmed, widget.lang, _currentPage, _pageSize),
       );
     });
+    setState(() {});
+  }
+
+  void _onHistoryItemTap(String query) {
+    _controller.text = query;
+    _lastQuery = query;
+    _currentPage = 1;
+    _hasMore = true;
+    context.read<HomeBloc>().add(
+      GetPodcastSearchEvent(query, widget.lang, _currentPage, _pageSize),
+    );
+    setState(() {});
   }
 
   void _clearSearch() {
@@ -81,8 +95,8 @@ class _SearchScreenState extends State<SearchScreen> {
     _lastQuery = '';
     _currentPage = 1;
     _hasMore = true;
-
     context.read<HomeBloc>().add(ClearSearchEvent());
+    setState(() {});
   }
 
   void _onScroll() {
@@ -93,20 +107,21 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
 
-    final threshold = _scrollController.position.maxScrollExtent - 150;
-
-    if (_scrollController.position.pixels >= threshold) {
-      _isFetchingMore = true;
-      _currentPage++;
-
-      context.read<HomeBloc>().add(
-        GetPodcastSearchEvent(
-          _controller.text.trim(),
-          widget.lang,
-          _currentPage,
-          _pageSize,
-        ),
-      );
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent * 0.8) {
+      final state = context.read<HomeBloc>().state;
+      if (state.searchRequestState != RequestState.loading) {
+        _isFetchingMore = true;
+        _currentPage++;
+        context.read<HomeBloc>().add(
+          GetPodcastSearchEvent(
+            _controller.text.trim(),
+            widget.lang,
+            _currentPage,
+            _pageSize,
+          ),
+        );
+      }
     }
   }
 
@@ -118,23 +133,64 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        elevation: 0,
         surfaceTintColor: Colors.white,
-        title: Text(AppTexts.searchPodcasts),
         backgroundColor: Colors.white,
-        actions: [
-          if (_controller.text.isNotEmpty)
-            IconButton(icon: const Icon(Icons.clear), onPressed: _clearSearch),
-        ],
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            color: Colors.black,
+            size: 20,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          AppTexts.searchPodcasts,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
+            fontSize: 18,
+          ),
+        ),
+        centerTitle: true,
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: CustomTextField(
-              controller: _controller,
-              hintText: AppTexts.search,
-              onChanged: _onSearchChanged,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Hero(
+              tag: 'search_bar',
+              child: Material(
+                color: Colors.transparent,
+                child: CustomTextField(
+                  controller: _controller,
+                  hintText: AppTexts.search,
+                  onChanged: _onSearchChanged,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (query) {
+                    if (query.trim().isNotEmpty) {
+                      _onSearchChanged(query);
+                    }
+                  },
+                  prefixIcon: const Icon(
+                    Icons.search,
+                    color: AppColors.primary2,
+                    size: 22,
+                  ),
+                  suffixIcon: _controller.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(
+                            Icons.cancel_rounded,
+                            color: Colors.grey,
+                            size: 20,
+                          ),
+                          onPressed: _clearSearch,
+                        )
+                      : null,
+                ),
+              ),
             ),
           ),
           Expanded(
@@ -142,71 +198,95 @@ class _SearchScreenState extends State<SearchScreen> {
               listener: (context, state) {
                 if (state.searchRequestState == RequestState.loaded) {
                   _isFetchingMore = false;
-
-                  if ((state.searchResult?.length ?? 0) < _pageSize) {
+                  if ((state.searchResult?.length ?? 0) <
+                      (_currentPage * _pageSize)) {
                     _hasMore = false;
                   }
                 }
-
                 if (state.searchRequestState == RequestState.error) {
                   _isFetchingMore = false;
                 }
               },
               builder: (context, state) {
                 if (_controller.text.isEmpty) {
-                  return Center(child: Text(AppTexts.startTypingSearch));
-                }
-
-                if (state.searchRequestState == RequestState.loading &&
-                    _currentPage == 1) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary2),
-                  );
-                }
-
-                if (state.searchRequestState == RequestState.error) {
-                  return Center(
-                    child: Text(state.error ?? AppTexts.unexpectedError),
+                  if (state.searchHistory.isNotEmpty) {
+                    return _buildSearchHistory(state.searchHistory);
+                  }
+                  return _buildEmptyState(
+                    icon: Icons.search_rounded,
+                    message: AppTexts.startTypingSearch,
                   );
                 }
 
                 final results = state.searchResult ?? [];
+                final isLoading =
+                    state.searchRequestState == RequestState.loading &&
+                    _currentPage == 1;
 
-                final resultsWithEpisodes = results
-                    .where((p) => p.episodes.isNotEmpty || p.uuid.isNotEmpty)
-                    .toList();
+                if (state.searchRequestState == RequestState.error &&
+                    _currentPage == 1) {
+                  return _buildEmptyState(
+                    icon: Icons.error_outline,
+                    message: state.error ?? AppTexts.unexpectedError,
+                  );
+                }
 
-                if (resultsWithEpisodes.isEmpty) {
-                  return Center(child: Text(AppTexts.noPodcastsFound));
+                if (!isLoading &&
+                    results.isEmpty &&
+                    state.searchRequestState == RequestState.loaded) {
+                  return _buildEmptyState(
+                    icon: Icons.search_off_rounded,
+                    message: AppTexts.noPodcastsFound,
+                  );
                 }
 
                 return BlocBuilder<FavBloc, FavState>(
                   builder: (context, favState) {
-                    return Padding(
-                      padding: const EdgeInsets.all(8),
+                    return Skeletonizer(
+                      enabled: isLoading,
                       child: GridView.builder(
                         controller: _scrollController,
-                        itemCount:
-                            resultsWithEpisodes.length +
-                            (_isFetchingMore ? 1 : 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        itemCount: isLoading
+                            ? 6
+                            : results.length + (_isFetchingMore ? 1 : 0),
+                        physics: const BouncingScrollPhysics(),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 2,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
+                              crossAxisSpacing: 16,
+                              mainAxisSpacing: 16,
                               childAspectRatio: 0.72,
                             ),
                         itemBuilder: (context, index) {
-                          if (index == resultsWithEpisodes.length) {
+                          if (!isLoading && index == results.length) {
                             return const Center(
-                              child: CircularProgressIndicator(
-                                color: AppColors.primary2,
+                              child: Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(
+                                  color: AppColors.primary2,
+                                ),
                               ),
                             );
                           }
 
-                          final podcastSeries = resultsWithEpisodes[index];
-                          final firstEpisode = podcastSeries.episodes.isNotEmpty
+                          final podcastSeries = isLoading
+                              ? PodcastSeriesModel(
+                                  uuid: '',
+                                  name: 'Loading Podcast Name',
+                                  description: '',
+                                  popularityRank: '',
+                                  imageUrl: '',
+                                  episodes: [],
+                                  genres: [],
+                                )
+                              : results[index];
+
+                          final firstEpisode =
+                              (podcastSeries.episodes.isNotEmpty)
                               ? podcastSeries.episodes.first
                               : EpisodeModel(
                                   uuid: podcastSeries.uuid,
@@ -220,10 +300,13 @@ class _SearchScreenState extends State<SearchScreen> {
                             podcast: firstEpisode,
                             allEpisodes: podcastSeries.episodes,
                             podcastSeriesUuid: podcastSeries.uuid,
-                            onSelected: (episode) =>
-                                _onPodcastSelected(episode, podcastSeries.episodes),
+                            onSelected: (episode) => _onPodcastSelected(
+                              episode,
+                              podcastSeries.episodes,
+                            ),
                             podcastSelected: null,
-                            favUUIDS: favState.favListUUIDS, podcastSeriesModel: podcastSeries,
+                            favUUIDS: favState.favListUUIDS,
+                            podcastSeriesModel: podcastSeries,
                           );
                         },
                       ),
@@ -236,5 +319,134 @@ class _SearchScreenState extends State<SearchScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSearchHistory(List<String> history) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Recent Searches',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              TextButton(
+                onPressed: () {
+                  context.read<HomeBloc>().add(ClearSearchHistoryEvent());
+                },
+                child: const Text(
+                  'Clear All',
+                  style: TextStyle(color: AppColors.primary2),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: history.length,
+            separatorBuilder: (context, index) => const Divider(height: 1),
+            itemBuilder: (context, index) {
+              final query = history[index];
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(
+                  Icons.history,
+                  color: Colors.grey,
+                  size: 20,
+                ),
+                title: Text(query, style: const TextStyle(fontSize: 14)),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close, size: 18, color: Colors.grey),
+                  onPressed: () {
+                    context.read<HomeBloc>().add(RemoveSearchQueryEvent(query));
+                  },
+                ),
+                onTap: () => _onHistoryItemTap(query),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState({required IconData icon, required String message}) {
+    return Center(
+      child: FadeIn(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: AppColors.primary2.withValues(alpha: 0.05),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 64,
+                color: AppColors.primary2.withValues(alpha: 0.3),
+              ),
+            ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 48),
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class FadeIn extends StatefulWidget {
+  final Widget child;
+
+  const FadeIn({super.key, required this.child});
+
+  @override
+  State<FadeIn> createState() => _FadeInState();
+}
+
+class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 600),
+    );
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(opacity: _animation, child: widget.child);
   }
 }

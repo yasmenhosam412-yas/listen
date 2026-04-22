@@ -26,6 +26,8 @@ class HomeState extends Equatable {
   final EpisodeModel? deepEpisode;
   final RequestState deepState;
 
+  final List<String> searchHistory;
+
   const HomeState({
     this.popularContentModel,
     this.searchResult,
@@ -43,7 +45,9 @@ class HomeState extends Equatable {
     this.podcastEpisodesRequestState = RequestState.idle,
     this.currentTranscript,
     this.transcriptRequestState = RequestState.idle,
-    this.deepEpisode, this.deepState = RequestState.loading,
+    this.deepEpisode,
+    this.deepState = RequestState.loading,
+    this.searchHistory = const [],
   });
 
   HomeState copyWith({
@@ -64,7 +68,8 @@ class HomeState extends Equatable {
     String? currentTranscript,
     RequestState? transcriptRequestState,
     EpisodeModel? deepEpisode,
-    RequestState? deepState
+    RequestState? deepState,
+    List<String>? searchHistory,
   }) {
     return HomeState(
       popularContentModel: popularContentModel ?? this.popularContentModel,
@@ -87,7 +92,8 @@ class HomeState extends Equatable {
       transcriptRequestState:
           transcriptRequestState ?? this.transcriptRequestState,
       deepEpisode: deepEpisode ?? this.deepEpisode,
-      deepState: deepState ?? this.deepState
+      deepState: deepState ?? this.deepState,
+      searchHistory: searchHistory ?? this.searchHistory,
     );
   }
 
@@ -110,6 +116,7 @@ class HomeState extends Equatable {
     currentTranscript,
     transcriptRequestState,
     deepEpisode,
-    deepState
+    deepState,
+    searchHistory,
   ];
 }

@@ -8,6 +8,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_lis
 
 class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   static const String _keyPrefix = 'last_listen_';
+  static const String _searchHistoryKey = 'search_history';
 
   final Box box;
 
@@ -105,5 +106,43 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   @override
   Future<void> cachePodcasts(String key, PopularContentModel model) async {
     await box.put(key, model.toJson());
+  }
+
+  @override
+  Future<void> saveSearchHistory(String query) async {
+    if (query.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    List<String> history = prefs.getStringList(_searchHistoryKey) ?? [];
+    
+    // Remove if already exists to move it to the top
+    history.remove(query);
+    history.insert(0, query);
+    
+    // Keep only last 10 searches
+    if (history.length > 10) {
+      history = history.sublist(0, 10);
+    }
+    
+    await prefs.setStringList(_searchHistoryKey, history);
+  }
+
+  @override
+  Future<List<String>> getSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(_searchHistoryKey) ?? [];
+  }
+
+  @override
+  Future<void> clearSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_searchHistoryKey);
+  }
+
+  @override
+  Future<void> removeSearchQuery(String query) async {
+    final prefs = await SharedPreferences.getInstance();
+    List<String> history = prefs.getStringList(_searchHistoryKey) ?? [];
+    history.remove(query);
+    await prefs.setStringList(_searchHistoryKey, history);
   }
 }

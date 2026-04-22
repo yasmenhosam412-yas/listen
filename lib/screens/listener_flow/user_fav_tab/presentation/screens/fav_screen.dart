@@ -52,24 +52,32 @@ class _FavScreenState extends State<FavScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        toolbarHeight: 0,
+        toolbarHeight: 50,
         backgroundColor: Colors.white,
         elevation: 0,
+        automaticallyImplyLeading: false,
+        centerTitle: false,
         bottom: TabBar(
           controller: _mainTabController,
-          labelColor: AppColors.primary2,
+          labelColor: Colors.white,
           unselectedLabelColor: Colors.grey,
-          indicatorColor: AppColors.primary2,
-          indicatorWeight: 3,
+          indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: Colors.transparent,
+          indicator: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            color: AppColors.primary2,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           labelStyle: const TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
           ),
           tabs: const [
-            Tab(text: "Podcasts"),
-            Tab(text: "Published"),
-            Tab(text: "Quran"),
+            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Podcasts"))),
+            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Published"))),
+            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Quran"))),
           ],
         ),
       ),
@@ -98,8 +106,6 @@ class _FavScreenState extends State<FavScreen>
           }
 
           final allFavs = state.favListEoisodes;
-
-
 
           final podcasts = allFavs.where((item) {
             final ep = _mapToEpisode(item, _mapToSeries(item));
@@ -132,14 +138,8 @@ class _FavScreenState extends State<FavScreen>
   Widget _buildPublishedView(List<dynamic> items, List<String> favUUIDs) {
     if (items.isEmpty) return _buildEmptyState();
 
-    return _buildPublishedContent(items, favUUIDs);
-  }
-
-  Widget _buildPublishedContent(List<dynamic> items, List<String> favUUIDs) {
-    if (items.isEmpty) return _buildEmptyState();
-
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final favItem = items[index];
@@ -148,37 +148,35 @@ class _FavScreenState extends State<FavScreen>
 
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
-          height: 110,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
           child: InkWell(
             onTap: () => _onPodcastSelected(episode, favItem.podcastSeries),
-            borderRadius: BorderRadius.circular(16),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(16),
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.network(
+                      episode.imageUrl,
+                      width: 85,
+                      height: 85,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                  child: Image.network(
-                    episode.imageUrl,
-                    width: 110,
-                    height: 110,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
+                  const SizedBox(width: 16),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -187,7 +185,8 @@ class _FavScreenState extends State<FavScreen>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.font14Black.copyWith(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -195,29 +194,42 @@ class _FavScreenState extends State<FavScreen>
                           episode.description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.font14Black.copyWith(
-                            fontSize: 11,
-                            color: Colors.grey,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                            height: 1.3,
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(height: 8),
                         Row(
                           children: [
-                            Icon(
-                              episode.contentType == ContentType.audio
-                                  ? Icons.mic
-                                  : episode.contentType == ContentType.youtube
-                                  ? Icons.play_circle
-                                  : Icons.videocam,
-                              size: 14,
-                              color: AppColors.primary2,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              episode.contentType.name.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary2.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    episode.contentType == ContentType.audio
+                                        ? Icons.mic_rounded
+                                        : episode.contentType == ContentType.youtube
+                                        ? Icons.play_circle_fill
+                                        : Icons.videocam_rounded,
+                                    size: 12,
+                                    color: AppColors.primary2,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    episode.contentType.name.toUpperCase(),
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.primary2,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
@@ -225,16 +237,16 @@ class _FavScreenState extends State<FavScreen>
                       ],
                     ),
                   ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    context.read<FavBloc>().add(
-                      ToggleFavEvent(episode: episode, podcastSerisec: []),
-                    );
-                  },
-                  icon: const Icon(Icons.favorite, color: Colors.red, size: 20),
-                ),
-              ],
+                  IconButton(
+                    onPressed: () {
+                      context.read<FavBloc>().add(
+                        ToggleFavEvent(episode: episode, podcastSerisec: []),
+                      );
+                    },
+                    icon: const Icon(Icons.favorite_rounded, color: Colors.red, size: 24),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -250,13 +262,18 @@ class _FavScreenState extends State<FavScreen>
     if (items.isEmpty) return _buildEmptyState();
 
     return GridView.builder(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          100
+      ),
       itemCount: items.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.8,
+        mainAxisSpacing: 16,
+        crossAxisSpacing: 16,
+        childAspectRatio: 0.72,
       ),
       itemBuilder: (context, index) {
         final favItem = items[index];
@@ -284,14 +301,15 @@ class _FavScreenState extends State<FavScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Image.asset(AppImages.doubleTab, width: 150, height: 150),
-          const SizedBox(height: 10),
+          Icon(Icons.favorite_border_rounded, size: 80, color: Colors.grey.shade200),
+          const SizedBox(height: 24),
           Text(
             AppTexts.noFavYet,
             textAlign: TextAlign.center,
             style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey,
+              color: Colors.grey.shade400,
               fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ],
@@ -319,14 +337,14 @@ class _FavScreenState extends State<FavScreen>
 
     return foundEpisode ??
         EpisodeModel(
-          uuid: favItem.uuid,
-          title: favItem.subtitle,
-          description: favItem.description,
-          mediaUrl: favItem.audioUrl,
-          imageUrl: favItem.imageUrl,
+          uuid: favItem.uuid ?? "",
+          title: favItem.subtitle ?? "",
+          description: favItem.description ?? "",
+          mediaUrl: favItem.audioUrl ?? "",
+          imageUrl: favItem.imageUrl ?? "",
           rating: 0,
           source: favItem.source,
-          contentType: (favItem.audioUrl.contains("youtube") || favItem.audioUrl.contains("youtu.be"))
+          contentType: (favItem.audioUrl?.contains("youtube") == true || favItem.audioUrl?.contains("youtu.be") == true)
               ? ContentType.youtube
               : ContentType.audio,
         );

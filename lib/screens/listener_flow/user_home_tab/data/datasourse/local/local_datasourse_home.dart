@@ -14,4 +14,8 @@ abstract class LocalDataSourceHome {
   Future<PopularContentModel?> getCachedPodcasts(String key);
   Future<void> cachePodcasts(String key, PopularContentModel model);
 
+  Future<void> saveSearchHistory(String query);
+  Future<List<String>> getSearchHistory();
+  Future<void> clearSearchHistory();
+  Future<void> removeSearchQuery(String query);
 }

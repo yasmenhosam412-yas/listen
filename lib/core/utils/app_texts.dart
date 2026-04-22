@@ -526,7 +526,7 @@ class AppTexts {
 
   static String get helpDevelopingIdea => "help_developing_idea".tr();
 
-  static String get fullEpisodeScript => "full_episode_script".tr();
+  static String get full_episode_script => "full_episode_script".tr();
 
   static String get generateFull => "generate_full".tr();
 
@@ -579,6 +579,11 @@ class AppTexts {
   static String get recordFirst => "record_first".tr();
 
   static String get magicMontageApplied => "magic_montage_applied".tr();
+  static String get likes => "likes".tr();
+
+  static String get noInternet => "no_internet".tr();
+
+  static String get tryAgain => "try_again".tr();
 
   static String downloadFailed(String error) =>
       "download_failed".tr(args: [error]);

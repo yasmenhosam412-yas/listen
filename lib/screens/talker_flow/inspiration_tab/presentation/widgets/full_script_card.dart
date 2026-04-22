@@ -46,7 +46,8 @@ class FullScriptCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      AppTexts.fullEpisodeScript.toUpperCase(),
+                      "Full Episode Script",
+
                       style: AppTextStyles.font14Black.copyWith(
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
@@ -57,7 +58,9 @@ class FullScriptCard extends StatelessWidget {
                       Container(
                         margin: const EdgeInsets.only(top: 4),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.green.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
@@ -86,9 +89,13 @@ class FullScriptCard extends StatelessWidget {
                     ),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.primary2,
-                      backgroundColor: AppColors.primary2.withValues(alpha: 0.1),
+                      backgroundColor: AppColors.primary2.withValues(
+                        alpha: 0.1,
+                      ),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -101,7 +108,9 @@ class FullScriptCard extends StatelessWidget {
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2, color: AppColors.primary2),
+                        strokeWidth: 2,
+                        color: AppColors.primary2,
+                      ),
                     ),
                   ),
               ],
@@ -128,8 +137,7 @@ class FullScriptCard extends StatelessWidget {
                     color: aiTranscript.isEmpty ? Colors.grey : Colors.black87,
                     height: 1.6,
                     fontSize: 14,
-                    fontStyle:
-                        aiTranscript.isEmpty ? FontStyle.italic : null,
+                    fontStyle: aiTranscript.isEmpty ? FontStyle.italic : null,
                   ),
                 ),
                 if (hasScript) ...[

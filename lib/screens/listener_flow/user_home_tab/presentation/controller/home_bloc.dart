@@ -1,13 +1,17 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_search.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/remove_search_query_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -22,6 +26,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetPodcastEpisodesUseCase getPodcastEpisodesUseCase;
   final GetPodcastEpisodeUseCase getPodcastEpisodeUseCase;
   final GetPodcastDeepUsecase getPodcastDeepUsecase;
+  final SaveSearchHistoryUseCase saveSearchHistoryUseCase;
+  final GetSearchHistoryUseCase getSearchHistoryUseCase;
+  final ClearSearchHistoryUseCase clearSearchHistoryUseCase;
+  final RemoveSearchQueryUseCase removeSearchQueryUseCase;
 
   HomeBloc({
     required this.getPodcastPopularByCat,
@@ -32,6 +40,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this.getPodcastEpisodesUseCase,
     required this.getPodcastEpisodeUseCase,
     required this.getPodcastDeepUsecase,
+    required this.saveSearchHistoryUseCase,
+    required this.getSearchHistoryUseCase,
+    required this.clearSearchHistoryUseCase,
+    required this.removeSearchQueryUseCase,
   }) : super(const HomeState()) {
     on<GetPodcastPopular>(_onGetPodcastPopular);
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
@@ -41,6 +53,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
     on<GetPodcastEpisodeEvent>(_onGetPodcastEpisode);
     on<GetPodcastDeepEvent>(_onGetDeepEpisode);
+    on<GetSearchHistoryEvent>(_onGetSearchHistory);
+    on<ClearSearchHistoryEvent>(_onClearSearchHistory);
+    on<RemoveSearchQueryEvent>(_onRemoveSearchQuery);
   }
 
   void _onClearSearch(ClearSearchEvent event, Emitter<HomeState> emit) {
@@ -115,6 +130,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     if (isFirstPage && event.query.isNotEmpty) {
       emit(state.copyWith(searchRequestState: RequestState.loading));
+      if (event.saveToHistory) {
+        await saveSearchHistoryUseCase.call(event.query);
+        final historyResult = await getSearchHistoryUseCase.call();
+        historyResult.fold(
+          (_) => null,
+          (history) => emit(state.copyWith(searchHistory: history)),
+        );
+      }
     }
 
     if (event.query.isEmpty) {
@@ -313,5 +336,41 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
       },
     );
+  }
+
+  Future<void> _onGetSearchHistory(GetSearchHistoryEvent event, Emitter<HomeState> emit) async {
+    final result = await getSearchHistoryUseCase.call();
+    result.fold(
+      (failure) => emit(state.copyWith(error: failure.message)),
+      (history) => emit(state.copyWith(searchHistory: history)),
+    );
+  }
+
+  Future<void> _onClearSearchHistory(ClearSearchHistoryEvent event, Emitter<HomeState> emit) async {
+    final result = await clearSearchHistoryUseCase.call();
+    result.fold(
+      (failure) => emit(state.copyWith(error: failure.message)),
+      (_) => emit(state.copyWith(searchHistory: [])),
+    );
+  }
+
+  Future<void> _onRemoveSearchQuery(RemoveSearchQueryEvent event, Emitter<HomeState> emit) async {
+    final result = await removeSearchQueryUseCase.call(event.query);
+    
+    final bool isSuccess = result.fold(
+      (failure) {
+        emit(state.copyWith(error: failure.message));
+        return false;
+      },
+      (_) => true,
+    );
+
+    if (isSuccess) {
+      final historyResult = await getSearchHistoryUseCase.call();
+      historyResult.fold(
+        (failure) => emit(state.copyWith(error: failure.message)),
+        (history) => emit(state.copyWith(searchHistory: history)),
+      );
+    }
   }
 }

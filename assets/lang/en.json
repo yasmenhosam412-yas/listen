@@ -286,5 +286,8 @@
   "record_first": "Record something first",
   "magic_montage_applied": "Effects applied!",
   "download_failed": "Download failed: {error}",
-  "show_transcript": "Show Transcript"
+  "show_transcript": "Show Transcript",
+  "likes" : "Likes",
+  "no_internet": "No internet connection. Please check your network and try again.",
+  "try_again": "Try Again"
 }

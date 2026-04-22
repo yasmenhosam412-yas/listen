@@ -37,4 +37,9 @@ abstract class HomeRepository {
 
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid);
   Future<Either<Failure, EpisodeModel?>> getPodcastDeep(String uid,String type,String channelId);
+
+  Future<Either<Failure, void>> saveSearchHistory(String query);
+  Future<Either<Failure, List<String>>> getSearchHistory();
+  Future<Either<Failure, void>> clearSearchHistory();
+  Future<Either<Failure, void>> removeSearchQuery(String query);
 }

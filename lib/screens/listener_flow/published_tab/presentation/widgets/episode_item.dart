@@ -29,6 +29,11 @@ class EpisodeItem extends StatelessWidget {
     this.onYoutubeLink,
   });
 
+  String _stripHtmlTags(String htmlText) {
+    RegExp exp = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
+    return htmlText.replaceAll(exp, '').trim();
+  }
+
   @override
   Widget build(BuildContext context) {
     bool isVideo =
@@ -81,7 +86,7 @@ class EpisodeItem extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        ep.description,
+                        _stripHtmlTags(ep.description),
                         style: TextStyle(
                           color: Colors.grey.shade600,
                           fontSize: 13,
@@ -208,6 +213,21 @@ class EpisodeItem extends StatelessWidget {
                 icon: Icons.chat_bubble_rounded,
                 label: "Comment",
                 onTap: () => onComment(ep),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                  const SizedBox(width: 4),
+                  Text(
+                    ep.rating.toStringAsFixed(1),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

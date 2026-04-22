@@ -5,6 +5,7 @@ class UserProgress {
   final int progress;
   final String imageUrl;
   final String title;
+  final DateTime? updatedAt;
 
   UserProgress({
     required this.uid,
@@ -13,5 +14,6 @@ class UserProgress {
     required this.progress,
     required this.imageUrl,
     required this.title,
+    this.updatedAt,
   });
 }

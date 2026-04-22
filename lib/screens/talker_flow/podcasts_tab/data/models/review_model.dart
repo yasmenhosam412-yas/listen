@@ -16,7 +16,7 @@ class ReviewModel {
   factory ReviewModel.fromMap(Map<String, dynamic> map) {
     return ReviewModel(
       comment: map['comment'] ?? '',
-      rating: map['rating'] ?? '',
+      rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
       userId: map['userId'] ?? '',
       username: map['username'] ?? ''
     );
@@ -37,7 +37,7 @@ class ReviewModel {
 
     return ReviewModel(
       comment: map['comment'] ?? '',
-      rating: map['rating'] ?? '',
+      rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
       userId: userId,
       username: username?.username ?? "Unknown",
     );

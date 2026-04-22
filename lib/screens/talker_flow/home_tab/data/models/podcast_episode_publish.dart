@@ -8,6 +8,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final int completions;
   final int likes;
   final List<ReviewModel> reviewMdoel;
+  final bool isFromRss;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
@@ -23,6 +24,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     required this.completions,
     required this.likes,
     required this.reviewMdoel,
+    this.isFromRss = false,
   });
 
   factory PodcastEpisodePublishModel.fromJson(Map<String, dynamic> json) {
@@ -53,6 +55,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
               ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
               .toList() ??
           [],
+      isFromRss: json['isFromRss'] ?? false,
     );
   }
 
@@ -71,6 +74,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'viewers': viewers,
       'completions': completions,
       'likes': likes,
+      'isFromRss': isFromRss,
     };
   }
 }

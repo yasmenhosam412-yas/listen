@@ -69,54 +69,40 @@ class HomeDataSourceImpl extends HomeDataSource {
     int page = 1,
     int limitPerPage = 10,
   }) async {
-    if (categories.isEmpty) throw Exception("Categories cannot be empty");
-
     const String query = """
-query GetPopularContent(
-  \$lang: Language!,
-  \$page: Int,
-  \$limitPerPage: Int
-) {
-  getPopularContent(
-    filterByLanguage: \$lang,
-    page: \$page,
-    limitPerPage: \$limitPerPage
-  ) {
-    popularityRankId
+query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
+  getTopChartsByCountry(country: EGYPT, taddyType: PODCASTSERIES, limitPerPage: \$limitPerPage, page: \$page) {
+    topChartsId
     podcastSeries {
       uuid
       name
-      description
-      popularityRank
       imageUrl
       genres
-      episodes(limitPerPage: 25) {
+      episodes {
         uuid
-        subtitle
+        name
         description
-        audioUrl
         imageUrl
+        audioUrl
       }
     }
   }
 }
 """;
-
     final variables = {
-      "lang": lang.toUpperCase(),
-      "page": page,
       "limitPerPage": limitPerPage,
+      "page": page,
     };
 
     final data = await _postGraphQL(query, variables);
-    final popularContent = data["getPopularContent"];
+    final topCharts = data["getTopChartsByCountry"];
 
-    if (popularContent == null) {
+    if (topCharts == null) {
       return PopularContentModel(popularityRankId: "", podcastSeries: []);
     }
 
     return PopularContentModel.fromJson(
-      Map<String, dynamic>.from(popularContent),
+      Map<String, dynamic>.from(topCharts),
     );
   }
 

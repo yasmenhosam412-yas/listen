@@ -87,7 +87,8 @@ class DataSourcePublishImpl extends DataSourcePublished {
   }
 
   @override
-  Future<void> makeStatics(String userId,
+  Future<void> makeStatics(
+      String userId,
       String uuid,
       String field, {
         double? rating,
@@ -96,145 +97,91 @@ class DataSourcePublishImpl extends DataSourcePublished {
         String? userID,
       }) async {
     try {
-      final currentUserId = userID ?? FirebaseAuth.instance.currentUser?.uid;
-      if (currentUserId == null) return;
+      final currentUserId =
+          userID ?? FirebaseAuth.instance.currentUser?.uid;
 
-      final bool isOneTime = field == "viewers" || field == "completions" || field == "likes";
-      final interactionDoc = firebaseFirestore
+      if (currentUserId == null || uuid.isEmpty) return;
+
+      final isOneTime =
+          field == "viewers" ||
+              field == "completions" ||
+              field == "likes";
+
+      final interactionRef = firebaseFirestore
           .collection("episode_interactions")
-          .doc(uuid)
-          .collection(field)
-          .doc(currentUserId);
+          .doc(uuid);
+
+      final userInteractionRef =
+      interactionRef.collection(field).doc(currentUserId);
 
       if (isOneTime) {
-        final interactionSnapshot = await interactionDoc.get();
-        if (interactionSnapshot.exists) {
-          if (kDebugMode) {
-            print(
-              "User $currentUserId already performed $field for $uuid.");
-          }
-          return;
-        }
+        final exists = await userInteractionRef.get();
+        if (exists.exists) return;
       }
 
-      String talkerId = userId;
-      if (talkerId.isEmpty) {
-        final ownerQuery = await firebaseFirestore
-            .collectionGroup("episodes_published")
-            .where("uuid", isEqualTo: uuid)
-            .limit(1)
-            .get();
+      await interactionRef.set({
+        field: FieldValue.increment(1),
+        'last_interaction': FieldValue.serverTimestamp(),
+        'talkerId': userId, // Store the talkerId for efficient batch queries
+      }, SetOptions(merge: true));
 
-        if (ownerQuery.docs.isNotEmpty) {
-          talkerId = ownerQuery.docs.first.reference.parent.parent!.id;
-        } else {
-          final allPodcasts = await firebaseFirestore
-              .collection("podcasts")
-              .get();
-          for (var doc in allPodcasts.docs) {
-            final data = doc.data();
-            final list = data['podcasts'];
-            if (list is List &&
-                list.any((p) => p is Map && p['uuid'] == uuid)) {
-              talkerId = doc.id;
-              break;
-            }
-          }
-        }
+      if (field == "reviews") {
+        await userInteractionRef.set({
+          'userId': currentUserId,
+          'username': username ?? 'Anonymous',
+          'rating': rating ?? 0,
+          'comment': comment ?? '',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        await interactionRef.set({
+          'reviews_count': FieldValue.increment(1),
+        }, SetOptions(merge: true));
+      } else if (isOneTime) {
+        await userInteractionRef.set({
+          'timestamp': FieldValue.serverTimestamp(),
+          'userId': currentUserId,
+        });
       }
 
-      if (talkerId.isEmpty) {
-        if (kDebugMode) print("Could not determine talkerId for episode $uuid");
-        return;
+      final talkerId = userId;
+
+      if (talkerId.isEmpty) return;
+
+      final episodeRef = firebaseFirestore
+          .collection("podcasts")
+          .doc(talkerId)
+          .collection("episodes_published")
+          .doc(uuid);
+
+      final episodeSnap = await episodeRef.get();
+
+      if (episodeSnap.exists) {
+        final data = episodeSnap.data() as Map<String, dynamic>;
+
+        _updateStatsMap(
+          data,
+          field,
+          currentUserId,
+          username,
+          rating,
+          comment,
+        );
+
+        await episodeRef.update(data);
       }
-
-      await firebaseFirestore.runTransaction((transaction) async {
-        final docRef = firebaseFirestore.collection("podcasts").doc(talkerId);
-
-        DocumentSnapshot? interactionSnapInTx;
-        if (isOneTime) {
-          interactionSnapInTx = await transaction.get(interactionDoc);
-        }
-
-        final talkerSnap = await transaction.get(docRef);
-
-        if (isOneTime && interactionSnapInTx != null &&
-            interactionSnapInTx.exists) {
-          return;
-        }
-
-        bool updated = false;
-
-        if (talkerSnap.exists) {
-          final data = talkerSnap.data() ?? {};
-          final podcastsRaw = data['podcasts'];
-
-          if (podcastsRaw is List) {
-            final List<Map<String, dynamic>> podcasts = podcastsRaw
-                .map((p) => Map<String, dynamic>.from(p as Map))
-                .toList();
-
-            final index = podcasts.indexWhere((p) =>
-            p['uuid']?.toString() == uuid);
-            if (index != -1) {
-              final podcast = Map<String, dynamic>.from(podcasts[index]);
-              _updateStatsMap(
-                  podcast, field, currentUserId, username, rating, comment);
-              podcasts[index] = podcast;
-              transaction.update(docRef, {'podcasts': podcasts});
-              updated = true;
-            }
-          }
-        }
-
-        if (!updated) {
-          final subColRef = docRef.collection("episodes_published");
-
-          final epDocRefById = subColRef.doc(uuid);
-          final epSnapById = await transaction.get(epDocRefById);
-
-          if (epSnapById.exists) {
-            final epData = Map<String, dynamic>.from(epSnapById.data()!);
-            _updateStatsMap(
-                epData, field, currentUserId, username, rating, comment);
-            transaction.update(epDocRefById, epData);
-            updated = true;
-          } else {
-            final searchResult = await subColRef
-                .where("uuid", isEqualTo: uuid)
-                .limit(1)
-                .get();
-            if (searchResult.docs.isNotEmpty) {
-              final targetRef = searchResult.docs.first.reference;
-              final finalEpSnap = await transaction.get(targetRef);
-              if (finalEpSnap.exists) {
-                final epData = Map<String, dynamic>.from(finalEpSnap.data()!);
-                _updateStatsMap(
-                    epData, field, currentUserId, username, rating, comment);
-                transaction.update(targetRef, epData);
-                updated = true;
-              }
-            }
-          }
-        }
-
-        if (updated && isOneTime) {
-          transaction.set(interactionDoc, {
-            'timestamp': FieldValue.serverTimestamp(),
-            'userId': currentUserId,
-            'talkerId': talkerId,
-          });
-        }
-      });
 
       if (kDebugMode) {
-        print('✅ Successfully updated $field for $uuid');
+        print("✅ Updated $field for $uuid");
       }
     } catch (e) {
-      if (kDebugMode) print('❌ Error updating statistics for $uuid: $e');
+      if (kDebugMode) {
+        print("❌ makeStatics error: $e");
+      }
       rethrow;
     }
   }
+
 
   void _updateStatsMap(Map<String, dynamic> data,
       String field,

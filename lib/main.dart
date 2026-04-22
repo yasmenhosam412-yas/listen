@@ -139,6 +139,10 @@ void main() async {
               getPodcastEpisodesUseCase: sl(),
               getPodcastEpisodeUseCase: sl(),
               getPodcastDeepUsecase: sl(),
+              saveSearchHistoryUseCase: sl(),
+              getSearchHistoryUseCase: sl(),
+              clearSearchHistoryUseCase: sl(),
+              removeSearchQueryUseCase: sl(),
             ),
           ),
         ],
@@ -332,8 +336,9 @@ class _MainAppState extends State<MainApp> {
           cupertinoButtonTextStyle: const TextStyle(color: AppColors.primary2),
           dialogStyle: UpgradeDialogStyle.material,
           upgrader: Upgrader(
-            durationUntilAlertAgain: Duration.zero,
-            debugLogging: true,
+            storeController: UpgraderStoreController(
+              onAndroid: () => UpgraderPlayStore(),
+            ),
           ),
           child: child ?? const SizedBox.shrink(),
         );

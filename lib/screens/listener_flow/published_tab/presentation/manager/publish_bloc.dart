@@ -33,7 +33,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
         },
       );
     });
-    
+
     on<StaticsEvent>((event, emit) async {
       try {
         await staticsUSeCase.call(
@@ -45,6 +45,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
           comment: event.review,
         );
       } catch (e) {
+        print(e);
       }
     });
   }

@@ -29,9 +29,32 @@ class TalkerDataSourceImpl extends TalkerDataSource {
         return [];
       }
 
-      final episodes = querySnapshot.docs.map((doc) {
-        return PodcastEpisodePublishModel.fromJson(doc.data());
-      }).toList();
+      final List<PodcastEpisodePublishModel> episodes = [];
+
+      for (var doc in querySnapshot.docs) {
+        final data = doc.data();
+        final uuid = data['uuid'] ?? doc.id;
+
+        final interactionDoc = await firebaseFirestore
+            .collection("episode_interactions")
+            .doc(uuid)
+            .get();
+
+        if (interactionDoc.exists) {
+          final intData = interactionDoc.data()!;
+          data['reviews_count'] = intData['reviews_count'] ?? 0;
+          data['likes'] = intData['likes'] ?? 0;
+          data['viewers'] = intData['viewers'] ?? 0;
+          data['completions'] = intData['completions'] ?? 0;
+
+          final revSnap = await interactionDoc.reference
+              .collection("reviews")
+              .get();
+          data['reviews'] = revSnap.docs.map((d) => d.data()).toList();
+        }
+
+        episodes.add(PodcastEpisodePublishModel.fromJson(data));
+      }
 
       return episodes;
     } catch (e) {
@@ -55,7 +78,6 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       for (var doc in result.docs) {
         await doc.reference.delete();
       }
-
     } catch (e) {
       if (kDebugMode) {
         print("Error delete user podcasts: $e");
