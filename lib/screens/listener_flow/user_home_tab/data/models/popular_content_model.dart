@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:equatable/equatable.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../core/utils/enums.dart';
@@ -25,7 +27,8 @@ class EpisodeModel extends Equatable {
     this.userId,
     this.rating = 0.0,
     this.contentType = ContentType.podcast,
-    this.transcript, this.reviews,
+    this.transcript,
+    this.reviews,
   });
 
   EpisodeModel copyWith({
@@ -58,14 +61,19 @@ class EpisodeModel extends Equatable {
 
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
     double calculatedRating = 0.0;
+
     if (json['rating'] != null) {
       calculatedRating = (json['rating'] as num).toDouble();
+    } else if (json['rating_sum'] != null && json['rating_count'] != null) {
+      double sum = (json['rating_sum'] as num).toDouble();
+      int count = (json['rating_count'] as num).toInt();
+      if (count > 0) calculatedRating = sum / count;
     } else if (json['reviews'] != null && json['reviews'] is List) {
-      final reviews = json['reviews'] as List;
-      if (reviews.isNotEmpty) {
+      final reviewsList = json['reviews'] as List;
+      if (reviewsList.isNotEmpty) {
         double total = 0;
         int count = 0;
-        for (var r in reviews) {
+        for (var r in reviewsList) {
           if (r['rating'] != null) {
             total += (r['rating'] as num).toDouble();
             count++;
@@ -83,7 +91,7 @@ class EpisodeModel extends Equatable {
       imageUrl: json['imageUrl'] ?? "",
       source: json['source'] ?? "",
       userId: json['userId'] ?? "",
-      rating: calculatedRating,
+      rating: min(calculatedRating, 5.0),
       contentType: json['contentType'] != null
           ? ContentType.values.firstWhere(
               (e) => e.name == json['contentType'],
@@ -91,7 +99,10 @@ class EpisodeModel extends Equatable {
             )
           : ContentType.podcast,
       transcript: json['transcript'],
-      reviews: json['reviews'] != null ? List<ReviewModel>.from(json['reviews'].map((x) => ReviewModel.fromMap(x))) : null,
+      reviews: (json['reviews'] != null && json['reviews'] is List)
+          ? List<ReviewModel>.from(
+              (json['reviews'] as List).map((x) => ReviewModel.fromMap(x)))
+          : null,
     );
   }
 
@@ -107,6 +118,7 @@ class EpisodeModel extends Equatable {
       "rating": rating,
       "contentType": contentType.name,
       "transcript": transcript,
+      "reviews": reviews?.map((x) => x.toMap()).toList(),
     };
   }
 
@@ -122,6 +134,8 @@ class PodcastSeriesModel {
   final String imageUrl;
   final List<String> genres;
   final double? rating;
+  final double? ratingSum;
+  final int? ratingCount;
   List<EpisodeModel> episodes;
 
   PodcastSeriesModel({
@@ -133,20 +147,28 @@ class PodcastSeriesModel {
     required this.episodes,
     required this.genres,
     this.rating,
+    this.ratingSum,
+    this.ratingCount,
   });
 
   double get avgRating {
-    if (rating != null && rating! > 0) return rating!;
-    if (episodes.isEmpty) return 0.0;
-    double total = 0;
-    int count = 0;
-    for (var ep in episodes) {
-      if (ep.rating > 0) {
-        total += ep.rating;
-        count++;
+    double calculated = 0.0;
+    if (ratingSum != null && ratingCount != null && ratingCount! > 0) {
+      calculated = ratingSum! / ratingCount!;
+    } else if (rating != null && rating! > 0) {
+      calculated = rating!;
+    } else if (episodes.isNotEmpty) {
+      double total = 0;
+      int count = 0;
+      for (var ep in episodes) {
+        if (ep.rating > 0) {
+          total += ep.rating;
+          count++;
+        }
       }
+      if (count > 0) calculated = total / count;
     }
-    return count > 0 ? total / count : 0.0;
+    return min(calculated, 5.0);
   }
 
   factory PodcastSeriesModel.fromJson(Map<String, dynamic> json) {
@@ -156,7 +178,8 @@ class PodcastSeriesModel {
     final episodes = episodesJson
         .map((e) {
           final map = Map<String, dynamic>.from(e);
-          if (map['userId'] == null) map['userId'] = json['userId'] ?? json['uuid'];
+          if (map['userId'] == null)
+            map['userId'] = json['userId'] ?? json['uuid'];
           return EpisodeModel.fromJson(map);
         })
         .toList();
@@ -169,9 +192,15 @@ class PodcastSeriesModel {
       imageUrl: json['imageUrl'] ?? json['podcastImage'] ?? "",
       episodes: episodes,
       rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
+      ratingSum:
+          json['rating_sum'] != null ? (json['rating_sum'] as num).toDouble() : null,
+      ratingCount:
+          json['rating_count'] != null ? (json['rating_count'] as num).toInt() : null,
       genres: json['genres'] != null
           ? List<String>.from(json['genres'])
-          : (json['podcastCategory'] != null ? [json['podcastCategory'].toString()] : []),
+          : (json['podcastCategory'] != null
+              ? [json['podcastCategory'].toString()]
+              : []),
     );
   }
 
@@ -184,6 +213,8 @@ class PodcastSeriesModel {
       'imageUrl': imageUrl,
       'genres': genres,
       'rating': rating,
+      'rating_sum': ratingSum,
+      'rating_count': ratingCount,
       'episodes': episodes.map((e) => e.toJson()).toList(),
     };
   }

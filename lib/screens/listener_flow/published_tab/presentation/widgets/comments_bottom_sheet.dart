@@ -30,6 +30,22 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
   double _selectedRating = 5.0;
 
   @override
+  void initState() {
+    super.initState();
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser != null) {
+      final userReview = widget.reviews.cast<ReviewModel?>().firstWhere(
+        (r) => r?.userId == currentUser.uid,
+        orElse: () => null,
+      );
+      if (userReview != null) {
+        _selectedRating = userReview.rating;
+        commentController.text = userReview.comment;
+      }
+    }
+  }
+
+  @override
   void dispose() {
     commentController.dispose();
     super.dispose();
@@ -38,7 +54,7 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    
+
     return Container(
       padding: EdgeInsets.fromLTRB(24, 24, 24, bottomInset + 24),
       decoration: const BoxDecoration(
@@ -77,7 +93,9 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4.0),
                   child: Icon(
-                    index < _selectedRating ? Icons.star_rounded : Icons.star_outline_rounded,
+                    index < _selectedRating
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
                     color: Colors.amber,
                     size: 32,
                   ),
@@ -107,12 +125,15 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                       separatorBuilder: (_, __) => const SizedBox(height: 16),
                       itemBuilder: (context, index) {
                         final review = widget.reviews[index];
-                        double rating = double.tryParse(review.rating.toString()) ?? 0.0;
+                        double rating =
+                            double.tryParse(review.rating.toString()) ?? 0.0;
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             CircleAvatar(
-                              backgroundColor: AppColors.primary2.withOpacity(0.1),
+                              backgroundColor: AppColors.primary2.withOpacity(
+                                0.1,
+                              ),
                               child: Text(
                                 (review.username.isNotEmpty
                                         ? review.username[0]
@@ -130,7 +151,8 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
                                         review.username.isEmpty
@@ -195,29 +217,37 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
               const SizedBox(width: 12),
               IconButton.filled(
                 onPressed: () {
-                  if (commentController.text.isNotEmpty) {
-                    final profileState = context.read<ProfileBloc>().state;
-                    final username =
-                        profileState.userModel?.username ?? "User";
-                    final currentUserId =
-                        FirebaseAuth.instance.currentUser?.uid ?? "";
+                  final currentUser = FirebaseAuth.instance.currentUser;
 
-                    print(widget.uuid);
-
-                    context.read<PublishBloc>().add(
-                          StaticsEvent(
-                            userId: widget.userId,
-                            uuid: widget.uuid,
-                            field: "reviews",
-                            username: username,
-                            review: commentController.text,
-                            userID: currentUserId,
-                            rate: _selectedRating,
-                          ),
-                        );
-                    Navigator.pop(context);
-                    Toasts.displayToast("Review submitted!");
+                  if (currentUser == null) {
+                    Toasts.displayToast("You must login first");
+                    return;
                   }
+
+                  if (widget.uuid.isEmpty || widget.userId.isEmpty) {
+                    Toasts.displayToast("Invalid data");
+                    return;
+                  }
+
+                  if (commentController.text.isEmpty) return;
+
+                  final profileState = context.read<ProfileBloc>().state;
+                  final username = profileState.userModel?.username ?? "User";
+
+                  context.read<PublishBloc>().add(
+                    StaticsEvent(
+                      userId: widget.userId,
+                      uuid: widget.uuid,
+                      field: "reviews",
+                      username: username,
+                      review: commentController.text,
+                      userID: currentUser.uid,
+                      rate: _selectedRating,
+                    ),
+                  );
+
+                  Navigator.pop(context);
+                  Toasts.displayToast("Review submitted!");
                 },
                 icon: const Icon(Icons.send_rounded),
                 style: IconButton.styleFrom(

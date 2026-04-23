@@ -6,11 +6,14 @@ class PodcastEntity {
   final String? podcastName;
   final String? podcastDesc;
   final ListeningCategory? podcastCategory;
+  final double? rating;
 
   PodcastEntity({
     this.podcastImage,
     this.podcastName,
     this.podcastDesc,
-    this.podcastCategory, this.podcastId,
+    this.podcastCategory,
+    this.podcastId,
+    this.rating,
   });
 }

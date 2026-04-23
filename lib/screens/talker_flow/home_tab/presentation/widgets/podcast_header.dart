@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_colors.dart';
 
@@ -22,10 +23,8 @@ class PodcastHeader extends StatelessWidget {
       backgroundColor: Colors.white,
       centerTitle: true,
       title: Text(
-        hasPodcast ? "Publish to Channel" : "Create Your Channel",
-        style: AppTextStyles.font16Black.copyWith(
-          fontWeight: FontWeight.bold,
-        ),
+        hasPodcast ? AppTexts.publishPodcastEpisode : AppTexts.createChannel,
+        style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold),
       ),
       actions: hasPodcast
           ? [

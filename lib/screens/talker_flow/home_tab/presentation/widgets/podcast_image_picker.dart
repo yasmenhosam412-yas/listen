@@ -1,10 +1,12 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 
 class PodcastImagePicker extends StatelessWidget {
   final File? selectedImage;
+  final String? imageUrl;
   final VoidCallback onTap;
   final String label;
   final double width;
@@ -14,6 +16,7 @@ class PodcastImagePicker extends StatelessWidget {
   const PodcastImagePicker({
     super.key,
     required this.selectedImage,
+    this.imageUrl,
     required this.onTap,
     required this.label,
     this.width = 160,
@@ -29,6 +32,7 @@ class PodcastImagePicker extends StatelessWidget {
         child: Container(
           width: width,
           height: height,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: Colors.white,
@@ -40,34 +44,49 @@ class PodcastImagePicker extends StatelessWidget {
               ),
             ],
             border: Border.all(color: Colors.grey.shade200),
-            image: selectedImage != null
-                ? DecorationImage(
-                    image: FileImage(selectedImage!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
           ),
-          child: selectedImage == null
-              ? Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.add_a_photo_outlined,
-                      size: 40,
-                      color: AppColors.primary2,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      label,
-                      style: AppTextStyles.font14Black.copyWith(
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
-                )
-              : null,
+          child: _buildImageContent(),
         ),
       ),
     );
+  }
+
+  Widget _buildImageContent() {
+    if (selectedImage != null) {
+      return Image.file(
+        selectedImage!,
+        fit: BoxFit.cover,
+      );
+    } else if (imageUrl != null && imageUrl!.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: imageUrl!,
+        fit: BoxFit.cover,
+        placeholder: (context, url) => const Center(
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.primary2,
+          ),
+        ),
+        errorWidget: (context, url, error) => const Icon(Icons.error),
+      );
+    } else {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.add_a_photo_outlined,
+            size: 40,
+            color: AppColors.primary2,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: AppTextStyles.font14Black.copyWith(
+              color: Colors.grey,
+            ),
+          ),
+        ],
+      );
+    }
   }
 }

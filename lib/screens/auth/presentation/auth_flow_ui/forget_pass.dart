@@ -36,7 +36,7 @@ class _ForgetPassState extends State<ForgetPass> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => AuthBloc(sl(), sl(), sl(),sl(),sl(),sl()),
+      create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
       child: Scaffold(
         body: Center(
           child: SingleChildScrollView(
@@ -50,7 +50,7 @@ class _ForgetPassState extends State<ForgetPass> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     BuildHeader(
-                      title: AppTexts.resetPasswordMessage,
+                      title: AppTexts.forgetPassFriendly,
                       waves: AppImages.wavesAmber,
                     ),
                     SizedBox(height: AppPadding.medium),
@@ -103,7 +103,6 @@ class _ForgetPassState extends State<ForgetPass> {
                         return null;
                       },
                       borderColor: AppColors.amber,
-
                     ),
                     SizedBox(height: AppPadding.xlarge),
                     BlocConsumer<AuthBloc, AuthState>(
@@ -111,10 +110,14 @@ class _ForgetPassState extends State<ForgetPass> {
                         switch (state.requestState) {
                           case RequestState.loaded:
                             context.go(Routes.login);
+                            Toasts.displayToast(AppTexts.checkYourSpam);
                             break;
                           case RequestState.error:
                             Toasts.displayToast(
-                              ErrorsHandle.getErrorMessage(context, state.error),
+                              ErrorsHandle.getErrorMessage(
+                                context,
+                                state.error,
+                              ),
                             );
                             break;
                           default:

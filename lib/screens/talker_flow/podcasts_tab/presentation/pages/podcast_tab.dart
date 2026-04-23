@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -146,6 +147,7 @@ class _PodcastTabState extends State<PodcastTab> {
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
@@ -353,7 +355,7 @@ class _PodcastTabState extends State<PodcastTab> {
           ),
           const SizedBox(height: 8),
           Text(
-            "Your published podcasts will appear here",
+            AppTexts.yourPodcastsAppearHere,
             style: AppTextStyles.font14Grey,
           ),
         ],

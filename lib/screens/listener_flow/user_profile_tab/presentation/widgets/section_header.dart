@@ -5,11 +5,15 @@ import '../../../../../core/utils/app_text_styles.dart';
 class SectionHeader extends StatelessWidget {
   final String title;
   final String? trailing;
+  final VoidCallback? onTrailingTap;
+  final IconData? trailingIcon;
 
   const SectionHeader({
     super.key,
     required this.title,
     this.trailing,
+    this.onTrailingTap,
+    this.trailingIcon,
   });
 
   @override
@@ -25,19 +29,37 @@ class SectionHeader extends StatelessWidget {
             letterSpacing: -0.5,
           ),
         ),
-        if (trailing != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: AppColors.primary2.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              trailing!,
-              style: AppTextStyles.font14Black.copyWith(
-                color: AppColors.primary2,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
+        if (trailing != null || trailingIcon != null)
+          InkWell(
+            onTap: onTrailingTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primary2.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (trailing != null)
+                    Text(
+                      trailing!,
+                      style: AppTextStyles.font14Black.copyWith(
+                        color: AppColors.primary2,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  if (trailing != null && trailingIcon != null)
+                    const SizedBox(width: 8),
+                  if (trailingIcon != null)
+                    Icon(
+                      trailingIcon,
+                      size: 16,
+                      color: AppColors.primary2,
+                    ),
+                ],
               ),
             ),
           ),

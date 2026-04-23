@@ -38,6 +38,7 @@ class HomeRepositoryImpl extends HomeRepository {
     int page = 1,
     int limitPerPage = 10,
   }) async {
+    final String cacheKey = "popular_podcasts_${lang}_$page";
     try {
       final result = await remoteDataSource.getPodcastByCategory(
         categories,
@@ -45,9 +46,30 @@ class HomeRepositoryImpl extends HomeRepository {
         page: page,
         limitPerPage: limitPerPage,
       );
+
+      await localDataSourceHome.cachePodcasts(cacheKey, result);
+
       return Right(result);
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
+    } catch (e) {
+      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
+      if (cachedData != null) {
+        return Right(cachedData);
+      }
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, PopularContentModel?>> getCachedPopularPodcasts(
+    String lang,
+    int page,
+  ) async {
+    try {
+      final String cacheKey = "popular_podcasts_${lang}_$page";
+      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
+      return Right(cachedData);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }
@@ -74,15 +96,37 @@ class HomeRepositoryImpl extends HomeRepository {
     int page = 1,
     int limitPerPage = 25,
   }) async {
+    final String cacheKey = "episodes_${uuid}_$page";
     try {
       final result = await remoteDataSource.getPodcastEpisodes(
         uuid,
         page: page,
         limitPerPage: limitPerPage,
       );
+
+      await localDataSourceHome.cacheEpisodes(cacheKey, result);
+
       return Right(result);
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
+    } catch (e) {
+      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
+      if (cachedData != null) {
+        return Right(cachedData);
+      }
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<EpisodeModel>?>> getCachedEpisodes(
+    String uuid,
+    int page,
+  ) async {
+    try {
+      final String cacheKey = "episodes_${uuid}_$page";
+      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
+      return Right(cachedData);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

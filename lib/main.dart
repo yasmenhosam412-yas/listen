@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -42,10 +43,9 @@ final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
     FlutterLocalNotificationsPlugin();
 
 const AndroidNotificationChannel channel = AndroidNotificationChannel(
-  'high_importance_channel', // id
-  'High Importance Notifications', // title
+  'high_importance_channel',
+  'High Importance Notifications',
   description: 'This channel is used for important notifications.',
-  // description
   importance: Importance.high,
 );
 
@@ -55,10 +55,8 @@ void main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await NotificationService().init();
 
-  // Background message handler
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-  // Local notifications setup
   await flutterLocalNotificationsPlugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
@@ -120,7 +118,7 @@ void main() async {
             )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(
-            create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl()),
+            create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()),
           ),
           BlocProvider(
             create: (context) =>
@@ -314,6 +312,7 @@ class _MainAppState extends State<MainApp> {
   Widget build(BuildContext context) {
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
+
       theme: ThemeData(
         scaffoldBackgroundColor: Colors.white,
         textSelectionTheme: TextSelectionThemeData(
@@ -323,24 +322,36 @@ class _MainAppState extends State<MainApp> {
         ),
         dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
       ),
+
       routerConfig: AppRouter.instance.router,
+
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: context.locale,
+
       builder: (context, child) {
-        return UpgradeAlert(
-          navigatorKey: AppRouter.instance.navigatorKey,
-          showIgnore: false,
-          barrierDismissible: false,
-          showReleaseNotes: true,
-          cupertinoButtonTextStyle: const TextStyle(color: AppColors.primary2),
-          dialogStyle: UpgradeDialogStyle.material,
-          upgrader: Upgrader(
-            storeController: UpgraderStoreController(
-              onAndroid: () => UpgraderPlayStore(),
+        final isArabic = context.locale.languageCode == 'ar';
+
+        return Directionality(
+          textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+
+          child: UpgradeAlert(
+            navigatorKey: AppRouter.instance.navigatorKey,
+            barrierDismissible: false,
+            showIgnore: false,
+            showLater: false,
+            showReleaseNotes: true,
+            dialogStyle: UpgradeDialogStyle.material,
+            upgrader: Upgrader(
+              durationUntilAlertAgain: const Duration(hours: 24),
+              debugDisplayAlways: false,
+              debugDisplayOnce: false,
+              storeController: UpgraderStoreController(
+                onAndroid: () => UpgraderPlayStore(),
+              ),
             ),
+            child: child ?? const SizedBox.shrink(),
           ),
-          child: child ?? const SizedBox.shrink(),
         );
       },
     );

@@ -16,6 +16,11 @@ abstract class HomeRepository {
     int limitPerPage = 10,
   });
 
+  Future<Either<Failure, PopularContentModel?>> getCachedPopularPodcasts(
+    String lang,
+    int page,
+  );
+
   Future<Either<Failure, List<PodcastSeriesModel>>> getSearchPodcast(
     String query,
     String lang,
@@ -27,6 +32,11 @@ abstract class HomeRepository {
     int limitPerPage = 25,
   });
 
+  Future<Either<Failure, List<EpisodeModel>?>> getCachedEpisodes(
+    String uuid,
+    int page,
+  );
+
   Future<Either<Failure, EpisodeModel?>> getPodcastEpisode(String uuid);
 
   Future<Either<Failure, void>> saveLastListen(
@@ -36,7 +46,11 @@ abstract class HomeRepository {
   );
 
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid);
-  Future<Either<Failure, EpisodeModel?>> getPodcastDeep(String uid,String type,String channelId);
+  Future<Either<Failure, EpisodeModel?>> getPodcastDeep(
+    String uid,
+    String type,
+    String channelId,
+  );
 
   Future<Either<Failure, void>> saveSearchHistory(String query);
   Future<Either<Failure, List<String>>> getSearchHistory();

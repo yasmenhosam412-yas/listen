@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import 'section_header.dart';
 
@@ -13,7 +14,7 @@ class InterestsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader(title: "My Interests"),
+        SectionHeader(title: AppTexts.interests),
         const SizedBox(height: 16),
         Wrap(
           spacing: 10,

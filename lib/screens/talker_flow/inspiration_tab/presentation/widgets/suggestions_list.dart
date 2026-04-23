@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 
@@ -23,9 +24,10 @@ class SuggestionsList extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, index) {
           final suggestion = suggestions[index];
-          final isSelected = selectedTopic == suggestion;
+          final translatedSuggestion = suggestion.tr();
+          final isSelected = selectedTopic == translatedSuggestion;
           return GestureDetector(
-            onTap: () => onTopicSelected(suggestion),
+            onTap: () => onTopicSelected(translatedSuggestion),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -47,7 +49,7 @@ class SuggestionsList extends StatelessWidget {
               ),
               child: Center(
                 child: Text(
-                  suggestion,
+                  translatedSuggestion,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

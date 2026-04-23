@@ -10,10 +10,12 @@ import '../../../../../core/utils/app_colors.dart';
 
 class CreatePodcastBody extends StatelessWidget {
   final File? selectedImage;
+  final String? imageUrl;
   final TextEditingController titleController;
   final TextEditingController descriptionController;
   final ListeningCategory? selectedCategory;
   final bool isPublishing;
+  final bool isEditing;
   final VoidCallback onPickImage;
   final Function(ListeningCategory?) onCategoryChanged;
   final VoidCallback onCreateChannel;
@@ -21,10 +23,12 @@ class CreatePodcastBody extends StatelessWidget {
   const CreatePodcastBody({
     super.key,
     required this.selectedImage,
+    this.imageUrl,
     required this.titleController,
     required this.descriptionController,
     required this.selectedCategory,
     required this.isPublishing,
+    this.isEditing = false,
     required this.onPickImage,
     required this.onCategoryChanged,
     required this.onCreateChannel,
@@ -39,19 +43,20 @@ class CreatePodcastBody extends StatelessWidget {
           const SizedBox(height: 30),
           PodcastImagePicker(
             selectedImage: selectedImage,
-            label: "Channel Photo",
+            imageUrl: imageUrl,
+            label: AppTexts.selectChannelPhoto,
             isPublishing: isPublishing,
             onTap: onPickImage,
           ),
           const SizedBox(height: 40),
           CustomTextField(
             controller: titleController,
-            hintText: "Channel Title",
+            hintText: AppTexts.titleChannel,
           ),
           const SizedBox(height: 16),
           CustomTextField(
             controller: descriptionController,
-            hintText: "Channel Description",
+            hintText: AppTexts.descChannel,
             maxLines: 3,
           ),
           const SizedBox(height: 16),
@@ -67,10 +72,13 @@ class CreatePodcastBody extends StatelessWidget {
             height: 55,
             child: CustomElevatedButton(
               backgroundColor: AppColors.primary2,
-              text: isPublishing ? AppTexts.loading : "Create Channel",
+              text: isPublishing
+                  ? AppTexts.loading
+                  : (isEditing ? AppTexts.updateChannel : AppTexts.createChannel),
               onPressed: isPublishing ? null : onCreateChannel,
             ),
           ),
+          const SizedBox(height: 20),
         ],
       ),
     );

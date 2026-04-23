@@ -1,0 +1,134 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
+
+import '../../../../../../core/utils/app_colors.dart';
+import '../../../../../../core/utils/app_images.dart';
+import '../../../../../../main.dart';
+import '../../../data/models/popular_content_model.dart';
+
+class PlayingNextList extends StatelessWidget {
+  final List<EpisodeModel> episodes;
+  final String activeUuid;
+
+  const PlayingNextList({
+    super.key,
+    required this.episodes,
+    required this.activeUuid,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppTexts.playingNext,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF111827),
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 20),
+        ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: episodes.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 14),
+          itemBuilder: (context, index) {
+            final episode = episodes[index];
+            final isPlaying = episode.uuid == activeUuid;
+
+            return GestureDetector(
+              onTap: () async {
+                if (isPlaying) return;
+                audioHandler.skipToQueueItem(index);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: isPlaying
+                      ? AppColors.primary2.withValues(alpha: 0.06)
+                      : Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: isPlaying
+                        ? AppColors.primary2.withValues(alpha: 0.3)
+                        : Colors.transparent,
+                    width: 2,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: CachedNetworkImage(
+                        imageUrl: episode.imageUrl,
+                        width: 56,
+                        height: 56,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: Colors.white,
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary2,
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) =>
+                            Image.asset(AppImages.noImage),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            episode.title.replaceAll(
+                              RegExp(r'<[^>]*>|&[^;]+;'),
+                              ' ',
+                            ),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              color: isPlaying
+                                  ? AppColors.primary2
+                                  : const Color(0xFF111827),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Episode ${index + 1}",
+                            style: TextStyle(
+                              color: isPlaying
+                                  ? AppColors.primary2.withValues(alpha: 0.6)
+                                  : Colors.grey.shade500,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isPlaying)
+                      const Icon(
+                        Icons.graphic_eq_rounded,
+                        color: AppColors.primary2,
+                        size: 24,
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}

@@ -1,8 +1,11 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/utils/system_volume.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
@@ -28,7 +31,8 @@ class MiniPlayer extends StatefulWidget {
     required this.bottomPadding,
     required this.height,
     this.onHide,
-    required this.episodes, required this.source,
+    required this.episodes,
+    required this.source,
   });
 
   @override
@@ -40,9 +44,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   double _sliderValue = 0;
   bool _isDragging = false;
 
-  double _playbackSpeed = 1.0;
-  final List<double> _speedOptions = [0.5, 1.0, 1.5, 2.0];
-  int _currentSpeedIndex = 1;
+  bool get isRTL => Directionality.of(context) == TextDirection.rtl;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +81,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.12),
+                color: Colors.black.withValues(alpha: 0.12),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -96,6 +98,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 builder: (context, snapshot) {
                   final state = snapshot.data;
                   final playing = state?.playing ?? false;
+                  final processingState = state?.processingState;
+                  final isLoading =
+                      processingState == AudioProcessingState.loading ||
+                      processingState == AudioProcessingState.buffering;
 
                   return Column(
                     mainAxisSize: MainAxisSize.min,
@@ -103,7 +109,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                       _header(context, currentMediaItem, playing),
                       const SizedBox(height: AppPadding.medium),
                       _progressSection(currentMediaItem),
-                      _controlsRow(playing, currentMediaItem),
+                      _controlsRow(playing, isLoading, currentMediaItem),
                     ],
                   );
                 },
@@ -123,11 +129,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
       builder: (context) => ExpandedPlayer(
         podcast: widget.podcast,
         togglePlayback: widget.togglePlayback,
-        podcastEpisodes: widget.episodes, source: widget.source,
+        podcastEpisodes: widget.episodes,
+        source: widget.source,
       ),
     );
   }
 
+  // ---------------- HEADER ----------------
   Widget _header(
     BuildContext context,
     MediaItem? currentMediaItem,
@@ -135,62 +143,29 @@ class _MiniPlayerState extends State<MiniPlayer> {
   ) {
     final imageUrl =
         currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
+
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
+
     final isYoutube = contentTypeStr == ContentType.youtube.name;
 
     return InkWell(
       onTap: () => _expandPlayer(context),
       child: Row(
         children: [
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: imageUrl,
-                    width: 50,
-                    height: 50,
-                    fit: BoxFit.cover,
-                    placeholder: (_, __) => Lottie.asset(AppImages.loading),
-                    errorWidget: (_, __, ___) =>
-                        const Icon(Icons.music_note, color: AppColors.primary2),
-                  ),
-                ),
-              ),
-              if (playing || isYoutube)
-                Positioned(
-                  bottom: 2,
-                  right: 2,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      isYoutube
-                          ? Icons.play_circle_filled
-                          : Icons.graphic_eq_rounded,
-                      size: 12,
-                      color: isYoutube ? Colors.red : AppColors.primary2,
-                    ),
-                  ),
-                ),
-            ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: CachedNetworkImage(
+              imageUrl: imageUrl,
+              width: 50,
+              height: 50,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Lottie.asset(AppImages.loading),
+              errorWidget: (_, __, ___) =>
+                  const Icon(Icons.music_note, color: AppColors.primary2),
+            ),
           ),
           const SizedBox(width: 12),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,37 +191,41 @@ class _MiniPlayerState extends State<MiniPlayer> {
               ],
             ),
           ),
+
           IconButton(
             onPressed: () => _expandPlayer(context),
-            icon: const Icon(
+            icon: Icon(
               Icons.keyboard_arrow_up_rounded,
               color: Colors.black54,
               size: 28,
             ),
-            tooltip: "Expand",
           ),
         ],
       ),
     );
   }
 
+  // ---------------- PROGRESS ----------------
   Widget _progressSection(MediaItem? currentMediaItem) {
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
-    if (contentTypeStr == ContentType.youtube.name) {
-      return const SizedBox(height: 10);
-    }
+
+    final isYoutube = contentTypeStr == ContentType.youtube.name;
+
+    if (isYoutube) return const SizedBox(height: 10);
 
     return StreamBuilder<Duration>(
       stream: audioHandler.player.positionStream,
       builder: (context, posSnapshot) {
         final position = posSnapshot.data ?? audioHandler.player.position;
+
         final total = currentMediaItem?.duration ?? Duration.zero;
 
-        if (!_isDragging && total.inMilliseconds > 0) {
-          _sliderValue = (position.inMilliseconds / total.inMilliseconds).clamp(
-            0.0,
-            1.0,
-          );
+        if (total.inMilliseconds == 0) {
+          return const SizedBox(height: 10);
+        }
+
+        if (!_isDragging) {
+          _sliderValue = position.inMilliseconds / total.inMilliseconds;
         }
 
         return Column(
@@ -257,24 +236,26 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 0),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
                 activeTrackColor: AppColors.primary2,
-                inactiveTrackColor: AppColors.primary2.withOpacity(0.1),
-                trackShape: const RectangularSliderTrackShape(),
+                inactiveTrackColor: AppColors.primary2.withValues(alpha: 0.2),
               ),
               child: Slider(
                 value: _sliderValue.clamp(0.0, 1.0),
                 onChangeStart: (_) => _isDragging = true,
-                onChanged: (val) => setState(() => _sliderValue = val),
-                onChangeEnd: (val) async {
+                onChanged: (v) => setState(() => _sliderValue = v),
+                onChangeEnd: (v) async {
                   _isDragging = false;
+
                   final seekTo = Duration(
-                    milliseconds: (val * total.inMilliseconds).toInt(),
+                    milliseconds: (v * total.inMilliseconds).toInt(),
                   );
+
                   await audioHandler.seek(seekTo);
                 },
               ),
             ),
+            SizedBox(height: AppPadding.small),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -303,59 +284,83 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _controlsRow(bool playing, MediaItem? currentMediaItem) {
+  Widget _controlsRow(
+    bool playing,
+    bool isLoading,
+    MediaItem? currentMediaItem,
+  ) {
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
+
     final isYoutube = contentTypeStr == ContentType.youtube.name;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         _actionButton(
-          icon: Icons.skip_previous_rounded,
+          icon: isRTL ? Icons.skip_next_rounded : Icons.skip_previous_rounded,
           onPressed: () => audioHandler.skipToPrevious(),
         ),
+
         _actionButton(
-          icon: Icons.replay_5_rounded,
+          icon: isRTL ? Icons.forward_5_rounded : Icons.replay_5_rounded,
           onPressed: () async {
             final pos = audioHandler.player.position;
             await audioHandler.seek(pos - const Duration(seconds: 5));
           },
         ),
+
         if (!isYoutube)
           GestureDetector(
-            onTap: widget.togglePlayback,
+            onTap: isLoading
+                ? null
+                : () async {
+                    if (!playing) {
+                      final vol = await SystemVolume.getVolume();
+                      if (vol <= 0.0) {
+                        Toasts.displayToast(
+                          AppTexts.maxVolume,
+                          backGround: Colors.orange,
+                        );
+                        return;
+                      }
+                    }
+                    widget.togglePlayback();
+                  },
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: const BoxDecoration(
                 color: AppColors.primary2,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
+              child: isLoading
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : Icon(
+                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
             ),
-          )
-        else
-          const SizedBox(width: 48), // Placeholder when YouTube is playing
+          ),
+
         _actionButton(
-          icon: Icons.forward_5_rounded,
+          icon: isRTL ? Icons.replay_5_rounded : Icons.forward_5_rounded,
           onPressed: () async {
             final pos = audioHandler.player.position;
-            final total = currentMediaItem?.duration ?? Duration.zero;
-            await audioHandler.seek(
-              pos + const Duration(seconds: 5) > total
-                  ? total
-                  : pos + const Duration(seconds: 5),
-            );
+            await audioHandler.seek(pos + const Duration(seconds: 5));
           },
         ),
+
         _actionButton(
-          icon: Icons.skip_next_rounded,
+          icon: isRTL ? Icons.skip_previous_rounded : Icons.skip_next_rounded,
           onPressed: () => audioHandler.skipToNext(),
         ),
-        if (!isYoutube) _speedButton(),
       ],
     );
   }
@@ -365,45 +370,17 @@ class _MiniPlayerState extends State<MiniPlayer> {
     required VoidCallback onPressed,
   }) {
     return IconButton(
-      visualDensity: VisualDensity.compact,
-      icon: Icon(icon, color: Colors.black87, size: 24),
       onPressed: onPressed,
-    );
-  }
-
-  Widget _speedButton() {
-    return GestureDetector(
-      onTap: () async {
-        _currentSpeedIndex = (_currentSpeedIndex + 1) % _speedOptions.length;
-        _playbackSpeed = _speedOptions[_currentSpeedIndex];
-        await audioHandler.setSpeed(_playbackSpeed);
-        setState(() {});
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          color: AppColors.primary2.withOpacity(0.08),
-        ),
-        child: Text(
-          "${_playbackSpeed}x",
-          style: const TextStyle(
-            color: AppColors.primary2,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+      icon: Icon(icon, color: AppColors.primary2, size: 28),
     );
   }
 
   String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
-    if (duration.inHours > 0) {
-      return "${twoDigits(duration.inHours)}:$twoDigitMinutes:$twoDigitSeconds";
-    }
-    return "$twoDigitMinutes:$twoDigitSeconds";
+    String two(int n) => n.toString().padLeft(2, "0");
+
+    final m = two(duration.inMinutes.remainder(60));
+    final s = two(duration.inSeconds.remainder(60));
+
+    return duration.inHours > 0 ? "${two(duration.inHours)}:$m:$s" : "$m:$s";
   }
 }

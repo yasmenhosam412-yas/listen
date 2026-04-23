@@ -81,7 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          "Settings",
+          AppTexts.settings,
           style: AppTextStyles.font16Black.copyWith(
             fontWeight: FontWeight.bold,
           ),
@@ -169,7 +169,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              _buildInputLabel("Username"),
+              _buildInputLabel(AppTexts.username),
               const SizedBox(height: 8),
               _buildTextFieldContainer(
                 CustomTextField(

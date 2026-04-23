@@ -1,28 +1,24 @@
 import 'dart:io';
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
-import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/create_episode_body.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/create_podcast_body.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/podcast_header.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
-import 'package:uuid_v4/uuid_v4.dart';
-import '../../../../../core/helpers/save_image_cloudinary.dart';
-import '../../../podcasts_tab/presentation/manager/podcast_bloc.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../../../core/utils/bloc_enum.dart';
 
 class PublishTabScreen extends StatefulWidget {
   final String? initialAudioUrl;
@@ -38,375 +34,298 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _driveLinkController = TextEditingController();
+
   File? _selectedFile;
   File? _selectedImage;
-  bool _isPublishing = false;
-  double _uploadProgress = 0.0;
-  String _uploadStatus = "";
+
   ListeningCategory? selectedCategory;
   ContentType _contentType = ContentType.audio;
-  CancelToken? _cancelToken;
+
+  bool _isPickingImage = false;
+  bool _isEditingChannel = false;
+  bool _hasShownSuccess = false;
+
+  RequestState? _previousActionState;
 
   @override
   void initState() {
     super.initState();
+
     if (widget.initialAudioUrl != null) {
       _driveLinkController.text = widget.initialAudioUrl!;
     }
+
     if (widget.initialTitle != null) {
       _titleController.text = widget.initialTitle!;
     }
+
+    _refreshData();
+  }
+
+  void _refreshData() {
     context.read<HomeTalkerBloc>().add(GetPodcastEvent());
-    _loadEpisodes();
+    context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
   }
 
-  void _loadEpisodes() =>
-      context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
-
-  Future<void> _pickFile() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: _contentType == ContentType.audio
-            ? FileType.audio
-            : FileType.video,
-      );
-      if (result != null && result.files.single.path != null) {
-        setState(() {
-          _selectedFile = File(result.files.single.path!);
-          _driveLinkController.clear();
-        });
-      }
-    } catch (e) {
-      Toasts.displayToast("${AppTexts.error}: $e");
-    }
-  }
+  // ---------------- IMAGE ----------------
 
   Future<void> _pickImage() async {
+    if (_isPickingImage) return;
+
+    _isPickingImage = true;
+
     try {
       final picker = ImagePicker();
-      final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-      if (pickedFile != null) {
-        setState(() => _selectedImage = File(pickedFile.path));
+      final picked = await picker.pickImage(source: ImageSource.gallery);
+
+      if (picked != null) {
+        setState(() => _selectedImage = File(picked.path));
       }
-    } catch (e) {
-      Toasts.displayToast("${AppTexts.error}: $e");
-    }
-  }
-
-
-  Future<void> _publish(ListeningCategory category) async {
-    if (_contentType == ContentType.rss) {
-      if (_driveLinkController.text.isEmpty) {
-        Toasts.displayToast("Please enter RSS feed link");
-        return;
-      }
-    } else {
-      if (_titleController.text.isEmpty ||
-          _descriptionController.text.isEmpty ||
-          (_selectedFile == null && _driveLinkController.text.isEmpty) ||
-          _selectedImage == null) {
-        Toasts.displayToast(
-          AppTexts.pleaseFillAllFields,
-          backGround: AppColors.primary2,
-        );
-        return;
-      }
-    }
-
-    setState(() {
-      _isPublishing = true;
-      _uploadProgress = 0.0;
-      _uploadStatus = _contentType == ContentType.rss
-          ? "Processing RSS..."
-          : "Uploading Image...";
-      _cancelToken = CancelToken();
-    });
-
-    try {
-      String imageUrl = '';
-      String title = _titleController.text;
-      String desc = _descriptionController.text;
-      String mediaUrl = _driveLinkController.text;
-
-      if (_contentType == ContentType.rss) {
-        final metadata = await RssParser.getMetadata(mediaUrl);
-        if (metadata != null) {
-          title = metadata.title;
-          desc = metadata.description;
-          imageUrl = metadata.imageUrl;
-        } else {
-          Toasts.displayToast("RSS metadata error.");
-          setState(() => _isPublishing = false);
-          return;
-        }
-      } else {
-        imageUrl = await CloudinaryService.uploadImage(
-          _selectedImage!.path,
-          cancelToken: _cancelToken,
-          onProgress: (sent, total) {
-            if (total > 0) {
-              setState(() => _uploadProgress = (sent / total) * 0.2);
-            }
-          },
-        );
-        setState(() => _uploadStatus = "Preparing Media...");
-        if (_contentType == ContentType.youtube) {
-          mediaUrl = _driveLinkController.text;
-          setState(() => _uploadProgress = 1.0);
-        } else if (_selectedFile != null) {
-          mediaUrl = await CloudinaryService.uploadMedia(
-            _selectedFile!.path,
-            cancelToken: _cancelToken,
-            onProgress: (sent, total) {
-              if (total > 0) {
-                setState(() => _uploadProgress = 0.2 + (sent / total) * 0.8);
-              }
-            },
-          );
-        } else if (_driveLinkController.text.isNotEmpty) {
-          if (_driveLinkController.text.contains("cloudinary.com")) {
-            mediaUrl = _driveLinkController.text;
-            setState(() => _uploadProgress = 1.0);
-          } else if (_driveLinkController.text.startsWith("http")) {
-            mediaUrl = await CloudinaryService.uploadMediaFromUrl(
-              _driveLinkController.text,
-              onProgress: (sent, total) {
-                if (total > 0) {
-                  setState(() => _uploadProgress = 0.2 + (sent / total) * 0.8);
-                }
-              },
-            );
-          } else {
-            mediaUrl = _driveLinkController.text;
-          }
-        }
-      }
-
-      if (!mounted) return;
-      context.read<HomeTalkerBloc>().add(
-        PublishEpisodeTalkerEvent(
-          publishModel: PodcastEpisodePublishModel(
-            imageUrl: imageUrl,
-            title: title,
-            desc: desc,
-            mediaUrl: mediaUrl,
-            userId: FirebaseAuth.instance.currentUser!.uid,
-            uuid: UUIDv4().toString(),
-            category: category,
-            contentType: _contentType,
-            viewers: 0,
-            completions: 0,
-            reviewMdoel: [],
-            reviewsCount: 0,
-            likes: 0,
-          ),
-        ),
-      );
-    } catch (e) {
-      if (e is DioException && CancelToken.isCancel(e)) return;
-      Toasts.displayToast("${AppTexts.error}: $e");
-      if (mounted) setState(() => _isPublishing = false);
     } finally {
-      if (mounted) {
-        setState(() {
-          _uploadProgress = 0.0;
-          _uploadStatus = "";
-        });
-      }
+      _isPickingImage = false;
     }
   }
 
-  void _resetFields() {
+  // ---------------- FILE ----------------
+
+  Future<void> _pickFile() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: _contentType == ContentType.audio ? FileType.audio : FileType.video,
+    );
+
+    if (result?.files.single.path != null) {
+      setState(() {
+        _selectedFile = File(result!.files.single.path!);
+        _driveLinkController.clear();
+      });
+    }
+  }
+
+  // ---------------- PUBLISH ----------------
+
+  void _publish(ListeningCategory category) {
+    if (_titleController.text.isEmpty ||
+        _descriptionController.text.isEmpty ||
+        (_selectedFile == null && _driveLinkController.text.isEmpty) ||
+        _selectedImage == null) {
+      Toasts.displayToast(AppTexts.pleaseFillAllFields);
+      return;
+    }
+
+    context.read<HomeTalkerBloc>().add(
+      PublishEpisodeTalkerEvent(
+        publishModel: PodcastEpisodePublishModel(
+          imageUrl: _selectedImage!.path,
+          title: _titleController.text,
+          desc: _descriptionController.text,
+          mediaUrl: _selectedFile?.path ?? _driveLinkController.text,
+          userId: FirebaseAuth.instance.currentUser!.uid,
+          uuid: const Uuid().v4(),
+          category: category,
+          contentType: _contentType,
+          viewers: 0,
+          completions: 0,
+          reviewMdoel: [],
+          reviewsCount: 0,
+          likes: 0,
+        ),
+      ),
+    );
+  }
+
+  void _reset() {
     _titleController.clear();
     _descriptionController.clear();
     _driveLinkController.clear();
+
     setState(() {
       _selectedFile = null;
       _selectedImage = null;
-      _isPublishing = false;
-      _uploadProgress = 0.0;
-      _uploadStatus = "";
       selectedCategory = null;
+      _isEditingChannel = false;
     });
   }
 
-  void _showDeleteDialog() {
+  void _deletePodcast() {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(AppTexts.deletee),
-        content: Text(AppTexts.sureE),
+      builder: (_) => AlertDialog(
+        title: Text(AppTexts.deletePodcast),
+        content: Text(AppTexts.deletePodcastConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              AppTexts.cancel,
-              style: const TextStyle(color: Colors.black),
-            ),
+            child: Text(AppTexts.cancel),
           ),
           TextButton(
             onPressed: () {
-              setState(() => _isPublishing = true);
-              context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
               Navigator.pop(context);
+              context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
             },
-            child: Text(
-              AppTexts.yes,
-              style: const TextStyle(color: Colors.red),
-            ),
+            child: Text(AppTexts.deletePodcastAction, style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
     );
   }
 
+  void _startEditingChannel(PodcastModel podcast) {
+    _titleController.text = podcast.podcastName ?? '';
+    _descriptionController.text = podcast.podcastDesc ?? '';
+
+    setState(() {
+      selectedCategory = podcast.podcastCategory;
+      _isEditingChannel = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _driveLinkController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<HomeTalkerBloc, HomeTalkerState>(
       listener: (context, state) {
-        if (state.requestState == RequestState.loaded && _isPublishing) {
-          Toasts.displayToast(AppTexts.podcastPublishedSuccessfully);
-          _resetFields();
+        final actionState = state.requestStateAction;
+        final wasLoading = _previousActionState == RequestState.loading;
+        final isSuccess = actionState == RequestState.loaded && wasLoading;
+        final isError = actionState == RequestState.error && wasLoading;
+
+        if (isSuccess && !_hasShownSuccess) {
+          _hasShownSuccess = true;
+          _reset();
+          context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
         }
-        if (state.requestState == RequestState.error) {
-          final error = state.errorMessage.toLowerCase();
-          if (error.contains("socket") ||
-              error.contains("network") ||
-              error.contains("unavailable")) {
-            Toasts.displayToast(AppTexts.noInternet);
-          } else {
-            Toasts.displayToast(state.errorMessage);
-          }
-          setState(() => _isPublishing = false);
+
+        if (isError) {
+          Toasts.displayToast(state.errorMessage);
         }
+
+        if (actionState == RequestState.loading) {
+          _hasShownSuccess = false;
+        }
+
+        _previousActionState = actionState;
       },
       builder: (context, state) {
-        bool isLoading =
-            state.requestStateGetPodcast == RequestState.loading ||
-            state.requestStateGetPodcast == RequestState.initial ||
-            (state.requestState == RequestState.loading && !_isPublishing);
-        if (isLoading) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(color: AppColors.primary2),
-            ),
-          );
-        }
-        if (state.requestStateGetPodcast == RequestState.error) {
-          final error = state.errorMessageGetPodcast.toLowerCase();
-          final isNetworkError = error.contains("socket") ||
-              error.contains("network") ||
-              error.contains("unavailable");
+        final hasPodcast =
+            !state.nullPodcastModel &&
+            state.podcastModel != null &&
+            state.podcastModel!.podcastId != null &&
+            state.podcastModel!.podcastId!.isNotEmpty;
 
-          return Scaffold(
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      isNetworkError
-                          ? Icons.wifi_off_rounded
-                          : Icons.error_outline_rounded,
-                      size: 64,
-                      color: Colors.grey,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      isNetworkError
-                          ? AppTexts.noInternet
-                          : state.errorMessageGetPodcast,
-                      style: AppTextStyles.font16Black,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: 150,
-                      child: CustomElevatedButton(
-                        text: AppTexts.tryAgain,
-                        onPressed: () {
-                          context.read<HomeTalkerBloc>().add(GetPodcastEvent());
-                          _loadEpisodes();
-                        },
-                        backgroundColor: AppColors.primary2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }
+        final isInitialLoading =
+            state.requestStateGetPodcast == RequestState.loading &&
+            state.podcastModel == null &&
+            !state.nullPodcastModel;
 
-        bool hasPodcast = state.podcastModel?.podcastName?.isNotEmpty == true;
+        final isActionLoading =
+            state.requestStateAction == RequestState.loading;
+
+        final showLoader = isInitialLoading || isActionLoading;
 
         return Scaffold(
           appBar: PreferredSize(
             preferredSize: const Size.fromHeight(kToolbarHeight),
             child: PodcastHeader(
-              hasPodcast: hasPodcast,
-              onEdit: () {},
-              onDelete: _showDeleteDialog,
+              hasPodcast: hasPodcast && !_isEditingChannel,
+              onEdit: () {
+                if (state.podcastModel != null) {
+                  _startEditingChannel(state.podcastModel!);
+                }
+              },
+              onDelete: _deletePodcast,
             ),
           ),
-          body: hasPodcast
-              ? CreateEpisodeBody(
-                  contentType: _contentType,
-                  selectedImage: _selectedImage,
-                  selectedFile: _selectedFile,
-                  titleController: _titleController,
-                  descriptionController: _descriptionController,
-                  driveLinkController: _driveLinkController,
-                  isPublishing: _isPublishing,
-                  onTypeChanged: (type) => setState(() {
-                    _contentType = type;
-                    _selectedFile = null;
-                  }),
-                  onPickImage: _pickImage,
-                  onPickFile: _pickFile,
-                  onDriveLinkChanged: (val) {
-                    if (val.isNotEmpty &&
-                        _contentType != ContentType.youtube &&
-                        _contentType != ContentType.rss) {
-                      setState(() => _selectedFile = null);
-                    }
-                  },
-                  onPublish: () => state.podcastModel?.podcastCategory != null
-                      ? _publish(state.podcastModel!.podcastCategory!)
-                      : Toasts.displayToast(AppTexts.pleaseSelect),
-                )
-              : CreatePodcastBody(
-                  selectedImage: _selectedImage,
-                  titleController: _titleController,
-                  descriptionController: _descriptionController,
-                  selectedCategory: selectedCategory,
-                  isPublishing: _isPublishing,
-                  onPickImage: _pickImage,
-                  onCategoryChanged: (val) =>
-                      setState(() => selectedCategory = val),
-                  onCreateChannel: () {
-                    if (_selectedImage != null &&
-                        _titleController.text.isNotEmpty &&
-                        _descriptionController.text.isNotEmpty &&
-                        selectedCategory != null) {
-                      setState(() => _isPublishing = true);
-                      context.read<HomeTalkerBloc>().add(
-                        CreatePodcastEvent(
-                          podcastModel: PodcastModel(
-                            podcastImage: _selectedImage!.path,
-                            podcastName: _titleController.text,
-                            podcastDesc: _descriptionController.text,
-                            podcastCategory: selectedCategory,
-                          ),
-                        ),
-                      );
-                    } else {
-                      Toasts.displayToast(AppTexts.pleaseEnterAllFields);
-                    }
-                  },
+          body: Stack(
+            children: [
+              (hasPodcast && !_isEditingChannel)
+                  ? CreateEpisodeBody(
+                      contentType: _contentType,
+                      selectedImage: _selectedImage,
+                      selectedFile: _selectedFile,
+                      titleController: _titleController,
+                      descriptionController: _descriptionController,
+                      driveLinkController: _driveLinkController,
+                      isPublishing: isActionLoading,
+                      onTypeChanged: (t) => setState(() {
+                        _contentType = t;
+                        _selectedFile = null;
+                      }),
+                      onPickImage: _pickImage,
+                      onPickFile: _pickFile,
+                      onPublish: () {
+                        if (state.podcastModel?.podcastCategory != null) {
+                          _publish(state.podcastModel!.podcastCategory!);
+                        }
+                      },
+                      onDriveLinkChanged: (v) => _driveLinkController.text = v,
+                    )
+                  : CreatePodcastBody(
+                      selectedImage: _selectedImage,
+                      imageUrl: state.podcastModel?.podcastImage,
+                      titleController: _titleController,
+                      descriptionController: _descriptionController,
+                      selectedCategory: selectedCategory,
+                      isPublishing: isActionLoading,
+                      isEditing: _isEditingChannel,
+                      onPickImage: _pickImage,
+                      onCategoryChanged: (v) =>
+                          setState(() => selectedCategory = v),
+                      onCreateChannel: () {
+                        if (_titleController.text.isEmpty ||
+                            _descriptionController.text.isEmpty ||
+                            (selectedCategory == null &&
+                                state.podcastModel?.podcastCategory == null)) {
+                          Toasts.displayToast(AppTexts.pleaseEnterAllFields);
+                          return;
+                        }
+
+                        if (!_isEditingChannel && _selectedImage == null) {
+                          Toasts.displayToast(AppTexts.selectChannelPhoto);
+                          return;
+                        }
+
+                        context.read<HomeTalkerBloc>().add(
+                          _isEditingChannel
+                              ? UpdatePodcastEvent(
+                                  podcastModel: PodcastModel(
+                                    podcastImage:
+                                        _selectedImage?.path ??
+                                        state.podcastModel?.podcastImage,
+                                    podcastName: _titleController.text,
+                                    podcastDesc: _descriptionController.text,
+                                    podcastCategory:
+                                        selectedCategory ??
+                                        state.podcastModel?.podcastCategory,
+                                    podcastId: state.podcastModel?.podcastId,
+                                  ),
+                                )
+                              : CreatePodcastEvent(
+                                  podcastModel: PodcastModel(
+                                    podcastImage: _selectedImage!.path,
+                                    podcastName: _titleController.text,
+                                    podcastDesc: _descriptionController.text,
+                                    podcastCategory: selectedCategory,
+                                  ),
+                                ),
+                        );
+                      },
+                    ),
+              if (showLoader)
+                Container(
+                  color: Colors.white,
+                  child: const Center(
+                    child: CircularProgressIndicator(color: AppColors.primary2),
+                  ),
                 ),
+            ],
+          ),
         );
       },
     );

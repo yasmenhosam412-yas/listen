@@ -5,11 +5,13 @@ import 'package:liste/core/utils/app_texts.dart';
 class StudioMixer extends StatelessWidget {
   final List<String> selectedEffects;
   final Function(String) onToggleEffect;
+  final VoidCallback onMagicMontage;
 
   const StudioMixer({
     super.key,
     required this.selectedEffects,
     required this.onToggleEffect,
+    required this.onMagicMontage,
   });
 
   @override

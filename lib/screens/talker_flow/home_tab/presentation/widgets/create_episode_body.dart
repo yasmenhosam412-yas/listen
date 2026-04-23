@@ -57,7 +57,7 @@ class CreateEpisodeBody extends StatelessWidget {
           if (contentType != ContentType.rss) ...[
             PodcastImagePicker(
               selectedImage: selectedImage,
-              label: "Cover Photo",
+              label: AppTexts.selectImage,
               width: 140,
               height: 180,
               isPublishing: isPublishing,
@@ -82,7 +82,8 @@ class CreateEpisodeBody extends StatelessWidget {
             const RssInfoCard(),
             const SizedBox(height: 24),
           ],
-          if (contentType != ContentType.youtube && contentType != ContentType.rss) ...[
+          if (contentType != ContentType.youtube &&
+              contentType != ContentType.rss) ...[
             FilePickerButton(
               selectedFile: selectedFile,
               contentType: contentType,
@@ -91,7 +92,8 @@ class CreateEpisodeBody extends StatelessWidget {
             ),
             const DividerWithText(text: "OR"),
             const InfoBox(
-              text: "Enter a direct link to your media (Google Drive, Dropbox, etc.)",
+              text:
+                  "Enter a direct link to your media (Google Drive, Dropbox, etc.)",
             ),
             const SizedBox(height: 16),
           ],

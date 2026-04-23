@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:io';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/api_consts.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -30,7 +31,7 @@ class InspirationTab extends StatefulWidget {
 }
 
 class _InspirationTabState extends State<InspirationTab> {
-  String _currentObject = "الذكاء الاصطناعي في حياتنا";
+  late String _currentObject;
   final List<String> _selectedEffects = [];
   String _aiTranscript = "";
   bool _isGeneratingAI = false;
@@ -44,29 +45,31 @@ class _InspirationTabState extends State<InspirationTab> {
   CancelToken? _cancelToken;
 
   final _recorder = AudioRecorder();
+
   final List<String> _objects = [
-    "الذكاء الاصطناعي في حياتنا",
-    "أسرار المحيطات العميقة",
-    "تطوير الذات والإنتاجية",
-    "تاريخ الحضارات المفقودة",
-    "مستقبل السفر عبر الفضاء",
-    "أسلوب الحياة البسيط",
-    "أهمية الصحة النفسية",
-    "عالم الألعاب الإلكترونية",
+    "topic_ai",
+    "topic_oceans",
+    "topic_self_improvement",
+    "topic_history",
+    "topic_space",
+    "topic_minimalism",
+    "topic_mental_health",
+    "topic_gaming",
   ];
 
   final List<String> _suggestions = [
-    "مستقبل الذكاء الاصطناعي",
-    "أسرار أعماق البحار",
-    "الصحة النفسية",
-    "استعمار الفضاء",
-    "الألعاب الكلاسيكية",
-    "أسلوب الحياة البسيط",
+    "suggest_ai",
+    "suggest_oceans",
+    "suggest_mental_health",
+    "suggest_space",
+    "suggest_gaming",
+    "suggest_minimalism",
   ];
 
   @override
   void initState() {
     super.initState();
+    _currentObject = _objects[Random().nextInt(_objects.length)].tr();
     _topicController.text = _currentObject;
   }
 
@@ -81,7 +84,7 @@ class _InspirationTabState extends State<InspirationTab> {
 
   void _generateNewObject() {
     setState(() {
-      _currentObject = _objects[Random().nextInt(_objects.length)];
+      _currentObject = _objects[Random().nextInt(_objects.length)].tr();
       _topicController.text = _currentObject;
     });
   }
@@ -94,24 +97,17 @@ class _InspirationTabState extends State<InspirationTab> {
     try {
       final dio = Dio();
 
-      final prompt =
-          """
-أنت كاتب محتوى محترف لبودكاست.
-
-الموضوع: ${_topicController.text}
-
-اكتب سكريبت كامل للحلقة (Full Episode Script) يتكون من:
-1. مقدمة مثيرة (Hook)
-2. عرض الفكرة
-3. تحليل أو قصة
-4. نصائح
-5. خاتمة + CTA
-
-اللغة: العربية الفصحى الحديثة
-""";
+      final prompt = "ai_script_prompt".tr(
+        namedArgs: {
+          'topic': _topicController.text,
+          'lang': context.locale.languageCode == 'ar'
+              ? "العربية الفصحى الحديثة"
+              : "Modern Standard English",
+        },
+      );
 
       final response = await dio.post(
-        'https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=${ApiConsts.geminiApiKey}',
+        'https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash:generateContent?key=${ApiConsts.geminiApiKey}',
         data: {
           "contents": [
             {
@@ -128,7 +124,7 @@ class _InspirationTabState extends State<InspirationTab> {
           response.data['candidates']?[0]?['content']?['parts']?[0]?['text'];
 
       setState(() {
-        _aiTranscript = text ?? "No response from AI";
+        _aiTranscript = text ?? AppTexts.noDataReceived;
       });
     } on DioException catch (e) {
       if (e.response?.statusCode == 429 ||
@@ -136,10 +132,10 @@ class _InspirationTabState extends State<InspirationTab> {
           e.response?.data.toString().contains("RATE_LIMIT_EXCEEDED") == true) {
         Toasts.displayToast(AppTexts.rateLimitExceeded);
       } else {
-        Toasts.displayToast("Gemini Error: ${e.message}");
+        Toasts.displayToast("${AppTexts.error}: ${e.message}");
       }
     } catch (e) {
-      Toasts.displayToast("Gemini Error: $e");
+      Toasts.displayToast("${AppTexts.error}: $e");
     } finally {
       setState(() => _isGeneratingAI = false);
     }
@@ -149,7 +145,7 @@ class _InspirationTabState extends State<InspirationTab> {
     final status = await Permission.microphone.request();
 
     if (!status.isGranted) {
-      Toasts.displayToast("Microphone permission denied");
+      Toasts.displayToast("mic_perm_denied".tr());
       return;
     }
 
@@ -172,8 +168,24 @@ class _InspirationTabState extends State<InspirationTab> {
         setState(() => _recordDuration++);
       });
     } catch (e) {
-      Toasts.displayToast("Record Error: $e");
+      Toasts.displayToast("${AppTexts.error}: $e");
     }
+  }
+
+  void _startModalTicker(StateSetter setModalState) {
+    Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!_isRecording) {
+        timer.cancel();
+        return;
+      }
+
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+
+      setModalState(() {});
+    });
   }
 
   Future<void> _stopRecording() async {
@@ -191,7 +203,7 @@ class _InspirationTabState extends State<InspirationTab> {
         Toasts.displayToast(AppTexts.recordingSaved);
       }
     } catch (e) {
-      Toasts.displayToast("Stop Error: $e");
+      Toasts.displayToast("${AppTexts.error}: $e");
     }
   }
 
@@ -199,7 +211,7 @@ class _InspirationTabState extends State<InspirationTab> {
     if (_cancelToken != null && !_cancelToken!.isCancelled) {
       _cancelToken!.cancel("User cancelled upload");
       setState(() => _isUploading = false);
-      Toasts.displayToast("Upload cancelled");
+      Toasts.displayToast("upload_cancelled".tr());
     }
   }
 
@@ -224,13 +236,13 @@ class _InspirationTabState extends State<InspirationTab> {
         );
       }
 
-      Toasts.displayToast("Mastered Mix Uploaded Successfully!");
+      Toasts.displayToast("upload_success".tr());
       if (widget.onUploadSuccess != null) {
         widget.onUploadSuccess!(url, _topicController.text);
       }
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
-      Toasts.displayToast("Upload Failed: $e");
+      Toasts.displayToast("${AppTexts.error}: $e");
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
@@ -323,10 +335,11 @@ class _InspirationTabState extends State<InspirationTab> {
                     ),
                   ),
                   const SizedBox(height: 24),
+
                   Row(
                     children: [
                       Text(
-                        "Full Episode Script",
+                        AppTexts.fullEpisodeScript,
                         style: AppTextStyles.font16Black.copyWith(
                           fontWeight: FontWeight.w900,
                         ),
@@ -338,7 +351,9 @@ class _InspirationTabState extends State<InspirationTab> {
                       ),
                     ],
                   ),
+
                   const Divider(),
+
                   Expanded(
                     child: ListView(
                       controller: controller,
@@ -350,29 +365,27 @@ class _InspirationTabState extends State<InspirationTab> {
                             height: 1.8,
                             color: Colors.black87,
                           ),
-                          textAlign: TextAlign.right,
+                          textAlign: context.locale.languageCode == 'ar'
+                              ? TextAlign.right
+                              : TextAlign.left,
                         ),
                       ],
                     ),
                   ),
+
                   const SizedBox(height: 16),
+
                   _buildMainRecordButton(
                     onToggleRecord: () async {
                       if (_isRecording) {
                         await _stopRecording();
                       } else {
                         await _startRecording();
-                        // Sync modal UI during recording
-                        Timer.periodic(const Duration(seconds: 1), (timer) {
-                          if (!_isRecording) {
-                            timer.cancel();
-                          } else {
-                            if (context.mounted) setModalState(() {});
-                          }
-                        });
+                        _startModalTicker(setModalState);
                       }
+
                       setModalState(() {});
-                      setState(() {}); // Update background too
+                      setState(() {});
                     },
                   ),
                 ],
@@ -401,18 +414,14 @@ class _InspirationTabState extends State<InspirationTab> {
         ),
         actions: [
           Container(
-            margin: const EdgeInsets.only(right: 16),
+            margin: const EdgeInsets.only(right: 16,left: 16),
             decoration: BoxDecoration(
               color: AppColors.primary2.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: IconButton(
               onPressed: _openChatAssistant,
-              icon: const Icon(
-                Icons.auto_awesome,
-                color: AppColors.primary2,
-                size: 20,
-              ),
+              icon: const Icon(Icons.auto_awesome, color: AppColors.primary2),
             ),
           ),
         ],
@@ -420,29 +429,35 @@ class _InspirationTabState extends State<InspirationTab> {
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 150),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 10),
                 StudioHeroCard(
+                  currentObject: _currentObject,
+                  onRefresh: _generateNewObject,
                   topicController: _topicController,
-                  onGenerateNewObject: _generateNewObject,
                   onOpenAssistant: _openChatAssistant,
                   onChanged: (val) => setState(() => _currentObject = val),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 32),
                 SuggestionsList(
                   suggestions: _suggestions,
-                  selectedTopic: _topicController.text,
-                  onTopicSelected: (topic) {
+                  selectedTopic: _currentObject,
+                  onTopicSelected: (val) {
                     setState(() {
-                      _topicController.text = topic;
-                      _currentObject = topic;
+                      _topicController.text = val;
+                      _currentObject = val;
                     });
                   },
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 32),
+                MixerHeader(
+                  isGenerating: _isGeneratingAI,
+                  onGenerate: _generateAITranscript,
+                  onApplyMagicMontage: _applyMagicMontage,
+                ),
+                const SizedBox(height: 16),
                 FullScriptCard(
                   aiTranscript: _aiTranscript,
                   isGeneratingAI: _isGeneratingAI,
@@ -450,117 +465,111 @@ class _InspirationTabState extends State<InspirationTab> {
                   onReadFull: _showFullScriptModal,
                 ),
                 const SizedBox(height: 32),
-                MixerHeader(onApplyMagicMontage: _applyMagicMontage),
-                const SizedBox(height: 16),
                 StudioMixer(
                   selectedEffects: _selectedEffects,
                   onToggleEffect: _toggleEffect,
+                  onMagicMontage: _applyMagicMontage,
                 ),
-                const SizedBox(height: 160),
+                const SizedBox(height: 40),
               ],
             ),
+          ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: _buildBottomActions(),
           ),
           if (_isUploading) StudioProcessingOverlay(onCancel: _cancelUpload),
         ],
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!_isRecording && _lastRecordPath != null) _buildActionButtons(),
-            _buildMainRecordButton(),
+    );
+  }
+
+  Widget _buildBottomActions() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.9),
+            Colors.white,
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildActionButtons() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        onPressed: _isUploading ? null : _uploadAndRedirect,
-        icon: const Icon(Icons.rocket_launch, size: 20),
-        label: Text(
-          (_selectedEffects.isEmpty
-                  ? AppTexts.uploadClean
-                  : AppTexts.masterPublish)
-              .toUpperCase(),
-          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary2,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          elevation: 8,
-          shadowColor: AppColors.primary2.withValues(alpha: 0.4),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMainRecordButton({VoidCallback? onToggleRecord}) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: (_isRecording ? Colors.redAccent : AppColors.primary2)
-                .withValues(alpha: 0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        onPressed:
-            onToggleRecord ??
-            (_isUploading
-                ? null
-                : (_isRecording ? _stopRecording : _startRecording)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _isRecording ? Colors.redAccent : Colors.white,
-          foregroundColor: _isRecording ? Colors.white : AppColors.primary2,
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(
-              color: _isRecording ? Colors.transparent : AppColors.primary2,
-              width: 2,
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildMainRecordButton(
+              onToggleRecord: _isRecording ? _stopRecording : _startRecording,
             ),
           ),
-          elevation: 0,
+          if (_lastRecordPath != null && !_isRecording) ...[
+            const SizedBox(width: 16),
+            _buildPublishButton(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainRecordButton({required VoidCallback onToggleRecord}) {
+    return InkWell(
+      onTap: onToggleRecord,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        decoration: BoxDecoration(
+          color: _isRecording ? Colors.redAccent : AppColors.primary2,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: (_isRecording ? Colors.redAccent : AppColors.primary2)
+                  .withValues(alpha: 0.3),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
-              size: 28,
+              color: Colors.white,
             ),
             const SizedBox(width: 12),
             Text(
               _isRecording
                   ? "${AppTexts.recording} (${_formatDuration(_recordDuration)})"
-                  : (_lastRecordPath != null
-                        ? AppTexts.recordAnotherTake.toUpperCase()
-                        : AppTexts.startStudioRecording.toUpperCase()),
-              style: TextStyle(
+                  : AppTexts.startStudioRecording,
+              style: const TextStyle(
+                color: Colors.white,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
-                fontSize: 14,
-                color: _isRecording ? Colors.white : AppColors.primary2,
+                fontSize: 16,
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildPublishButton() {
+    return InkWell(
+      onTap: _uploadAndRedirect,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: const Icon(Icons.rocket_launch_rounded, color: Colors.white),
       ),
     );
   }

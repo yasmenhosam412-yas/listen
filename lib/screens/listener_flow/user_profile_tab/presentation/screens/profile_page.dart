@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,7 +27,8 @@ class ListenerProfilePage extends StatefulWidget {
     EpisodeModel episode,
     Duration duration,
     List<EpisodeModel> episodes,
-  ) onSelectNew;
+  )
+  onSelectNew;
 
   const ListenerProfilePage({super.key, required this.onSelectNew});
 
@@ -53,6 +55,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return RefreshIndicator(
       onRefresh: () async {
         refresh();
@@ -76,7 +79,8 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
 
             if (state.userModel == null) {
               final error = (state.error ?? "").toLowerCase();
-              final isNetworkError = error.contains("socket") ||
+              final isNetworkError =
+                  error.contains("socket") ||
                   error.contains("network") ||
                   error.contains("unavailable");
 
@@ -157,7 +161,21 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       SectionHeader(
                         title: AppTexts.listeningPlan,
                         trailing: state.userPlan?.isNotEmpty == true
-                            ? "${state.userPlan!.length} Items"
+                            ? "${state.userPlan!.length} ${AppTexts.items}"
+                            : null,
+                        trailingIcon: state.userPlan?.isNotEmpty == true
+                            ? Icons.play_circle_fill_rounded
+                            : null,
+                        onTrailingTap: state.userPlan?.isNotEmpty == true
+                            ? () {
+                                if (state.userPlan!.isNotEmpty) {
+                                  _onEpisodeSelected(
+                                    state.userPlan!.first,
+                                    Duration.zero,
+                                    state.userPlan!,
+                                  );
+                                }
+                              }
                             : null,
                       ),
                       const SizedBox(height: 16),
@@ -200,7 +218,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
   ) async {
     final cache = PodcastProgressStore();
     final lastProgress = await cache.getProgress(episode.uuid);
-    widget.onSelectNew(episode, lastProgress ?? duration, episodes);
+
+    final planEpisodes = episodes
+        .map((e) => e.copyWith(source: "Plan"))
+        .toList();
+    final planEpisode = episode.copyWith(source: "Plan");
+
+    widget.onSelectNew(planEpisode, lastProgress ?? duration, planEpisodes);
   }
 
   void _showDeleteConfirmDialog(BuildContext context, dynamic episode) {
@@ -227,11 +251,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
           ElevatedButton(
             onPressed: () {
               context.read<ProfileBloc>().add(
-                    DeleteEvent(
-                      episode?.uuid ?? "",
-                      FirebaseAuth.instance.currentUser!.uid,
-                    ),
-                  );
+                DeleteEvent(
+                  episode?.uuid ?? "",
+                  FirebaseAuth.instance.currentUser!.uid,
+                ),
+              );
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(

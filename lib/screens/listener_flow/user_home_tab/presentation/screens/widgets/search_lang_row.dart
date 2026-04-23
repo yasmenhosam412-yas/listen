@@ -8,7 +8,6 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../data/models/popular_content_model.dart';
@@ -43,10 +42,7 @@ class _SearchLangRowState extends State<SearchLangRow>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     );
-    _animation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    );
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.elasticOut);
   }
 
   Future<void> _loadSpinCount() async {
@@ -98,7 +94,9 @@ class _SearchLangRowState extends State<SearchLangRow>
               behavior: SnackBarBehavior.floating,
               backgroundColor: AppColors.primary2,
               duration: const Duration(seconds: 2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           );
 
@@ -163,7 +161,11 @@ class _SearchLangRowState extends State<SearchLangRow>
               },
               child: Row(
                 children: [
-                  const Icon(Icons.search_rounded, color: AppColors.primary, size: 28),
+                  const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
                   const SizedBox(width: 12),
                   Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -214,10 +216,7 @@ class _SearchLangRowState extends State<SearchLangRow>
                       width: 52,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [
-                            AppColors.amber,
-                            AppColors.amberTwo,
-                          ],
+                          colors: [AppColors.amber, AppColors.amberTwo],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -245,16 +244,13 @@ class _SearchLangRowState extends State<SearchLangRow>
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 2),
                       ),
-                      child: Icon(
-                        badgeIcon,
-                        color: Colors.white,
-                        size: 10,
-                      ),
+                      child: Icon(badgeIcon, color: Colors.white, size: 10),
                     ),
                 ],
               ),
             ),
           ),
+          SizedBox(width: AppPadding.small),
         ],
       ),
     );

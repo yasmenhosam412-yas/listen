@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/listener_flow/published_tab/domain/use_cases/get_published_usecase.dart';
@@ -43,9 +44,12 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
           username: event.username,
           rating: event.rate,
           comment: event.review,
+          userID: event.userID,
         );
       } catch (e) {
-        print(e);
+        if (kDebugMode) {
+          print(e);
+        }
       }
     });
   }

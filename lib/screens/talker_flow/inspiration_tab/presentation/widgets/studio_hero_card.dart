@@ -5,14 +5,16 @@ import 'package:liste/core/utils/app_texts.dart';
 
 class StudioHeroCard extends StatelessWidget {
   final TextEditingController topicController;
-  final VoidCallback onGenerateNewObject;
+  final String currentObject;
+  final VoidCallback onRefresh;
   final VoidCallback onOpenAssistant;
   final ValueChanged<String> onChanged;
 
   const StudioHeroCard({
     super.key,
     required this.topicController,
-    required this.onGenerateNewObject,
+    required this.currentObject,
+    required this.onRefresh,
     required this.onOpenAssistant,
     required this.onChanged,
   });
@@ -90,7 +92,7 @@ class StudioHeroCard extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: IconButton(
-                          onPressed: onGenerateNewObject,
+                          onPressed: onRefresh,
                           icon: const Icon(
                             Icons.refresh_rounded,
                             color: Colors.amber,

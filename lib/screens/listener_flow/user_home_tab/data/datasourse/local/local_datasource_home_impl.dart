@@ -109,6 +109,20 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   }
 
   @override
+  Future<List<EpisodeModel>?> getCachedEpisodes(String key) async {
+    final data = box.get(key);
+    if (data == null) return null;
+
+    final List<dynamic> list = data;
+    return list.map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e))).toList();
+  }
+
+  @override
+  Future<void> cacheEpisodes(String key, List<EpisodeModel> episodes) async {
+    await box.put(key, episodes.map((e) => e.toJson()).toList());
+  }
+
+  @override
   Future<void> saveSearchHistory(String query) async {
     if (query.isEmpty) return;
     final prefs = await SharedPreferences.getInstance();

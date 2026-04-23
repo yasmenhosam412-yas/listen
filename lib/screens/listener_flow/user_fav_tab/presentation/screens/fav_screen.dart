@@ -1,6 +1,6 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -51,6 +51,7 @@ class _FavScreenState extends State<FavScreen>
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -74,10 +75,25 @@ class _FavScreenState extends State<FavScreen>
             fontWeight: FontWeight.bold,
             fontSize: 13,
           ),
-          tabs: const [
-            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Podcasts"))),
-            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Published"))),
-            Tab(child: Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text("Quran"))),
+          tabs: [
+            Tab(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(AppTexts.podcasts),
+              ),
+            ),
+            Tab(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(AppTexts.published),
+              ),
+            ),
+            Tab(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 10),
+                child: Text(AppTexts.quran),
+              ),
+            ),
           ],
         ),
       ),
@@ -109,7 +125,9 @@ class _FavScreenState extends State<FavScreen>
 
           final podcasts = allFavs.where((item) {
             final ep = _mapToEpisode(item, _mapToSeries(item));
-            return ep.source != "Published" && !ep.uuid.startsWith("quran") && ep.source != "RSS";
+            return ep.source != "Published" &&
+                !ep.uuid.startsWith("quran") &&
+                ep.source != "RSS";
           }).toList();
 
           final published = allFavs.where((item) {
@@ -204,9 +222,14 @@ class _FavScreenState extends State<FavScreen>
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: AppColors.primary2.withValues(alpha: 0.1),
+                                color: AppColors.primary2.withValues(
+                                  alpha: 0.1,
+                                ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
@@ -214,7 +237,8 @@ class _FavScreenState extends State<FavScreen>
                                   Icon(
                                     episode.contentType == ContentType.audio
                                         ? Icons.mic_rounded
-                                        : episode.contentType == ContentType.youtube
+                                        : episode.contentType ==
+                                              ContentType.youtube
                                         ? Icons.play_circle_fill
                                         : Icons.videocam_rounded,
                                     size: 12,
@@ -243,7 +267,11 @@ class _FavScreenState extends State<FavScreen>
                         ToggleFavEvent(episode: episode, podcastSerisec: []),
                       );
                     },
-                    icon: const Icon(Icons.favorite_rounded, color: Colors.red, size: 24),
+                    icon: const Icon(
+                      Icons.favorite_rounded,
+                      color: Colors.red,
+                      size: 24,
+                    ),
                   ),
                 ],
               ),
@@ -262,12 +290,7 @@ class _FavScreenState extends State<FavScreen>
     if (items.isEmpty) return _buildEmptyState();
 
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          100
-      ),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
       itemCount: items.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -301,7 +324,11 @@ class _FavScreenState extends State<FavScreen>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.favorite_border_rounded, size: 80, color: Colors.grey.shade200),
+          Icon(
+            Icons.favorite_border_rounded,
+            size: 80,
+            color: Colors.grey.shade200,
+          ),
           const SizedBox(height: 24),
           Text(
             AppTexts.noFavYet,
@@ -344,7 +371,9 @@ class _FavScreenState extends State<FavScreen>
           imageUrl: favItem.imageUrl ?? "",
           rating: 0,
           source: favItem.source,
-          contentType: (favItem.audioUrl?.contains("youtube") == true || favItem.audioUrl?.contains("youtu.be") == true)
+          contentType:
+              (favItem.audioUrl?.contains("youtube") == true ||
+                  favItem.audioUrl?.contains("youtu.be") == true)
               ? ContentType.youtube
               : ContentType.audio,
         );

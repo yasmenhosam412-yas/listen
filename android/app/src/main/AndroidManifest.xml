@@ -13,9 +13,9 @@
         android:label="راوي بودكاست"
         android:usesCleartextTraffic="true">
 
-        <!-- Main Activity -->
+        <!-- Updated to point to our custom MainActivity -->
         <activity
-            android:name="com.ryanheise.audioservice.AudioServiceFragmentActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/LaunchTheme"

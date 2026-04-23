@@ -87,7 +87,7 @@ class DownloadButton extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          "Download",
+          AppTexts.download,
           style: TextStyle(
             fontSize: 10,
             color: Colors.grey.shade600,

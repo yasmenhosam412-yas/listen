@@ -8,6 +8,7 @@ class PodcastModel extends PodcastEntity {
     super.podcastName,
     super.podcastDesc,
     super.podcastCategory,
+    super.rating,
   });
 
   factory PodcastModel.fromJson(Map<String, dynamic> json) {
@@ -22,6 +23,7 @@ class PodcastModel extends PodcastEntity {
             )
           : null,
       podcastId: json['podcastId'],
+      rating: json['rating'] != null ? (json['rating'] as num).toDouble() : 0.0,
     );
   }
 
@@ -32,6 +34,7 @@ class PodcastModel extends PodcastEntity {
       "podcastDesc": podcastDesc,
       "podcastCategory": podcastCategory?.name,
       "podcastId": podcastId,
+      "rating": rating ?? 0.0,
     };
   }
 }

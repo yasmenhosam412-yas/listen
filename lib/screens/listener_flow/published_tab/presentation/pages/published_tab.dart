@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
@@ -16,7 +17,6 @@ import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.
 
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_texts.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
 import '../../../user_fav_tab/presentation/controller/fav_state.dart';
@@ -85,14 +85,15 @@ class _PublishedTabState extends State<PublishedTab>
     _episodeToSeriesName.clear();
 
     for (var series in podcasts) {
-      final List<EpisodeModel> sourceEpisodes = _rssEpisodes.containsKey(series.uuid)
+      final List<EpisodeModel> sourceEpisodes =
+          _rssEpisodes.containsKey(series.uuid)
           ? _rssEpisodes[series.uuid]!
           : series.episodes;
 
       for (var ep in sourceEpisodes) {
         if (ep.contentType == ContentType.rss) continue;
         if (ep.mediaUrl.isEmpty) continue;
-        
+
         allEpisodes.add(ep);
         _episodeToSeriesEpisodes[ep.uuid] = sourceEpisodes;
         _episodeToSeriesName[ep.uuid] = series.name;
@@ -117,20 +118,29 @@ class _PublishedTabState extends State<PublishedTab>
   }
 
   Future<void> _fetchRssEpisodes(String url, String uuid) async {
-    if (_rssEpisodes.containsKey(uuid) || (_isLoadingRss[uuid] ?? false))
+    // Check memory cache first
+    if (_rssEpisodes.containsKey(uuid)) return;
+
+    // Check disk cache via RssCacheManager
+    final cached = await RssCacheManager().getCachedEpisodeModels(url);
+    if (cached != null && cached.isNotEmpty) {
+      if (mounted) {
+        setState(() {
+          _rssEpisodes[uuid] = cached;
+          _generateQuickListen(
+            context.read<PublishBloc>().state.publishedPodcasts,
+          );
+        });
+      }
       return;
+    }
+
+    // Only if not in cache, show loading and fetch
+    if (_isLoadingRss[uuid] ?? false) return;
 
     _isLoadingRss[uuid] = true;
     try {
-      List<EpisodeModel>? baseEpisodes = await RssCacheManager()
-          .getCachedEpisodeModels(url);
-
-      if (baseEpisodes == null || baseEpisodes.isEmpty) {
-        baseEpisodes = await RssParser.parseRss(url);
-        if (baseEpisodes.isNotEmpty) {
-          await RssCacheManager().cacheEpisodeModels(url, baseEpisodes);
-        }
-      }
+      List<EpisodeModel> baseEpisodes = await RssParser.parseRss(url);
 
       if (baseEpisodes.isEmpty) {
         if (mounted) setState(() => _isLoadingRss[uuid] = false);
@@ -191,12 +201,18 @@ class _PublishedTabState extends State<PublishedTab>
         }
       }
 
+      // Cache enriched episodes
+      if (enrichedEpisodes.isNotEmpty) {
+        await RssCacheManager().cacheEpisodeModels(url, enrichedEpisodes);
+      }
+
       if (mounted) {
         setState(() {
           _rssEpisodes[uuid] = enrichedEpisodes;
           _isLoadingRss[uuid] = false;
-          // Refresh Quick Listen with newly loaded RSS episodes
-          _generateQuickListen(context.read<PublishBloc>().state.publishedPodcasts);
+          _generateQuickListen(
+            context.read<PublishBloc>().state.publishedPodcasts,
+          );
         });
       }
     } catch (e) {
@@ -231,14 +247,16 @@ class _PublishedTabState extends State<PublishedTab>
           listener: (context, state) {
             if (state.requestState == RequestState.loaded) {
               _generateQuickListen(state.publishedPodcasts);
-              
-              // Automatically start fetching RSS for series that haven't been loaded yet
-              // This ensures Jump Back In gets populated with actual episodes
+
               for (var series in state.publishedPodcasts) {
-                final hasRss = series.episodes.any((e) => e.contentType == ContentType.rss);
+                final hasRss = series.episodes.any(
+                  (e) => e.contentType == ContentType.rss,
+                );
                 if (hasRss) {
-                   final rssEp = series.episodes.firstWhere((e) => e.contentType == ContentType.rss);
-                   _fetchRssEpisodes(rssEp.mediaUrl, series.uuid);
+                  final rssEp = series.episodes.firstWhere(
+                    (e) => e.contentType == ContentType.rss,
+                  );
+                  _fetchRssEpisodes(rssEp.mediaUrl, series.uuid);
                 }
               }
             }
@@ -336,8 +354,8 @@ class _PublishedTabState extends State<PublishedTab>
                                             child: ListView.builder(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 20,
-                                              ),
+                                                    horizontal: 20,
+                                                  ),
                                               scrollDirection: Axis.horizontal,
                                               itemCount: entry.value.length,
                                               clipBehavior: Clip.none,
@@ -395,7 +413,7 @@ class _PublishedTabState extends State<PublishedTab>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionHeader("Editors' Choice"),
+          _buildSectionHeader(AppTexts.editorsChoice),
           GestureDetector(
             onTap: () => Navigator.push(
               context,
@@ -490,9 +508,9 @@ class _PublishedTabState extends State<PublishedTab>
                                   color: Colors.white.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text(
-                                  "FEATURED",
-                                  style: TextStyle(
+                                child: Text(
+                                  AppTexts.featured,
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -541,12 +559,13 @@ class _PublishedTabState extends State<PublishedTab>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionHeader("Jump Back In"),
+          _buildSectionHeader(AppTexts.jumpBackIn),
           ..._quickListenItems.map((episode) {
             final isFaved = favUUIDS.contains(episode.uuid);
             final seriesEpisodes =
                 _episodeToSeriesEpisodes[episode.uuid] ?? [episode];
-            final seriesName = _episodeToSeriesName[episode.uuid] ?? "Podcast";
+            final seriesName =
+                _episodeToSeriesName[episode.uuid] ?? AppTexts.podcast;
             final isYoutube = episode.contentType == ContentType.youtube;
 
             return Padding(
@@ -556,8 +575,7 @@ class _PublishedTabState extends State<PublishedTab>
                   if (isYoutube) {
                     _showVideoOverlay(episode);
                   } else {
-                    widget.onSelectNew(
-                        episode, Duration.zero, seriesEpisodes);
+                    widget.onSelectNew(episode, Duration.zero, seriesEpisodes);
                   }
                 },
                 borderRadius: BorderRadius.circular(16),
@@ -594,14 +612,17 @@ class _PublishedTabState extends State<PublishedTab>
                             Row(
                               children: [
                                 if (isYoutube)
-                                  const Icon(Icons.play_circle_fill,
-                                      color: Colors.red, size: 12),
+                                  const Icon(
+                                    Icons.play_circle_fill,
+                                    color: Colors.red,
+                                    size: 12,
+                                  ),
                                 if (isYoutube) const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     isYoutube
-                                        ? "Watch on YouTube • $seriesName"
-                                        : "$seriesName • New release",
+                                        ? AppTexts.watchOnYoutube(seriesName)
+                                        : AppTexts.newRelease(seriesName),
                                     style: AppTextStyles.font14Grey.copyWith(
                                       fontSize: 11,
                                       color: isYoutube
@@ -667,7 +688,7 @@ class _PublishedTabState extends State<PublishedTab>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Discover",
+            AppTexts.discover,
             style: AppTextStyles.font16Black.copyWith(
               fontSize: 28,
               fontWeight: FontWeight.w900,
@@ -683,7 +704,7 @@ class _PublishedTabState extends State<PublishedTab>
             child: TextField(
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
-                hintText: "Search podcasts...",
+                hintText: AppTexts.searchPodcasts,
                 hintStyle: AppTextStyles.font14Grey,
                 prefixIcon: const Icon(
                   Icons.search_rounded,
@@ -710,7 +731,9 @@ class _PublishedTabState extends State<PublishedTab>
           final isAll = index == 0;
           final category = isAll ? null : categories[index - 1];
           final isSelected = _selectedCategory == category;
-          final name = isAll ? "All" : _getCategoryDisplayName(category!);
+          final name = isAll
+              ? AppTexts.all
+              : _getCategoryDisplayName(category!);
 
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -906,7 +929,11 @@ class _PublishedTabState extends State<PublishedTab>
                       if (series.episodes.any(
                         (e) => e.contentType == ContentType.youtube,
                       ))
-                        _buildTypeIcon(Icons.play_circle_fill, Colors.red, label: "YouTube"),
+                        _buildTypeIcon(
+                          Icons.play_circle_fill,
+                          Colors.red,
+                          label: AppTexts.youtube,
+                        ),
                       if (series.episodes.any(
                         (e) => e.contentType == ContentType.video,
                       ))
@@ -934,7 +961,7 @@ class _PublishedTabState extends State<PublishedTab>
             ),
             const SizedBox(height: 2),
             Text(
-              "${displayEpisodes.length} Episodes",
+              AppTexts.episodesCount(displayEpisodes.length),
               style: AppTextStyles.font14Grey.copyWith(fontSize: 12),
             ),
           ],
@@ -959,7 +986,10 @@ class _PublishedTabState extends State<PublishedTab>
 
   Widget _buildTypeIcon(IconData icon, Color color, {String? label}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: label != null ? 6 : 3, vertical: 3),
+      padding: EdgeInsets.symmetric(
+        horizontal: label != null ? 6 : 3,
+        vertical: 3,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: label != null ? BorderRadius.circular(10) : null,
@@ -971,8 +1001,15 @@ class _PublishedTabState extends State<PublishedTab>
           Icon(icon, color: color, size: 12),
           if (label != null) ...[
             const SizedBox(width: 4),
-            Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.bold)),
-          ]
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 9,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -985,32 +1022,11 @@ class _PublishedTabState extends State<PublishedTab>
         children: [
           Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade300),
           const SizedBox(height: 16),
-          Text("No results found", style: AppTextStyles.font16Black),
+          Text(AppTexts.noResultsFound, style: AppTextStyles.font16Black),
           const SizedBox(height: 8),
-          Text(
-            "Try adjusting your search or filters",
-            style: AppTextStyles.font14Grey,
-          ),
+          Text(AppTexts.tryAdjustingSearch, style: AppTextStyles.font14Grey),
         ],
       ),
-    );
-  }
-
-  Widget _buildTypeBadge(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.9),
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Icon(icon, color: color, size: 14),
     );
   }
 }

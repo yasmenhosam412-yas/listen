@@ -49,19 +49,26 @@ class _PodcastHomePageAllCategoriesState
   final Map<String, List<EpisodeModel>> _allEpisodesBySeries = {};
   final Set<String> _addedSeriesUUIDs = {};
 
+  bool _isScrolling = false;
+  List<PodcastSeriesModel>? _pendingSeriesList;
+  bool? _pendingHasReachedMax;
+
   @override
   void initState() {
     super.initState();
     _loadSelectedLang();
 
-    _scrollController.addListener(() {
-      if (_scrollController.position.pixels >=
-              _scrollController.position.maxScrollExtent - 400 &&
-          !_isFetchingMore &&
-          _hasMore) {
-        _loadMore();
-      }
-    });
+    _scrollController.addListener(_scrollListener);
+  }
+
+  void _scrollListener() {
+    if (_scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 400 &&
+        !_isFetchingMore &&
+        _hasMore &&
+        !_isScrolling) {
+      _loadMore();
+    }
   }
 
   Future<void> _loadSelectedLang({bool isRefresh = false}) async {
@@ -90,6 +97,8 @@ class _PodcastHomePageAllCategoriesState
         _allPodcasts.clear();
         _allEpisodesBySeries.clear();
         _addedSeriesUUIDs.clear();
+        _pendingSeriesList = null;
+        _pendingHasReachedMax = null;
       });
     }
 
@@ -119,10 +128,11 @@ class _PodcastHomePageAllCategoriesState
     _fetchPodcasts(isRefresh: true);
   }
 
-  void _processSeriesList(List<PodcastSeriesModel> seriesList) {
-    if (seriesList.isEmpty || seriesList.length < _limit) {
-      _hasMore = false;
-    }
+  void _processSeriesList(
+    List<PodcastSeriesModel> seriesList,
+    bool hasReachedMax,
+  ) {
+    _hasMore = !hasReachedMax;
 
     for (final series in seriesList) {
       if (series.episodes.isEmpty) continue;
@@ -134,7 +144,7 @@ class _PodcastHomePageAllCategoriesState
         uuid: series.uuid,
         title: series.name,
         description: series.description,
-        mediaUrl: firstEpisode.mediaUrl,
+        mediaUrl: "", // Series container, no direct media URL
         imageUrl: series.imageUrl,
         userId: firstEpisode.userId ?? series.uuid,
         rating: series.avgRating,
@@ -147,11 +157,21 @@ class _PodcastHomePageAllCategoriesState
   }
 
   void _onPodcastSelected(EpisodeModel episode) {
-    widget.onSelectNew(
-      episode,
-      Duration.zero,
-      _allEpisodesBySeries[episode.uuid] ?? [episode],
-    );
+    final episodes = _allEpisodesBySeries[episode.uuid];
+    if (episodes != null && episodes.isNotEmpty) {
+      // Pass the first real episode to start playback from it
+      widget.onSelectNew(
+        episodes.first,
+        Duration.zero,
+        episodes,
+      );
+    } else {
+      widget.onSelectNew(
+        episode,
+        Duration.zero,
+        [episode],
+      );
+    }
   }
 
   @override
@@ -160,10 +180,17 @@ class _PodcastHomePageAllCategoriesState
       listener: (context, state) {
         if (state.popularRequestState == RequestState.loaded) {
           final seriesList = state.popularContentModel?.podcastSeries ?? [];
-          setState(() {
-            _processSeriesList(seriesList);
-            _isFetchingMore = false;
-          });
+          final reachedMax = state.hasReachedMax;
+
+          if (_isScrolling) {
+            _pendingSeriesList = seriesList;
+            _pendingHasReachedMax = reachedMax;
+          } else {
+            setState(() {
+              _processSeriesList(seriesList, reachedMax);
+              _isFetchingMore = false;
+            });
+          }
         }
         if (state.popularRequestState == RequestState.error) {
           setState(() {
@@ -173,7 +200,8 @@ class _PodcastHomePageAllCategoriesState
         }
       },
       builder: (context, state) {
-        if (state.popularRequestState == RequestState.loading && _allPodcasts.isEmpty) {
+        if (state.popularRequestState == RequestState.loading &&
+            _allPodcasts.isEmpty) {
           return const Center(child: GridShimmer());
         }
 
@@ -211,62 +239,94 @@ class _PodcastHomePageAllCategoriesState
         return BlocBuilder<FavBloc, FavState>(
           builder: (context, favState) {
             return SafeArea(
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
-                    sliver: SliverToBoxAdapter(
-                      child: SearchLangRow(
-                        isEnglish: isEnglish,
-                        changeLang: _changeLanguage,
-                        onSelectNew: widget.onSelectNew,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is ScrollStartNotification) {
+                    _isScrolling = true;
+                  } else if (notification is ScrollEndNotification) {
+                    _isScrolling = false;
+                    if (_pendingSeriesList != null) {
+                      setState(() {
+                        _processSeriesList(
+                          _pendingSeriesList!,
+                          _pendingHasReachedMax ?? false,
+                        );
+                        _isFetchingMore = false;
+                        _pendingSeriesList = null;
+                        _pendingHasReachedMax = null;
+                      });
+                    } else if (_isFetchingMore &&
+                        state.popularRequestState == RequestState.loaded) {
+                      setState(() => _isFetchingMore = false);
+                    }
+                    _scrollListener();
+                  }
+                  return false;
+                },
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: SearchLangRow(
+                          isEnglish: isEnglish,
+                          changeLang: _changeLanguage,
+                          onSelectNew: widget.onSelectNew,
+                        ),
                       ),
                     ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: AppPadding.small)),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    sliver: SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        childAspectRatio: 0.7,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppPadding.small),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      sliver: SliverGrid(
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.7,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                        delegate: SliverChildBuilderDelegate((context, index) {
                           final episode = _allPodcasts[index];
                           return PodcastGridItem(
                             podcast: episode,
                             published: false,
-                            allEpisodes: _allEpisodesBySeries[episode.uuid] ?? [episode],
+                            allEpisodes:
+                                _allEpisodesBySeries[episode.uuid] ?? [episode],
                             podcastSeriesUuid: episode.uuid,
                             podcastSelected: null,
                             favUUIDS: favState.favListUUIDS,
                             onSelected: _onPodcastSelected,
-                            avgRating: episode.rating > 0 ? episode.rating : null,
+                            avgRating: episode.rating > 0
+                                ? episode.rating
+                                : null,
                             hideEpisodes: false,
                           );
-                        },
-                        childCount: _allPodcasts.length,
+                        }, childCount: _allPodcasts.length),
                       ),
                     ),
-                  ),
-                  if (_isFetchingMore)
-                    const SliverPadding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      sliver: SliverToBoxAdapter(
-                        child: Center(
-                          child: CircularProgressIndicator(color: AppColors.primary2),
+                    if (_isFetchingMore)
+                      const SliverPadding(
+                        padding: EdgeInsets.symmetric(vertical: 16),
+                        sliver: SliverToBoxAdapter(
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary2,
+                            ),
+                          ),
                         ),
                       ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 100 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ),
-                  SliverToBoxAdapter(
-                    child: SizedBox(height: 100 + MediaQuery.paddingOf(context).bottom),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

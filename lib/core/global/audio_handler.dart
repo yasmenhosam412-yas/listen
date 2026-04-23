@@ -4,68 +4,129 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 
-class PodcastAudioHandler extends BaseAudioHandler {
-  final _player = AudioPlayer();
-  final _progressStore = PodcastProgressStore();
+class PodcastAudioHandler extends BaseAudioHandler
+    with QueueHandler, SeekHandler {
+  final AudioPlayer _player = AudioPlayer();
+  final PodcastProgressStore _progressStore = PodcastProgressStore();
   Timer? _progressTimer;
 
   PodcastAudioHandler() {
-    _player.playbackEventStream.listen((event) {
-      final playing = _player.playing;
-      playbackState.add(playbackState.value.copyWith(
-        controls: [
-          MediaControl.skipToPrevious,
-          if (playing) MediaControl.pause else MediaControl.play,
-          MediaControl.skipToNext,
-        ],
-        systemActions: const {
-          MediaAction.seek,
-          MediaAction.seekForward,
-          MediaAction.seekBackward,
-        },
-        androidCompactActionIndices: const [0, 1, 2],
-        processingState: const {
-          ProcessingState.idle: AudioProcessingState.idle,
-          ProcessingState.loading: AudioProcessingState.loading,
-          ProcessingState.buffering: AudioProcessingState.buffering,
-          ProcessingState.ready: AudioProcessingState.ready,
-          ProcessingState.completed: AudioProcessingState.completed,
-        }[_player.processingState] ?? AudioProcessingState.idle,
-        playing: playing,
-        updatePosition: _player.position,
-        bufferedPosition: _player.bufferedPosition,
-        speed: _player.speed,
-        queueIndex: event.currentIndex,
-      ));
-    });
+    _notifyAudioHandlerAboutPlaybackEvents();
+    _listenToCurrentIndex();
+    _listenToSequenceState();
+    _listenToDuration();
+    _startProgressTimer();
+  }
 
-    _player.processingStateStream.listen((state) {
-      if (state == ProcessingState.completed) {
-        skipToNext();
+  void _notifyAudioHandlerAboutPlaybackEvents() {
+    _player.playbackEventStream.listen(
+      (PlaybackEvent event) {
+        final playing = _player.playing;
+        playbackState.add(
+          playbackState.value.copyWith(
+            controls: [
+              MediaControl.skipToPrevious,
+              if (playing) MediaControl.pause else MediaControl.play,
+              MediaControl.stop,
+              MediaControl.skipToNext,
+            ],
+            systemActions: const {
+              MediaAction.seek,
+              MediaAction.seekForward,
+              MediaAction.seekBackward,
+            },
+            androidCompactActionIndices: const [0, 1, 3],
+            processingState:
+                const {
+                  ProcessingState.idle: AudioProcessingState.idle,
+                  ProcessingState.loading: AudioProcessingState.loading,
+                  ProcessingState.buffering: AudioProcessingState.buffering,
+                  ProcessingState.ready: AudioProcessingState.ready,
+                  ProcessingState.completed: AudioProcessingState.completed,
+                }[_player.processingState] ??
+                AudioProcessingState.error,
+            playing: playing,
+            updatePosition: _player.position,
+            bufferedPosition: _player.bufferedPosition,
+            speed: _player.speed,
+            queueIndex: event.currentIndex,
+          ),
+        );
+      },
+      onError: (Object e, StackTrace st) {
+        debugPrint('Playback stream error: $e');
+      },
+    );
+  }
+
+  void _listenToCurrentIndex() {
+    _player.currentIndexStream.listen((index) {
+      final playlist = queue.value;
+      if (index != null && index < playlist.length) {
+        final item = playlist[index];
+        mediaItem.add(item.copyWith(duration: _player.duration));
       }
-    });
-
-    // Start a periodic timer to save progress locally
-    _progressTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      _saveCurrentProgress();
     });
   }
 
-  void _saveCurrentProgress() {
+  void _listenToDuration() {
+    _player.durationStream.listen((duration) {
+      final index = _player.currentIndex;
+      if (index != null && index < queue.value.length) {
+        final newQueue = List<MediaItem>.from(queue.value);
+        final oldItem = newQueue[index];
+        if (oldItem.duration != duration) {
+          final newItem = oldItem.copyWith(duration: duration);
+          newQueue[index] = newItem;
+          queue.add(newQueue);
+          mediaItem.add(newItem);
+        }
+      }
+    });
+  }
+
+  void _listenToSequenceState() {
+    _player.sequenceStateStream.listen((SequenceState? sequenceState) {
+      final sequence = sequenceState?.effectiveSequence;
+      if (sequence == null || sequence.isEmpty) return;
+      final items = sequence.map((source) => source.tag as MediaItem).toList();
+      queue.add(items);
+    });
+  }
+
+  void _startProgressTimer() {
+    _progressTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (_player.playing) {
+        _saveCurrentProgress();
+      }
+    });
+  }
+
+  Future<void> _saveCurrentProgress() async {
     final item = mediaItem.value;
-    if (item != null && _player.playing) {
+    if (item != null) {
       final uuid = item.extras?['uuid'] ?? item.id;
-      _progressStore.saveProgress(uuid, _player.position);
+      await _progressStore.saveProgress(uuid, _player.position);
     }
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    try {
+      await _player.play();
+    } catch (e) {
+      debugPrint("Error playing: $e");
+    }
+  }
 
   @override
   Future<void> pause() async {
     await _player.pause();
     _saveCurrentProgress();
+  }
+
+  Future<void> hide() async {
+    await stop();
   }
 
   @override
@@ -77,79 +138,139 @@ class PodcastAudioHandler extends BaseAudioHandler {
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
-
-  @override
-  Future<void> setSpeed(double speed) => _player.setSpeed(speed);
-
-  @override
-  Future<void> skipToNext() async {
-    final currentQueue = queue.value;
-    final currentItem = mediaItem.value;
-    if (currentQueue.isEmpty || currentItem == null) return;
-
-    final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
-    if (index != -1 && index + 1 < currentQueue.length) {
-      _saveCurrentProgress();
-      await updateMediaItem(currentQueue[index + 1]);
-      play();
+  Future<void> seek(Duration position) async {
+    try {
+      await _player.seek(position);
+    } catch (e) {
+      if (e.toString().contains('abort') ||
+          e.toString().contains('Connection aborted')) {
+        debugPrint("Seek interrupted (expected): $e");
+      } else {
+        debugPrint("Error seeking: $e");
+      }
     }
   }
 
   @override
-  Future<void> skipToPrevious() async {
-    final currentQueue = queue.value;
-    final currentItem = mediaItem.value;
-    if (currentQueue.isEmpty || currentItem == null) return;
+  Future<void> skipToNext() => _player.seekToNext();
 
-    final index = currentQueue.indexWhere((item) => item.id == currentItem.id);
-    if (index > 0) {
-      _saveCurrentProgress();
-      await updateMediaItem(currentQueue[index - 1]);
-      play();
+  @override
+  Future<void> skipToPrevious() => _player.seekToPrevious();
+
+  @override
+  Future<void> skipToQueueItem(int index) async {
+    await _skipToQueueItemInternal(index, autoPlay: true);
+  }
+
+  Future<void> _skipToQueueItemInternal(
+    int index, {
+    bool autoPlay = true,
+  }) async {
+    if (index < 0 || index >= queue.value.length) return;
+
+    _saveCurrentProgress();
+
+    final item = queue.value[index];
+    final uuid = item.extras?['uuid'] ?? item.id;
+    final savedProgress = await _progressStore.getProgress(uuid);
+
+    final initialPosition = item.extras?['progress'] != null
+        ? Duration(seconds: item.extras!['progress'])
+        : (savedProgress ?? Duration.zero);
+
+    try {
+      await _player.seek(initialPosition, index: index);
+      if (autoPlay) {
+        play();
+      }
+    } catch (e) {
+      if (e.toString().contains('abort') ||
+          e.toString().contains('Connection aborted')) {
+        debugPrint("SkipToQueueItem interrupted (expected): $e");
+      } else {
+        debugPrint("Error seeking: $e");
+      }
     }
   }
 
   @override
   Future<void> updateQueue(List<MediaItem> newQueue) async {
+    final oldQueue = queue.value;
+    if (listEquals(oldQueue, newQueue)) return;
+
+    final oldIds = oldQueue.map((e) => e.id).toList();
+    final newIds = newQueue.map((e) => e.id).toList();
+
+    if (listEquals(oldIds, newIds)) {
+      queue.add(newQueue);
+      return;
+    }
+
+    final currentItem = mediaItem.value;
+    final currentId = currentItem?.id;
+    final currentPosition = _player.position;
+    final wasPlaying = _player.playing;
+
     queue.add(newQueue);
+
+    final sources = newQueue.map((item) {
+      return AudioSource.uri(Uri.parse(item.id), tag: item);
+    }).toList();
+
+    int nextIndex = -1;
+    if (currentId != null) {
+      nextIndex = newQueue.indexWhere((item) => item.id == currentId);
+    }
+
+    try {
+      await _player.setAudioSource(
+        ConcatenatingAudioSource(children: sources),
+        initialIndex: nextIndex != -1 ? nextIndex : null,
+        initialPosition: nextIndex != -1 ? currentPosition : null,
+        preload: true,
+      );
+      if (wasPlaying) {
+        _player.play();
+      }
+    } catch (e) {
+      if (e.toString().contains('abort') ||
+          e.toString().contains('Connection aborted')) {
+        debugPrint("Audio source update interrupted (expected): $e");
+      } else {
+        debugPrint("Error updating audio source: $e");
+      }
+    }
   }
 
   @override
   Future<void> updateMediaItem(MediaItem item) async {
-    // If it's already the same item, don't restart it to avoid interruption.
-    if (mediaItem.value?.id == item.id && _player.audioSource != null) return;
+    await _updateMediaItemInternal(item, autoPlay: true);
+  }
 
-    try {
-      final uuid = item.extras?['uuid'] ?? item.id;
-      final savedProgress = await _progressStore.getProgress(uuid);
-
-      mediaItem.add(item);
-
-      final initialPosition = item.extras?['progress'] != null
-          ? Duration(seconds: item.extras!['progress'])
-          : (savedProgress ?? Duration.zero);
-
-      _player.setAudioSource(
-        AudioSource.uri(
-          Uri.parse(item.id),
-          tag: item,
-        ),
-        initialPosition: initialPosition,
-      ).then((duration) {
-        if (duration != null) {
-          mediaItem.add(item.copyWith(duration: duration));
-        }
-      }).catchError((e) {
-        if (kDebugMode) {
-          print("Error loading audio: $e");
-        }
-      });
-    } catch (e) {
-      if (kDebugMode) {
-        print("Error updating media item: $e");
+  Future<void> _updateMediaItemInternal(
+    MediaItem item, {
+    bool autoPlay = true,
+  }) async {
+    final index = queue.value.indexWhere((i) => i.id == item.id);
+    if (index != -1) {
+      if (_player.currentIndex != index) {
+        await _skipToQueueItemInternal(index, autoPlay: autoPlay);
       }
+    } else {
+      final newQueue = [item, ...queue.value];
+      await updateQueue(newQueue);
+      await _skipToQueueItemInternal(0, autoPlay: autoPlay);
     }
+  }
+
+  Future<void> setMediaItemWithoutPlay(MediaItem item) async {
+    await _updateMediaItemInternal(item, autoPlay: false);
+  }
+
+  @override
+  Future<void> onTaskRemoved() {
+    stop();
+    return super.onTaskRemoved();
   }
 
   AudioPlayer get player => _player;

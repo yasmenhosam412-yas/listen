@@ -8,6 +8,8 @@ abstract class DataSourceHomeTalker {
 
   Future<void> createPodcast(PodcastModel podcastData);
 
+  Future<void> updatePodcast(PodcastModel podcastData);
+
   Future<PodcastModel?> getPodcast();
 
   Future<void> deletePodcast();

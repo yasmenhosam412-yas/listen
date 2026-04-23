@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/main.dart';
 import 'package:audio_service/audio_service.dart';
@@ -79,23 +78,20 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       List<String> uuidsToRemove = [];
 
       for (var rssEp in rssEpisodes) {
-        List<EpisodeModel>? items;
-        final cached = await RssCacheManager().getCachedEpisodeModels(
-          rssEp.mediaUrl,
-        );
-        if (cached != null) {
-          items = cached;
-        } else {
-          items = await RssParser.parseRss(
-            rssEp.mediaUrl,
-            userId: rssEp.userId,
-          );
-          if (items.isNotEmpty) {
-            await RssCacheManager().cacheEpisodeModels(rssEp.mediaUrl, items);
-          }
+        final cached = await RssCacheManager().getCachedEpisodeModels(rssEp.mediaUrl);
+        
+        if (cached != null && cached.isNotEmpty) {
+          fetchedItems.addAll(cached);
+          uuidsToRemove.add(rssEp.uuid);
+          continue;
         }
 
-        if (items != null && items.isNotEmpty) {
+        List<EpisodeModel> items = await RssParser.parseRss(
+          rssEp.mediaUrl,
+          userId: rssEp.userId,
+        );
+
+        if (items.isNotEmpty) {
           final List<EpisodeModel> enrichedItems = [];
           for (var ep in items) {
             try {
@@ -146,8 +142,12 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
               enrichedItems.add(ep);
             }
           }
-          fetchedItems.addAll(enrichedItems);
-          uuidsToRemove.add(rssEp.uuid);
+          
+          if (enrichedItems.isNotEmpty) {
+            await RssCacheManager().cacheEpisodeModels(rssEp.mediaUrl, enrichedItems);
+            fetchedItems.addAll(enrichedItems);
+            uuidsToRemove.add(rssEp.uuid);
+          }
         }
       }
 
@@ -155,7 +155,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         if (mounted) {
           setState(() {
             _allEpisodes.removeWhere((e) => uuidsToRemove.contains(e.uuid));
-            // Deduplicate fetchedItems against existing ones to avoid repeats
             final existingUrls = _allEpisodes.map((e) => e.mediaUrl).toSet();
             fetchedItems.removeWhere((e) => existingUrls.contains(e.mediaUrl));
             _allEpisodes.addAll(fetchedItems);

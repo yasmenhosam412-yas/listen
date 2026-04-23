@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart';
+
+import '../../../../../../core/utils/app_colors.dart';
+
+class PlayerInfo extends StatelessWidget {
+  final String title;
+  final String source;
+
+  const PlayerInfo({
+    super.key,
+    required this.title,
+    required this.source,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w900,
+            color: Color(0xFF111827),
+            letterSpacing: -1.0,
+            height: 1.2,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Text(
+              source.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary2,
+                letterSpacing: 1.5,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Container(
+              width: 4,
+              height: 4,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.grey,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              "Podcast",
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

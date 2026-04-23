@@ -309,11 +309,7 @@ class _SignupState extends State<Signup> {
                             ),
                           ),
                           value: _selectedCategories.contains(cat.name),
-                          onChanged:
-                              (!_selectedCategories.contains(cat.name) &&
-                                  _selectedCategories.length >= 5)
-                              ? null
-                              : (selected) {
+                          onChanged: (selected) {
                                   setState(() {
                                     if (selected == true) {
                                       _selectedCategories.add(cat.name);

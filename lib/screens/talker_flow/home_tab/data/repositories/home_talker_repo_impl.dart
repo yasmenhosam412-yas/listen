@@ -35,10 +35,20 @@ class HomeTalkerRepoImpl extends HomeTalkerRepo {
   }
 
   @override
+  Future<Either<Failure, void>> updatePodcast(PodcastModel podcastModel) async {
+    try {
+      final response = await dataSourceHomeTalker.updatePodcast(podcastModel);
+      return Right(response);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, PodcastModel?>> getPodcast() async {
     try {
       final response = await dataSourceHomeTalker.getPodcast();
-      return Right(response ?? PodcastModel());
+      return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

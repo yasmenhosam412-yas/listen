@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 
 class NoPlanSection extends StatelessWidget {
@@ -30,7 +31,7 @@ class NoPlanSection extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            "No active plans",
+            AppTexts.noActivePlans,
             style: AppTextStyles.font16Black.copyWith(
               color: Colors.grey.shade700,
               fontWeight: FontWeight.bold,
@@ -38,7 +39,7 @@ class NoPlanSection extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            "Browse podcasts and add them to your plan for later listening.",
+            AppTexts.browsePodcastsAddPlan,
             textAlign: TextAlign.center,
             style: AppTextStyles.font14Black.copyWith(
               color: Colors.grey,

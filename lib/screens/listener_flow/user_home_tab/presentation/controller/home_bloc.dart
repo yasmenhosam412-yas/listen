@@ -77,12 +77,31 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final currentModel = state.popularContentModel;
 
     if (isFirstPage) {
-      emit(
-        state.copyWith(
-          popularRequestState: RequestState.loading,
-          hasReachedMax: false,
-        ),
-      );
+      // Try to load from cache first
+      final cacheResult = await getPodcastPopularByCat.homeRepository
+          .getCachedPopularPodcasts(event.lang, event.page ?? 1);
+
+      cacheResult.fold((_) => null, (cachedContent) {
+        if (cachedContent != null) {
+          emit(
+            state.copyWith(
+              popularContentModel: cachedContent,
+              popularRequestState: RequestState.loaded,
+              currentPage: event.page ?? 1,
+              hasReachedMax: false,
+            ),
+          );
+        }
+      });
+
+      if (state.popularContentModel == null) {
+        emit(
+          state.copyWith(
+            popularRequestState: RequestState.loading,
+            hasReachedMax: false,
+          ),
+        );
+      }
     }
 
     final response = await getPodcastPopularByCat.call(
@@ -94,18 +113,22 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     response.fold(
       (failure) {
-        emit(
-          state.copyWith(
-            popularRequestState: RequestState.error,
-            error: failure.message,
-          ),
-        );
+        if (state.popularContentModel == null) {
+          emit(
+            state.copyWith(
+              popularRequestState: RequestState.error,
+              error: failure.message,
+            ),
+          );
+        }
       },
       (popularContent) {
         final newList = popularContent.podcastSeries;
         final existingList = currentModel?.podcastSeries ?? [];
 
-        final mergedList = isFirstPage ? newList : [...existingList, ...newList];
+        final mergedList = isFirstPage
+            ? newList
+            : [...existingList, ...newList];
 
         final updatedModel = popularContent.copyWith(podcastSeries: mergedList);
 
@@ -114,7 +137,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
             popularContentModel: updatedModel,
             popularRequestState: RequestState.loaded,
             currentPage: event.page ?? 1,
-            hasReachedMax: newList.isEmpty || newList.length < (event.limit ?? 20),
+            hasReachedMax:
+                newList.isEmpty || newList.length < (event.limit ?? 20),
           ),
         );
       },
@@ -169,7 +193,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
       },
       (searchResult) {
-        final mergedResult = isFirstPage ? searchResult : [...currentSearch, ...searchResult];
+        final mergedResult = isFirstPage
+            ? searchResult
+            : [...currentSearch, ...searchResult];
 
         emit(
           state.copyWith(
@@ -246,7 +272,29 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final currentEpisodes = state.podcastEpisodes[event.uuid] ?? [];
 
     if (isFirstPage) {
-      emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
+      final cacheResult = await getPodcastEpisodesUseCase.call(
+        event.uuid,
+        page: event.page,
+        limitPerPage: event.limit
+      );
+
+      cacheResult.fold((_) => null, (cachedEpisodes) {
+        final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
+          state.podcastEpisodes,
+        );
+        updatedEpisodes[event.uuid] = cachedEpisodes;
+
+        emit(
+          state.copyWith(
+            podcastEpisodes: updatedEpisodes,
+            podcastEpisodesRequestState: RequestState.loaded,
+          ),
+        );
+            });
+
+      if (state.podcastEpisodes[event.uuid] == null) {
+        emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
+      }
     }
 
     final response = await getPodcastEpisodesUseCase.call(
@@ -257,24 +305,33 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     response.fold(
       (failure) {
-        emit(
-          state.copyWith(
-            podcastEpisodesRequestState: RequestState.error,
-            error: failure.message,
-          ),
-        );
+        if (state.podcastEpisodes[event.uuid] == null) {
+          emit(
+            state.copyWith(
+              podcastEpisodesRequestState: RequestState.error,
+              error: failure.message,
+            ),
+          );
+        }
       },
       (episodes) {
-        final mergedEpisodes = isFirstPage ? episodes : [...currentEpisodes, ...episodes];
+        final mergedEpisodes = isFirstPage
+            ? episodes
+            : [...currentEpisodes, ...episodes];
 
-        final updatedEpisodes = Map<String, List<EpisodeModel>>.from(state.podcastEpisodes);
+        final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
+          state.podcastEpisodes,
+        );
         updatedEpisodes[event.uuid] = mergedEpisodes;
 
         final updatedPages = Map<String, int>.from(state.podcastEpisodesPage);
         updatedPages[event.uuid] = event.page;
 
-        final updatedReachedMax = Map<String, bool>.from(state.podcastEpisodesHasReachedMax);
-        updatedReachedMax[event.uuid] = episodes.isEmpty || episodes.length < event.limit;
+        final updatedReachedMax = Map<String, bool>.from(
+          state.podcastEpisodesHasReachedMax,
+        );
+        updatedReachedMax[event.uuid] =
+            episodes.isEmpty || episodes.length < event.limit;
 
         emit(
           state.copyWith(
@@ -305,10 +362,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         );
       },
       (episode) {
-        emit(state.copyWith(
-          transcriptRequestState: RequestState.loaded,
-          currentTranscript: episode?.transcript,
-        ));
+        emit(
+          state.copyWith(
+            transcriptRequestState: RequestState.loaded,
+            currentTranscript: episode?.transcript,
+          ),
+        );
       },
     );
   }
@@ -338,7 +397,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
   }
 
-  Future<void> _onGetSearchHistory(GetSearchHistoryEvent event, Emitter<HomeState> emit) async {
+  Future<void> _onGetSearchHistory(
+    GetSearchHistoryEvent event,
+    Emitter<HomeState> emit,
+  ) async {
     final result = await getSearchHistoryUseCase.call();
     result.fold(
       (failure) => emit(state.copyWith(error: failure.message)),
@@ -346,7 +408,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
   }
 
-  Future<void> _onClearSearchHistory(ClearSearchHistoryEvent event, Emitter<HomeState> emit) async {
+  Future<void> _onClearSearchHistory(
+    ClearSearchHistoryEvent event,
+    Emitter<HomeState> emit,
+  ) async {
     final result = await clearSearchHistoryUseCase.call();
     result.fold(
       (failure) => emit(state.copyWith(error: failure.message)),
@@ -354,16 +419,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
   }
 
-  Future<void> _onRemoveSearchQuery(RemoveSearchQueryEvent event, Emitter<HomeState> emit) async {
+  Future<void> _onRemoveSearchQuery(
+    RemoveSearchQueryEvent event,
+    Emitter<HomeState> emit,
+  ) async {
     final result = await removeSearchQueryUseCase.call(event.query);
-    
-    final bool isSuccess = result.fold(
-      (failure) {
-        emit(state.copyWith(error: failure.message));
-        return false;
-      },
-      (_) => true,
-    );
+
+    final bool isSuccess = result.fold((failure) {
+      emit(state.copyWith(error: failure.message));
+      return false;
+    }, (_) => true);
 
     if (isSuccess) {
       final historyResult = await getSearchHistoryUseCase.call();

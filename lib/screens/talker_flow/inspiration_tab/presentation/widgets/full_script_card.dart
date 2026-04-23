@@ -46,8 +46,7 @@ class FullScriptCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      "Full Episode Script",
-
+                      AppTexts.fullEpisodeScript,
                       style: AppTextStyles.font14Black.copyWith(
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,

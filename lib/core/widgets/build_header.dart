@@ -16,7 +16,7 @@ class BuildHeader extends StatelessWidget {
           child: Lottie.asset(
             waves,
             width: MediaQuery.sizeOf(context).width * 0.5,
-            height: MediaQuery.sizeOf(context).height * 0.25,
+            height: MediaQuery.sizeOf(context).height * 0.3,
           ),
         ),
         Positioned(

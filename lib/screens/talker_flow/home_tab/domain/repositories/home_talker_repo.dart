@@ -10,6 +10,8 @@ abstract class HomeTalkerRepo {
 
   Future<Either<Failure, void>> createPodcast(PodcastModel podcastModel);
 
+  Future<Either<Failure, void>> updatePodcast(PodcastModel podcastModel);
+
   Future<Either<Failure, PodcastModel?>> getPodcast();
 
   Future<Either<Failure, void>> deletePodcast();

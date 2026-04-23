@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/app_texts.dart';
 
 class BecomeTalkerBanner extends StatelessWidget {
   final List<String> categories;
@@ -30,7 +31,7 @@ class BecomeTalkerBanner extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  "Share Your Story",
+                  AppTexts.shareYourStory,
                   style: AppTextStyles.font16Black.copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
@@ -41,7 +42,7 @@ class BecomeTalkerBanner extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            "Transform from a listener to a creator. Start your own podcast and reach thousands.",
+            AppTexts.bannerTalkerDesc,
             style: AppTextStyles.font16Black.copyWith(
               fontSize: 14,
               height: 1.4,
@@ -62,9 +63,9 @@ class BecomeTalkerBanner extends StatelessWidget {
                 ),
                 elevation: 0,
               ),
-              child: const Text(
-                "Switch to Creator Mode",
-                style: TextStyle(
+              child: Text(
+                AppTexts.switchToCreator,
+                style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
                   color: Colors.white,

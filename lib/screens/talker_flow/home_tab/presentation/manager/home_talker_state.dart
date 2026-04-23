@@ -1,50 +1,58 @@
 part of 'home_talker_bloc.dart';
 
 class HomeTalkerState extends Equatable {
-  final RequestState requestState;
-  final String errorMessage;
-  final List<PodcastEpisodePublishModel> published;
+  final RequestState requestStateAction;
   final RequestState requestStateGetPodcast;
+
+  final String errorMessage;
   final String errorMessageGetPodcast;
+
+  final List<PodcastEpisodePublishModel> published;
   final PodcastModel? podcastModel;
+  final bool nullPodcastModel;
 
   const HomeTalkerState({
-    this.requestState = RequestState.initial,
-    this.errorMessage = '',
-    this.published = const [],
+    this.requestStateAction = RequestState.initial,
     this.requestStateGetPodcast = RequestState.initial,
+    this.errorMessage = '',
     this.errorMessageGetPodcast = '',
+    this.published = const [],
     this.podcastModel,
+    this.nullPodcastModel = false,
   });
 
   HomeTalkerState copyWith({
-    RequestState? requestState,
-    String? errorMessage,
-    List<PodcastEpisodePublishModel>? published,
+    RequestState? requestStateAction,
     RequestState? requestStateGetPodcast,
+    String? errorMessage,
     String? errorMessageGetPodcast,
-    PodcastModel? podcastModel,
-    bool nullPodcastModel = false,
+    List<PodcastEpisodePublishModel>? published,
+    PodcastModel? Function()? podcastModel, // Changed to allow null
+    bool? nullPodcastModel,
   }) {
     return HomeTalkerState(
-      requestState: requestState ?? this.requestState,
-      errorMessage: errorMessage ?? this.errorMessage,
-      published: published ?? this.published,
+      requestStateAction:
+      requestStateAction ?? this.requestStateAction,
       requestStateGetPodcast:
-          requestStateGetPodcast ?? this.requestStateGetPodcast,
+      requestStateGetPodcast ?? this.requestStateGetPodcast,
+      errorMessage: errorMessage ?? this.errorMessage,
       errorMessageGetPodcast:
-          errorMessageGetPodcast ?? this.errorMessageGetPodcast,
-      podcastModel: nullPodcastModel ? null : (podcastModel ?? this.podcastModel),
+      errorMessageGetPodcast ?? this.errorMessageGetPodcast,
+      published: published ?? this.published,
+      podcastModel: podcastModel != null ? podcastModel() : this.podcastModel,
+      nullPodcastModel:
+      nullPodcastModel ?? this.nullPodcastModel,
     );
   }
 
   @override
   List<Object?> get props => [
-    requestState,
-    errorMessage,
-    published,
+    requestStateAction,
     requestStateGetPodcast,
+    errorMessage,
     errorMessageGetPodcast,
+    published,
     podcastModel,
+    nullPodcastModel,
   ];
 }

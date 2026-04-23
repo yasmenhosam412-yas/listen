@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -297,7 +299,7 @@ class _StaticsTabState extends State<StaticsTab> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSectionHeader("Overview", null),
+                    _buildSectionHeader(AppTexts.overview, null),
                     const SizedBox(height: 16),
                     _buildSummaryGrid(
                       totalViews,
@@ -308,7 +310,7 @@ class _StaticsTabState extends State<StaticsTab> {
                     const SizedBox(height: 32),
                     _buildSectionHeader(
                       AppTexts.episodePerformance,
-                      "${listToDisplay.length} Episodes",
+                      "${listToDisplay.length} ${AppTexts.episodes}",
                     ),
                     const SizedBox(height: 16),
                     ListView.separated(
@@ -347,8 +349,8 @@ class _StaticsTabState extends State<StaticsTab> {
       5,
       (index) => PodcastEpisodePublishModel(
         imageUrl: '',
-        title: 'Loading Podcast Title',
-        desc: 'Loading Description...',
+        title: 'Podcast Title',
+        desc: '',
         mediaUrl: '',
         userId: '',
         uuid: '$index',
@@ -362,136 +364,128 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildActionIcon({
-    required IconData icon,
-    required VoidCallback onPressed,
-    Color? color,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: IconButton(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 22, color: color ?? Colors.black87),
-        style: IconButton.styleFrom(
-          backgroundColor: Colors.grey.withValues(alpha: 0.05),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.bar_chart_rounded, size: 80, color: Colors.grey.shade300),
+          const SizedBox(height: 24),
+          Text(
+            AppTexts.noStatsYet,
+            style: AppTextStyles.font16Black.copyWith(
+              color: Colors.grey.shade600,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, String? trailing) {
+  Widget _buildSectionHeader(String title, String? subtitle) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Text(
           title,
           style: AppTextStyles.font16Black.copyWith(
+            fontSize: 22,
             fontWeight: FontWeight.w900,
-            fontSize: 18,
           ),
         ),
-        if (trailing != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: AppColors.primary2.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              trailing,
-              style: AppTextStyles.font14Black.copyWith(
-                color: AppColors.primary2,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-              ),
+        if (subtitle != null) ...[
+          const SizedBox(width: 8),
+          Text(
+            subtitle,
+            style: AppTextStyles.font14Grey.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary2,
             ),
           ),
+        ],
       ],
     );
   }
 
-  Widget _buildSummaryGrid(int views, int completions, int reviews, int likes) {
+  Widget _buildSummaryGrid(int views, int comps, int revs, int likes) {
     return GridView.count(
-      crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
       mainAxisSpacing: 16,
       crossAxisSpacing: 16,
-      childAspectRatio: 1.2,
+      childAspectRatio: 1.6,
       children: [
-        _buildSummaryCard(
+        _buildStatTile(
           AppTexts.views,
           views.toString(),
-          Icons.remove_red_eye_rounded,
-          AppColors.primary,
-          const Color(0xFFE3F2FD),
+          Icons.remove_red_eye_outlined,
+          AppColors.primary2,
         ),
-        _buildSummaryCard(
+        _buildStatTile(
           AppTexts.completions,
-          completions.toString(),
-          Icons.bolt_rounded,
+          comps.toString(),
+          Icons.check_circle_outline_rounded,
           Colors.green,
-          const Color(0xFFE8F5E9),
         ),
-        _buildSummaryCard(
+        _buildStatTile(
           AppTexts.reviews,
-          reviews.toString(),
-          Icons.comment_rounded,
-          Colors.orange,
-          const Color(0xFFFFF3E0),
+          revs.toString(),
+          Icons.star_outline_rounded,
+          AppColors.amber,
         ),
-        _buildSummaryCard(
+        _buildStatTile(
           AppTexts.likes,
           likes.toString(),
-          Icons.favorite_rounded,
+          Icons.favorite_border_rounded,
           Colors.redAccent,
-          const Color(0xFFFFEBEE),
         ),
       ],
     );
   }
 
-  Widget _buildSummaryCard(
+  Widget _buildStatTile(
     String label,
     String value,
     IconData icon,
     Color color,
-    Color bgColor,
   ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(24),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.grey.shade100, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: color, size: 20),
+          Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: AppTextStyles.font14Grey.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
           const Spacer(),
           Text(
             value,
             style: AppTextStyles.font16Black.copyWith(
+              fontSize: 20,
               fontWeight: FontWeight.w900,
-              fontSize: 22,
-            ),
-          ),
-          Text(
-            label,
-            style: AppTextStyles.font14Grey.copyWith(
-              fontWeight: FontWeight.w600,
-              color: color.withValues(alpha: 0.8),
             ),
           ),
         ],
@@ -501,35 +495,35 @@ class _StaticsTabState extends State<StaticsTab> {
 
   Widget _buildPodcastStatCard(PodcastEpisodePublishModel podcast) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: Colors.grey.shade100, width: 2),
       ),
       child: Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              podcast.imageUrl,
-              width: 60,
-              height: 60,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                width: 60,
-                height: 60,
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.mic_rounded, color: Colors.grey),
-              ),
-            ),
+            child: podcast.imageUrl.startsWith('http')
+                ? Image.network(
+                    podcast.imageUrl,
+                    width: 60,
+                    height: 60,
+                    fit: BoxFit.cover,
+                  )
+                : (podcast.imageUrl.isEmpty
+                      ? Container(
+                          width: 60,
+                          height: 60,
+                          color: Colors.grey.shade200,
+                        )
+                      : Image.file(
+                          File(podcast.imageUrl),
+                          width: 60,
+                          height: 60,
+                          fit: BoxFit.cover,
+                        )),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -541,25 +535,25 @@ class _StaticsTabState extends State<StaticsTab> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.font14Black.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     _buildMiniStat(
-                      Icons.remove_red_eye_rounded,
+                      Icons.remove_red_eye_outlined,
                       podcast.viewers.toString(),
                     ),
                     const SizedBox(width: 12),
                     _buildMiniStat(
-                      Icons.bolt_rounded,
-                      podcast.completions.toString(),
+                      Icons.favorite_border_rounded,
+                      podcast.likes.toString(),
                     ),
                     const SizedBox(width: 12),
                     _buildMiniStat(
-                      Icons.favorite_rounded,
-                      podcast.likes.toString(),
+                      Icons.star_outline_rounded,
+                      podcast.reviewsCount.toString(),
                     ),
                   ],
                 ),
@@ -572,60 +566,27 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildMiniStat(IconData icon, String value) {
+  Widget _buildMiniStat(IconData icon, String val) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: Colors.grey.shade400),
+        Icon(icon, size: 14, color: Colors.grey),
         const SizedBox(width: 4),
         Text(
-          value,
-          style: AppTextStyles.font14Grey.copyWith(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+          val,
+          style: AppTextStyles.font14Grey.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 20,
-                ),
-              ],
-            ),
-            child: Icon(
-              Icons.analytics_outlined,
-              size: 64,
-              color: Colors.grey.shade300,
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            "No data yet",
-            style: AppTextStyles.font16Black.copyWith(
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            "Stats will appear once you have listeners",
-            style: AppTextStyles.font14Grey,
-          ),
-        ],
-      ),
+  Widget _buildActionIcon({
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color color = AppColors.primary2,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      icon: Icon(icon, color: color, size: 22),
     );
   }
 }

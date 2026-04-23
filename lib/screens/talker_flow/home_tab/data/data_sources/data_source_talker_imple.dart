@@ -24,25 +24,53 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
+      String imageUrl = podcastData.imageUrl;
+      if (imageUrl.isNotEmpty && !imageUrl.startsWith('http')) {
+        imageUrl = await CloudinaryService.uploadImage(imageUrl);
+      }
+
+      String mediaUrl = podcastData.mediaUrl;
+      if (mediaUrl.isNotEmpty && !mediaUrl.startsWith('http')) {
+        mediaUrl = await CloudinaryService.uploadMedia(mediaUrl);
+      }
+
+      final updatedPodcastData = PodcastEpisodePublishModel(
+        imageUrl: imageUrl,
+        title: podcastData.title,
+        desc: podcastData.desc,
+        mediaUrl: mediaUrl,
+        userId: podcastData.userId,
+        uuid: podcastData.uuid,
+        category: podcastData.category,
+        contentType: podcastData.contentType,
+        reviewsCount: podcastData.reviewsCount,
+        viewers: podcastData.viewers,
+        completions: podcastData.completions,
+        likes: podcastData.likes,
+        reviewMdoel: podcastData.reviewMdoel,
+        isFromRss: podcastData.isFromRss,
+      );
+
       await firebaseFirestore
           .collection("podcasts")
           .doc(userId)
           .collection("episodes_published")
-          .add(podcastData.toJson());
+          .add(updatedPodcastData.toJson());
 
       // Get Podcast Details to send notification
-      final podcastDoc = await firebaseFirestore.collection("podcasts").doc(userId).get();
+      final podcastDoc =
+          await firebaseFirestore.collection("podcasts").doc(userId).get();
       if (podcastDoc.exists) {
         final podcastName = podcastDoc.data()?['podcastName'] ?? "New Episode";
-        
+
         // Trigger REAL notification via FCM API
         await NotificationService().sendNotification(
           topic: "podcast_$userId",
           title: "New Episode from $podcastName",
-          body: podcastData.title,
+          body: updatedPodcastData.title,
           data: {
             "podcastId": userId,
-            "episodeId": podcastData.uuid,
+            "episodeId": updatedPodcastData.uuid,
             "type": "new_episode"
           },
         );
@@ -61,7 +89,7 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
       if (kDebugMode) {
         print("Error publishing episode: $e");
       }
-      return [];
+      rethrow;
     }
   }
 
@@ -78,6 +106,29 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     }
 
     await firebaseFirestore.collection("podcasts").doc(userId).set(
+          PodcastModel(
+            podcastImage: imagePath,
+            podcastName: podcastData.podcastName,
+            podcastDesc: podcastData.podcastDesc,
+            podcastCategory: podcastData.podcastCategory,
+            podcastId: userId,
+          ).toJson(),
+        );
+  }
+
+  @override
+  Future<void> updatePodcast(PodcastModel podcastData) async {
+    final userId = firebaseAuth.currentUser?.uid;
+    if (userId == null) throw Exception("User not logged in");
+
+    String? imagePath = podcastData.podcastImage;
+    if (imagePath != null &&
+        imagePath.isNotEmpty &&
+        !imagePath.startsWith('http')) {
+      imagePath = await CloudinaryService.uploadImage(imagePath);
+    }
+
+    await firebaseFirestore.collection("podcasts").doc(userId).update(
           PodcastModel(
             podcastImage: imagePath,
             podcastName: podcastData.podcastName,
