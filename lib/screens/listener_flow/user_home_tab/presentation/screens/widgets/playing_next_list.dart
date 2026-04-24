@@ -19,6 +19,9 @@ class PlayingNextList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -27,7 +30,7 @@ class PlayingNextList extends StatelessWidget {
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w900,
-            color: Color(0xFF111827),
+            color: isDark ? Colors.white : const Color(0xFF111827),
             letterSpacing: -0.5,
           ),
         ),
@@ -51,13 +54,13 @@ class PlayingNextList extends StatelessWidget {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: isPlaying
-                      ? AppColors.primary2.withValues(alpha: 0.06)
-                      : Colors.white,
+                      ? AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.06)
+                      : theme.colorScheme.surface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: isPlaying
-                        ? AppColors.primary2.withValues(alpha: 0.3)
-                        : Colors.transparent,
+                        ? AppColors.primary2.withValues(alpha: isDark ? 0.6 : 0.3)
+                        : (isDark ? theme.dividerColor : Colors.transparent),
                     width: 2,
                   ),
                 ),
@@ -71,7 +74,7 @@ class PlayingNextList extends StatelessWidget {
                         height: 56,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => Container(
-                          color: Colors.white,
+                          color: isDark ? Colors.grey.shade900 : Colors.white,
                           child: const Center(
                             child: CircularProgressIndicator(
                               color: AppColors.primary2,
@@ -97,7 +100,7 @@ class PlayingNextList extends StatelessWidget {
                               fontSize: 15,
                               color: isPlaying
                                   ? AppColors.primary2
-                                  : const Color(0xFF111827),
+                                  : (isDark ? Colors.white : const Color(0xFF111827)),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -107,8 +110,8 @@ class PlayingNextList extends StatelessWidget {
                             "Episode ${index + 1}",
                             style: TextStyle(
                               color: isPlaying
-                                  ? AppColors.primary2.withValues(alpha: 0.6)
-                                  : Colors.grey.shade500,
+                                  ? AppColors.primary2.withValues(alpha: isDark ? 0.8 : 0.6)
+                                  : (isDark ? Colors.white54 : Colors.grey.shade500),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),

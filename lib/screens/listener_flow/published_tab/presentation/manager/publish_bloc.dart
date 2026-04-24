@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
@@ -14,7 +15,10 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
     : super(PublishState()) {
     on<GetAllPublishedEvent>((event, emit) async {
       emit(state.copyWith(requestState: RequestState.loading));
-      final response = await getAllPublishedUseCase.call();
+      
+      final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+      
+      final response = await getAllPublishedUseCase.call(currentUserId: currentUserId);
       response.fold(
         (l) {
           emit(
@@ -45,6 +49,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
           rating: event.rate,
           comment: event.review,
           userID: event.userID,
+          episode: event.episode,
         );
       } catch (e) {
         if (kDebugMode) {

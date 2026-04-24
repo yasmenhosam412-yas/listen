@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../utils/app_colors.dart';
 
 class SmallBNBPainter extends CustomPainter {
+  final Color color;
+
+  SmallBNBPainter({super.repaint, required this.color});
   @override
   void paint(Canvas canvas, Size size) {
     Paint paint = Paint()
-      ..color = AppColors.primary2
+      ..color = color
       ..style = PaintingStyle.fill;
     Path path = Path();
     path.moveTo(0, 30);

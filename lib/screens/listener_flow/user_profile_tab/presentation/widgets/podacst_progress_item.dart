@@ -23,6 +23,9 @@ class PodcastProgressItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return GestureDetector(
       onTap: () {
         onSelected(podcast, progress);
@@ -31,15 +34,16 @@ class PodcastProgressItem extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.08),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
           ],
+          border: isDark ? Border.all(color: theme.dividerColor) : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,7 +64,7 @@ class PodcastProgressItem extends StatelessWidget {
                         Lottie.asset(AppImages.loading, height: 80),
                     errorWidget: (context, url, error) => Container(
                       height: 180,
-                      color: Colors.grey.shade300,
+                      color: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
                       child: const Icon(Icons.broken_image, size: 40),
                     ),
                   ),
@@ -121,7 +125,7 @@ class PodcastProgressItem extends StatelessWidget {
                 children: [
                   Text(
                     podcast.title,
-                    style: AppTextStyles.font14Black.copyWith(
+                    style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       height: 1.4,
@@ -136,8 +140,8 @@ class PodcastProgressItem extends StatelessWidget {
                       if (progress > 0)
                         Text(
                           'Last position: ${_formatDuration(Duration(seconds: progress))}',
-                          style: AppTextStyles.font14Black.copyWith(
-                            color: Colors.grey.shade600,
+                          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+                            color: isDark ? Colors.white70 : Colors.grey.shade600,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                           ),
@@ -148,7 +152,7 @@ class PodcastProgressItem extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
+                          color: AppColors.primary.withValues(alpha: isDark ? 0.2 : 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(

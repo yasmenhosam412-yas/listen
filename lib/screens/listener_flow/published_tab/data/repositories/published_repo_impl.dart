@@ -10,10 +10,9 @@ class PublishedRepoImpl extends PublishedRepo {
   PublishedRepoImpl({required this.dataSourcePublished});
 
   @override
-  Future<Either<Failure, List<PodcastSeriesModel>>>
-  getAllPodcasts() async {
+  Future<Either<Failure, List<PodcastSeriesModel>>> getAllPodcasts({String? currentUserId}) async {
     try {
-      final response = await dataSourcePublished.getAllPublished();
+      final response = await dataSourcePublished.getAllPublished(currentUserId: currentUserId);
       return Right(response);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
@@ -29,6 +28,7 @@ class PublishedRepoImpl extends PublishedRepo {
     String? comment,
     String? username,
     String? userID,
+    EpisodeModel? episode,
   }) async {
     try {
       final response = await dataSourcePublished.makeStatics(
@@ -39,6 +39,7 @@ class PublishedRepoImpl extends PublishedRepo {
         rating: rating,
         username: username,
         userID: userID,
+        episode: episode,
       );
       return Right(response);
     } catch (e) {

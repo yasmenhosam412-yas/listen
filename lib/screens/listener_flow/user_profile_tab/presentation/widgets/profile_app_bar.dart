@@ -24,12 +24,15 @@ class ProfileAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final profile = state.userModel!;
+    
     return SliverAppBar(
       expandedHeight: MediaQuery.sizeOf(context).height * 0.5,
       pinned: true,
       elevation: 0,
-      backgroundColor: AppColors.primary2,
+      backgroundColor: isDark ? const Color(0xff1e1e1e) : AppColors.primary2,
       automaticallyImplyLeading: false,
       actions: [
         IconButton(
@@ -50,9 +53,11 @@ class ProfileAppBar extends StatelessWidget {
       ],
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [AppColors.primary2, AppColors.primary],
+              colors: isDark 
+                ? [const Color(0xff1e1e1e), const Color(0xff121212)]
+                : [AppColors.primary2, AppColors.primary],
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
             ),
@@ -67,7 +72,7 @@ class ProfileAppBar extends StatelessWidget {
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 4),
+                      border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.white, width: 4),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.3),
@@ -78,7 +83,7 @@ class ProfileAppBar extends StatelessWidget {
                     ),
                     child: CircleAvatar(
                       radius: 60,
-                      backgroundColor: Colors.white,
+                      backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
                       backgroundImage: profile.image.isNotEmpty
                           ? CachedNetworkImageProvider(profile.image)
                           : null,
@@ -112,6 +117,7 @@ class ProfileAppBar extends StatelessWidget {
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 0.5,
+                  color: isDark ? Colors.white : Colors.white,
                 ),
               ),
               const SizedBox(height: 4),

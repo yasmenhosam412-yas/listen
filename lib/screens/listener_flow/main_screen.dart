@@ -115,43 +115,50 @@ class _MainScreenListenerState extends State<MainScreenListener>
     _playbackStateSub = audioHandler.playbackState.listen((state) async {
       if (state.processingState == AudioProcessingState.completed &&
           currentPodcast != null) {
-        final duration = audioHandler.mediaItem.value?.duration;
-        final totalSeconds = duration?.inSeconds ?? 0;
-
-        await audioHandler.stop();
-        _progressSaveTimer?.cancel();
-        await _progressStore.saveProgress(
-          currentPodcast!.uuid,
-          Duration.zero,
-          isCompleted: true,
-        );
-
-        if (!mounted) return;
-
-        context.read<ProfileBloc>().add(
-          SaveUserCompletedEvent(
-            UserProgressModel(
-              uid: FirebaseAuth.instance.currentUser!.uid,
-              uuid: currentPodcast!.uuid,
-              audioUrl: currentPodcast!.mediaUrl,
-              imageUrl: currentPodcast!.imageUrl,
-              progress: totalSeconds,
-              title: currentPodcast!.title,
-            ),
-          ),
-        );
-
-        if (currentPodcast?.source == "Published") {
-          context.read<PublishBloc>().add(
-            StaticsEvent(
-              userId: currentPodcast!.userId ?? "",
-              uuid: currentPodcast!.uuid,
-              field: "completions",
-            ),
-          );
-        }
+        _handleCompletion(currentPodcast!);
       }
     });
+  }
+
+  Future<void> _handleCompletion(EpisodeModel episode) async {
+    final duration = audioHandler.mediaItem.value?.duration;
+    final totalSeconds = duration?.inSeconds ?? 0;
+
+    await audioHandler.stop();
+    _progressSaveTimer?.cancel();
+    
+    // local completion
+    await _progressStore.saveProgress(
+      episode.uuid,
+      Duration.zero,
+      isCompleted: true,
+    );
+
+    if (!mounted) return;
+
+    // cloud completion
+    context.read<ProfileBloc>().add(
+      SaveUserCompletedEvent(
+        UserProgressModel(
+          uid: FirebaseAuth.instance.currentUser!.uid,
+          uuid: episode.uuid,
+          audioUrl: episode.mediaUrl,
+          imageUrl: episode.imageUrl,
+          progress: totalSeconds,
+          title: episode.title,
+        ),
+      ),
+    );
+
+    if (episode.source == "Published") {
+      context.read<PublishBloc>().add(
+        StaticsEvent(
+          userId: episode.userId ?? "",
+          uuid: episode.uuid,
+          field: "completions",
+        ),
+      );
+    }
   }
 
   void _initializePages() {
@@ -165,13 +172,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         onSelectNew: (episode, progress, episodes) =>
             _onSelectNewPodcast(episode, progress, episodes),
         onComplete: (EpisodeModel episode, int progress) {
-          context.read<PublishBloc>().add(
-            StaticsEvent(
-              userId: episode.userId ?? "",
-              uuid: episode.uuid,
-              field: "completions",
-            ),
-          );
+          _handleCompletion(episode);
         },
       ),
       QuranTab(
@@ -289,7 +290,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
-    _progressSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+    _progressSaveTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
       if (currentPodcast == null) return;
 
       final position = audioHandler.playbackState.value.position;
@@ -327,12 +328,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final bottomPadding = MediaQuery.of(context).padding.bottom;
     final screenHeight = MediaQuery.sizeOf(context).height;
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: MultiBlocListener(
         listeners: [
           BlocListener<HomeBloc, HomeState>(
@@ -381,7 +383,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 episodes: currentPodcastEpisodes,
                 source: currentPodcast!.source ?? "Podcast",
               ),
-            _buildBottomNavigation(bottomPadding),
+            _buildBottomNavigation(context, bottomPadding),
           ],
         ),
       ),
@@ -474,10 +476,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
                       _loadAudio(lastEpisode, progress: finalProgressSeconds);
                     } else {
-                      Toasts.displayToast(
-                        AppTexts.pleaseSelect,
-                        backGround: AppColors.primary,
-                      );
+
                     }
                   },
           ),
@@ -486,7 +485,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     );
   }
 
-  Widget _buildBottomNavigation(double bottomPadding) {
+  Widget _buildBottomNavigation(BuildContext context, double bottomPadding) {
     return Align(
       alignment: Alignment.bottomCenter,
       child: SizedBox(
@@ -495,7 +494,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
           children: [
             CustomPaint(
               size: const Size(double.infinity, 80),
-              painter: SmallBNBPainter(),
+              painter: SmallBNBPainter(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xff1e1e1e)
+                    : AppColors.primary2,
+              ),
             ),
             Center(
               child: Padding(

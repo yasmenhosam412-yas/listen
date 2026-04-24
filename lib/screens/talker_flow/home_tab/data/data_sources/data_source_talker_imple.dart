@@ -39,23 +39,23 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         title: podcastData.title,
         desc: podcastData.desc,
         mediaUrl: mediaUrl,
-        userId: podcastData.userId,
+        userId: userId,
         uuid: podcastData.uuid,
         category: podcastData.category,
         contentType: podcastData.contentType,
-        reviewsCount: podcastData.reviewsCount,
-        viewers: podcastData.viewers,
-        completions: podcastData.completions,
-        likes: podcastData.likes,
         reviewMdoel: podcastData.reviewMdoel,
         isFromRss: podcastData.isFromRss,
+        stats: podcastData.stats,
+        interactions: podcastData.interactions,
       );
 
+      // Use uuid as document ID to prevent duplicates and ensure interaction consistency
       await firebaseFirestore
           .collection("podcasts")
           .doc(userId)
           .collection("episodes_published")
-          .add(updatedPodcastData.toJson());
+          .doc(updatedPodcastData.uuid)
+          .set(updatedPodcastData.toJson());
 
       // Get Podcast Details to send notification
       final podcastDoc =

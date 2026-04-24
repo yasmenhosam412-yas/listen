@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,7 +9,6 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/widgets/podcast_card.dart';
@@ -56,84 +54,74 @@ class _PodcastTabState extends State<PodcastTab> {
 
     if (mounted) setState(() => _isLoadingRss = true);
 
-    List<PodcastEpisodePublishModel> result = [];
+    final List<PodcastEpisodePublishModel> result = [];
+    final Map<String, PodcastEpisodePublishModel> firestoreMap = {
+      for (var e in items)
+        if (e.contentType != ContentType.rss) e.uuid: e,
+    };
+    final Set<String> processedUuids = {};
+
     for (var item in items) {
-      result.add(item);
+      if (item.contentType != ContentType.rss) continue;
 
-      if (item.contentType == ContentType.rss) {
-        try {
-          // Check Cache First
-          final cached = await RssCacheManager().getCachedPodcastEpisodes(
-            item.mediaUrl,
-          );
-          if (cached != null) {
-            result.addAll(cached);
-            continue;
-          }
+      try {
+        final cached = await RssCacheManager().getCachedPodcastEpisodes(
+          item.mediaUrl,
+        );
 
-          final episodes = await RssParser.parseRss(
+        List<PodcastEpisodePublishModel> episodes;
+        if (cached != null) {
+          episodes = cached;
+        } else {
+          final parsed = await RssParser.parseRss(
             item.mediaUrl,
             userId: item.userId,
           );
+          episodes = parsed
+              .map(
+                (ep) => PodcastEpisodePublishModel(
+                  imageUrl: ep.imageUrl.isNotEmpty
+                      ? ep.imageUrl
+                      : item.imageUrl,
+                  title: ep.title,
+                  desc: ep.description,
+                  mediaUrl: ep.mediaUrl,
+                  userId: ep.userId ?? item.userId,
+                  uuid: ep.uuid,
+                  category: item.category,
+                  contentType: ContentType.audio,
+                  reviewMdoel: [],
+                ),
+              )
+              .toList();
 
-          List<PodcastEpisodePublishModel> fetchedItems = [];
-          for (var ep in episodes) {
-            // Fetch interactions from Firebase for each RSS episode
-            final interactionDoc = await FirebaseFirestore.instance
-                .collection("episode_interactions")
-                .doc(ep.uuid)
-                .get();
-
-            List<ReviewModel> reviews = [];
-            int revCount = 0;
-            int likes = 0;
-            int views = 0;
-            int completions = 0;
-
-            if (interactionDoc.exists) {
-              final data = interactionDoc.data()!;
-              revCount = data['reviews_count'] ?? 0;
-              likes = data['likes'] ?? 0;
-              views = data['viewers'] ?? 0;
-              completions = data['completions'] ?? 0;
-
-              final revSnap = await interactionDoc.reference
-                  .collection("reviews")
-                  .get();
-              reviews = revSnap.docs
-                  .map((d) => ReviewModel.fromMap(d.data()))
-                  .toList();
-            }
-
-            fetchedItems.add(
-              PodcastEpisodePublishModel(
-                imageUrl: ep.imageUrl.isNotEmpty ? ep.imageUrl : item.imageUrl,
-                title: ep.title,
-                desc: ep.description,
-                mediaUrl: ep.mediaUrl,
-                userId: ep.userId ?? item.userId,
-                uuid: ep.uuid,
-                category: item.category,
-                contentType: ContentType.audio,
-                reviewsCount: revCount,
-                viewers: views,
-                completions: completions,
-                likes: likes,
-                reviewMdoel: reviews,
-              ),
-            );
-          }
-
-          if (fetchedItems.isNotEmpty) {
-            result.addAll(fetchedItems);
-            await RssCacheManager().cachePodcastEpisodes(
-              item.mediaUrl,
-              fetchedItems,
-            );
-          }
-        } catch (e) {
-          debugPrint("Error expanding RSS: $e");
+          await RssCacheManager().cachePodcastEpisodes(item.mediaUrl, episodes);
         }
+
+        for (var ep in episodes) {
+          if (processedUuids.contains(ep.uuid)) continue;
+          processedUuids.add(ep.uuid);
+
+          final existing = firestoreMap[ep.uuid];
+          result.add(
+            ep.copyWith(
+              stats: existing?.stats,
+              interactions: existing?.interactions,
+              reviewMdoel: existing?.reviewMdoel,
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint("Error expanding RSS: $e");
+      }
+    }
+
+    // Add remaining Firestore items (native uploads or interaction docs not in current RSS view)
+    for (var item in items) {
+      if (item.contentType != ContentType.rss &&
+          !processedUuids.contains(item.uuid)) {
+        result.add(item);
+        processedUuids.add(item.uuid);
       }
     }
 
@@ -168,7 +156,7 @@ class _PodcastTabState extends State<PodcastTab> {
 
             final listToDisplay = isInitialLoading
                 ? _getMockList()
-                : (_expandedItems.isNotEmpty
+                : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
                       ? _expandedItems
                       : state.published);
 
@@ -217,10 +205,6 @@ class _PodcastTabState extends State<PodcastTab> {
         userId: '',
         uuid: '$index',
         category: ListeningCategory.podcasts,
-        reviewsCount: 0,
-        viewers: 0,
-        completions: 0,
-        likes: 0,
         reviewMdoel: [],
       ),
     );
@@ -230,12 +214,14 @@ class _PodcastTabState extends State<PodcastTab> {
     PodcastEpisodePublishModel item,
     List<PodcastEpisodePublishModel> published,
   ) {
-    final bool isRssSource =
-        item.contentType == ContentType.rss ||
-        !published.any((e) => e.uuid == item.uuid);
+    // Check if this specific UUID exists as a native upload or was manually published
+    // We allow deletion if it's NOT just a virtual entry from an RSS feed.
+    final bool isUserOwned = published.any(
+      (e) => e.uuid == item.uuid && e.contentType != ContentType.rss,
+    );
 
     return GestureDetector(
-      onLongPress: isRssSource ? null : () => _showDeleteDialog(item),
+      onLongPress: isUserOwned ? () => _showDeleteDialog(item) : null,
       onTap: () {
         context.push(Routes.podcastDetails, extra: item);
       },

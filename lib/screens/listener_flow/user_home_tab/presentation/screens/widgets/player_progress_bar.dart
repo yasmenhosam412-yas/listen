@@ -32,6 +32,9 @@ class PlayerProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       children: [
         SliderTheme(
@@ -45,7 +48,7 @@ class PlayerProgressBar extends StatelessWidget {
               overlayRadius: 24,
             ),
             activeTrackColor: AppColors.primary2,
-            inactiveTrackColor: AppColors.primary2.withOpacity(0.1),
+            inactiveTrackColor: AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.1),
             thumbColor: Colors.white,
             trackShape: const RoundedRectSliderTrackShape(),
           ),
@@ -65,16 +68,16 @@ class PlayerProgressBar extends StatelessWidget {
             children: [
               Text(
                 _formatDuration(position),
-                style: const TextStyle(
-                  color: Colors.black45,
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : Colors.black45,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
                 _formatDuration(total),
-                style: const TextStyle(
-                  color: Colors.black45,
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : Colors.black45,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),

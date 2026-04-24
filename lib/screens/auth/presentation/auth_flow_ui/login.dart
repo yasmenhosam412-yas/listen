@@ -38,11 +38,15 @@ class _LoginState extends State<Login> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return BlocProvider(
       create: (BuildContext context) {
         return AuthBloc(sl(), sl(), sl(), sl(), sl(), sl());
       },
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: SingleChildScrollView(
           child: Form(
             key: _key,
@@ -65,11 +69,11 @@ class _LoginState extends State<Login> {
                     ),
                     padding: const EdgeInsets.all(AppPadding.medium),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.15),
+                      color: isDark ? AppColors.primary.withValues(alpha: 0.2) : AppColors.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
+                          color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
                           blurRadius: 8,
                           offset: const Offset(0, 4),
                         ),
@@ -83,10 +87,10 @@ class _LoginState extends State<Login> {
                       child: Text(
                         AppTexts.enterCredentials,
                         textAlign: TextAlign.center,
-                        style: AppTextStyles.font16Black.copyWith(
+                        style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                          color: isDark ? Colors.white : AppColors.primary,
                         ),
                       ),
                     ),
@@ -96,7 +100,7 @@ class _LoginState extends State<Login> {
                     controller: email,
                     keyboardType: TextInputType.emailAddress,
                     hintText: AppTexts.enterYourEmail,
-                    prefixIcon: Icon(Icons.email_outlined),
+                    prefixIcon: const Icon(Icons.email_outlined),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return AppTexts.validatorEmailRequired;
@@ -112,7 +116,7 @@ class _LoginState extends State<Login> {
                     controller: pass,
                     keyboardType: TextInputType.text,
                     hintText: AppTexts.enterYourPass,
-                    prefixIcon: Icon(Icons.lock_outline),
+                    prefixIcon: const Icon(Icons.lock_outline),
                     obscureText: true,
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -124,7 +128,7 @@ class _LoginState extends State<Login> {
                       return null;
                     },
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   GestureDetector(
                     onTap: () {
                       context.push(Routes.forgetPass);
@@ -133,7 +137,7 @@ class _LoginState extends State<Login> {
                       alignment: Alignment.centerRight,
                       child: Text(
                         AppTexts.forgetPass,
-                        style: AppTextStyles.font14Black,
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black),
                       ),
                     ),
                   ),
@@ -193,13 +197,13 @@ class _LoginState extends State<Login> {
                       context.push(Routes.signup);
                     },
                     child: Text.rich(
-                      style: AppTextStyles.font14Black,
+                      style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black),
                       TextSpan(
                         children: [
                           TextSpan(text: AppTexts.noAccount),
                           TextSpan(
                             text: " ${AppTexts.signup} ",
-                            style: AppTextStyles.font14Black.copyWith(
+                            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                               fontWeight: FontWeight.w600,
                             ),
                           ),

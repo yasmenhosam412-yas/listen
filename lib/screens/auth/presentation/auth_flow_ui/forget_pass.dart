@@ -35,9 +35,13 @@ class _ForgetPassState extends State<ForgetPass> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return BlocProvider(
       create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: Center(
           child: SingleChildScrollView(
             child: Form(
@@ -61,11 +65,11 @@ class _ForgetPassState extends State<ForgetPass> {
                       ),
                       padding: const EdgeInsets.all(AppPadding.medium),
                       decoration: BoxDecoration(
-                        color: AppColors.amber.withValues(alpha: 0.15),
+                        color: isDark ? AppColors.amber.withValues(alpha: 0.2) : AppColors.amber.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
+                            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
                             blurRadius: 8,
                             offset: const Offset(0, 4),
                           ),
@@ -79,10 +83,10 @@ class _ForgetPassState extends State<ForgetPass> {
                         child: Text(
                           AppTexts.forgetTitle,
                           textAlign: TextAlign.center,
-                          style: AppTextStyles.font16Black.copyWith(
+                          style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.amber,
+                            color: isDark ? Colors.white : AppColors.amber,
                           ),
                         ),
                       ),
@@ -92,7 +96,7 @@ class _ForgetPassState extends State<ForgetPass> {
                       controller: email,
                       keyboardType: TextInputType.emailAddress,
                       hintText: AppTexts.enterYourEmail,
-                      prefixIcon: Icon(Icons.email_outlined),
+                      prefixIcon: const Icon(Icons.email_outlined),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
                           return AppTexts.validatorEmailRequired;

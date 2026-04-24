@@ -8,8 +8,8 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/controlle
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-
 import '../../../../../main.dart';
 import 'widgets/player_actions.dart';
 import 'widgets/player_controls.dart';
@@ -55,16 +55,23 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
           : widget.podcast.uuid;
 
       if (seriesUuid.isNotEmpty) {
-        context.read<HomeBloc>().add(
-          GetPodcastEpisodesEvent(uuid: seriesUuid, page: 1),
-        );
+        final homeState = context.read<HomeBloc>().state;
+        final hasEpisodes =
+            homeState.podcastEpisodes.containsKey(seriesUuid) &&
+            homeState.podcastEpisodes[seriesUuid]!.isNotEmpty;
+
+        if (!hasEpisodes) {
+          context.read<HomeBloc>().add(
+            GetPodcastEpisodesEvent(uuid: seriesUuid, page: 1),
+          );
+        }
       }
     }
   }
 
   void _updateQueueOnce(List<EpisodeModel> episodes) {
     if (_queueInitialized) return;
-    _queueInitialized = true;
+    if (episodes.isEmpty) return;
 
     final newQueue = episodes
         .map(
@@ -82,17 +89,35 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         )
         .toList();
 
+    final currentQueue = audioHandler.queue.value;
+    if (currentQueue.length == newQueue.length) {
+      bool identical = true;
+      for (int i = 0; i < newQueue.length; i++) {
+        if (newQueue[i].id != currentQueue[i].id) {
+          identical = false;
+          break;
+        }
+      }
+      if (identical) {
+        _queueInitialized = true;
+        return;
+      }
+    }
+
+    _queueInitialized = true;
     audioHandler.updateQueue(newQueue);
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return BlocBuilder<ProfileBloc, ProfileState>(
       builder: (context, profileState) {
         return BlocBuilder<HomeBloc, HomeState>(
           builder: (context, homeState) {
             return StreamBuilder<MediaItem?>(
               stream: audioHandler.mediaItem,
+              initialData: audioHandler.mediaItem.value,
               builder: (context, mediaSnapshot) {
                 final currentItem = mediaSnapshot.data;
 
@@ -146,16 +171,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
                 _cachedEpisodes = episodes;
 
-                /// 🚨 IMPORTANT FIX:
-                /// Only update queue ONCE
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   _updateQueueOnce(_cachedEpisodes);
                 });
 
                 final isSameMedia = currentItem?.id == displayEpisode.mediaUrl;
 
-                /// 🚨 IMPORTANT FIX:
-                /// DO NOT reset media item if already playing same audio
                 if (!isSameMedia && currentItem == null) {
                   audioHandler.updateMediaItem(
                     MediaItem(
@@ -176,11 +197,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   initialChildSize: 0.95,
                   minChildSize: 0.7,
                   maxChildSize: 0.95,
-                  builder: (_, controller) {
+                  builder: (_, scrollController) {
                     return Container(
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF9FAFB),
-                        borderRadius: BorderRadius.vertical(
+                      decoration: BoxDecoration(
+                        color: theme.scaffoldBackgroundColor,
+                        borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(44),
                         ),
                       ),
@@ -194,115 +215,157 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                               height: 300,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: AppColors.primary2.withOpacity(0.05),
+                                color: AppColors.primary2.withValues(alpha: 0.05),
                               ),
                             ),
                           ),
-                          ListView(
-                            controller: controller,
-                            padding: const EdgeInsets.fromLTRB(28, 20, 28, 40),
-                            children: [
-                              PlayerHeader(imageUrl: displayEpisode.imageUrl),
-                              const SizedBox(height: 40),
-                              PlayerInfo(
-                                title: cleanedTitle,
-                                source: widget.source,
-                              ),
-                              const SizedBox(height: 36),
+                          NotificationListener<ScrollNotification>(
+                            onNotification: (ScrollNotification scrollInfo) {
+                              if (scrollInfo.metrics.pixels >=
+                                      scrollInfo.metrics.maxScrollExtent -
+                                          200 &&
+                                  !isFromPlan &&
+                                  homeState.podcastEpisodesRequestState !=
+                                      RequestState.loading) {
+                                final hasMore =
+                                    homeState
+                                        .podcastEpisodesHasReachedMax[seriesUuid] ==
+                                    false;
 
-                              StreamBuilder<Duration>(
-                                stream: audioHandler.player.positionStream,
-                                builder: (context, snapshot) {
-                                  final position =
-                                      snapshot.data ??
-                                      audioHandler.player.position;
-
-                                  final total =
-                                      currentItem?.duration ?? Duration.zero;
-
-                                  if (!_dragging && total.inMilliseconds > 0) {
-                                    _sliderValue =
-                                        position.inMilliseconds /
-                                        total.inMilliseconds;
-                                  }
-
-                                  return PlayerProgressBar(
-                                    sliderValue: _sliderValue,
-                                    position: position,
-                                    total: total,
-                                    onChanged: (v) =>
-                                        setState(() => _sliderValue = v),
-                                    onChangeStart: () => _dragging = true,
-                                    onChangeEnd: (v) async {
-                                      _dragging = false;
-                                      final newPos = Duration(
-                                        milliseconds: (v * total.inMilliseconds)
-                                            .toInt(),
-                                      );
-                                      await audioHandler.seek(newPos);
-                                    },
+                                if (hasMore) {
+                                  final nextPage =
+                                      (homeState
+                                              .podcastEpisodesPage[seriesUuid] ??
+                                          1) +
+                                      1;
+                                  context.read<HomeBloc>().add(
+                                    GetPodcastEpisodesEvent(
+                                      uuid: seriesUuid,
+                                      page: nextPage,
+                                    ),
                                   );
-                                },
+                                }
+                              }
+                              return false;
+                            },
+                            child: ListView(
+                              controller: scrollController,
+                              padding: const EdgeInsets.fromLTRB(
+                                28,
+                                20,
+                                28,
+                                40,
                               ),
+                              children: [
+                                PlayerHeader(imageUrl: displayEpisode.imageUrl),
+                                const SizedBox(height: 40),
+                                PlayerInfo(
+                                  title: cleanedTitle,
+                                  source: widget.source,
+                                ),
+                                const SizedBox(height: 36),
+                                StreamBuilder<Duration>(
+                                  stream: audioHandler.player.positionStream,
+                                  initialData: audioHandler.player.position,
+                                  builder: (context, snapshot) {
+                                    final position =
+                                        snapshot.data ??
+                                        audioHandler.player.position;
 
-                              const SizedBox(height: 28),
+                                    final total =
+                                        currentItem?.duration ?? Duration.zero;
 
-                              StreamBuilder<PlaybackState>(
-                                stream: audioHandler.playbackState,
-                                builder: (context, snapshot) {
-                                  final state = snapshot.data;
-                                  final isLoading =
-                                      state?.processingState ==
-                                          AudioProcessingState.loading ||
-                                      state?.processingState ==
-                                          AudioProcessingState.buffering;
+                                    if (!_dragging &&
+                                        total.inMilliseconds > 0) {
+                                      _sliderValue =
+                                          position.inMilliseconds /
+                                          total.inMilliseconds;
+                                    }
 
-                                  return PlayerControls(
-                                    playing: state?.playing ?? false,
-                                    isMediaLoaded: currentItem != null,
-                                    isLoading: isLoading,
-                                    onTogglePlayback: widget.togglePlayback,
-                                    onPlayInitial: () {
-                                      audioHandler.updateMediaItem(
-                                        MediaItem(
-                                          id: displayEpisode.mediaUrl,
-                                          title: cleanedTitle,
-                                          artUri: Uri.parse(
-                                            displayEpisode.imageUrl,
+                                    return PlayerProgressBar(
+                                      sliderValue: _sliderValue,
+                                      position: position,
+                                      total: total,
+                                      onChanged: (v) =>
+                                          setState(() => _sliderValue = v),
+                                      onChangeStart: () => _dragging = true,
+                                      onChangeEnd: (v) async {
+                                        _dragging = false;
+                                        final newPos = Duration(
+                                          milliseconds:
+                                              (v * total.inMilliseconds)
+                                                  .toInt(),
+                                        );
+                                        await audioHandler.seek(newPos);
+                                      },
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 28),
+                                StreamBuilder<PlaybackState>(
+                                  stream: audioHandler.playbackState,
+                                  initialData: audioHandler.playbackState.value,
+                                  builder: (context, snapshot) {
+                                    final state = snapshot.data;
+                                    final isLoading =
+                                        state?.processingState ==
+                                            AudioProcessingState.loading ||
+                                        state?.processingState ==
+                                            AudioProcessingState.buffering;
+
+                                    return PlayerControls(
+                                      playing: state?.playing ?? false,
+                                      isMediaLoaded: currentItem != null,
+                                      isLoading: isLoading,
+                                      onTogglePlayback: widget.togglePlayback,
+                                      onPlayInitial: () {
+                                        audioHandler.updateMediaItem(
+                                          MediaItem(
+                                            id: displayEpisode.mediaUrl,
+                                            title: cleanedTitle,
+                                            artUri: Uri.parse(
+                                              displayEpisode.imageUrl,
+                                            ),
+                                            displayDescription:
+                                                displayEpisode.description,
+                                            extras: {
+                                              'uuid': displayEpisode.uuid,
+                                              'userId': displayEpisode.userId,
+                                              'contentType': displayEpisode
+                                                  .contentType
+                                                  .name,
+                                            },
                                           ),
-                                          displayDescription:
-                                              displayEpisode.description,
-                                          extras: {
-                                            'uuid': displayEpisode.uuid,
-                                            'userId': displayEpisode.userId,
-                                            'contentType':
-                                                displayEpisode.contentType.name,
-                                          },
-                                        ),
-                                      );
-                                      audioHandler.play();
-                                    },
-                                  );
-                                },
-                              ),
-
-                              const SizedBox(height: 48),
-
-                              PlayerActions(
-                                displayEpisode: displayEpisode,
-                                source: widget.source,
-                                cleanedTitle: cleanedTitle,
-                              ),
-
-                              const SizedBox(height: 48),
-
-                              PlayingNextList(
-                                episodes: episodes,
-                                activeUuid: activeUuid,
-                              ),
-
-                              const SizedBox(height: 60),
-                            ],
+                                        );
+                                        audioHandler.play();
+                                      },
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 48),
+                                PlayerActions(
+                                  displayEpisode: displayEpisode,
+                                  source: widget.source,
+                                  cleanedTitle: cleanedTitle,
+                                ),
+                                const SizedBox(height: 48),
+                                PlayingNextList(
+                                  episodes: episodes,
+                                  activeUuid: activeUuid,
+                                ),
+                                if (homeState.podcastEpisodesRequestState ==
+                                    RequestState.loading)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 20),
+                                    child: Center(
+                                      child: CircularProgressIndicator(
+                                        color: AppColors.primary2,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 60),
+                              ],
+                            ),
                           ),
                         ],
                       ),

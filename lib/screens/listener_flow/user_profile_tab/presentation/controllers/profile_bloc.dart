@@ -239,7 +239,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       final result = await saveCompletedUseCase.call(event.progressModel);
       result.fold(
         (failure) => emit(state.copyWith(error: failure.message)),
-        (_) {},
+        (_) {
+          add(const GetUserCompletedEvent());
+        },
       );
     });
 

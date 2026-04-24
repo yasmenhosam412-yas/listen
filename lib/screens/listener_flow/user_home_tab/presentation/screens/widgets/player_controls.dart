@@ -19,7 +19,11 @@ class PlayerControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
+
+    final iconColor = isDark ? Colors.white70 : const Color(0xFF1F2937);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -27,9 +31,9 @@ class PlayerControls extends StatelessWidget {
         IconButton(
           icon: Transform.scale(
             scaleX: isRtl ? -1 : 1,
-            child: const Icon(
+            child: Icon(
               Icons.skip_previous_rounded,
-              color: Color(0xFF1F2937),
+              color: iconColor,
               size: 48,
             ),
           ),
@@ -38,9 +42,9 @@ class PlayerControls extends StatelessWidget {
         IconButton(
           icon: Transform.scale(
             scaleX: isRtl ? -1 : 1,
-            child: const Icon(
+            child: Icon(
               Icons.replay_5_rounded,
-              color: Color(0xFF1F2937),
+              color: iconColor,
               size: 34,
             ),
           ),
@@ -59,11 +63,11 @@ class PlayerControls extends StatelessWidget {
             height: 88,
             width: 88,
             decoration: BoxDecoration(
-              color: const Color(0xFF111827),
+              color: isDark ? Colors.white : const Color(0xFF111827),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
@@ -71,18 +75,18 @@ class PlayerControls extends StatelessWidget {
             ),
             child: Center(
               child: isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 40,
                       height: 40,
                       child: CircularProgressIndicator(
-                        color: Colors.white,
+                        color: isDark ? Colors.black : Colors.white,
                         strokeWidth: 3,
                       ),
                     )
                   : Icon(
                       playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                       size: 52,
-                      color: Colors.white,
+                      color: isDark ? Colors.black : Colors.white,
                     ),
             ),
           ),
@@ -90,9 +94,9 @@ class PlayerControls extends StatelessWidget {
         IconButton(
           icon: Transform.scale(
             scaleX: isRtl ? -1 : 1,
-            child: const Icon(
+            child: Icon(
               Icons.forward_5_rounded,
-              color: Color(0xFF1F2937),
+              color: iconColor,
               size: 34,
             ),
           ),
@@ -106,9 +110,9 @@ class PlayerControls extends StatelessWidget {
         IconButton(
           icon: Transform.scale(
             scaleX: isRtl ? -1 : 1,
-            child: const Icon(
+            child: Icon(
               Icons.skip_next_rounded,
-              color: Color(0xFF1F2937),
+              color: iconColor,
               size: 48,
             ),
           ),

@@ -626,4 +626,7 @@ class AppTexts {
   static String get share => "share".tr();
   static String get download => "download".tr();
   static String get maxVolume => "maxVolume".tr();
+  static String get mystery_discovery => "mystery_discovery".tr();
+  static String get discovery_desc => "discovery_desc".tr();
+  static String get comments => "comments".tr();
 }

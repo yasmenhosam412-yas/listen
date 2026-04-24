@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_html/flutter_html.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -42,6 +43,9 @@ class PodcastGridItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isFav = favUUIDS.contains(podcast.uuid);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return GestureDetector(
       onTap: () => onSelected(podcast),
       onDoubleTap: () {
@@ -49,63 +53,89 @@ class PodcastGridItem extends StatelessWidget {
           ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
         );
       },
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.08),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
             ),
           ],
           border: Border.all(
             color: isFav
-                ? AppColors.redBlood.withValues(alpha: 0.5)
+                ? AppColors.redBlood.withValues(alpha: 0.6)
                 : Colors.transparent,
-            width: 1.5,
+            width: 2,
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              flex: 5,
+              flex: 6,
               child: Stack(
                 children: [
                   ClipRRect(
                     borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(16),
+                      top: Radius.circular(20),
                     ),
                     child: CachedNetworkImage(
                       imageUrl: podcast.imageUrl,
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
-                      memCacheHeight: 300,
-                      memCacheWidth: 300,
+                      memCacheHeight: 400,
+                      memCacheWidth: 400,
                       placeholder: (context, url) => Container(
-                        color: Colors.grey.shade200,
+                        color: isDark
+                            ? Colors.grey.shade900
+                            : Colors.grey.shade200,
                         child: const Center(
-                          child: SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.primary2,
                             ),
                           ),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(
-                        color: Colors.grey.shade100,
+                        color: isDark
+                            ? Colors.grey.shade900
+                            : Colors.grey.shade100,
                         child: Center(
                           child: Image.asset(AppImages.noImage, width: 40),
                         ),
                       ),
                     ),
                   ),
+                  if (podcast.rating > 4.5)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.amber,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Text(
+                          "TOP",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -116,7 +146,7 @@ class PodcastGridItem extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.7),
+                              color: Colors.black.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
@@ -148,13 +178,24 @@ class PodcastGridItem extends StatelessWidget {
                                 ),
                               );
                             },
-                            child: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: Colors.white.withValues(alpha: 0.9),
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.5)
+                                    : Colors.white.withValues(alpha: 0.85),
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
                               child: Icon(
                                 isFav ? Icons.favorite : Icons.favorite_border,
                                 color: Colors.redAccent,
-                                size: 18,
+                                size: 16,
                               ),
                             ),
                           ),
@@ -163,49 +204,62 @@ class PodcastGridItem extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
               child: Text(
                 podcastSeriesModel?.name ?? podcast.title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.font14Black.copyWith(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
+                style:
+                    (isDark
+                            ? AppTextStyles.font14White
+                            : AppTextStyles.font14Black)
+                        .copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                          height: 1.2,
+                        ),
               ),
             ),
+
+            const Spacer(),
             if (!hideEpisodes)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 child: InkWell(
                   onTap: (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
                       ? () => showEpisodesDialog(context)
                       : null,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        top: BorderSide(color: theme.dividerColor),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
                           (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
                               ? AppTexts.allEpisodes
                               : AppTexts.noEpsiodesYet,
-                          style: AppTextStyles.font14Black.copyWith(
-                            fontSize: 11,
-                            color: AppColors.primary2.withValues(alpha: 0.8),
-                            fontWeight: FontWeight.w500,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isDark ? AppColors.primary : AppColors.primary2.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ),
-                      if (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
-                        Icon(
-                          Icons.arrow_forward_ios,
-                          size: 10,
-                          color: AppColors.primary2,
-                        ),
-                    ],
+                        if (allEpisodes.isNotEmpty || podcastSeriesUuid != null)
+                          Icon(
+                            Icons.keyboard_arrow_right_rounded,
+                            size: 14,
+                            color: isDark ? AppColors.primary : AppColors.primary2,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -294,34 +348,44 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Dialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      backgroundColor: theme.colorScheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: SizedBox(
-        width: MediaQuery.sizeOf(context).height * 0.4,
-        height: MediaQuery.sizeOf(context).height * 0.65,
+        width: MediaQuery.sizeOf(context).height * 0.42,
+        height: MediaQuery.sizeOf(context).height * 0.7,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
               child: Row(
                 children: [
                   Text(
                     AppTexts.allEpisodes2,
-                    style: AppTextStyles.font14Black.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style:
+                        (isDark
+                                ? AppTextStyles.font14White
+                                : AppTextStyles.font14Black)
+                            .copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: isDark ? Colors.white70 : Colors.black54,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1, thickness: 0.5, color: theme.dividerColor),
             Expanded(
               child: BlocBuilder<HomeBloc, HomeState>(
                 builder: (context, state) {
@@ -334,13 +398,15 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                       state.podcastEpisodesRequestState ==
                           RequestState.loading) {
                     return const Center(
-                      child: CircularProgressIndicator(color: AppColors.primary2),
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary2,
+                      ),
                     );
                   }
 
                   return GridView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     physics: const BouncingScrollPhysics(),
                     itemCount:
                         episodes.length +
@@ -351,20 +417,16 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 0.75,
+                          mainAxisSpacing: 18,
+                          crossAxisSpacing: 18,
+                          childAspectRatio: 0.7,
                         ),
                     itemBuilder: (context, index) {
                       if (index >= episodes.length) {
                         return const Center(
-                          child: SizedBox(
-                            width: 30,
-                            height: 30,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.primary2,
-                            ),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.primary2,
                           ),
                         );
                       }
@@ -377,17 +439,19 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         },
                         child: Container(
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(20),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 10,
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.1,
+                                ),
+                                blurRadius: 8,
                                 offset: const Offset(0, 4),
                               ),
                             ],
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(20),
                             child: Stack(
                               children: [
                                 CachedNetworkImage(
@@ -398,7 +462,9 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                   memCacheHeight: 400,
                                   memCacheWidth: 400,
                                   placeholder: (context, url) => Container(
-                                    color: Colors.grey.shade200,
+                                    color: isDark
+                                        ? Colors.grey.shade900
+                                        : Colors.grey.shade200,
                                     child: const Center(
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
@@ -417,26 +483,29 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                   left: 0,
                                   right: 0,
                                   child: Container(
-                                    padding: const EdgeInsets.all(10),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         begin: Alignment.bottomCenter,
                                         end: Alignment.topCenter,
                                         colors: [
-                                          Colors.black.withValues(alpha: .7),
+                                          Colors.black.withValues(alpha: .85),
                                           Colors.transparent,
                                         ],
                                       ),
                                     ),
-                                    child: Text(
-                                      episode.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                    child: Html(
+                                      data: episode.title,
+                                      style: {
+                                        "body": Style(
+                                          color: Colors.white,
+                                          fontSize: FontSize(11),
+                                          fontWeight: FontWeight.w700,
+                                          lineHeight: const LineHeight(1.2),
+                                          maxLines: 2,
+                                          textOverflow: TextOverflow.ellipsis,
+                                        ),
+                                      },
                                     ),
                                   ),
                                 ),

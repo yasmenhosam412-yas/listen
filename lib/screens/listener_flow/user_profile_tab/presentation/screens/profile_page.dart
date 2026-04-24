@@ -6,7 +6,6 @@ import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
@@ -15,6 +14,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screen
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
@@ -56,13 +56,17 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
   @override
   Widget build(BuildContext context) {
     context.locale;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return RefreshIndicator(
       onRefresh: () async {
         refresh();
       },
-      backgroundColor: Colors.white,
+      backgroundColor: theme.colorScheme.surface,
       color: AppColors.primary2,
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: BlocBuilder<ProfileBloc, ProfileState>(
           builder: (context, state) {
             final bool isInitialLoading =
@@ -102,7 +106,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                         isNetworkError
                             ? AppTexts.noInternet
                             : state.error ?? AppTexts.failedLoadProfile,
-                        style: AppTextStyles.font16Black,
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
@@ -149,7 +153,12 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
-                      SizedBox(height: AppPadding.small),
+                      LevelBadge(state: state),
+                      const SizedBox(height: 24),
+                      // ChallengesSection(
+                      //   completedEpisodes: state.userCompltedModel?.length ?? 0,
+                      // ),
+                      // const SizedBox(height: 24),
                       InterestsSection(
                         categories: state.userModel?.listeningCategories ?? [],
                       ),
@@ -202,7 +211,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
@@ -238,7 +247,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
         ),
         content: Text(
           AppTexts.sureE,
-          style: const TextStyle(color: Colors.black54),
+          style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black54),
         ),
         actions: [
           TextButton(

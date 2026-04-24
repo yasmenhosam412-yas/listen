@@ -11,6 +11,8 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.symmetric(
         horizontal: AppPadding.medium,
@@ -18,11 +20,11 @@ class SectionTitle extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(AppPadding.medium),
       decoration: BoxDecoration(
-        color: AppColors.purple.withValues(alpha: 0.15),
+        color: isDark ? AppColors.purple.withValues(alpha: 0.2) : AppColors.purple.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -33,10 +35,10 @@ class SectionTitle extends StatelessWidget {
         child: Text(
           text,
           textAlign: TextAlign.center,
-          style: AppTextStyles.font16Black.copyWith(
+          style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
             fontSize: 20,
             fontWeight: FontWeight.w600,
-            color: AppColors.purple,
+            color: isDark ? Colors.white : AppColors.purple,
           ),
         ),
       ),

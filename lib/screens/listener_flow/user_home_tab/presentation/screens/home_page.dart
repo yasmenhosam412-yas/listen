@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:math';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -52,6 +55,8 @@ class _PodcastHomePageAllCategoriesState
   bool _isScrolling = false;
   List<PodcastSeriesModel>? _pendingSeriesList;
   bool? _pendingHasReachedMax;
+
+  bool _pickRandomDiscovery = false;
 
   @override
   void initState() {
@@ -106,7 +111,7 @@ class _PodcastHomePageAllCategoriesState
 
     context.read<HomeBloc>().add(
       GetPodcastPopular(
-        category: Genre.values,
+        category: Genre.values, // Search all genres for wide discovery
         lang: _getLangCode(),
         page: page,
         limit: _limit,
@@ -144,7 +149,7 @@ class _PodcastHomePageAllCategoriesState
         uuid: series.uuid,
         title: series.name,
         description: series.description,
-        mediaUrl: "", // Series container, no direct media URL
+        mediaUrl: "",
         imageUrl: series.imageUrl,
         userId: firstEpisode.userId ?? series.uuid,
         rating: series.avgRating,
@@ -159,23 +164,39 @@ class _PodcastHomePageAllCategoriesState
   void _onPodcastSelected(EpisodeModel episode) {
     final episodes = _allEpisodesBySeries[episode.uuid];
     if (episodes != null && episodes.isNotEmpty) {
-      // Pass the first real episode to start playback from it
-      widget.onSelectNew(
-        episodes.first,
-        Duration.zero,
-        episodes,
+      widget.onSelectNew(episodes.first, Duration.zero, episodes);
+    } else {
+      widget.onSelectNew(episode, Duration.zero, [episode]);
+    }
+  }
+
+  void _onSurpriseMe() {
+    HapticFeedback.heavyImpact();
+    if (_allPodcasts.isNotEmpty) {
+      final randomIndex = Random().nextInt(_allPodcasts.length);
+      final randomPodcast = _allPodcasts[randomIndex];
+      _onPodcastSelected(randomPodcast);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("✨ Magic Choice: ${randomPodcast.title}"),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.primary,
+          duration: const Duration(seconds: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
       );
     } else {
-      widget.onSelectNew(
-        episode,
-        Duration.zero,
-        [episode],
-      );
+      setState(() => _pickRandomDiscovery = true);
+      _fetchPodcasts(isRefresh: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    context.locale;
     return BlocConsumer<HomeBloc, HomeState>(
       listener: (context, state) {
         if (state.popularRequestState == RequestState.loaded) {
@@ -190,6 +211,31 @@ class _PodcastHomePageAllCategoriesState
               _processSeriesList(seriesList, reachedMax);
               _isFetchingMore = false;
             });
+
+            if (_pickRandomDiscovery && seriesList.isNotEmpty) {
+              _pickRandomDiscovery = false;
+              final bestSeries =
+                  seriesList[Random().nextInt(seriesList.length)];
+              final firstEpisode = bestSeries.episodes.first;
+
+              widget.onSelectNew(
+                firstEpisode,
+                Duration.zero,
+                bestSeries.episodes,
+              );
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("✨ Discovery Match: ${bestSeries.name}"),
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: AppColors.primary2,
+                  duration: const Duration(seconds: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
+            }
           }
         }
         if (state.popularRequestState == RequestState.error) {
@@ -202,38 +248,7 @@ class _PodcastHomePageAllCategoriesState
       builder: (context, state) {
         if (state.popularRequestState == RequestState.loading &&
             _allPodcasts.isEmpty) {
-          return const Center(child: GridShimmer());
-        }
-
-        if (_allPodcasts.isEmpty) {
-          return Center(
-            child: Container(
-              height: MediaQuery.sizeOf(context).height * 0.35,
-              width: MediaQuery.sizeOf(context).height * 0.35,
-              padding: const EdgeInsets.all(AppPadding.medium),
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.primary2, width: 4),
-                borderRadius: BorderRadius.circular(AppPadding.small),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Text(
-                    AppTexts.noPodcastsFound,
-                    style: AppTextStyles.font16White.copyWith(
-                      color: AppColors.primary2,
-                      fontSize: 22,
-                    ),
-                  ),
-                  CustomElevatedButton(
-                    text: AppTexts.reload,
-                    onPressed: () => _loadSelectedLang(isRefresh: true),
-                    backgroundColor: AppColors.primary2,
-                  ),
-                ],
-              ),
-            ),
-          );
+          return Center(child: GridShimmer());
         }
 
         return BlocBuilder<FavBloc, FavState>(
@@ -277,38 +292,92 @@ class _PodcastHomePageAllCategoriesState
                         ),
                       ),
                     ),
+                    // Enjoyable Entertainment Feature: Mystery Discovery Banner
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: _buildDiscoveryBanner(),
+                      ),
+                    ),
                     const SliverToBoxAdapter(
                       child: SizedBox(height: AppPadding.small),
                     ),
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      sliver: SliverGrid(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              childAspectRatio: 0.7,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
+                    if (_allPodcasts.isEmpty &&
+                        state.popularRequestState != RequestState.loading)
+                      SliverToBoxAdapter(
+                        child: Center(
+                          child: Container(
+                            height: MediaQuery.sizeOf(context).height * 0.35,
+                            width: MediaQuery.sizeOf(context).height * 0.35,
+                            padding: const EdgeInsets.all(AppPadding.medium),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: AppColors.primary2,
+                                width: 4,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                AppPadding.small,
+                              ),
                             ),
-                        delegate: SliverChildBuilderDelegate((context, index) {
-                          final episode = _allPodcasts[index];
-                          return PodcastGridItem(
-                            podcast: episode,
-                            published: false,
-                            allEpisodes:
-                                _allEpisodesBySeries[episode.uuid] ?? [episode],
-                            podcastSeriesUuid: episode.uuid,
-                            podcastSelected: null,
-                            favUUIDS: favState.favListUUIDS,
-                            onSelected: _onPodcastSelected,
-                            avgRating: episode.rating > 0
-                                ? episode.rating
-                                : null,
-                            hideEpisodes: false,
-                          );
-                        }, childCount: _allPodcasts.length),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                Text(
+                                  AppTexts.noPodcastsFound,
+                                  textAlign: TextAlign.center,
+                                  style: AppTextStyles.font16White.copyWith(
+                                    color: AppColors.primary2,
+                                    fontSize: 22,
+                                  ),
+                                ),
+                                CustomElevatedButton(
+                                  text: AppTexts.reload,
+                                  onPressed: () =>
+                                      _loadSelectedLang(isRefresh: true),
+                                  backgroundColor: AppColors.primary2,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                childAspectRatio: 0.7,
+                                crossAxisSpacing: 12,
+                                mainAxisSpacing: 12,
+                              ),
+                          delegate: SliverChildBuilderDelegate((
+                            context,
+                            index,
+                          ) {
+                            final episode = _allPodcasts[index];
+                            return PodcastGridItem(
+                              podcast: episode,
+                              published: false,
+                              allEpisodes:
+                                  _allEpisodesBySeries[episode.uuid] ??
+                                  [episode],
+                              podcastSeriesUuid: episode.uuid,
+                              podcastSelected: null,
+                              favUUIDS: favState.favListUUIDS,
+                              onSelected: _onPodcastSelected,
+                              avgRating: episode.rating > 0
+                                  ? episode.rating
+                                  : null,
+                              hideEpisodes: false,
+                            );
+                          }, childCount: _allPodcasts.length),
+                        ),
                       ),
-                    ),
                     if (_isFetchingMore)
                       const SliverPadding(
                         padding: EdgeInsets.symmetric(vertical: 16),
@@ -332,6 +401,129 @@ class _PodcastHomePageAllCategoriesState
           },
         );
       },
+    );
+  }
+
+  Widget _buildDiscoveryBanner() {
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.24,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          colors: [
+            AppColors.primary,
+            AppColors.primary2.withOpacity(0.8),
+            const Color(0xFF6A11CB),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withOpacity(0.4),
+            blurRadius: 15,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -30,
+              top: -30,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 24,
+              top: 24,
+              bottom: 24,
+              right: 140,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      AppTexts.featured,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppTexts.mystery_discovery,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    AppTexts.discovery_desc,
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.9),
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              right: 20,
+              bottom: 0,
+              top: 0,
+              child: Center(
+                child: GestureDetector(
+                  onTap: _onSurpriseMe,
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.2),
+                          blurRadius: 15,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome,
+                      color: AppColors.primary,
+                      size: 44,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

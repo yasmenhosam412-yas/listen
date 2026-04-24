@@ -32,20 +32,27 @@ class _CompletedScreenState extends State<CompletedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         toolbarHeight: 100,
-        surfaceTintColor: Colors.white,
-        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: theme.appBarTheme.backgroundColor,
         centerTitle: true,
-        title: Text(AppTexts.completed, style: AppTextStyles.font16Black),
+        title: Text(
+          AppTexts.completed, 
+          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: const CircleAvatar(
-              backgroundColor: Colors.grey,
-              child: Icon(Icons.clear, color: Colors.white),
+            child: CircleAvatar(
+              backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey,
+              child: const Icon(Icons.clear, color: Colors.white),
             ),
           ),
         ),
@@ -64,7 +71,7 @@ class _CompletedScreenState extends State<CompletedScreen> {
             return Center(
               child: Text(
                 AppTexts.noCompletedEpisodes,
-                style: AppTextStyles.font16Black,
+                style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black),
               ),
             );
           }

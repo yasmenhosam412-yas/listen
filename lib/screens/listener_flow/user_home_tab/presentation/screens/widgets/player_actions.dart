@@ -25,18 +25,22 @@ class PlayerActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? theme.colorScheme.surface : Colors.white,
         borderRadius: BorderRadius.circular(32),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.03),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
         ],
+        border: isDark ? Border.all(color: theme.dividerColor) : null,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -70,8 +74,13 @@ class PlayerActions extends StatelessWidget {
             icon: Icons.ios_share_rounded,
             onTap: () {
               if (displayEpisode.uuid.isNotEmpty) {
+                final encodedAudioUrl = Uri.encodeComponent(
+                  displayEpisode.mediaUrl,
+                );
+
                 final link =
-                    "https://liste-2556d.web.app/redirect.html?uuid=${displayEpisode.uuid}";
+                    "https://liste-2556d.web.app/index.html?uuid=${displayEpisode.uuid}&audioUrl=$encodedAudioUrl";
+
                 Share.share(link);
               }
             },
@@ -112,6 +121,9 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -121,17 +133,17 @@ class _ActionButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? theme.scaffoldBackgroundColor : Colors.white,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
               ],
             ),
-            child: Icon(icon, size: 20),
+            child: Icon(icon, size: 20, color: isDark ? Colors.white : Colors.black),
           ),
         ),
         const SizedBox(height: 6),
@@ -139,7 +151,7 @@ class _ActionButton extends StatelessWidget {
           tooltip,
           style: TextStyle(
             fontSize: 10,
-            color: Colors.grey.shade600,
+            color: isDark ? Colors.white70 : Colors.grey.shade600,
             fontWeight: FontWeight.w600,
           ),
         ),

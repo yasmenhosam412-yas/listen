@@ -111,6 +111,9 @@ class _SignupState extends State<Signup> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     final stepTitles = [
       AppTexts.welcomeSignup,
       AppTexts.selectPreferences,
@@ -125,6 +128,7 @@ class _SignupState extends State<Signup> {
         }
       },
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: PageView(
           controller: _pageController,
           physics: const NeverScrollableScrollPhysics(),
@@ -228,7 +232,7 @@ class _SignupState extends State<Signup> {
                           UserType.listener.name,
                           style: (isTalker == false)
                               ? AppTextStyles.font16White
-                              : AppTextStyles.font16Black,
+                              : (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black),
                         ),
                         selected: !isTalker,
                         showCheckmark: false,
@@ -237,22 +241,22 @@ class _SignupState extends State<Signup> {
                             isTalker = false;
                           });
                         },
-                        disabledColor: Colors.white,
+                        disabledColor: isDark ? Colors.grey.shade900 : Colors.white,
                         selectedColor: AppColors.purple,
-                        backgroundColor: Colors.white,
+                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
                       ),
                       const SizedBox(width: 12),
                       ChoiceChip(
-                        backgroundColor: Colors.white,
+                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
                         label: Text(
                           UserType.talker.name,
                           style: (isTalker == true)
                               ? AppTextStyles.font16White
-                              : AppTextStyles.font16Black,
+                              : (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black),
                         ),
                         selected: isTalker,
                         showCheckmark: false,
-                        disabledColor: Colors.white,
+                        disabledColor: isDark ? Colors.grey.shade900 : Colors.white,
                         selectedColor: AppColors.purple,
                         onSelected: (value) {
                           setState(() {
@@ -271,17 +275,17 @@ class _SignupState extends State<Signup> {
                         decoration: BoxDecoration(
                           color: _selectedCategories.contains(cat.name)
                               ? AppColors.purple.withValues(alpha: 0.1)
-                              : Colors.white,
+                              : (isDark ? theme.colorScheme.surface : Colors.white),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: _selectedCategories.contains(cat.name)
                                 ? AppColors.purple
-                                : Colors.grey.shade300,
+                                : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
                             width: 1.5,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
+                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
                               blurRadius: 6,
                               offset: const Offset(0, 3),
                             ),
@@ -295,17 +299,18 @@ class _SignupState extends State<Signup> {
                           checkColor: Colors.white,
                           title: Text(
                             cat.displayName,
-                            style: AppTextStyles.font16Black.copyWith(
+                            style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
                               fontWeight: FontWeight.w600,
                               color: _selectedCategories.contains(cat.name)
                                   ? AppColors.purple
-                                  : Colors.black87,
+                                  : (isDark ? Colors.white70 : Colors.black87),
                             ),
                           ),
                           subtitle: Text(
                             cat.description,
-                            style: AppTextStyles.font14Black.copyWith(
-                              color: Colors.grey.shade600,
+                            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+                              color: isDark ? Colors.white54 : Colors.grey.shade600,
+                              fontSize: 12,
                             ),
                           ),
                           value: _selectedCategories.contains(cat.name),
@@ -354,7 +359,7 @@ class _SignupState extends State<Signup> {
                       onTap: _pickImage,
                       child: CircleAvatar(
                         radius: 45,
-                        backgroundColor: Colors.grey.shade100,
+                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                         backgroundImage: _profileImage != null
                             ? FileImage(_profileImage!)
                             : null,

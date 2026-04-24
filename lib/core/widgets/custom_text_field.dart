@@ -50,6 +50,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return TextFormField(
       controller: widget.controller,
       obscureText: _obscureText,
@@ -61,8 +64,10 @@ class _CustomTextFieldState extends State<CustomTextField> {
       onChanged: widget.onChanged,
       onFieldSubmitted: widget.onSubmitted,
       textInputAction: widget.textInputAction,
+      style: TextStyle(color: isDark ? Colors.white : Colors.black),
       decoration: InputDecoration(
         hintText: widget.hintText,
+        hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.grey),
         prefixIcon: widget.prefixIcon,
         suffixIcon: widget.obscureText
             ? IconButton(
@@ -79,11 +84,11 @@ class _CustomTextFieldState extends State<CustomTextField> {
             : widget.suffixIcon,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16.0),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: isDark ? Colors.grey.shade800 : Colors.grey.shade300),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16.0),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: isDark ? Colors.grey.shade800 : Colors.grey.shade300),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16.0),
@@ -93,7 +98,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           ),
         ),
         filled: true,
-        fillColor: Colors.grey.shade50,
+        fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade50,
         contentPadding: const EdgeInsets.symmetric(
           vertical: 14,
           horizontal: 16,

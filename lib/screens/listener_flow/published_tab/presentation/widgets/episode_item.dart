@@ -47,7 +47,7 @@ class EpisodeItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -181,7 +181,7 @@ class EpisodeItem extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
@@ -196,6 +196,10 @@ class EpisodeItem extends StatelessWidget {
   }
 
   Widget _buildInteractions() {
+    bool isLiked = ep.isLiked;
+    bool isCommented = ep.isCommented || ep.isReviewed;
+    bool isViewed = ep.isViewed;
+
     return Row(
       children: [
         Expanded(
@@ -205,14 +209,26 @@ class EpisodeItem extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _ActionLink(
-                icon: Icons.favorite_rounded,
-                label: "Like",
+                icon: isLiked
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: isLiked ? Colors.red : Colors.grey.shade400,
+                label: ep.stats.likesCount.toString(),
                 onTap: () => onLike(ep),
               ),
               _ActionLink(
-                icon: Icons.chat_bubble_rounded,
-                label: "Comment",
+                icon: isCommented
+                    ? Icons.chat_bubble_rounded
+                    : Icons.chat_bubble_outline_rounded,
+                color: isCommented ? AppColors.primary2 : Colors.grey.shade400,
+                label: ep.stats.commentsCount.toString(),
                 onTap: () => onComment(ep),
+              ),
+              _ActionLink(
+                icon: Icons.remove_red_eye_outlined,
+                color: isViewed ? AppColors.primary2 : Colors.grey.shade400,
+                label: ep.stats.listenersCount.toString(),
+                onTap: () {},
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -220,7 +236,7 @@ class EpisodeItem extends StatelessWidget {
                   const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
                   const SizedBox(width: 4),
                   Text(
-                    ep.rating.toStringAsFixed(1),
+                    ep.stats.reviewsCount.toString(),
                     style: TextStyle(
                       fontSize: 12,
                       color: Colors.grey.shade600,
@@ -243,11 +259,13 @@ class _ActionLink extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? color;
 
   const _ActionLink({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   @override
@@ -259,7 +277,7 @@ class _ActionLink extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 16, color: Colors.grey.shade400),
+            Icon(icon, size: 16, color: color ?? Colors.grey.shade400),
             const SizedBox(width: 4),
             Text(
               label,
@@ -291,8 +309,6 @@ class _BookmarkButton extends StatelessWidget {
           constraints: const BoxConstraints(),
           padding: EdgeInsets.zero,
           onPressed: () {
-
-
             context.read<FavBloc>().add(
               ToggleFavEvent(episode: ep, podcastSerisec: []),
             );

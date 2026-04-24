@@ -104,10 +104,32 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   // ---------------- PUBLISH ----------------
 
   void _publish(ListeningCategory category) {
-    if (_titleController.text.isEmpty ||
-        _descriptionController.text.isEmpty ||
-        (_selectedFile == null && _driveLinkController.text.isEmpty) ||
-        _selectedImage == null) {
+    final hasTitle = _titleController.text.trim().isNotEmpty;
+    final hasDesc = _descriptionController.text.trim().isNotEmpty;
+    final hasImage = _selectedImage != null;
+    final hasFile = _selectedFile != null;
+    final hasLink = _driveLinkController.text.trim().isNotEmpty;
+
+    bool isValid = false;
+
+    switch (_contentType) {
+      case ContentType.audio:
+      case ContentType.video:
+        isValid = hasTitle && hasDesc && hasImage && (hasFile || hasLink);
+        break;
+
+      case ContentType.youtube:
+        isValid = hasTitle && hasDesc && hasImage && hasLink;
+        break;
+
+      case ContentType.rss:
+        isValid = hasLink;
+        break;
+      default:
+        break;
+    }
+
+    if (!isValid) {
       Toasts.displayToast(AppTexts.pleaseFillAllFields);
       return;
     }
@@ -115,7 +137,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     context.read<HomeTalkerBloc>().add(
       PublishEpisodeTalkerEvent(
         publishModel: PodcastEpisodePublishModel(
-          imageUrl: _selectedImage!.path,
+          imageUrl: _selectedImage?.path ?? "",
           title: _titleController.text,
           desc: _descriptionController.text,
           mediaUrl: _selectedFile?.path ?? _driveLinkController.text,
@@ -123,11 +145,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           uuid: const Uuid().v4(),
           category: category,
           contentType: _contentType,
-          viewers: 0,
-          completions: 0,
           reviewMdoel: [],
-          reviewsCount: 0,
-          likes: 0,
         ),
       ),
     );
@@ -162,7 +180,10 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               Navigator.pop(context);
               context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
             },
-            child: Text(AppTexts.deletePodcastAction, style: const TextStyle(color: Colors.red)),
+            child: Text(
+              AppTexts.deletePodcastAction,
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),

@@ -12,11 +12,14 @@ class BecomeTalkerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? const Color(0xff1e1e1e) : Colors.white,
         borderRadius: BorderRadius.circular(30),
+        border: isDark ? Border.all(color: Colors.grey.shade800) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,7 +35,7 @@ class BecomeTalkerBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   AppTexts.shareYourStory,
-                  style: AppTextStyles.font16Black.copyWith(
+                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
                   ),
@@ -43,9 +46,10 @@ class BecomeTalkerBanner extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             AppTexts.bannerTalkerDesc,
-            style: AppTextStyles.font16Black.copyWith(
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
               fontSize: 14,
               height: 1.4,
+              color: isDark ? Colors.white70 : Colors.black87,
             ),
           ),
           const SizedBox(height: 24),

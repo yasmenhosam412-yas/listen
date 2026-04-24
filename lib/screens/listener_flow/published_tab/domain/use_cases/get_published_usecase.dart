@@ -8,7 +8,7 @@ class GetAllPublishedUseCase {
 
   GetAllPublishedUseCase({required this.publishedRepo});
 
-  Future<Either<Failure, List<PodcastSeriesModel>>> call() async {
-    return publishedRepo.getAllPodcasts();
+  Future<Either<Failure, List<PodcastSeriesModel>>> call({String? currentUserId}) async {
+    return publishedRepo.getAllPodcasts(currentUserId: currentUserId);
   }
 }

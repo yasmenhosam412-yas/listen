@@ -9,6 +9,7 @@ class PodcastAudioHandler extends BaseAudioHandler
   final AudioPlayer _player = AudioPlayer();
   final PodcastProgressStore _progressStore = PodcastProgressStore();
   Timer? _progressTimer;
+  ConcatenatingAudioSource _playlist = ConcatenatingAudioSource(children: []);
 
   PodcastAudioHandler() {
     _notifyAudioHandlerAboutPlaybackEvents();
@@ -179,7 +180,15 @@ class PodcastAudioHandler extends BaseAudioHandler
         : (savedProgress ?? Duration.zero);
 
     try {
-      await _player.seek(initialPosition, index: index);
+      if (_player.currentIndex == index && _player.audioSource != null) {
+          // Already on the right item, just seek if needed
+          if ((_player.position - initialPosition).abs() > const Duration(seconds: 2)) {
+             await _player.seek(initialPosition);
+          }
+      } else {
+          await _player.seek(initialPosition, index: index);
+      }
+      
       if (autoPlay) {
         play();
       }
@@ -211,6 +220,20 @@ class PodcastAudioHandler extends BaseAudioHandler
     final currentPosition = _player.position;
     final wasPlaying = _player.playing;
 
+    // OPTIMIZATION: If we are just appending to the end of the queue, don't reload!
+    if (newIds.length > oldIds.length && listEquals(oldIds, newIds.sublist(0, oldIds.length))) {
+       final itemsToAppend = newQueue.sublist(oldIds.length);
+       final newSources = itemsToAppend.map((item) {
+         return AudioSource.uri(Uri.parse(item.id), tag: item);
+       }).toList();
+       
+       if (_player.audioSource == _playlist) {
+          await _playlist.addAll(newSources);
+          queue.add(newQueue);
+          return;
+       }
+    }
+
     queue.add(newQueue);
 
     final sources = newQueue.map((item) {
@@ -223,8 +246,9 @@ class PodcastAudioHandler extends BaseAudioHandler
     }
 
     try {
+      _playlist = ConcatenatingAudioSource(children: sources);
       await _player.setAudioSource(
-        ConcatenatingAudioSource(children: sources),
+        _playlist,
         initialIndex: nextIndex != -1 ? nextIndex : null,
         initialPosition: nextIndex != -1 ? currentPosition : null,
         preload: true,
@@ -257,9 +281,10 @@ class PodcastAudioHandler extends BaseAudioHandler
         await _skipToQueueItemInternal(index, autoPlay: autoPlay);
       }
     } else {
-      final newQueue = [item, ...queue.value];
+      // Check if we can just append instead of prepending to avoid reload
+      final newQueue = [...queue.value, item];
       await updateQueue(newQueue);
-      await _skipToQueueItemInternal(0, autoPlay: autoPlay);
+      await _skipToQueueItemInternal(newQueue.length - 1, autoPlay: autoPlay);
     }
   }
 

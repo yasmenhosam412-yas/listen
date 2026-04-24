@@ -11,10 +11,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
-import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/theme/app_theme.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_user_favourites_usecases.dart';
@@ -95,6 +96,7 @@ void main() async {
       saveLocale: true,
       child: MultiBlocProvider(
         providers: [
+          BlocProvider(create: (context) => ThemeCubit()),
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),
@@ -310,48 +312,41 @@ class _MainAppState extends State<MainApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-
-      theme: ThemeData(
-        scaffoldBackgroundColor: Colors.white,
-        textSelectionTheme: TextSelectionThemeData(
-          cursorColor: AppColors.primary2,
-          selectionColor: AppColors.primary2.withValues(alpha: 0.3),
-          selectionHandleColor: AppColors.primary2,
-        ),
-        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
-      ),
-
-      routerConfig: AppRouter.instance.router,
-
-      localizationsDelegates: context.localizationDelegates,
-      supportedLocales: context.supportedLocales,
-      locale: context.locale,
-
-      builder: (context, child) {
-        final isArabic = context.locale.languageCode == 'ar';
-
-        return Directionality(
-          textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
-
-          child: UpgradeAlert(
-            navigatorKey: AppRouter.instance.navigatorKey,
-            barrierDismissible: false,
-            showIgnore: false,
-            showLater: false,
-            showReleaseNotes: true,
-            dialogStyle: UpgradeDialogStyle.material,
-            upgrader: Upgrader(
-              durationUntilAlertAgain: const Duration(hours: 24),
-              debugDisplayAlways: false,
-              debugDisplayOnce: false,
-              storeController: UpgraderStoreController(
-                onAndroid: () => UpgraderPlayStore(),
+    return BlocBuilder<ThemeCubit, ThemeMode>(
+      builder: (context, themeMode) {
+        return MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          routerConfig: AppRouter.instance.router,
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          builder: (context, child) {
+            final isArabic = context.locale.languageCode == 'ar';
+            return Directionality(
+              textDirection:
+                  isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+              child: UpgradeAlert(
+                navigatorKey: AppRouter.instance.navigatorKey,
+                barrierDismissible: false,
+                showIgnore: false,
+                showLater: false,
+                showReleaseNotes: true,
+                dialogStyle: UpgradeDialogStyle.material,
+                upgrader: Upgrader(
+                  durationUntilAlertAgain: const Duration(hours: 24),
+                  debugDisplayAlways: false,
+                  debugDisplayOnce: false,
+                  storeController: UpgraderStoreController(
+                    onAndroid: () => UpgraderPlayStore(),
+                  ),
+                ),
+                child: child ?? const SizedBox.shrink(),
               ),
-            ),
-            child: child ?? const SizedBox.shrink(),
-          ),
+            );
+          },
         );
       },
     );

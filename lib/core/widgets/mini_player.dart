@@ -48,6 +48,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return GestureDetector(
       onVerticalDragUpdate: (details) {
         setState(() {
@@ -77,24 +80,26 @@ class _MiniPlayerState extends State<MiniPlayer> {
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
           height: widget.height,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
+                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.12),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
             ],
-            border: Border.all(color: Colors.grey.shade200),
+            border: Border.all(color: theme.dividerColor),
           ),
           child: StreamBuilder<MediaItem?>(
             stream: audioHandler.mediaItem,
+            initialData: audioHandler.mediaItem.value,
             builder: (context, mediaSnapshot) {
               final currentMediaItem = mediaSnapshot.data;
 
               return StreamBuilder<PlaybackState>(
                 stream: audioHandler.playbackState,
+                initialData: audioHandler.playbackState.value,
                 builder: (context, snapshot) {
                   final state = snapshot.data;
                   final playing = state?.playing ?? false;
@@ -108,7 +113,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     children: [
                       _header(context, currentMediaItem, playing),
                       const SizedBox(height: AppPadding.medium),
-                      _progressSection(currentMediaItem),
+                      _progressSection(context, currentMediaItem),
                       _controlsRow(playing, isLoading, currentMediaItem),
                     ],
                   );
@@ -147,6 +152,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
 
     final isYoutube = contentTypeStr == ContentType.youtube.name;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return InkWell(
       onTap: () => _expandPlayer(context),
@@ -171,8 +177,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  currentMediaItem?.title ?? widget.podcast.title,
-                  style: AppTextStyles.font14Black.copyWith(
+                  (currentMediaItem?.title ?? widget.podcast.title).replaceAll(
+                    RegExp(r'<[^>]*>|&[^;]+;'),
+                    ' ',
+                  ),
+                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                   maxLines: 1,
@@ -183,9 +192,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   isYoutube
                       ? "YouTube Video"
                       : (playing ? "Now Playing" : "Paused"),
-                  style: AppTextStyles.font14Black.copyWith(
+                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                     fontSize: 11,
-                    color: Colors.grey.shade500,
+                    color: isDark ? Colors.white70 : Colors.grey.shade500,
                   ),
                 ),
               ],
@@ -196,7 +205,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
             onPressed: () => _expandPlayer(context),
             icon: Icon(
               Icons.keyboard_arrow_up_rounded,
-              color: Colors.black54,
+              color: isDark ? Colors.white70 : Colors.black54,
               size: 28,
             ),
           ),
@@ -206,7 +215,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   // ---------------- PROGRESS ----------------
-  Widget _progressSection(MediaItem? currentMediaItem) {
+  Widget _progressSection(BuildContext context, MediaItem? currentMediaItem) {
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
 
     final isYoutube = contentTypeStr == ContentType.youtube.name;
@@ -215,6 +224,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
     return StreamBuilder<Duration>(
       stream: audioHandler.player.positionStream,
+      initialData: audioHandler.player.position,
       builder: (context, posSnapshot) {
         final position = posSnapshot.data ?? audioHandler.player.position;
 

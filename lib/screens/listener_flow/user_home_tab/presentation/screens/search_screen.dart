@@ -132,25 +132,26 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         elevation: 0,
-        surfaceTintColor: Colors.white,
-        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: theme.appBarTheme.backgroundColor,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new,
-            color: Colors.black,
+            color: isDark ? Colors.white : Colors.black,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           AppTexts.searchPodcasts,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
+          style: theme.appBarTheme.titleTextStyle?.copyWith(
             fontSize: 18,
           ),
         ),
@@ -210,9 +211,10 @@ class _SearchScreenState extends State<SearchScreen> {
               builder: (context, state) {
                 if (_controller.text.isEmpty) {
                   if (state.searchHistory.isNotEmpty) {
-                    return _buildSearchHistory(state.searchHistory);
+                    return _buildSearchHistory(context, state.searchHistory);
                   }
                   return _buildEmptyState(
+                    context,
                     icon: Icons.search_rounded,
                     message: AppTexts.startTypingSearch,
                   );
@@ -226,6 +228,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 if (state.searchRequestState == RequestState.error &&
                     _currentPage == 1) {
                   return _buildEmptyState(
+                    context,
                     icon: Icons.error_outline,
                     message: state.error ?? AppTexts.unexpectedError,
                   );
@@ -235,6 +238,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     results.isEmpty &&
                     state.searchRequestState == RequestState.loaded) {
                   return _buildEmptyState(
+                    context,
                     icon: Icons.search_off_rounded,
                     message: AppTexts.noPodcastsFound,
                   );
@@ -321,7 +325,8 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildSearchHistory(List<String> history) {
+  Widget _buildSearchHistory(BuildContext context, List<String> history) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -330,9 +335,13 @@ class _SearchScreenState extends State<SearchScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Recent Searches',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold, 
+                  fontSize: 16,
+                  color: isDark ? Colors.white : Colors.black,
+                ),
               ),
               TextButton(
                 onPressed: () {
@@ -350,7 +359,7 @@ class _SearchScreenState extends State<SearchScreen> {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: history.length,
-            separatorBuilder: (context, index) => const Divider(height: 1),
+            separatorBuilder: (context, index) => Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
             itemBuilder: (context, index) {
               final query = history[index];
               return ListTile(
@@ -360,7 +369,13 @@ class _SearchScreenState extends State<SearchScreen> {
                   color: Colors.grey,
                   size: 20,
                 ),
-                title: Text(query, style: const TextStyle(fontSize: 14)),
+                title: Text(
+                  query, 
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
                 trailing: IconButton(
                   icon: const Icon(Icons.close, size: 18, color: Colors.grey),
                   onPressed: () {
@@ -376,7 +391,8 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildEmptyState({required IconData icon, required String message}) {
+  Widget _buildEmptyState(BuildContext context, {required IconData icon, required String message}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: FadeIn(
         child: Column(
@@ -401,7 +417,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Colors.grey.shade600,
+                  color: isDark ? Colors.white70 : Colors.grey.shade600,
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   letterSpacing: 0.2,

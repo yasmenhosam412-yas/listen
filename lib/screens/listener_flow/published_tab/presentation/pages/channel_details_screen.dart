@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,10 +29,13 @@ class ChannelDetailsScreen extends StatefulWidget {
   )
   onSelectNew;
 
+  final String userId;
+
   const ChannelDetailsScreen({
     super.key,
     required this.series,
     required this.onSelectNew,
+    required this.userId,
   });
 
   @override
@@ -51,9 +53,25 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _allEpisodes = List.from(widget.series.episodes);
+    _allEpisodes = _syncEpisodesWithCurrentUser(List.from(widget.series.episodes));
     _listenToAudioHandler();
     _checkAndFetchRss();
+  }
+
+  List<EpisodeModel> _syncEpisodesWithCurrentUser(List<EpisodeModel> episodes) {
+    final currentUserId = FirebaseAuth.instance.currentUser?.uid;
+    if (currentUserId == null) return episodes;
+
+    bool containsUser(List<String> ids) => ids.contains(currentUserId);
+
+    return episodes.map((ep) {
+      return ep.copyWith(
+        isLiked: containsUser(ep.interactions.likedUserIds),
+        isCommented: containsUser(ep.interactions.commentedUserIds),
+        isReviewed: containsUser(ep.interactions.reviewedUserIds),
+        isViewed: ep.isViewed,
+      );
+    }).toList();
   }
 
   String _stripHtmlTags(String htmlText) {
@@ -74,80 +92,48 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     setState(() => _isLoadingRss = true);
 
     try {
+      final Map<String, EpisodeModel> firestoreMap = {
+        for (var e in _allEpisodes)
+          if (e.contentType != ContentType.rss) e.uuid: e,
+      };
+
       List<EpisodeModel> fetchedItems = [];
       List<String> uuidsToRemove = [];
 
       for (var rssEp in rssEpisodes) {
-        final cached = await RssCacheManager().getCachedEpisodeModels(rssEp.mediaUrl);
-        
-        if (cached != null && cached.isNotEmpty) {
-          fetchedItems.addAll(cached);
-          uuidsToRemove.add(rssEp.uuid);
-          continue;
-        }
-
-        List<EpisodeModel> items = await RssParser.parseRss(
+        final cached = await RssCacheManager().getCachedEpisodeModels(
           rssEp.mediaUrl,
-          userId: rssEp.userId,
         );
 
+        List<EpisodeModel> items;
+        if (cached != null && cached.isNotEmpty) {
+          items = cached;
+        } else {
+          items = await RssParser.parseRss(
+            rssEp.mediaUrl,
+            userId: rssEp.userId,
+          );
+          if (items.isNotEmpty) {
+            await RssCacheManager().cacheEpisodeModels(rssEp.mediaUrl, items);
+          }
+        }
+
         if (items.isNotEmpty) {
-          final List<EpisodeModel> enrichedItems = [];
           for (var ep in items) {
-            try {
-              final interactionDoc = await FirebaseFirestore.instance
-                  .collection("episode_interactions")
-                  .doc(ep.uuid)
-                  .get();
-
-              if (interactionDoc.exists) {
-                final data = interactionDoc.data()!;
-                final revSnap = await interactionDoc.reference
-                    .collection("reviews")
-                    .get();
-
-                final reviews = revSnap.docs
-                    .map((d) => ReviewModel.fromMap(d.data()))
-                    .toList();
-
-                double rating = 0.0;
-                if (data['rating'] != null) {
-                  rating = (data['rating'] as num).toDouble();
-                } else if (reviews.isNotEmpty) {
-                  rating =
-                      reviews.map((r) => r.rating).reduce((a, b) => a + b) /
-                      reviews.length;
-                }
-
-                enrichedItems.add(
-                  EpisodeModel(
-                    uuid: ep.uuid,
-                    title: ep.title,
-                    description: ep.description,
-                    mediaUrl: ep.mediaUrl,
-                    imageUrl: ep.imageUrl,
-                    userId: ep.userId,
-                    rating: rating,
-                    contentType: ep.contentType,
-                    source: ep.source,
-                    reviews: reviews,
-                    transcript: ep.transcript,
-                  ),
-                );
-              } else {
-                enrichedItems.add(ep);
-              }
-            } catch (e) {
-              debugPrint("Error fetching interactions for ${ep.uuid}: $e");
-              enrichedItems.add(ep);
-            }
+            final existing = firestoreMap[ep.uuid];
+            fetchedItems.add(
+              ep.copyWith(
+                stats: existing?.stats,
+                interactions: existing?.interactions,
+                reviews: existing?.reviews,
+                isLiked: existing?.isLiked,
+                isCommented: existing?.isCommented,
+                isReviewed: existing?.isReviewed,
+                isViewed: existing?.isViewed,
+              ),
+            );
           }
-          
-          if (enrichedItems.isNotEmpty) {
-            await RssCacheManager().cacheEpisodeModels(rssEp.mediaUrl, enrichedItems);
-            fetchedItems.addAll(enrichedItems);
-            uuidsToRemove.add(rssEp.uuid);
-          }
+          uuidsToRemove.add(rssEp.uuid);
         }
       }
 
@@ -158,6 +144,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
             final existingUrls = _allEpisodes.map((e) => e.mediaUrl).toSet();
             fetchedItems.removeWhere((e) => existingUrls.contains(e.mediaUrl));
             _allEpisodes.addAll(fetchedItems);
+            _allEpisodes = _syncEpisodesWithCurrentUser(_allEpisodes);
           });
         }
       }
@@ -198,6 +185,20 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       currentPodcast = podcast;
       currentPodcastEpisodes = _allEpisodes;
       showMiniPlayer = true;
+
+      // Local update for views - ONLY if not already viewed
+      final epIndex = _allEpisodes.indexWhere(
+        (element) => element.uuid == podcast.uuid,
+      );
+      if (epIndex != -1 && !_allEpisodes[epIndex].isViewed) {
+        final targetEp = _allEpisodes[epIndex];
+        _allEpisodes[epIndex] = targetEp.copyWith(
+          isViewed: true,
+          stats: targetEp.stats.copyWith(
+            listenersCount: targetEp.stats.listenersCount + 1,
+          ),
+        );
+      }
     });
 
     unawaited(
@@ -223,9 +224,10 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
     context.read<PublishBloc>().add(
       StaticsEvent(
-        userId: podcast.userId ?? "",
+        userId: podcast.userId ?? widget.userId,
         uuid: podcast.uuid,
-        field: "viewers",
+        field: "view",
+        episode: podcast,
       ),
     );
   }
@@ -241,7 +243,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
 
         final updatedSeries = PodcastSeriesModel(
@@ -253,6 +255,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
           genres: widget.series.genres,
           episodes: _allEpisodes,
           rating: widget.series.rating,
+          userId: widget.userId,
         );
         Navigator.of(context).pop(updatedSeries);
       },
@@ -276,7 +279,8 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                           imageUrl: widget.series.imageUrl,
                           genres: widget.series.genres,
                           episodes: _allEpisodes,
-                          rating: widget.series.rating,
+                          rating: widget.series.avgRating,
+                          userId: widget.userId,
                         ),
                       ),
                     ],
@@ -313,20 +317,60 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                         }
                       },
                       onLike: (e) {
+                        final currentUserId =
+                            FirebaseAuth.instance.currentUser?.uid;
+                        if (currentUserId == null) {
+                          Toasts.displayToast("Please login first");
+                          return;
+                        }
+
+                        EpisodeModel? updatedEpisode;
+
+                        // Local Toggle Update for immediate feedback
+                        setState(() {
+                          final epIndex = _allEpisodes.indexWhere(
+                            (element) => element.uuid == e.uuid,
+                          );
+                          if (epIndex != -1) {
+                            final targetEp = _allEpisodes[epIndex];
+                            final bool isNowLiked = !targetEp.isLiked;
+                            final nextEpisode = targetEp.copyWith(
+                              isLiked: isNowLiked,
+                              stats: targetEp.stats.copyWith(
+                                likesCount: isNowLiked
+                                    ? targetEp.stats.likesCount + 1
+                                    : (targetEp.stats.likesCount - 1).clamp(
+                                        0,
+                                        999999,
+                                      ),
+                              ),
+                            );
+                            _allEpisodes[epIndex] = nextEpisode;
+                            updatedEpisode = nextEpisode;
+                          }
+                        });
+
                         context.read<PublishBloc>().add(
                           StaticsEvent(
-                            userId: e.userId ?? "",
-                            uuid: e.uuid,
-                            field: "likes",
-                            userID: FirebaseAuth.instance.currentUser?.uid,
+                            userId:
+                                (updatedEpisode?.userId != null &&
+                                    updatedEpisode!.userId!.isNotEmpty)
+                                ? updatedEpisode!.userId!
+                                : (e.userId ?? widget.userId),
+                            uuid: updatedEpisode?.uuid ?? e.uuid,
+                            field: "like",
+                            userID: currentUserId,
+                            episode: updatedEpisode ?? e,
                           ),
                         );
-                        Toasts.displayToast("Liked!");
                       },
                       onComment: (e) => _showCommentsSheet(
                         e.uuid,
-                        e.userId ?? "",
+                        (e.userId != null && e.userId!.isNotEmpty)
+                            ? e.userId!
+                            : widget.userId,
                         e.reviews ?? [],
+                        episode: e,
                       ),
                       onMiniPlayer: (e) => _onEpisodeSelected(e),
                       onYoutubeLink: (e) {
@@ -372,6 +416,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
             genres: widget.series.genres,
             episodes: _allEpisodes,
             rating: widget.series.rating,
+            userId: widget.userId,
           );
           Navigator.of(context).pop(updatedSeries);
         },
@@ -402,8 +447,9 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   void _showCommentsSheet(
     String uuid,
     String userId,
-    List<ReviewModel> reviews,
-  ) {
+    List<ReviewModel> reviews, {
+    EpisodeModel? episode,
+  }) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -416,9 +462,32 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
           uuid: uuid,
           userId: userId,
           reviews: reviews,
+          episode: episode,
         );
       },
-    ).then((_) {
+    ).then((result) {
+      if (result == true && episode != null && mounted) {
+        setState(() {
+          final epIndex = _allEpisodes.indexWhere((e) => e.uuid == episode.uuid);
+          if (epIndex != -1) {
+            final targetEp = _allEpisodes[epIndex];
+            final hasReviewedBefore = targetEp.isReviewed;
+            final hasCommentedBefore = targetEp.isCommented;
+            _allEpisodes[epIndex] = targetEp.copyWith(
+              isReviewed: true,
+              isCommented: true,
+              stats: targetEp.stats.copyWith(
+                reviewsCount: hasReviewedBefore
+                    ? targetEp.stats.reviewsCount
+                    : targetEp.stats.reviewsCount + 1,
+                commentsCount: hasCommentedBefore
+                    ? targetEp.stats.commentsCount
+                    : targetEp.stats.commentsCount + 1,
+              ),
+            );
+          }
+        });
+      }
       _checkAndFetchRss();
     });
   }

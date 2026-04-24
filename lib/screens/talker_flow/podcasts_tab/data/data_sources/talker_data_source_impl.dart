@@ -29,32 +29,26 @@ class TalkerDataSourceImpl extends TalkerDataSource {
         return [];
       }
 
-      final List<PodcastEpisodePublishModel> episodes = [];
-
-      for (var doc in querySnapshot.docs) {
-        final data = doc.data();
-        final uuid = data['uuid'] ?? doc.id;
-
-        final interactionDoc = await firebaseFirestore
-            .collection("episode_interactions")
-            .doc(uuid)
-            .get();
-
-        if (interactionDoc.exists) {
-          final intData = interactionDoc.data()!;
-          data['reviews_count'] = intData['reviews_count'] ?? 0;
-          data['likes'] = intData['likes'] ?? 0;
-          data['viewers'] = intData['viewers'] ?? 0;
-          data['completions'] = intData['completions'] ?? 0;
-
-          final revSnap = await interactionDoc.reference
-              .collection("reviews")
+      final List<PodcastEpisodePublishModel> episodes = await Future.wait(
+        querySnapshot.docs.map((doc) async {
+          final data = doc.data();
+          
+          final userIntDoc = await doc.reference
+              .collection("interactions")
+              .doc(userId)
               .get();
-          data['reviews'] = revSnap.docs.map((d) => d.data()).toList();
-        }
 
-        episodes.add(PodcastEpisodePublishModel.fromJson(data));
-      }
+          if (userIntDoc.exists) {
+            final userData = userIntDoc.data() as Map<String, dynamic>;
+            data['isLiked'] = userData['liked'] ?? false;
+            data['isCommented'] = userData['commented'] ?? false;
+            data['isReviewed'] = userData['reviewed'] ?? false;
+            data['isViewed'] = userData['viewed'] ?? false;
+          }
+
+          return PodcastEpisodePublishModel.fromJson(data);
+        }),
+      );
 
       return episodes;
     } catch (e) {

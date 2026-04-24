@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
@@ -15,7 +16,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import '../../../../../core/errors/errors_handle.dart';
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/toasts.dart';
 import '../../../../../core/widgets/custom_elevated_button.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
@@ -74,23 +74,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
         title: Text(
           AppTexts.settings,
-          style: AppTextStyles.font16Black.copyWith(
+          style: theme.appBarTheme.titleTextStyle?.copyWith(
             fontWeight: FontWeight.bold,
           ),
         ),
         leading: IconButton(
           onPressed: () => context.pop(),
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: Colors.black,
+            color: isDark ? Colors.white : Colors.black,
             size: 20,
           ),
         ),
@@ -101,7 +103,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSectionTitle(AppTexts.changeProfileInfo),
+              _buildSectionTitle(context, "Appearance"),
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: theme.dividerColor),
+                ),
+                child: ListTile(
+                  leading: Icon(
+                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+                    color: AppColors.primary2,
+                  ),
+                  title: const Text(
+                    "Dark Mode",
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  trailing: Switch(
+                    value: isDark,
+                    activeColor: AppColors.primary2,
+                    onChanged: (value) {
+                      context.read<ThemeCubit>().toggleTheme(value);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
+              _buildSectionTitle(context, AppTexts.changeProfileInfo),
               const SizedBox(height: 20),
               Center(
                 child: Stack(
@@ -120,7 +149,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       child: CircleAvatar(
                         radius: 65,
-                        backgroundColor: Colors.grey.shade100,
+                        backgroundColor:
+                            isDark ? Colors.grey.shade800 : Colors.grey.shade100,
                         child: ClipOval(
                           child: _imageFile != null
                               ? Image.file(
@@ -134,8 +164,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   height: 130,
                                   width: 130,
                                   fit: BoxFit.cover,
-                                  placeholder: (context, url) =>
-                                      Container(color: Colors.grey.shade100),
+                                  placeholder: (context, url) => Container(
+                                    color: isDark
+                                        ? Colors.grey.shade800
+                                        : Colors.grey.shade100,
+                                  ),
                                   errorWidget: (context, url, error) =>
                                       const Icon(
                                         Icons.person,
@@ -169,9 +202,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 32),
-              _buildInputLabel(AppTexts.username),
+              _buildInputLabel(context, AppTexts.username),
               const SizedBox(height: 8),
               _buildTextFieldContainer(
+                context,
                 CustomTextField(
                   controller: _usernameController,
                   hintText: AppTexts.username,
@@ -205,11 +239,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               const SizedBox(height: 48),
-              _buildSectionTitle(AppTexts.changePassword),
+              _buildSectionTitle(context, AppTexts.changePassword),
               const SizedBox(height: 24),
-              _buildInputLabel(AppTexts.oldPassword),
+              _buildInputLabel(context, AppTexts.oldPassword),
               const SizedBox(height: 8),
               _buildTextFieldContainer(
+                context,
                 CustomTextField(
                   controller: _oldPassController,
                   hintText: "••••••••",
@@ -217,9 +252,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildInputLabel(AppTexts.newPassword),
+              _buildInputLabel(context, AppTexts.newPassword),
               const SizedBox(height: 8),
               _buildTextFieldContainer(
+                context,
                 CustomTextField(
                   controller: _newPassController,
                   hintText: "••••••••",
@@ -227,9 +263,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _buildInputLabel(AppTexts.confirmNewPassword),
+              _buildInputLabel(context, AppTexts.confirmNewPassword),
               const SizedBox(height: 8),
               _buildTextFieldContainer(
+                context,
                 CustomTextField(
                   controller: _confirmPassController,
                   hintText: "••••••••",
@@ -303,7 +340,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const SizedBox(height: 60),
               const Divider(),
               const SizedBox(height: 24),
-              _buildDangerZone(),
+              _buildDangerZone(context),
               const SizedBox(height: 40),
             ],
           ),
@@ -312,30 +349,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
     return Text(
       title,
-      style: AppTextStyles.font16Black.copyWith(
-        fontWeight: FontWeight.bold,
-        fontSize: 18,
-      ),
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
     );
   }
 
-  Widget _buildInputLabel(String label) {
+  Widget _buildInputLabel(BuildContext context, String label) {
     return Text(
       label,
-      style: AppTextStyles.font14Black.copyWith(
-        fontWeight: FontWeight.w600,
-        color: Colors.black54,
-      ),
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white70
+                : Colors.black54,
+          ),
     );
   }
 
-  Widget _buildTextFieldContainer(Widget child) {
+  Widget _buildTextFieldContainer(BuildContext context, Widget child) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -344,23 +383,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
             offset: const Offset(0, 4),
           ),
         ],
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: child,
     );
   }
 
-  Widget _buildDangerZone() {
+  Widget _buildDangerZone(BuildContext context) {
     return Column(
       children: [
         _buildListTile(
+          context: context,
           title: AppTexts.logout,
           icon: Icons.logout_rounded,
-          color: Colors.black87,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.white
+              : Colors.black87,
           onTap: _handleLogout,
         ),
         const SizedBox(height: 12),
         _buildListTile(
+          context: context,
           title: AppTexts.deleteAccount,
           icon: Icons.delete_forever_rounded,
           color: Colors.redAccent,
@@ -371,6 +414,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildListTile({
+    required BuildContext context,
     required String title,
     required IconData icon,
     required Color color,
@@ -378,9 +422,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade100),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: ListTile(
         onTap: onTap,
@@ -394,10 +438,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         title: Text(
           title,
-          style: AppTextStyles.font14Black.copyWith(
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
         ),
         trailing: const Icon(
           Icons.arrow_forward_ios_rounded,
@@ -413,7 +457,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
         title: Text(
           AppTexts.confirmLogout,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -422,7 +465,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppTexts.cancel, style: TextStyle(color: Colors.grey)),
+            child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.grey)),
           ),
           CustomElevatedButton(
             text: AppTexts.logout,
@@ -443,7 +486,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
         title: Text(
           AppTexts.confirmDeletion,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -452,7 +494,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppTexts.cancel, style: TextStyle(color: Colors.grey)),
+            child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.grey)),
           ),
           CustomElevatedButton(
             text: AppTexts.delete,
@@ -484,7 +526,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              backgroundColor: Colors.white,
               title: Text(AppTexts.reLoginRequired),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -492,10 +533,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Text(AppTexts.reLoginRequiredMessage),
                   const SizedBox(height: 16),
                   _buildTextFieldContainer(
+                    context,
                     CustomTextField(controller: emailController),
                   ),
                   const SizedBox(height: 12),
                   _buildTextFieldContainer(
+                    context,
                     CustomTextField(
                       controller: passwordController,
                       obscureText: true,
@@ -508,7 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: () => Navigator.of(context).pop(null),
                   child: Text(
                     AppTexts.cancel,
-                    style: TextStyle(color: Colors.grey),
+                    style: const TextStyle(color: Colors.grey),
                   ),
                 ),
                 CustomElevatedButton(

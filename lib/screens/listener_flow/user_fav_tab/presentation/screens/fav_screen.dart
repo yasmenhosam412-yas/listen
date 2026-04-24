@@ -52,11 +52,13 @@ class _FavScreenState extends State<FavScreen>
   @override
   Widget build(BuildContext context) {
     context.locale;
+    final theme = Theme.of(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         toolbarHeight: 50,
-        backgroundColor: Colors.white,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         automaticallyImplyLeading: false,
         centerTitle: false,
@@ -78,19 +80,19 @@ class _FavScreenState extends State<FavScreen>
           tabs: [
             Tab(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(AppTexts.podcasts),
               ),
             ),
             Tab(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(AppTexts.published),
               ),
             ),
             Tab(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Text(AppTexts.quran),
               ),
             ),
@@ -155,6 +157,8 @@ class _FavScreenState extends State<FavScreen>
 
   Widget _buildPublishedView(List<dynamic> items, List<String> favUUIDs) {
     if (items.isEmpty) return _buildEmptyState();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
@@ -167,15 +171,16 @@ class _FavScreenState extends State<FavScreen>
         return Container(
           margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
                 blurRadius: 15,
                 offset: const Offset(0, 8),
               ),
             ],
+            border: isDark ? Border.all(color: theme.dividerColor) : null,
           ),
           child: InkWell(
             onTap: () => _onPodcastSelected(episode, favItem.podcastSeries),
@@ -202,7 +207,7 @@ class _FavScreenState extends State<FavScreen>
                           episode.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.font14Black.copyWith(
+                          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                             fontWeight: FontWeight.w900,
                             fontSize: 16,
                           ),
@@ -214,7 +219,7 @@ class _FavScreenState extends State<FavScreen>
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade600,
+                            color: isDark ? Colors.white70 : Colors.grey.shade600,
                             height: 1.3,
                           ),
                         ),
@@ -264,7 +269,7 @@ class _FavScreenState extends State<FavScreen>
                   IconButton(
                     onPressed: () {
                       context.read<FavBloc>().add(
-                        ToggleFavEvent(episode: episode, podcastSerisec: []),
+                        ToggleFavEvent(episode: episode, podcastSerisec: const []),
                       );
                     },
                     icon: const Icon(
@@ -320,6 +325,8 @@ class _FavScreenState extends State<FavScreen>
   }
 
   Widget _buildEmptyState() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -327,14 +334,14 @@ class _FavScreenState extends State<FavScreen>
           Icon(
             Icons.favorite_border_rounded,
             size: 80,
-            color: Colors.grey.shade200,
+            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
           ),
           const SizedBox(height: 24),
           Text(
             AppTexts.noFavYet,
             textAlign: TextAlign.center,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey.shade400,
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+              color: isDark ? Colors.white70 : Colors.grey.shade400,
               fontSize: 16,
               fontWeight: FontWeight.bold,
             ),

@@ -1,7 +1,7 @@
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
 abstract class DataSourcePublished {
-  Future<List<PodcastSeriesModel>> getAllPublished();
+  Future<List<PodcastSeriesModel>> getAllPublished({String? currentUserId});
 
   Future<void> makeStatics(
     String userId,
@@ -11,5 +11,6 @@ abstract class DataSourcePublished {
     String? comment,
     String? username,
     String? userID,
+    EpisodeModel? episode,
   });
 }

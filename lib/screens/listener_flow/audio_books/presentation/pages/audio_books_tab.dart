@@ -43,15 +43,16 @@ class _QuranTabState extends State<QuranTab> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         slivers: [
-          _buildSliverAppBar(),
+          _buildSliverAppBar(context),
           SliverToBoxAdapter(
-            child: _buildSearchBar(),
+            child: _buildSearchBar(context),
           ),
-          _buildSurahList(),
+          _buildSurahList(context),
           const SliverToBoxAdapter(
             child: SizedBox(height: 120),
           ),
@@ -60,7 +61,7 @@ class _QuranTabState extends State<QuranTab> {
     );
   }
 
-  Widget _buildSliverAppBar() {
+  Widget _buildSliverAppBar(BuildContext context) {
     return SliverAppBar(
       expandedHeight: 200.0,
       floating: false,
@@ -129,24 +130,28 @@ class _QuranTabState extends State<QuranTab> {
     );
   }
 
-  Widget _buildSearchBar() {
+  Widget _buildSearchBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.all(AppPadding.medium),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
+          border: isDark ? Border.all(color: theme.dividerColor) : null,
         ),
         child: TextField(
           controller: _searchController,
           onChanged: _filterSurahs,
+          style: TextStyle(color: isDark ? Colors.white : Colors.black),
           decoration: InputDecoration(
             hintText: "Search Surah...",
             hintStyle: TextStyle(color: Colors.grey[400]),
@@ -159,7 +164,9 @@ class _QuranTabState extends State<QuranTab> {
     );
   }
 
-  Widget _buildSurahList() {
+  Widget _buildSurahList(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     if (filteredSurahIndices.isEmpty) {
       return SliverFillRemaining(
         child: Center(
@@ -170,7 +177,7 @@ class _QuranTabState extends State<QuranTab> {
               const SizedBox(height: 16),
               Text(
                 "No Surah found",
-                style: AppTextStyles.font14Black.copyWith(color: Colors.grey),
+                style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(color: Colors.grey),
               ),
             ],
           ),
@@ -202,12 +209,12 @@ class _QuranTabState extends State<QuranTab> {
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
+                border: Border.all(color: theme.dividerColor),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.02),
+                    color: Colors.black.withValues(alpha: isDark ? 0.1 : 0.02),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -245,18 +252,21 @@ class _QuranTabState extends State<QuranTab> {
                     Expanded(
                       child: Text(
                         surahNameEn,
-                        style: AppTextStyles.font16Black.copyWith(
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                           fontWeight: FontWeight.bold,
+                          fontSize: 16,
                         ),
                       ),
                     ),
                     Expanded(
                       child: Text(
                         surahNameAr,
-                        style: AppTextStyles.font16Black.copyWith(
+                        textAlign: TextAlign.right,
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                           color: AppColors.primary2,
                           fontFamily: 'Amiri',
                           fontWeight: FontWeight.bold,
+                          fontSize: 16,
                         ),
                       ),
                     ),
@@ -266,18 +276,18 @@ class _QuranTabState extends State<QuranTab> {
                   padding: const EdgeInsets.only(top: 4.0),
                   child: Row(
                     children: [
-                      Icon(Icons.location_on_outlined, size: 14, color: Colors.grey[600]),
+                      Icon(Icons.location_on_outlined, size: 12, color: Colors.grey[600]),
                       const SizedBox(width: 4),
                       Text(
                         place,
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        style: TextStyle(color: Colors.grey[600], fontSize: 10),
                       ),
                       const SizedBox(width: 12),
-                      Icon(Icons.format_list_numbered, size: 14, color: Colors.grey[600]),
+                      Icon(Icons.format_list_numbered, size: 12, color: Colors.grey[600]),
                       const SizedBox(width: 4),
                       Text(
                         "$versesCount Verses",
-                        style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                        style: TextStyle(color: Colors.grey[600], fontSize: 10),
                       ),
                     ],
                   ),
@@ -296,7 +306,7 @@ class _QuranTabState extends State<QuranTab> {
                           },
                           icon: Icon(
                             isFav ? Icons.favorite : Icons.favorite_border,
-                            color: isFav ? Colors.red : Colors.grey,
+                            color: isFaved(isFav) ? Colors.red : Colors.grey,
                             size: 24,
                           ),
                         );
@@ -324,4 +334,6 @@ class _QuranTabState extends State<QuranTab> {
       ),
     );
   }
+
+  bool isFaved(bool isFav) => isFav;
 }

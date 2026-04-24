@@ -78,6 +78,8 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
   @override
   Widget build(BuildContext context) {
     final isFav = widget.favUUIDS.contains(widget.podcast.uuid);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: () {
@@ -95,15 +97,17 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
-          color: isSelected(widget.podcast) ? Colors.green[50] : Colors.white,
+          color: isSelected(widget.podcast) 
+              ? (isDark ? Colors.green.withValues(alpha: 0.2) : Colors.green[50]) 
+              : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: isSelected(widget.podcast)
               ? Border.all(color: AppColors.primary, width: 3)
-              : null,
+              : (isDark ? Border.all(color: theme.dividerColor) : null),
           boxShadow: [
             BoxShadow(
               color: (isSelected(widget.podcast) ? AppColors.primary : Colors.black)
-                  .withValues(alpha: 0.15),
+                  .withValues(alpha: isDark ? 0.3 : 0.15),
               blurRadius: isSelected(widget.podcast) ? 12 : 6,
               offset: const Offset(0, 6),
             ),
@@ -126,7 +130,7 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                       placeholder: (context, url) =>
                           Center(child: Lottie.asset(AppImages.loading)),
                       errorWidget: (context, url, error) => Container(
-                        color: Colors.grey[300],
+                        color: isDark ? Colors.grey.shade800 : Colors.grey[300],
                         child: const Icon(
                           Icons.broken_image,
                           size: 40,
@@ -152,13 +156,13 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                         children: [
                           Text(
                             AppTexts.allEpisodes,
-                            style: AppTextStyles.font14Black.copyWith(
+                            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
                               color: AppColors.primary2,
                             ),
                           ),
-                          Icon(
+                          const Icon(
                             Icons.arrow_forward_ios,
                             size: 14,
                             color: AppColors.primary2,
@@ -200,6 +204,9 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
   }
 
   void _showEpisodesDialog(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -209,7 +216,7 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
           insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(25),
               boxShadow: [
                 BoxShadow(
@@ -230,20 +237,19 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                     children: [
                       Text(
                         AppTexts.allEpisodes2,
-                        style: AppTextStyles.font14Black.copyWith(
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                           fontWeight: FontWeight.bold,
                           fontSize: 22,
-                          color: Colors.black87,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.black54),
+                        icon: Icon(Icons.close, color: isDark ? Colors.white70 : Colors.black54),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
                 ),
-                Container(height: 1, color: Colors.grey[300]),
+                Container(height: 1, color: theme.dividerColor),
                 SizedBox(
                   width: double.maxFinite,
                   height: 380,
@@ -271,12 +277,12 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 250),
                           decoration: BoxDecoration(
-                            color: Colors.grey[100],
+                            color: isDark ? Colors.grey.shade900 : Colors.grey[100],
                             borderRadius: BorderRadius.circular(18),
                             border: selected
                                 ? Border.all(
                                 color: Colors.greenAccent, width: 3)
-                                : null,
+                                : (isDark ? Border.all(color: theme.dividerColor) : null),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.05),
@@ -307,16 +313,15 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                                   Expanded(
                                     flex: 3,
                                     child: Container(
-                                      color: Colors.white,
+                                      color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white,
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 6, vertical: 6),
                                       child: Text(
                                         episode.title,
                                         style:
-                                        AppTextStyles.font14Black.copyWith(
+                                        (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                                           fontWeight: FontWeight.w600,
                                           fontSize: 13,
-                                          color: Colors.black87,
                                         ),
                                         maxLines: 2,
                                         textAlign: TextAlign.center,

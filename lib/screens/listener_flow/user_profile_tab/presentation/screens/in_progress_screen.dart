@@ -33,20 +33,27 @@ class _InProgressScreenState extends State<InProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        surfaceTintColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         toolbarHeight: 100,
-        backgroundColor: Colors.white,
+        backgroundColor: theme.appBarTheme.backgroundColor,
         centerTitle: true,
-        title: Text(AppTexts.inProgress, style: AppTextStyles.font16Black),
+        title: Text(
+          AppTexts.inProgress, 
+          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: GestureDetector(
             onTap: () => Navigator.pop(context),
-            child: const CircleAvatar(
-              backgroundColor: Colors.grey,
-              child: Icon(Icons.clear, color: Colors.white),
+            child: CircleAvatar(
+              backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey,
+              child: const Icon(Icons.clear, color: Colors.white),
             ),
           ),
         ),
@@ -57,23 +64,24 @@ class _InProgressScreenState extends State<InProgressScreen> {
                 context: context,
                 builder: (context) {
                   return AlertDialog(
-                    backgroundColor: Colors.white,
+                    backgroundColor: theme.dialogTheme.backgroundColor,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
                     title: Text(
                       AppTexts.clearAllProgress,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black),
                     ),
                     content: Text(
                       AppTexts.clearProgressConfirmation,
+                      style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () {
                           Navigator.pop(context);
                         },
-                        child: Text(AppTexts.cancel, style: AppTextStyles.font16Black),
+                        child: Text(AppTexts.cancel, style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)),
                       ),
                       BlocConsumer<ProfileBloc, ProfileState>(
                         listener: (context, state) {
@@ -109,7 +117,7 @@ class _InProgressScreenState extends State<InProgressScreen> {
                 },
               );
             },
-            icon: const Icon(Icons.cleaning_services),
+            icon: Icon(Icons.cleaning_services, color: isDark ? Colors.white : Colors.black),
           ),
         ],
       ),
@@ -127,7 +135,7 @@ class _InProgressScreenState extends State<InProgressScreen> {
             return Center(
               child: Text(
                 AppTexts.noInProgressEpisodes,
-                style: AppTextStyles.font16Black,
+                style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black),
               ),
             );
           }

@@ -45,6 +45,13 @@ class _ChannelInfoState extends State<ChannelInfo> {
 
   @override
   Widget build(BuildContext context) {
+    int totalListeners = 0;
+    int totalLikes = 0;
+    for (var ep in widget.series.episodes) {
+      totalListeners += ep.stats.listenersCount;
+      totalLikes += ep.stats.likesCount;
+    }
+
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
@@ -81,6 +88,8 @@ class _ChannelInfoState extends State<ChannelInfo> {
               _buildRatingBadge(),
             ],
           ),
+          const SizedBox(height: 20),
+          _buildChannelStats(totalListeners, totalLikes),
           const SizedBox(height: 16),
           Text(
             widget.series.description,
@@ -94,6 +103,43 @@ class _ChannelInfoState extends State<ChannelInfo> {
           _buildChannelActions(),
         ],
       ),
+    );
+  }
+
+  Widget _buildChannelStats(int listeners, int likes) {
+    return Row(
+      children: [
+        _buildMiniStat(Icons.mic_rounded, "${widget.series.episodes.length} Ep"),
+        _buildDivider(),
+        _buildMiniStat(Icons.remove_red_eye_rounded, "$listeners Views"),
+        _buildDivider(),
+        _buildMiniStat(Icons.favorite_rounded, "$likes Likes"),
+      ],
+    );
+  }
+
+  Widget _buildMiniStat(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: Colors.grey.shade600),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.grey.shade600,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDivider() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(width: 4, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, shape: BoxShape.circle)),
     );
   }
 

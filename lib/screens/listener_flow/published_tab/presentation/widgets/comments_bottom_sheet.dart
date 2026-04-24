@@ -8,17 +8,20 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
 class CommentsBottomSheet extends StatefulWidget {
   final String uuid;
   final String userId;
   final List<ReviewModel> reviews;
+  final EpisodeModel? episode; // Added
 
   const CommentsBottomSheet({
     super.key,
     required this.uuid,
     required this.userId,
     required this.reviews,
+    this.episode, // Added
   });
 
   @override
@@ -53,13 +56,15 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
       padding: EdgeInsets.fromLTRB(24, 24, 24, bottomInset + 24),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      decoration: BoxDecoration(
+        color: theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -70,7 +75,7 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -78,10 +83,9 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
           const SizedBox(height: 24),
           Text(
             "Reviews & Comments",
-            style: AppTextStyles.font16Black.copyWith(
-              fontWeight: FontWeight.w900,
-              fontSize: 20,
-            ),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(fontWeight: FontWeight.w900, fontSize: 20),
           ),
           const SizedBox(height: 16),
           // Rating Selector
@@ -158,9 +162,12 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                                         review.username.isEmpty
                                             ? "Anonymous"
                                             : review.username,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 14,
+                                          color: isDark
+                                              ? Colors.white
+                                              : Colors.black,
                                         ),
                                       ),
                                       Row(
@@ -180,7 +187,9 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                                   Text(
                                     review.comment,
                                     style: TextStyle(
-                                      color: Colors.grey.shade700,
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.grey.shade700,
                                       fontSize: 13,
                                     ),
                                   ),
@@ -199,13 +208,25 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
               Expanded(
                 child: TextField(
                   controller: commentController,
+                  style: TextStyle(color: isDark ? Colors.white : Colors.black),
                   decoration: InputDecoration(
                     hintText: "Share your thoughts...",
+                    hintStyle: TextStyle(
+                      color: isDark ? Colors.white38 : Colors.grey,
+                    ),
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: isDark
+                        ? theme.colorScheme.surface
+                        : Colors.grey.shade50,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
+                      borderSide: BorderSide(color: theme.dividerColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: isDark
+                          ? BorderSide(color: theme.dividerColor)
+                          : BorderSide.none,
                     ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -238,15 +259,16 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                     StaticsEvent(
                       userId: widget.userId,
                       uuid: widget.uuid,
-                      field: "reviews",
+                      field: "review",
                       username: username,
                       review: commentController.text,
                       userID: currentUser.uid,
                       rate: _selectedRating,
+                      episode: widget.episode, // Added
                     ),
                   );
 
-                  Navigator.pop(context);
+                  Navigator.pop(context, true);
                   Toasts.displayToast("Review submitted!");
                 },
                 icon: const Icon(Icons.send_rounded),

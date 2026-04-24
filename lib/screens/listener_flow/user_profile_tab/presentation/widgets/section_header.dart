@@ -18,15 +18,18 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           title,
-          style: AppTextStyles.font16Black.copyWith(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
             letterSpacing: -0.5,
+            color: isDark ? Colors.white : Colors.black,
           ),
         ),
         if (trailing != null || trailingIcon != null)
@@ -36,7 +39,7 @@ class SectionHeader extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.primary2.withValues(alpha: 0.1),
+                color: AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -54,11 +57,7 @@ class SectionHeader extends StatelessWidget {
                   if (trailing != null && trailingIcon != null)
                     const SizedBox(width: 8),
                   if (trailingIcon != null)
-                    Icon(
-                      trailingIcon,
-                      size: 16,
-                      color: AppColors.primary2,
-                    ),
+                    Icon(trailingIcon, size: 16, color: AppColors.primary2),
                 ],
               ),
             ),

@@ -20,6 +20,9 @@ class UserPlanList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return ListView.separated(
       shrinkWrap: true,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 50),
@@ -42,15 +45,16 @@ class UserPlanList extends StatelessWidget {
 
         return Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
             ],
+            border: isDark ? Border.all(color: theme.dividerColor) : null,
           ),
           child: Column(
             children: [
@@ -75,7 +79,7 @@ class UserPlanList extends StatelessWidget {
                       height: 64,
                       fit: BoxFit.cover,
                       errorWidget: (_, __, ___) => Container(
-                        color: Colors.grey.shade100,
+                        color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                         child: const Icon(Icons.mic, color: Colors.grey),
                       ),
                     ),
@@ -84,7 +88,7 @@ class UserPlanList extends StatelessWidget {
                 title: Text(
                   episode?.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ') ??
                       "",
-                  style: AppTextStyles.font16Black.copyWith(
+                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
                   ),
@@ -103,8 +107,8 @@ class UserPlanList extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         "Continue Listening",
-                        style: AppTextStyles.font14Black.copyWith(
-                          color: AppColors.primary2,
+                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+                          color: isDark ? AppColors.primary : AppColors.primary2,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -141,7 +145,7 @@ class UserPlanList extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: 0.4,
                       // We don't have total duration here, using placeholder or could estimate
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
                       valueColor: const AlwaysStoppedAnimation<Color>(
                         AppColors.primary2,
                       ),

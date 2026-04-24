@@ -19,18 +19,22 @@ class ProfileStatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 24),
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
+        color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+        border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.1)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           _buildStatItem(
+            context,
             AppTexts.favourites,
             context.watch<FavBloc>().state.favListUUIDS.length.toString(),
             Icons.favorite_rounded,
@@ -39,6 +43,7 @@ class ProfileStatsRow extends StatelessWidget {
           ),
           _buildVerticalDivider(),
           _buildStatItem(
+            context,
             AppTexts.inProgress,
             (state.userProgressModel?.length ?? 0).toString(),
             Icons.play_circle_fill_rounded,
@@ -47,6 +52,7 @@ class ProfileStatsRow extends StatelessWidget {
           ),
           _buildVerticalDivider(),
           _buildStatItem(
+            context,
             AppTexts.completed,
             (state.userCompltedModel?.length ?? 0).toString(),
             Icons.check_circle_rounded,
@@ -59,6 +65,7 @@ class ProfileStatsRow extends StatelessWidget {
   }
 
   Widget _buildStatItem(
+    BuildContext context,
     String label,
     String value,
     IconData icon,

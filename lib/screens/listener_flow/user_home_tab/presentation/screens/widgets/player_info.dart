@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-
 import '../../../../../../core/utils/app_colors.dart';
 
 class PlayerInfo extends StatelessWidget {
@@ -14,15 +13,18 @@ class PlayerInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w900,
-            color: Color(0xFF111827),
+            color: isDark ? Colors.white : const Color(0xFF111827),
             letterSpacing: -1.0,
             height: 1.2,
           ),
@@ -45,18 +47,18 @@ class PlayerInfo extends StatelessWidget {
             Container(
               width: 4,
               height: 4,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.grey,
+                color: isDark ? Colors.white38 : Colors.grey,
               ),
             ),
             const SizedBox(width: 12),
-            const Text(
+            Text(
               "Podcast",
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Colors.grey,
+                color: isDark ? Colors.white54 : Colors.grey,
               ),
             ),
           ],

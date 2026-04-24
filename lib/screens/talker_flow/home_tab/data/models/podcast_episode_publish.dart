@@ -1,30 +1,35 @@
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/entities/podcast_publish_entity.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
+import '../../../../listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
 class PodcastEpisodePublishModel extends PodcastPublishEntity {
-  final int reviewsCount;
-  final int viewers;
-  final int completions;
-  final int likes;
   final List<ReviewModel> reviewMdoel;
   final bool isFromRss;
+  final EpisodeStats stats;
+  final EpisodeInteractions interactions;
+  final bool isLiked;
+  final bool isCommented;
+  final bool isReviewed;
+  final bool isViewed;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
     required super.title,
     required super.desc,
-    required super.mediaUrl, // Changed from audioUrl
+    required super.mediaUrl,
     required super.userId,
     required super.uuid,
     required super.category,
-    super.contentType, // Added contentType
-    required this.reviewsCount,
-    required this.viewers,
-    required this.completions,
-    required this.likes,
+    super.contentType,
     required this.reviewMdoel,
     this.isFromRss = false,
+    this.stats = const EpisodeStats(),
+    this.interactions = const EpisodeInteractions(),
+    this.isLiked = false,
+    this.isCommented = false,
+    this.isReviewed = false,
+    this.isViewed = false,
   });
 
   factory PodcastEpisodePublishModel.fromJson(Map<String, dynamic> json) {
@@ -32,7 +37,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       imageUrl: json['imageUrl'] ?? '',
       title: json['title'] ?? '',
       desc: json['desc'] ?? '',
-      mediaUrl: json['mediaUrl'] ?? json['audioUrl'] ?? '', // Handle both for migration
+      mediaUrl: json['mediaUrl'] ?? json['audioUrl'] ?? '',
       userId: json['userId'] ?? '',
       uuid: json['uuid'] ?? '',
       category: json['category'] != null
@@ -47,15 +52,25 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
               orElse: () => ContentType.audio,
             )
           : ContentType.audio,
-      completions: json['completions'] ?? 0,
-      reviewsCount: json['reviews_count'] ?? 0,
-      viewers: json['viewers'] ?? 0,
-      likes: json['likes'] ?? 0,
       reviewMdoel: (json['reviews'] as List<dynamic>?)
               ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
               .toList() ??
           [],
       isFromRss: json['isFromRss'] ?? false,
+      stats: json['stats'] != null
+          ? EpisodeStats.fromJson(json['stats'])
+          : EpisodeStats(
+              likesCount: json['likes'] ?? 0,
+              reviewsCount: json['reviews_count'] ?? 0,
+              listenersCount: json['viewers'] ?? 0,
+            ),
+      interactions: json['interactions'] != null
+          ? EpisodeInteractions.fromJson(json['interactions'])
+          : const EpisodeInteractions(),
+      isLiked: json['isLiked'] ?? false,
+      isCommented: json['isCommented'] ?? false,
+      isReviewed: json['isReviewed'] ?? false,
+      isViewed: json['isViewed'] ?? false,
     );
   }
 
@@ -70,11 +85,49 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'category': category.name,
       'contentType': contentType.name,
       'reviews': reviewMdoel.map((e) => e.toMap()).toList(),
-      'reviews_count': reviewsCount,
-      'viewers': viewers,
-      'completions': completions,
-      'likes': likes,
       'isFromRss': isFromRss,
+      'stats': stats.toJson(),
+      'interactions': interactions.toJson(),
+      // We don't necessarily save isLiked/isViewed booleans back to the episode document 
+      // as they are user-specific, but they are useful in memory.
     };
+  }
+
+  PodcastEpisodePublishModel copyWith({
+    String? imageUrl,
+    String? title,
+    String? desc,
+    String? mediaUrl,
+    String? userId,
+    String? uuid,
+    ListeningCategory? category,
+    ContentType? contentType,
+    List<ReviewModel>? reviewMdoel,
+    bool? isFromRss,
+    EpisodeStats? stats,
+    EpisodeInteractions? interactions,
+    bool? isLiked,
+    bool? isCommented,
+    bool? isReviewed,
+    bool? isViewed,
+  }) {
+    return PodcastEpisodePublishModel(
+      imageUrl: imageUrl ?? this.imageUrl,
+      title: title ?? this.title,
+      desc: desc ?? this.desc,
+      mediaUrl: mediaUrl ?? this.mediaUrl,
+      userId: userId ?? this.userId,
+      uuid: uuid ?? this.uuid,
+      category: category ?? this.category,
+      contentType: contentType ?? this.contentType,
+      reviewMdoel: reviewMdoel ?? this.reviewMdoel,
+      isFromRss: isFromRss ?? this.isFromRss,
+      stats: stats ?? this.stats,
+      interactions: interactions ?? this.interactions,
+      isLiked: isLiked ?? this.isLiked,
+      isCommented: isCommented ?? this.isCommented,
+      isReviewed: isReviewed ?? this.isReviewed,
+      isViewed: isViewed ?? this.isViewed,
+    );
   }
 }

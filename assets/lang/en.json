@@ -361,5 +361,9 @@
   "share": "Share",
   "plan": "Plan",
   "download": "Download",
-  "maxVolume" : "Your device is muted. Please turn up the volume!"
+  "maxVolume" : "Your device is muted. Please turn up the volume!",
+  "featured": "FEATURED",
+  "mystery_discovery": "Mystery\nDiscovery",
+  "discovery_desc": "Unveil a hidden gem tailored just for you!"
+
 }

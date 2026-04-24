@@ -77,7 +77,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final currentModel = state.popularContentModel;
 
     if (isFirstPage) {
-      // Try to load from cache first
       final cacheResult = await getPodcastPopularByCat.homeRepository
           .getCachedPopularPodcasts(event.lang, event.page ?? 1);
 
@@ -272,29 +271,30 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final currentEpisodes = state.podcastEpisodes[event.uuid] ?? [];
 
     if (isFirstPage) {
-      final cacheResult = await getPodcastEpisodesUseCase.call(
+      final cacheResult = await getPodcastEpisodesUseCase.executeCached(
         event.uuid,
-        page: event.page,
-        limitPerPage: event.limit
+        event.page,
       );
 
       cacheResult.fold((_) => null, (cachedEpisodes) {
-        final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
-          state.podcastEpisodes,
-        );
-        updatedEpisodes[event.uuid] = cachedEpisodes;
+        if (cachedEpisodes != null && cachedEpisodes.isNotEmpty) {
+          final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
+            state.podcastEpisodes,
+          );
+          updatedEpisodes[event.uuid] = cachedEpisodes;
 
-        emit(
-          state.copyWith(
-            podcastEpisodes: updatedEpisodes,
-            podcastEpisodesRequestState: RequestState.loaded,
-          ),
-        );
-            });
+          emit(
+            state.copyWith(
+              podcastEpisodes: updatedEpisodes,
+              podcastEpisodesRequestState: RequestState.loaded,
+            ),
+          );
+        }
+      });
+    }
 
-      if (state.podcastEpisodes[event.uuid] == null) {
-        emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
-      }
+    if (state.podcastEpisodes[event.uuid] == null || !isFirstPage) {
+      emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
     }
 
     final response = await getPodcastEpisodesUseCase.call(
@@ -311,6 +311,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
               podcastEpisodesRequestState: RequestState.error,
               error: failure.message,
             ),
+          );
+        } else {
+          emit(
+            state.copyWith(podcastEpisodesRequestState: RequestState.loaded),
           );
         }
       },

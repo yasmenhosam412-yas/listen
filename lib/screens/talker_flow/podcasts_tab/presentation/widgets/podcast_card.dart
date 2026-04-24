@@ -78,7 +78,7 @@ class PodcastCard extends StatelessWidget {
                         const Icon(Icons.remove_red_eye_rounded, color: AppColors.primary, size: 14),
                         const SizedBox(width: 4),
                         Text(
-                          item.viewers.toString(),
+                          item.stats.listenersCount.toString(),
                           style: AppTextStyles.font14Black.copyWith(
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
@@ -123,9 +123,9 @@ class PodcastCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _buildMiniBadge(Icons.favorite_rounded, item.likes.toString(), Colors.pink),
+                      _buildMiniBadge(Icons.favorite_rounded, item.stats.likesCount.toString(), Colors.pink),
                       const SizedBox(width: 8),
-                      _buildMiniBadge(Icons.star_rounded, item.reviewsCount.toString(), Colors.orange),
+                      _buildMiniBadge(Icons.star_rounded, item.stats.reviewsCount.toString(), Colors.orange),
                     ],
                   )
                 ],

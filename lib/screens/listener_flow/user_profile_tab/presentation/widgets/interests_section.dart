@@ -19,19 +19,20 @@ class InterestsSection extends StatelessWidget {
         Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: categories.map((cat) => _buildInterestChip(cat)).toList(),
+          children: categories.map((cat) => _buildInterestChip(context, cat)).toList(),
         ),
       ],
     );
   }
 
-  Widget _buildInterestChip(String label) {
+  Widget _buildInterestChip(BuildContext context, String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? const Color(0xff1e1e1e) : Colors.white,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.02),
@@ -42,10 +43,10 @@ class InterestsSection extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppTextStyles.font14Black.copyWith(
+        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: Colors.black87,
+          color: isDark ? Colors.white70 : Colors.black87,
         ),
       ),
     );

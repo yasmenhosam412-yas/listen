@@ -40,7 +40,11 @@ class _OnBoardingScreenState extends State<OnBoardingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: Column(
@@ -90,14 +94,15 @@ class _OnBoardingScreenState extends State<OnBoardingScreen>
                           const SizedBox(height: 30),
                           Text(
                             data['title']!,
-                            style: AppTextStyles.font16Black,
+                            style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(fontSize: 18, fontWeight: FontWeight.bold),
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 15),
                           Text(
                             data['description']!,
-                            style: AppTextStyles.font16Black.copyWith(
-                              color: Colors.grey.shade700,
+                            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+                              color: isDark ? Colors.white70 : Colors.grey.shade700,
+                              fontSize: 14,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -120,7 +125,7 @@ class _OnBoardingScreenState extends State<OnBoardingScreen>
                   decoration: BoxDecoration(
                     color: _currentPage == index
                         ? AppColors.primary
-                        : Colors.grey,
+                        : (isDark ? Colors.grey.shade800 : Colors.grey),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),

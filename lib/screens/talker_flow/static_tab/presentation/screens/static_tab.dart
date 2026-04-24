@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -13,13 +13,13 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/bloc_enum.dart';
+import '../../../../listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
@@ -68,84 +68,72 @@ class _StaticsTabState extends State<StaticsTab> {
 
     if (mounted) setState(() => _isLoadingRss = true);
 
-    List<PodcastEpisodePublishModel> result = [];
+    final List<PodcastEpisodePublishModel> result = [];
+    final Map<String, PodcastEpisodePublishModel> firestoreMap = {
+      for (var e in items) if (e.contentType != ContentType.rss) e.uuid: e
+    };
+    final Set<String> processedUuids = {};
+
     for (var item in items) {
-      result.add(item);
+      if (item.contentType != ContentType.rss) continue;
 
-      if (item.contentType == ContentType.rss) {
-        try {
-          // Check Cache First
-          final cached = await RssCacheManager().getCachedPodcastEpisodes(
-            item.mediaUrl,
-          );
-          if (cached != null) {
-            result.addAll(cached);
-            continue;
-          }
+      try {
+        final cached = await RssCacheManager().getCachedPodcastEpisodes(
+          item.mediaUrl,
+        );
 
-          final episodes = await RssParser.parseRss(
+        List<PodcastEpisodePublishModel> episodes;
+        if (cached != null) {
+          episodes = cached;
+        } else {
+          final parsed = await RssParser.parseRss(
             item.mediaUrl,
             userId: item.userId,
           );
+          episodes = parsed
+              .map(
+                (ep) => PodcastEpisodePublishModel(
+                  imageUrl: ep.imageUrl.isNotEmpty
+                      ? ep.imageUrl
+                      : item.imageUrl,
+                  title: ep.title,
+                  desc: ep.description,
+                  mediaUrl: ep.mediaUrl,
+                  userId: ep.userId ?? item.userId,
+                  uuid: ep.uuid,
+                  category: item.category,
+                  contentType: ContentType.audio,
+                  reviewMdoel: [],
+                ),
+              )
+              .toList();
 
-          List<PodcastEpisodePublishModel> fetchedItems = [];
-          for (var ep in episodes) {
-            // Fetch interactions from Firebase for each RSS episode
-            final interactionDoc = await FirebaseFirestore.instance
-                .collection("episode_interactions")
-                .doc(ep.uuid)
-                .get();
-
-            List<ReviewModel> reviews = [];
-            int revCount = 0;
-            int likes = 0;
-            int views = 0;
-            int completions = 0;
-
-            if (interactionDoc.exists) {
-              final data = interactionDoc.data()!;
-              revCount = data['reviews_count'] ?? 0;
-              likes = data['likes'] ?? 0;
-              views = data['viewers'] ?? 0;
-              completions = data['completions'] ?? 0;
-
-              final revSnap = await interactionDoc.reference
-                  .collection("reviews")
-                  .get();
-              reviews = revSnap.docs
-                  .map((d) => ReviewModel.fromMap(d.data()))
-                  .toList();
-            }
-
-            fetchedItems.add(
-              PodcastEpisodePublishModel(
-                imageUrl: ep.imageUrl.isNotEmpty ? ep.imageUrl : item.imageUrl,
-                title: ep.title,
-                desc: ep.description,
-                mediaUrl: ep.mediaUrl,
-                userId: ep.userId ?? item.userId,
-                uuid: ep.uuid,
-                category: item.category,
-                contentType: ContentType.audio,
-                reviewsCount: revCount,
-                viewers: views,
-                completions: completions,
-                likes: likes,
-                reviewMdoel: reviews,
-              ),
-            );
-          }
-
-          if (fetchedItems.isNotEmpty) {
-            result.addAll(fetchedItems);
-            await RssCacheManager().cachePodcastEpisodes(
-              item.mediaUrl,
-              fetchedItems,
-            );
-          }
-        } catch (e) {
-          debugPrint("Error expanding RSS: $e");
+          await RssCacheManager().cachePodcastEpisodes(item.mediaUrl, episodes);
         }
+
+        for (var ep in episodes) {
+          if (processedUuids.contains(ep.uuid)) continue;
+          processedUuids.add(ep.uuid);
+
+          final existing = firestoreMap[ep.uuid];
+          result.add(
+            ep.copyWith(
+              stats: existing?.stats,
+              interactions: existing?.interactions,
+              reviewMdoel: existing?.reviewMdoel,
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint("Error expanding RSS: $e");
+      }
+    }
+
+    // Add remaining Firestore items (native uploads that are NOT RSS episodes)
+    for (var item in items) {
+      if (item.contentType != ContentType.rss && !processedUuids.contains(item.uuid)) {
+        result.add(item);
+        processedUuids.add(item.uuid);
       }
     }
 
@@ -265,16 +253,16 @@ class _StaticsTabState extends State<StaticsTab> {
           }
 
           int totalViews = 0;
-          int totalCompletions = 0;
           int totalReviews = 0;
           int totalLikes = 0;
+          int totalComments = 0;
 
           if (!isInitialLoading) {
             for (var podcast in listToDisplay) {
-              totalViews += podcast.viewers;
-              totalCompletions += podcast.completions;
-              totalReviews += podcast.reviewsCount;
-              totalLikes += podcast.likes;
+              totalViews += podcast.stats.listenersCount;
+              totalReviews += podcast.stats.reviewsCount;
+              totalLikes += podcast.stats.likesCount;
+              totalComments += podcast.stats.commentsCount;
             }
           }
 
@@ -303,7 +291,7 @@ class _StaticsTabState extends State<StaticsTab> {
                     const SizedBox(height: 16),
                     _buildSummaryGrid(
                       totalViews,
-                      totalCompletions,
+                      totalComments,
                       totalReviews,
                       totalLikes,
                     ),
@@ -355,11 +343,8 @@ class _StaticsTabState extends State<StaticsTab> {
         userId: '',
         uuid: '$index',
         category: ListeningCategory.podcasts,
-        reviewsCount: 0,
-        viewers: 0,
-        completions: 0,
-        likes: 0,
         reviewMdoel: [],
+        stats: const EpisodeStats(),
       ),
     );
   }
@@ -408,7 +393,7 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildSummaryGrid(int views, int comps, int revs, int likes) {
+  Widget _buildSummaryGrid(int views, int comments, int revs, int likes) {
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -424,10 +409,10 @@ class _StaticsTabState extends State<StaticsTab> {
           AppColors.primary2,
         ),
         _buildStatTile(
-          AppTexts.completions,
-          comps.toString(),
-          Icons.check_circle_outline_rounded,
-          Colors.green,
+          AppTexts.comments,
+          comments.toString(),
+          Icons.comment_outlined,
+          Colors.blue,
         ),
         _buildStatTile(
           AppTexts.reviews,
@@ -506,11 +491,21 @@ class _StaticsTabState extends State<StaticsTab> {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: podcast.imageUrl.startsWith('http')
-                ? Image.network(
-                    podcast.imageUrl,
+                ? CachedNetworkImage(
+                    imageUrl: podcast.imageUrl,
                     width: 60,
                     height: 60,
                     fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      color: Colors.grey.shade100,
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      color: Colors.grey.shade100,
+                      child: const Icon(
+                        Icons.music_note_rounded,
+                        color: Colors.grey,
+                      ),
+                    ),
                   )
                 : (podcast.imageUrl.isEmpty
                       ? Container(
@@ -543,17 +538,17 @@ class _StaticsTabState extends State<StaticsTab> {
                   children: [
                     _buildMiniStat(
                       Icons.remove_red_eye_outlined,
-                      podcast.viewers.toString(),
+                      podcast.stats.listenersCount.toString(),
                     ),
                     const SizedBox(width: 12),
                     _buildMiniStat(
                       Icons.favorite_border_rounded,
-                      podcast.likes.toString(),
+                      podcast.stats.likesCount.toString(),
                     ),
                     const SizedBox(width: 12),
                     _buildMiniStat(
                       Icons.star_outline_rounded,
-                      podcast.reviewsCount.toString(),
+                      podcast.stats.reviewsCount.toString(),
                     ),
                   ],
                 ),

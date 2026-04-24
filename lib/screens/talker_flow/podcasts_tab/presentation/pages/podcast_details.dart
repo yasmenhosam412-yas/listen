@@ -202,21 +202,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 );
                               }
 
-                              final updatedModel = PodcastEpisodePublishModel(
+                              final updatedModel = currentModel.copyWith(
                                 imageUrl: imageUrl,
                                 title: titleController.text,
                                 desc: descController.text,
-                                mediaUrl: currentModel.mediaUrl,
-                                userId: currentModel.userId,
-                                uuid: currentModel.uuid,
-                                category: currentModel.category,
-                                contentType: currentModel.contentType,
-                                reviewsCount: currentModel.reviewsCount,
-                                viewers: currentModel.viewers,
-                                completions: currentModel.completions,
-                                reviewMdoel: currentModel.reviewMdoel,
-                                likes: currentModel.likes,
-                                isFromRss: currentModel.isFromRss,
                               );
 
                               if (!context.mounted) return;
@@ -474,17 +463,17 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         children: [
           _buildStatItem(
             Icons.remove_red_eye_rounded,
-            currentModel.viewers.toString(),
+            currentModel.stats.listenersCount.toString(),
             AppTexts.views,
           ),
           _buildStatItem(
-            Icons.bolt_rounded,
-            currentModel.completions.toString(),
-            AppTexts.completions,
+            Icons.comment_outlined,
+            currentModel.stats.commentsCount.toString(),
+            AppTexts.comments,
           ),
           _buildStatItem(
             Icons.favorite_rounded,
-            currentModel.likes.toString(),
+            currentModel.stats.likesCount.toString(),
             AppTexts.likes,
           ),
         ],
