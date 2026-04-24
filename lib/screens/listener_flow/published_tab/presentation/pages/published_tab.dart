@@ -1041,13 +1041,14 @@ class _PublishedTabState extends State<PublishedTab>
   }
 
   Widget _buildTypeIcon(IconData icon, Color color, {String? label}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: label != null ? 6 : 3,
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? Colors.black.withValues(alpha: 0.75) : Colors.white,
         borderRadius: label != null ? BorderRadius.circular(10) : null,
         shape: label != null ? BoxShape.rectangle : BoxShape.circle,
       ),
@@ -1072,13 +1073,17 @@ class _PublishedTabState extends State<PublishedTab>
   }
 
   Widget _buildEmptyState() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade300),
           const SizedBox(height: 16),
-          Text(AppTexts.noResultsFound, style: AppTextStyles.font16Black),
+          Text(
+            AppTexts.noResultsFound,
+            style: isDark ? AppTextStyles.font14White : AppTextStyles.font16Black,
+          ),
           const SizedBox(height: 8),
           Text(AppTexts.tryAdjustingSearch, style: AppTextStyles.font14Grey),
         ],

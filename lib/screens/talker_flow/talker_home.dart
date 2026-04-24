@@ -25,6 +25,8 @@ class _TalkerHomeState extends State<TalkerHome> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final List<Widget> screens = [
       PublishTabScreen(
         key: ValueKey(
@@ -63,7 +65,7 @@ class _TalkerHomeState extends State<TalkerHome> {
           decoration: BoxDecoration(
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
                 blurRadius: 10,
                 offset: const Offset(0, -2),
               ),
@@ -74,7 +76,7 @@ class _TalkerHomeState extends State<TalkerHome> {
             type: BottomNavigationBarType.fixed,
             selectedItemColor: AppColors.primary2,
             unselectedItemColor: Colors.grey.shade500,
-            backgroundColor: Colors.white,
+            backgroundColor: theme.bottomNavigationBarTheme.backgroundColor ?? theme.colorScheme.surface,
             currentIndex: currentIndex,
             selectedLabelStyle: const TextStyle(
               fontWeight: FontWeight.bold,

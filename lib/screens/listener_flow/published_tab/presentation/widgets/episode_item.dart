@@ -36,6 +36,7 @@ class EpisodeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     bool isVideo =
         ep.contentType == ContentType.video ||
         ep.contentType == ContentType.youtube;
@@ -43,11 +44,11 @@ class EpisodeItem extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? Theme.of(context).colorScheme.surface : Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.04),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),
@@ -61,7 +62,7 @@ class EpisodeItem extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                _buildThumbnail(isVideo),
+                _buildThumbnail(context, isVideo),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -72,11 +73,15 @@ class EpisodeItem extends StatelessWidget {
                           Expanded(
                             child: Text(
                               ep.title,
-                              style: AppTextStyles.font16Black.copyWith(
-                                fontWeight: FontWeight.w900,
-                                fontSize: 16,
-                                letterSpacing: -0.3,
-                              ),
+                              style:
+                                  (isDark
+                                          ? AppTextStyles.font14White
+                                          : AppTextStyles.font16Black)
+                                      .copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 16,
+                                        letterSpacing: -0.3,
+                                      ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -88,7 +93,7 @@ class EpisodeItem extends StatelessWidget {
                       Text(
                         _stripHtmlTags(ep.description),
                         style: TextStyle(
-                          color: Colors.grey.shade600,
+                          color: isDark ? Colors.white70 : Colors.grey.shade600,
                           fontSize: 13,
                           height: 1.3,
                         ),
@@ -96,7 +101,7 @@ class EpisodeItem extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 14),
-                      _buildInteractions(),
+                      _buildInteractions(context),
                     ],
                   ),
                 ),
@@ -108,7 +113,8 @@ class EpisodeItem extends StatelessWidget {
     );
   }
 
-  Widget _buildThumbnail(bool isVideo) {
+  Widget _buildThumbnail(BuildContext context, bool isVideo) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     bool isYoutube = ep.contentType == ContentType.youtube;
     return Stack(
       alignment: Alignment.center,
@@ -146,10 +152,12 @@ class EpisodeItem extends StatelessWidget {
             right: 8,
             child: Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: isDark ? Colors.grey.shade900 : Colors.white,
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 4)],
+                boxShadow: const [
+                  BoxShadow(color: Colors.black12, blurRadius: 4),
+                ],
               ),
               child: Icon(
                 ep.contentType == ContentType.rss
@@ -195,7 +203,8 @@ class EpisodeItem extends StatelessWidget {
     );
   }
 
-  Widget _buildInteractions() {
+  Widget _buildInteractions(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     bool isLiked = ep.isLiked;
     bool isCommented = ep.isCommented || ep.isReviewed;
     bool isViewed = ep.isViewed;
@@ -239,7 +248,7 @@ class EpisodeItem extends StatelessWidget {
                     ep.stats.reviewsCount.toString(),
                     style: TextStyle(
                       fontSize: 12,
-                      color: Colors.grey.shade600,
+                      color: isDark ? Colors.white70 : Colors.grey.shade600,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -270,6 +279,7 @@ class _ActionLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -283,7 +293,7 @@ class _ActionLink extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey.shade600,
+                color: isDark ? Colors.white70 : Colors.grey.shade600,
                 fontWeight: FontWeight.bold,
               ),
             ),

@@ -71,7 +71,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
@@ -235,16 +235,18 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: theme.scaffoldBackgroundColor,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: Colors.black,
+            color: isDark ? Colors.white : Colors.black,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
@@ -285,7 +287,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   return Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
+                      color: isDark ? theme.colorScheme.surface : Colors.grey.shade50,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Column(
@@ -312,9 +314,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 children: [
                                   Text(
                                     review.username,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
+                                      color: isDark ? Colors.white : Colors.black,
                                     ),
                                   ),
                                   Row(
@@ -339,7 +342,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                           Text(
                             review.comment,
                             style: TextStyle(
-                              color: Colors.grey.shade700,
+                              color: isDark ? Colors.white70 : Colors.grey.shade700,
                               height: 1.4,
                             ),
                           ),
@@ -358,6 +361,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildHeader() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -387,7 +391,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                       imageUrl: currentModel.imageUrl,
                       fit: BoxFit.cover,
                       placeholder: (context, url) =>
-                          Container(color: Colors.grey.shade100),
+                          Container(
+                            color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                          ),
                       errorWidget: (context, url, error) =>
                           const Icon(Icons.mic_rounded, size: 50),
                     ),
@@ -429,10 +435,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           Text(
             currentModel.title,
             textAlign: TextAlign.center,
-            style: AppTextStyles.font16Black.copyWith(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-            ),
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                .copyWith(fontSize: 24, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 8),
           Container(
@@ -482,15 +486,15 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildStatItem(IconData icon, String value, String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         Icon(icon, color: Colors.grey.shade400, size: 24),
         const SizedBox(height: 8),
         Text(
           value,
-          style: AppTextStyles.font16Black.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
+          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+              .copyWith(fontWeight: FontWeight.w900),
         ),
         Text(label, style: AppTextStyles.font14Grey.copyWith(fontSize: 12)),
       ],
@@ -498,6 +502,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildDescription() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -505,9 +510,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         children: [
           Text(
             AppTexts.description,
-            style: AppTextStyles.font16Black.copyWith(
-              fontWeight: FontWeight.w900,
-            ),
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                .copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 12),
           Text(

@@ -17,14 +17,18 @@ class PodcastHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return AppBar(
       elevation: 0,
       surfaceTintColor: Colors.transparent,
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       centerTitle: true,
       title: Text(
         hasPodcast ? AppTexts.publishPodcastEpisode : AppTexts.createChannel,
-        style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold),
+        style:
+            (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                .copyWith(fontWeight: FontWeight.bold),
       ),
       actions: hasPodcast
           ? [

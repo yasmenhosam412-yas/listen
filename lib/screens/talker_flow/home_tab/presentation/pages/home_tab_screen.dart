@@ -167,26 +167,39 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   void _deletePodcast() {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(AppTexts.deletePodcast),
-        content: Text(AppTexts.deletePodcastConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppTexts.cancel),
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        return AlertDialog(
+          backgroundColor: Theme.of(dialogContext).colorScheme.surface,
+          title: Text(
+            AppTexts.deletePodcast,
+            style: TextStyle(color: isDark ? Colors.white : Colors.black),
           ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
-            },
-            child: Text(
-              AppTexts.deletePodcastAction,
-              style: const TextStyle(color: Colors.red),
+          content: Text(
+            AppTexts.deletePodcastConfirm,
+            style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                AppTexts.cancel,
+                style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
+              ),
             ),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
+              },
+              child:  Text(
+                AppTexts.deletePodcastAction,
+                style: TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -340,9 +353,41 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                     ),
               if (showLoader)
                 Container(
-                  color: Colors.white,
-                  child: const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary2),
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: Center(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 18,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Theme.of(context).dividerColor),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(
+                            color: AppColors.primary2,
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            "Please wait...",
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: const LinearProgressIndicator(
+                              minHeight: 6,
+                              color: AppColors.primary2,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
             ],

@@ -81,6 +81,7 @@ class PodcastImagePicker extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             label,
+            textAlign: TextAlign.center,
             style: AppTextStyles.font14Black.copyWith(
               color: Colors.grey,
             ),

@@ -319,8 +319,8 @@ class _InspirationTabState extends State<InspirationTab> {
             minChildSize: 0.5,
             maxChildSize: 0.95,
             builder: (_, controller) => Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
               ),
               padding: const EdgeInsets.all(24),
@@ -399,18 +399,19 @@ class _InspirationTabState extends State<InspirationTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
-        surfaceTintColor: Colors.white,
-        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: theme.scaffoldBackgroundColor,
         centerTitle: false,
         title: Text(
           AppTexts.podcastStudio,
-          style: AppTextStyles.font16Black.copyWith(
-            fontWeight: FontWeight.w900,
-            fontSize: 22,
-          ),
+          style:
+              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                  .copyWith(fontWeight: FontWeight.w900, fontSize: 22),
         ),
         actions: [
           Container(
@@ -487,6 +488,8 @@ class _InspirationTabState extends State<InspirationTab> {
   }
 
   Widget _buildBottomActions() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseColor = Theme.of(context).scaffoldBackgroundColor;
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
       decoration: BoxDecoration(
@@ -494,9 +497,9 @@ class _InspirationTabState extends State<InspirationTab> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0.9),
-            Colors.white,
+            baseColor.withValues(alpha: 0),
+            baseColor.withValues(alpha: isDark ? 0.75 : 0.9),
+            baseColor,
           ],
         ),
       ),

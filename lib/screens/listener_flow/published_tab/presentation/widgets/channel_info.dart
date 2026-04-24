@@ -45,6 +45,8 @@ class _ChannelInfoState extends State<ChannelInfo> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     int totalListeners = 0;
     int totalLikes = 0;
     for (var ep in widget.series.episodes) {
@@ -53,7 +55,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
     }
 
     return Container(
-      color: Colors.white,
+      color: theme.scaffoldBackgroundColor,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,11 +69,15 @@ class _ChannelInfoState extends State<ChannelInfo> {
                   children: [
                     Text(
                       widget.series.name,
-                      style: AppTextStyles.font16Black.copyWith(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.5,
-                      ),
+                      style:
+                          (isDark
+                                  ? AppTextStyles.font14White
+                                  : AppTextStyles.font16Black)
+                              .copyWith(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.5,
+                              ),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -94,7 +100,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
           Text(
             widget.series.description,
             style: TextStyle(
-              color: Colors.grey.shade700,
+              color: isDark ? Colors.white70 : Colors.grey.shade700,
               height: 1.5,
               fontSize: 14,
             ),
@@ -119,15 +125,20 @@ class _ChannelInfoState extends State<ChannelInfo> {
   }
 
   Widget _buildMiniStat(IconData icon, String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Colors.grey.shade600),
+        Icon(
+          icon,
+          size: 14,
+          color: isDark ? Colors.white70 : Colors.grey.shade600,
+        ),
         const SizedBox(width: 4),
         Text(
           label,
           style: TextStyle(
-            color: Colors.grey.shade600,
+            color: isDark ? Colors.white70 : Colors.grey.shade600,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),
@@ -137,9 +148,17 @@ class _ChannelInfoState extends State<ChannelInfo> {
   }
 
   Widget _buildDivider() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Container(width: 4, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, shape: BoxShape.circle)),
+      child: Container(
+        width: 4,
+        height: 4,
+        decoration: BoxDecoration(
+          color: isDark ? Colors.white24 : Colors.grey.shade300,
+          shape: BoxShape.circle,
+        ),
+      ),
     );
   }
 
@@ -232,6 +251,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
     bool isPrimary = true,
     VoidCallback? onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ElevatedButton.icon(
       onPressed: onTap,
       icon: _isSubscribing && label == "Processing..." 
@@ -243,8 +263,12 @@ class _ChannelInfoState extends State<ChannelInfo> {
           : Icon(icon, size: 20),
       label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
       style: ElevatedButton.styleFrom(
-        backgroundColor: isPrimary ? AppColors.primary2 : Colors.grey.shade100,
-        foregroundColor: isPrimary ? Colors.white : Colors.black87,
+        backgroundColor: isPrimary
+            ? AppColors.primary2
+            : (isDark ? Colors.grey.shade800 : Colors.grey.shade100),
+        foregroundColor: isPrimary
+            ? Colors.white
+            : (isDark ? Colors.white : Colors.black87),
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

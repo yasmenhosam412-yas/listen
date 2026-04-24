@@ -136,12 +136,14 @@ class _PodcastTabState extends State<PodcastTab> {
   @override
   Widget build(BuildContext context) {
     context.locale;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () async {
           context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
         },
-        backgroundColor: Colors.white,
+        backgroundColor: theme.colorScheme.surface,
         color: AppColors.primary2,
         child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
           listener: (context, state) {
@@ -251,12 +253,14 @@ class _PodcastTabState extends State<PodcastTab> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
-              backgroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.surface,
               title: Text(
                 AppTexts.deleteE,
-                style: AppTextStyles.font16Black.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
+                style:
+                    (Theme.of(dialogContext).brightness == Brightness.dark
+                            ? AppTextStyles.font14White
+                            : AppTextStyles.font16Black)
+                        .copyWith(fontWeight: FontWeight.w900),
               ),
               content: Text(AppTexts.sureE, style: AppTextStyles.font14Grey),
               actions: [
@@ -267,7 +271,7 @@ class _PodcastTabState extends State<PodcastTab> {
                   child: Text(
                     AppTexts.cancel,
                     style: const TextStyle(
-                      color: Colors.black54,
+                      color: Colors.grey,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -309,6 +313,7 @@ class _PodcastTabState extends State<PodcastTab> {
   }
 
   Widget _buildEmptyState() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -316,7 +321,7 @@ class _PodcastTabState extends State<PodcastTab> {
           Container(
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? Colors.grey.shade900 : Colors.white,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
@@ -334,10 +339,11 @@ class _PodcastTabState extends State<PodcastTab> {
           const SizedBox(height: 24),
           Text(
             AppTexts.noYet,
-            style: AppTextStyles.font16Black.copyWith(
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w900,
-            ),
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                .copyWith(
+                  color: isDark ? Colors.white70 : Colors.grey.shade600,
+                  fontWeight: FontWeight.w900,
+                ),
           ),
           const SizedBox(height: 8),
           Text(

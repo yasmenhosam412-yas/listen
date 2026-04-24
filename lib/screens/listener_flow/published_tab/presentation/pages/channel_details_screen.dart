@@ -241,6 +241,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -260,7 +261,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         Navigator.of(context).pop(updatedSeries);
       },
       child: Scaffold(
-        backgroundColor: Colors.grey.shade50,
+        backgroundColor: theme.scaffoldBackgroundColor,
         body: Stack(
           children: [
             CustomScrollView(
@@ -453,7 +454,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),

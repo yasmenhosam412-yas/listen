@@ -147,17 +147,18 @@ class _StaticsTabState extends State<StaticsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(
           AppTexts.statics,
-          style: AppTextStyles.font16Black.copyWith(
-            fontWeight: FontWeight.w900,
-            fontSize: 20,
-          ),
+          style:
+              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                  .copyWith(fontWeight: FontWeight.w900, fontSize: 20),
         ),
         centerTitle: false,
-        backgroundColor: Colors.white,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
@@ -275,7 +276,7 @@ class _StaticsTabState extends State<StaticsTab> {
               );
             },
             color: AppColors.primary2,
-            backgroundColor: Colors.white,
+            backgroundColor: theme.colorScheme.surface,
             child: Skeletonizer(
               enabled: isInitialLoading || _isLoadingRss,
               child: SingleChildScrollView(

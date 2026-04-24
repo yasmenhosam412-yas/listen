@@ -16,9 +16,11 @@ class PodcastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? theme.colorScheme.surface : Colors.white,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -47,10 +49,10 @@ class PodcastCard extends StatelessWidget {
                         imageUrl: item.imageUrl,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => Container(
-                          color: Colors.grey.shade100,
+                          color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                         ),
                         errorWidget: (context, url, error) => Container(
-                          color: Colors.grey.shade100,
+                          color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
                           child: const Icon(Icons.music_note_rounded, color: Colors.grey),
                         ),
                       ),
@@ -63,7 +65,9 @@ class PodcastCard extends StatelessWidget {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.7)
+                          : Colors.white.withValues(alpha: 0.9),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
@@ -101,10 +105,8 @@ class PodcastCard extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
-                    style: AppTextStyles.font16Black.copyWith(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
-                    ),
+                    style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                        .copyWith(fontWeight: FontWeight.w900, fontSize: 14),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -123,9 +125,19 @@ class PodcastCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _buildMiniBadge(Icons.favorite_rounded, item.stats.likesCount.toString(), Colors.pink),
+                      _buildMiniBadge(
+                        context,
+                        Icons.favorite_rounded,
+                        item.stats.likesCount.toString(),
+                        Colors.pink,
+                      ),
                       const SizedBox(width: 8),
-                      _buildMiniBadge(Icons.star_rounded, item.stats.reviewsCount.toString(), Colors.orange),
+                      _buildMiniBadge(
+                        context,
+                        Icons.star_rounded,
+                        item.stats.reviewsCount.toString(),
+                        Colors.orange,
+                      ),
                     ],
                   )
                 ],
@@ -137,17 +149,23 @@ class PodcastCard extends StatelessWidget {
     );
   }
 
-  Widget _buildMiniBadge(IconData icon, String value, Color color) {
+  Widget _buildMiniBadge(
+    BuildContext context,
+    IconData icon,
+    String value,
+    Color color,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
         Icon(icon, size: 12, color: color),
         const SizedBox(width: 3),
         Text(
           value,
-          style: AppTextStyles.font14Black.copyWith(
+          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
             fontSize: 10,
             fontWeight: FontWeight.w800,
-            color: Colors.grey.shade700,
+            color: isDark ? Colors.white70 : Colors.grey.shade700,
           ),
         ),
       ],
