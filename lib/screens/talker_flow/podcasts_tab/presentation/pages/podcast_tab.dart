@@ -59,6 +59,11 @@ class _PodcastTabState extends State<PodcastTab> {
       for (var e in items)
         if (e.contentType != ContentType.rss) e.uuid: e,
     };
+    final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
+      for (var e in items)
+        if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty)
+          e.mediaUrl: e,
+    };
     final Set<String> processedUuids = {};
 
     for (var item in items) {
@@ -75,7 +80,8 @@ class _PodcastTabState extends State<PodcastTab> {
         } else {
           final parsed = await RssParser.parseRss(
             item.mediaUrl,
-            userId: item.userId,
+            // Ensure parsed RSS episodes keep the owner id for interaction saves.
+            userId: item.userId.isNotEmpty ? item.userId : null,
           );
           episodes = parsed
               .map(
@@ -102,12 +108,14 @@ class _PodcastTabState extends State<PodcastTab> {
           if (processedUuids.contains(ep.uuid)) continue;
           processedUuids.add(ep.uuid);
 
-          final existing = firestoreMap[ep.uuid];
+          final existing =
+              firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
           result.add(
             ep.copyWith(
               stats: existing?.stats,
               interactions: existing?.interactions,
               reviewMdoel: existing?.reviewMdoel,
+              notificationsDisabled: existing?.notificationsDisabled ?? false,
             ),
           );
         }
@@ -116,7 +124,6 @@ class _PodcastTabState extends State<PodcastTab> {
       }
     }
 
-    // Add remaining Firestore items (native uploads or interaction docs not in current RSS view)
     for (var item in items) {
       if (item.contentType != ContentType.rss &&
           !processedUuids.contains(item.uuid)) {
@@ -137,60 +144,83 @@ class _PodcastTabState extends State<PodcastTab> {
   Widget build(BuildContext context) {
     context.locale;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: () async {
-          context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
-        },
-        backgroundColor: theme.colorScheme.surface,
-        color: AppColors.primary2,
-        child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
-          listener: (context, state) {
-            final currentUuids = state.published.map((e) => e.uuid).join(',');
-            if (_lastPublishedUuids != currentUuids) {
-              _lastPublishedUuids = currentUuids;
-              _expandRssItems(state.published);
-            }
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: () async {
+            context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
           },
-          builder: (context, state) {
-            final isInitialLoading = state.requestState == RequestState.loading;
+          backgroundColor: theme.colorScheme.surface,
+          color: AppColors.primary2,
+          child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
+            listener: (context, state) {
+              final currentUuids = state.published.map((e) => e.uuid).join(',');
 
-            final listToDisplay = isInitialLoading
-                ? _getMockList()
-                : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
-                      ? _expandedItems
-                      : state.published);
+              if (_lastPublishedUuids != currentUuids) {
+                _lastPublishedUuids = currentUuids;
+                _expandRssItems(state.published);
+              } else if (state.requestState == RequestState.loaded &&
+                  _expandedItems.isNotEmpty) {
+                // UUIDs are same, but properties might have changed (like notification toggle)
+                // Sync properties from state.published to _expandedItems
+                setState(() {
+                  _expandedItems = _expandedItems.map((expanded) {
+                    final freshMatches = state.published.where(
+                      (p) => p.uuid == expanded.uuid,
+                    );
+                    if (freshMatches.isNotEmpty) {
+                      final fresh = freshMatches.first;
+                      return expanded.copyWith(
+                        notificationsDisabled: fresh.notificationsDisabled,
+                        stats: fresh.stats,
+                        interactions: fresh.interactions,
+                        reviewMdoel: fresh.reviewMdoel,
+                        isLiked: fresh.isLiked,
+                        isCommented: fresh.isCommented,
+                        isReviewed: fresh.isReviewed,
+                        isViewed: fresh.isViewed,
+                      );
+                    }
+                    return expanded;
+                  }).toList();
+                });
+              }
+            },
+            builder: (context, state) {
+              final isInitialLoading =
+                  state.requestState == RequestState.loading;
 
-            if (listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss) {
-              return _buildEmptyState();
-            }
+              final listToDisplay = isInitialLoading
+                  ? _getMockList()
+                  : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
+                        ? _expandedItems
+                        : state.published);
 
-            return Skeletonizer(
-              enabled: isInitialLoading || _isLoadingRss,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
-                    sliver: SliverGrid(
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 20,
-                            crossAxisSpacing: 20,
-                            childAspectRatio: 0.72,
-                          ),
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final item = listToDisplay[index];
-                        return _buildWrappedCard(item, state.published);
-                      }, childCount: listToDisplay.length),
-                    ),
+              if (listToDisplay.isEmpty &&
+                  !isInitialLoading &&
+                  !_isLoadingRss) {
+                return _buildEmptyState();
+              }
+
+              return Skeletonizer(
+                enabled: isInitialLoading || _isLoadingRss,
+                child: GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
+                  itemCount: listToDisplay.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 16,
+                    childAspectRatio: 0.72,
                   ),
-                ],
-              ),
-            );
-          },
+                  itemBuilder: (context, index) {
+                    final item = listToDisplay[index];
+                    return _buildWrappedCard(item, state.published);
+                  },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -216,18 +246,18 @@ class _PodcastTabState extends State<PodcastTab> {
     PodcastEpisodePublishModel item,
     List<PodcastEpisodePublishModel> published,
   ) {
-    // Check if this specific UUID exists as a native upload or was manually published
-    // We allow deletion if it's NOT just a virtual entry from an RSS feed.
     final bool isUserOwned = published.any(
       (e) => e.uuid == item.uuid && e.contentType != ContentType.rss,
     );
 
     return GestureDetector(
       onLongPress: isUserOwned ? () => _showDeleteDialog(item) : null,
-      onTap: () {
-        context.push(Routes.podcastDetails, extra: item);
-      },
-      child: PodcastCard(item: item),
+      child: PodcastCard(
+        episode: item,
+        onTap: () {
+          context.push(Routes.podcastDetails, extra: item);
+        },
+      ),
     );
   }
 
@@ -339,11 +369,12 @@ class _PodcastTabState extends State<PodcastTab> {
           const SizedBox(height: 24),
           Text(
             AppTexts.noYet,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                .copyWith(
-                  color: isDark ? Colors.white70 : Colors.grey.shade600,
-                  fontWeight: FontWeight.w900,
-                ),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(
+                      color: isDark ? Colors.white70 : Colors.grey.shade600,
+                      fontWeight: FontWeight.w900,
+                    ),
           ),
           const SizedBox(height: 8),
           Text(

@@ -151,9 +151,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         title: Text(
           AppTexts.searchPodcasts,
-          style: theme.appBarTheme.titleTextStyle?.copyWith(
-            fontSize: 18,
-          ),
+          style: theme.appBarTheme.titleTextStyle?.copyWith(fontSize: 18),
         ),
         centerTitle: true,
       ),
@@ -338,7 +336,7 @@ class _SearchScreenState extends State<SearchScreen> {
               Text(
                 'Recent Searches',
                 style: TextStyle(
-                  fontWeight: FontWeight.bold, 
+                  fontWeight: FontWeight.bold,
                   fontSize: 16,
                   color: isDark ? Colors.white : Colors.black,
                 ),
@@ -359,7 +357,10 @@ class _SearchScreenState extends State<SearchScreen> {
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: history.length,
-            separatorBuilder: (context, index) => Divider(height: 1, color: isDark ? Colors.grey.shade800 : Colors.grey.shade200),
+            separatorBuilder: (context, index) => Divider(
+              height: 1,
+              color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+            ),
             itemBuilder: (context, index) {
               final query = history[index];
               return ListTile(
@@ -370,7 +371,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   size: 20,
                 ),
                 title: Text(
-                  query, 
+                  query,
                   style: TextStyle(
                     fontSize: 14,
                     color: isDark ? Colors.white70 : Colors.black87,
@@ -391,7 +392,11 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, {required IconData icon, required String message}) {
+  Widget _buildEmptyState(
+    BuildContext context, {
+    required IconData icon,
+    required String message,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: FadeIn(

@@ -57,5 +57,7 @@ class PublishBloc extends Bloc<PublishEvent, PublishState> {
         }
       }
     });
+
+    on<ResetPublishEvent>((event, emit) => emit(PublishState()));
   }
 }

@@ -68,6 +68,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     _listenToAudioHandler();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       context.read<HomeBloc>().add(
         GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
       );
@@ -126,7 +127,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     await audioHandler.stop();
     _progressSaveTimer?.cancel();
-    
+
     // local completion
     await _progressStore.saveProgress(
       episode.uuid,
@@ -156,6 +157,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
           userId: episode.userId ?? "",
           uuid: episode.uuid,
           field: "completions",
+          userID: FirebaseAuth.instance.currentUser?.uid,
+          episode: episode,
         ),
       );
     }
@@ -296,13 +299,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
       final position = audioHandler.playbackState.value.position;
       if (position.inSeconds > 0) {
         await _progressStore.saveProgress(episodeId, position);
-        _saveProgress(currentPodcast!, position);
+        if (mounted) {
+          _saveProgress(currentPodcast!, position);
+        }
       }
     });
   }
 
   void _saveProgress(EpisodeModel podcast, Duration position) {
     _progressStore.saveProgress(podcast.uuid, position);
+
+    if (!mounted) return;
 
     context.read<HomeBloc>().add(
       SaveLastListenEvent(
@@ -475,9 +482,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                       );
 
                       _loadAudio(lastEpisode, progress: finalProgressSeconds);
-                    } else {
-
-                    }
+                    } else {}
                   },
           ),
         );

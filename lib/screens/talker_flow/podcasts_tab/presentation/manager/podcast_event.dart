@@ -26,3 +26,5 @@ class UpdatePublishEpisodeTalkerEvent extends PodcastTalkerEvent {
   @override
   List<Object?> get props => [episode];
 }
+
+class ResetPodcastTalkerEvent extends PodcastTalkerEvent {}

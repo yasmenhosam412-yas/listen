@@ -15,6 +15,11 @@ class FavBloc extends Bloc<FavEvent, FavState> {
     : super(const FavState()) {
     on<GetAllFav>(_onGetAllFav);
     on<ToggleFavEvent>(_onToggleFav);
+    on<ResetFavEvent>(_onResetFav);
+  }
+
+  void _onResetFav(ResetFavEvent event, Emitter<FavState> emit) {
+    emit(const FavState());
   }
 
   Future<void> _onGetAllFav(GetAllFav event, Emitter<FavState> emit) async {

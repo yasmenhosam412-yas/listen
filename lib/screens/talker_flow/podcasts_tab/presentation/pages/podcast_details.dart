@@ -462,8 +462,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   Widget _buildStats() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
+        runSpacing: 16,
+        spacing: 24,
         children: [
           _buildStatItem(
             Icons.remove_red_eye_rounded,
@@ -476,9 +478,19 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             AppTexts.comments,
           ),
           _buildStatItem(
+            Icons.star_outline_rounded,
+            currentModel.stats.reviewsCount.toString(),
+            AppTexts.reviews,
+          ),
+          _buildStatItem(
             Icons.favorite_rounded,
             currentModel.stats.likesCount.toString(),
             AppTexts.likes,
+          ),
+          _buildStatItem(
+            Icons.share_outlined,
+            currentModel.stats.sharesCount.toString(),
+            AppTexts.share,
           ),
         ],
       ),

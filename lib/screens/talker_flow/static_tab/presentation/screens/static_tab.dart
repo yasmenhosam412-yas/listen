@@ -72,6 +72,10 @@ class _StaticsTabState extends State<StaticsTab> {
     final Map<String, PodcastEpisodePublishModel> firestoreMap = {
       for (var e in items) if (e.contentType != ContentType.rss) e.uuid: e
     };
+    final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
+      for (var e in items)
+        if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty) e.mediaUrl: e,
+    };
     final Set<String> processedUuids = {};
 
     for (var item in items) {
@@ -88,7 +92,8 @@ class _StaticsTabState extends State<StaticsTab> {
         } else {
           final parsed = await RssParser.parseRss(
             item.mediaUrl,
-            userId: item.userId,
+            // Ensure parsed RSS episodes keep the owner id for interaction saves.
+            userId: item.userId.isNotEmpty ? item.userId : null,
           );
           episodes = parsed
               .map(
@@ -115,7 +120,7 @@ class _StaticsTabState extends State<StaticsTab> {
           if (processedUuids.contains(ep.uuid)) continue;
           processedUuids.add(ep.uuid);
 
-          final existing = firestoreMap[ep.uuid];
+          final existing = firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
           result.add(
             ep.copyWith(
               stats: existing?.stats,
@@ -550,6 +555,11 @@ class _StaticsTabState extends State<StaticsTab> {
                     _buildMiniStat(
                       Icons.star_outline_rounded,
                       podcast.stats.reviewsCount.toString(),
+                    ),
+                    const SizedBox(width: 12),
+                    _buildMiniStat(
+                      Icons.comment_outlined,
+                      podcast.stats.commentsCount.toString(),
                     ),
                   ],
                 ),

@@ -56,6 +56,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<GetSearchHistoryEvent>(_onGetSearchHistory);
     on<ClearSearchHistoryEvent>(_onClearSearchHistory);
     on<RemoveSearchQueryEvent>(_onRemoveSearchQuery);
+    on<ResetHomeEvent>(_onResetHome);
+  }
+
+  void _onResetHome(ResetHomeEvent event, Emitter<HomeState> emit) {
+    emit(const HomeState());
   }
 
   void _onClearSearch(ClearSearchEvent event, Emitter<HomeState> emit) {

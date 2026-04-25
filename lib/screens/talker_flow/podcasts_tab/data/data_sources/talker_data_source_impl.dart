@@ -46,6 +46,31 @@ class TalkerDataSourceImpl extends TalkerDataSource {
             data['isViewed'] = userData['viewed'] ?? false;
           }
 
+          // Prefer the aggregate statistics subcollection when available.
+          try {
+            final agg = await doc.reference
+                .collection("statistics")
+                .doc("aggregate")
+                .get();
+            if (agg.exists && agg.data() != null) {
+              final s = agg.data() as Map<String, dynamic>;
+              data['stats'] = {
+                'likes_count': s['likes_count'] ?? s['likesCount'],
+                'comments_count': s['comments_count'] ?? s['commentsCount'],
+                'reviews_count': s['reviews_count'] ?? s['reviewsCount'],
+                'shares_count': s['shares_count'] ?? s['sharesCount'],
+                'listeners_count': s['listeners_count'] ?? s['listenersCount'],
+              };
+              data['rating_sum'] = s['rating_sum'] ?? data['rating_sum'];
+              data['rating_count'] = s['rating_count'] ?? data['rating_count'];
+            }
+          } catch (_) {
+            // Best-effort only.
+          }
+
+          // Ensure uuid is present (doc id is uuid in most cases).
+          data['uuid'] = (data['uuid'] ?? doc.id).toString();
+
           return PodcastEpisodePublishModel.fromJson(data);
         }),
       );
@@ -62,16 +87,16 @@ class TalkerDataSourceImpl extends TalkerDataSource {
   @override
   Future<void> deleteEpisode(String id) async {
     try {
-      final result = await firebaseFirestore
-          .collection("podcasts")
-          .doc(FirebaseAuth.instance.currentUser!.uid)
-          .collection("episodes_published")
-          .where("uuid", isEqualTo: id)
-          .get();
+      final userId = firebaseAuth.currentUser?.uid;
+      if (userId == null) return;
 
-      for (var doc in result.docs) {
-        await doc.reference.delete();
-      }
+      await firebaseFirestore
+          .collection("podcasts")
+          .doc(userId)
+          .collection("episodes_published")
+          .doc(id)
+          .delete();
+          
     } catch (e) {
       if (kDebugMode) {
         print("Error delete user podcasts: $e");
@@ -85,16 +110,14 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
-      final result = await firebaseFirestore
+      // Use doc(uuid).set(..., merge: true) to support RSS items that don't have a doc yet.
+      await firebaseFirestore
           .collection("podcasts")
           .doc(userId)
           .collection("episodes_published")
-          .where("uuid", isEqualTo: episode.uuid)
-          .get();
+          .doc(episode.uuid)
+          .set(episode.toJson(), SetOptions(merge: true));
 
-      for (var doc in result.docs) {
-        await doc.reference.update(episode.toJson());
-      }
     } catch (e) {
       if (kDebugMode) {
         print("Error updating episode: $e");

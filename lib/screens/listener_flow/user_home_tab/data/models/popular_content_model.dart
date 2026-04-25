@@ -21,21 +21,36 @@ class EpisodeStats extends Equatable {
 
   factory EpisodeStats.fromJson(Map<String, dynamic> json) {
     return EpisodeStats(
-      likesCount: json['likes_count'] ?? json['likesCount'] ?? 0,
-      commentsCount: json['comments_count'] ?? json['commentsCount'] ?? 0,
-      reviewsCount: json['reviews_count'] ?? json['reviewsCount'] ?? 0,
-      sharesCount: json['shares_count'] ?? json['sharesCount'] ?? 0,
-      listenersCount: json['listeners_count'] ?? json['listenersCount'] ?? 0,
+      likesCount: max(
+        0,
+        (json['likes_count'] ?? json['likesCount'] ?? 0).toInt(),
+      ),
+      commentsCount: max(
+        0,
+        (json['comments_count'] ?? json['commentsCount'] ?? 0).toInt(),
+      ),
+      reviewsCount: max(
+        0,
+        (json['reviews_count'] ?? json['reviewsCount'] ?? 0).toInt(),
+      ),
+      sharesCount: max(
+        0,
+        (json['shares_count'] ?? json['sharesCount'] ?? 0).toInt(),
+      ),
+      listenersCount: max(
+        0,
+        (json['listeners_count'] ?? json['listenersCount'] ?? 0).toInt(),
+      ),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'likes_count': likesCount,
-      'comments_count': commentsCount,
-      'reviews_count': reviewsCount,
-      'shares_count': sharesCount,
-      'listeners_count': listenersCount,
+      'likes_count': max(0, likesCount),
+      'comments_count': max(0, commentsCount),
+      'reviews_count': max(0, reviewsCount),
+      'shares_count': max(0, sharesCount),
+      'listeners_count': max(0, listenersCount),
     };
   }
 
@@ -47,11 +62,11 @@ class EpisodeStats extends Equatable {
     int? listenersCount,
   }) {
     return EpisodeStats(
-      likesCount: likesCount ?? this.likesCount,
-      commentsCount: commentsCount ?? this.commentsCount,
-      reviewsCount: reviewsCount ?? this.reviewsCount,
-      sharesCount: sharesCount ?? this.sharesCount,
-      listenersCount: listenersCount ?? this.listenersCount,
+      likesCount: max(0, likesCount ?? this.likesCount),
+      commentsCount: max(0, commentsCount ?? this.commentsCount),
+      reviewsCount: max(0, reviewsCount ?? this.reviewsCount),
+      sharesCount: max(0, sharesCount ?? this.sharesCount),
+      listenersCount: max(0, listenersCount ?? this.listenersCount),
     );
   }
 
@@ -70,20 +85,33 @@ class EpisodeInteractions extends Equatable {
   final List<String> commentedUserIds;
   final List<String> savedUserIds;
   final List<String> reviewedUserIds;
+  final List<String> viewedUserIds;
 
   const EpisodeInteractions({
     this.likedUserIds = const [],
     this.commentedUserIds = const [],
     this.savedUserIds = const [],
     this.reviewedUserIds = const [],
+    this.viewedUserIds = const [],
   });
 
   factory EpisodeInteractions.fromJson(Map<String, dynamic> json) {
     return EpisodeInteractions(
-      likedUserIds: List<String>.from(json['liked_user_ids'] ?? json['likedUserIds'] ?? []),
-      commentedUserIds: List<String>.from(json['commented_user_ids'] ?? json['commentedUserIds'] ?? []),
-      savedUserIds: List<String>.from(json['saved_user_ids'] ?? json['savedUserIds'] ?? []),
-      reviewedUserIds: List<String>.from(json['reviewed_user_ids'] ?? json['reviewedUserIds'] ?? []),
+      likedUserIds: List<String>.from(
+        json['liked_user_ids'] ?? json['likedUserIds'] ?? [],
+      ),
+      commentedUserIds: List<String>.from(
+        json['commented_user_ids'] ?? json['commentedUserIds'] ?? [],
+      ),
+      savedUserIds: List<String>.from(
+        json['saved_user_ids'] ?? json['savedUserIds'] ?? [],
+      ),
+      reviewedUserIds: List<String>.from(
+        json['reviewed_user_ids'] ?? json['reviewedUserIds'] ?? [],
+      ),
+      viewedUserIds: List<String>.from(
+        json['viewed_user_ids'] ?? json['viewedUserIds'] ?? [],
+      ),
     );
   }
 
@@ -93,6 +121,7 @@ class EpisodeInteractions extends Equatable {
       'commented_user_ids': commentedUserIds,
       'saved_user_ids': savedUserIds,
       'reviewed_user_ids': reviewedUserIds,
+      'viewed_user_ids': viewedUserIds,
     };
   }
 
@@ -101,12 +130,14 @@ class EpisodeInteractions extends Equatable {
     List<String>? commentedUserIds,
     List<String>? savedUserIds,
     List<String>? reviewedUserIds,
+    List<String>? viewedUserIds,
   }) {
     return EpisodeInteractions(
       likedUserIds: likedUserIds ?? this.likedUserIds,
       commentedUserIds: commentedUserIds ?? this.commentedUserIds,
       savedUserIds: savedUserIds ?? this.savedUserIds,
       reviewedUserIds: reviewedUserIds ?? this.reviewedUserIds,
+      viewedUserIds: viewedUserIds ?? this.viewedUserIds,
     );
   }
 
@@ -116,6 +147,7 @@ class EpisodeInteractions extends Equatable {
     commentedUserIds,
     savedUserIds,
     reviewedUserIds,
+    viewedUserIds,
   ];
 }
 
@@ -163,9 +195,13 @@ class EpisodeModel extends Equatable {
   });
 
   int get likesCount => stats.likesCount;
+
   int get commentsCount => stats.commentsCount;
+
   int get reviewsCount => stats.reviewsCount;
+
   int get sharesCount => stats.sharesCount;
+
   int get listenersCount => stats.listenersCount;
 
   EpisodeModel copyWith({
@@ -234,17 +270,60 @@ class EpisodeModel extends Equatable {
       uuid = generateUuid(mediaUrl);
     }
 
-    // Try to extract stats if they are flattened at top level
-    Map<String, dynamic> statsJson = json['stats'] ?? {};
-    if (statsJson.isEmpty) {
-        statsJson = {
-            'likes_count': json['likesCount'] ?? json['likes_count'],
-            'comments_count': json['commentsCount'] ?? json['comments_count'],
-            'shares_count': json['sharesCount'] ?? json['shares_count'],
-            'listeners_count': json['listenersCount'] ?? json['listeners_count'],
-            'reviews_count': json['reviewsCount'] ?? json['reviews_count'],
-        };
-    }
+    Map<String, dynamic> statsRaw = json['stats'] is Map
+        ? Map<String, dynamic>.from(json['stats'])
+        : {};
+    Map<String, dynamic> statsJson = {
+      'likes_count':
+          statsRaw['likes_count'] ??
+          statsRaw['likesCount'] ??
+          json['likes_count'] ??
+          json['likesCount'] ??
+          json['stats.likes_count'] ??
+          0,
+      'comments_count':
+          statsRaw['comments_count'] ??
+          statsRaw['commentsCount'] ??
+          json['comments_count'] ??
+          json['commentsCount'] ??
+          json['stats.comments_count'] ??
+          0,
+      'shares_count':
+          statsRaw['shares_count'] ??
+          statsRaw['sharesCount'] ??
+          json['shares_count'] ??
+          json['sharesCount'] ??
+          json['stats.shares_count'] ??
+          0,
+      'listeners_count':
+          statsRaw['listeners_count'] ??
+          statsRaw['listenersCount'] ??
+          json['listeners_count'] ??
+          json['listenersCount'] ??
+          json['stats.listeners_count'] ??
+          0,
+      'reviews_count':
+          statsRaw['reviews_count'] ??
+          statsRaw['reviewsCount'] ??
+          json['reviews_count'] ??
+          json['reviewsCount'] ??
+          json['stats.reviews_count'] ??
+          0,
+    };
+
+    Map<String, dynamic> intRaw = json['interactions'] is Map
+        ? Map<String, dynamic>.from(json['interactions'])
+        : {};
+    List<String> getIds(String key) =>
+        List<String>.from(intRaw[key] ?? json['interactions.$key'] ?? []);
+
+    final interactions = EpisodeInteractions(
+      likedUserIds: getIds('liked_user_ids'),
+      commentedUserIds: getIds('commented_user_ids'),
+      savedUserIds: getIds('saved_user_ids'),
+      reviewedUserIds: getIds('reviewed_user_ids'),
+      viewedUserIds: getIds('viewed_user_ids'),
+    );
 
     return EpisodeModel(
       uuid: uuid,
@@ -278,9 +357,7 @@ class EpisodeModel extends Equatable {
             )
           : null,
       stats: EpisodeStats.fromJson(statsJson),
-      interactions: json['interactions'] != null
-          ? EpisodeInteractions.fromJson(json['interactions'])
-          : const EpisodeInteractions(),
+      interactions: interactions,
       isLiked: json['isLiked'] ?? false,
       isCommented: json['isCommented'] ?? false,
       isReviewed: json['isReviewed'] ?? false,
@@ -321,6 +398,9 @@ class EpisodeModel extends Equatable {
     isViewed,
     ratingSum,
     ratingCount,
+    stats,
+    interactions,
+    reviews,
   ];
 }
 
@@ -352,23 +432,31 @@ class PodcastSeriesModel {
   });
 
   double get avgRating {
-    double calculated = 0.0;
-    if (ratingSum != null && ratingCount != null && ratingCount! > 0) {
-      calculated = ratingSum! / ratingCount!;
-    } else if (rating != null && rating! > 0) {
-      calculated = rating!;
-    } else if (episodes.isNotEmpty) {
-      double total = 0;
-      int count = 0;
-      for (var ep in episodes) {
-        if (ep.rating > 0) {
-          total += ep.rating;
-          count++;
-        }
-      }
-      if (count > 0) calculated = total / count;
+    double totalSum = ratingSum ?? 0.0;
+    int totalCount = ratingCount ?? 0;
+
+    for (var ep in episodes) {
+      totalSum += ep.ratingSum;
+      totalCount += ep.ratingCount;
     }
-    return min(calculated, 5.0);
+
+    if (totalCount > 0) {
+      return min(totalSum / totalCount, 5.0);
+    }
+
+    if (rating != null && rating! > 0) return rating!;
+
+    double epTotal = 0;
+    int epCount = 0;
+    for (var ep in episodes) {
+      if (ep.rating > 0) {
+        epTotal += ep.rating;
+        epCount++;
+      }
+    }
+    if (epCount > 0) return min(epTotal / epCount, 5.0);
+
+    return 0.0;
   }
 
   PodcastSeriesModel copyWith({

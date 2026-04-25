@@ -56,3 +56,5 @@ class SaveUserForAutoLoginEvent extends AuthEvent {
 
   const SaveUserForAutoLoginEvent(this.uid, this.type, this.cats);
 }
+
+class ResetAuthEvent extends AuthEvent {}

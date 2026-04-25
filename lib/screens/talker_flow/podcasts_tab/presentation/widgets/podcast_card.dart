@@ -1,171 +1,164 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_colors.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 
 class PodcastCard extends StatelessWidget {
-  final PodcastEpisodePublishModel item;
+  final PodcastEpisodePublishModel episode;
+  final VoidCallback onTap;
 
-  const PodcastCard({super.key, required this.item});
-
-  String _stripHtmlTags(String htmlText) {
-    RegExp exp = RegExp(r"<[^>]*>", multiLine: true, caseSensitive: true);
-    return htmlText.replaceAll(exp, '').trim();
-  }
+  const PodcastCard({
+    super.key,
+    required this.episode,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surface : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 3,
-            child: Stack(
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark ? Colors.grey.shade900 : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
               children: [
-                Hero(
-                  tag: item.uuid,
-                  child: Container(
-                    margin: const EdgeInsets.all(8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: CachedNetworkImage(
-                        width: double.infinity,
-                        height: double.infinity,
-                        imageUrl: item.imageUrl,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                        ),
-                        errorWidget: (context, url, error) => Container(
-                          color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                          child: const Icon(Icons.music_note_rounded, color: Colors.grey),
-                        ),
-                      ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: CachedNetworkImage(
+                    imageUrl: episode.imageUrl,
+                    height: 120,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                      child: const Icon(Icons.error_outline),
                     ),
                   ),
                 ),
                 Positioned(
-                  top: 16,
-                  right: 16,
+                  top: 8,
+                  right: 8,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.black.withValues(alpha: 0.7)
-                          : Colors.white.withValues(alpha: 0.9),
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.1),
-                          blurRadius: 4,
-                        )
-                      ],
+                      color: Colors.black.withValues(alpha: 0.4),
+                      shape: BoxShape.circle,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.remove_red_eye_rounded, color: AppColors.primary, size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          item.stats.listenersCount.toString(),
-                          style: AppTextStyles.font14Black.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
+                    child: IconButton(
+                      constraints: const BoxConstraints(),
+                      padding: const EdgeInsets.all(6),
+                      icon: Icon(
+                        episode.notificationsDisabled
+                            ? Icons.notifications_off_rounded
+                            : Icons.notifications_active_rounded,
+                        color: episode.notificationsDisabled
+                            ? Colors.white70
+                            : AppColors.primary2,
+                        size: 18,
+                      ),
+                      onPressed: () {
+                        context.read<PodcastBloc>().add(
+                              UpdatePublishEpisodeTalkerEvent(
+                                episode.copyWith(
+                                  notificationsDisabled: !episode.notificationsDisabled,
+                                ),
+                              ),
+                            );
+                      },
+                      tooltip: episode.notificationsDisabled
+                          ? "Enable Notifications"
+                          : "Disable Notifications",
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                        .copyWith(fontWeight: FontWeight.w900, fontSize: 14),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Text(
-                      _stripHtmlTags(item.desc),
-                      style: AppTextStyles.font14Grey.copyWith(
-                        fontSize: 11,
-                        height: 1.4,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _buildMiniBadge(
-                        context,
-                        Icons.favorite_rounded,
-                        item.stats.likesCount.toString(),
-                        Colors.pink,
-                      ),
-                      const SizedBox(width: 8),
-                      _buildMiniBadge(
-                        context,
-                        Icons.star_rounded,
-                        item.stats.reviewsCount.toString(),
-                        Colors.orange,
-                      ),
-                    ],
-                  )
-                ],
+            const SizedBox(height: 12),
+            Text(
+              episode.title,
+              style: (isDark
+                      ? AppTextStyles.font14White
+                      : AppTextStyles.font14Black)
+                  .copyWith(
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                letterSpacing: -0.2,
               ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            Text(
+              episode.desc,
+              style: AppTextStyles.font14Grey.copyWith(
+                fontSize: 11,
+                color: isDark ? Colors.white54 : Colors.grey.shade600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            const Spacer(),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildStat(
+                  Icons.favorite_rounded,
+                  episode.stats.likesCount.toString(),
+                  Colors.redAccent,
+                ),
+                _buildStat(
+                  Icons.chat_bubble_rounded,
+                  episode.stats.commentsCount.toString(),
+                  AppColors.primary2,
+                ),
+                _buildStat(
+                  Icons.remove_red_eye_rounded,
+                  episode.stats.listenersCount.toString(),
+                  Colors.grey,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMiniBadge(
-    BuildContext context,
-    IconData icon,
-    String value,
-    Color color,
-  ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildStat(IconData icon, String value, Color color) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 12, color: color),
-        const SizedBox(width: 3),
+        Icon(icon, size: 12, color: color.withValues(alpha: 0.8)),
+        const SizedBox(width: 4),
         Text(
           value,
-          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
+          style: TextStyle(
             fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white70 : Colors.grey.shade700,
+            fontWeight: FontWeight.w900,
+            color: Colors.grey.shade500,
           ),
         ),
       ],

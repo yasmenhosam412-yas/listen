@@ -20,3 +20,5 @@ class GetAllFav extends FavEvent {
   @override
   List<Object?> get props => [];
 }
+
+class ResetFavEvent extends FavEvent {}

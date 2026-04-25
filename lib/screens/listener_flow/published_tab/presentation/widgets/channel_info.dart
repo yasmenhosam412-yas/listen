@@ -2,10 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 class ChannelInfo extends StatefulWidget {
   final PodcastSeriesModel series;
@@ -115,7 +119,10 @@ class _ChannelInfoState extends State<ChannelInfo> {
   Widget _buildChannelStats(int listeners, int likes) {
     return Row(
       children: [
-        _buildMiniStat(Icons.mic_rounded, "${widget.series.episodes.length} Ep"),
+        _buildMiniStat(
+          Icons.mic_rounded,
+          "${widget.series.episodes.length} Ep",
+        ),
         _buildDivider(),
         _buildMiniStat(Icons.remove_red_eye_rounded, "$listeners Views"),
         _buildDivider(),
@@ -163,20 +170,75 @@ class _ChannelInfoState extends State<ChannelInfo> {
   }
 
   Widget _buildRatingBadge() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.amber.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
+    return GestureDetector(
+      onTap: _showRatingDialog,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.amber.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
+            const SizedBox(width: 4),
+            Text(
+              widget.series.avgRating.toStringAsFixed(1),
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+            ),
+          ],
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
-          const SizedBox(width: 4),
-          Text(
-            widget.series.avgRating.toStringAsFixed(1),
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+    );
+  }
+
+  void _showRatingDialog() {
+    double selectedRating = 0;
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Rate Channel"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RatingBar.builder(
+              initialRating: 0,
+              minRating: 1,
+              direction: Axis.horizontal,
+              allowHalfRating: true,
+              itemCount: 5,
+              itemPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+              itemBuilder: (context, _) =>
+                  const Icon(Icons.star_rounded, color: Colors.amber),
+              onRatingUpdate: (rating) {
+                selectedRating = rating;
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () {
+              if (selectedRating > 0) {
+                context.read<PublishBloc>().add(
+                  StaticsEvent(
+                    userId: widget.series.userId ?? widget.series.uuid,
+                    uuid: widget.series.uuid,
+                    field: "channel_rate",
+                    rate: selectedRating,
+                    userID: FirebaseAuth.instance.currentUser?.uid,
+                  ),
+                );
+                Navigator.pop(context);
+                Toasts.displayToast("Rating submitted!");
+              }
+            },
+            child: const Text("Submit"),
           ),
         ],
       ),
@@ -191,8 +253,8 @@ class _ChannelInfoState extends State<ChannelInfo> {
             _isSubscribing
                 ? Icons.sync_rounded
                 : (isSubscribed
-                    ? Icons.notifications_active_rounded
-                    : Icons.notifications_none_rounded),
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_none_rounded),
             _isSubscribing
                 ? "Processing..."
                 : (isSubscribed ? "Subscribed" : "Subscribe"),
@@ -217,12 +279,15 @@ class _ChannelInfoState extends State<ChannelInfo> {
 
                     try {
                       if (isSubscribed) {
-                        await FirebaseMessaging.instance
-                            .unsubscribeFromTopic(topic);
+                        await FirebaseMessaging.instance.unsubscribeFromTopic(
+                          topic,
+                        );
                         await subscriptionRef.delete();
                         Toasts.displayToast("Unsubscribed from notifications");
                       } else {
-                        await FirebaseMessaging.instance.subscribeToTopic(topic);
+                        await FirebaseMessaging.instance.subscribeToTopic(
+                          topic,
+                        );
                         await subscriptionRef.set({
                           'subscribedAt': FieldValue.serverTimestamp(),
                         });
@@ -241,6 +306,13 @@ class _ChannelInfoState extends State<ChannelInfo> {
                   },
           ),
         ),
+        const SizedBox(width: 12),
+        _buildMainActionButton(
+          Icons.star_outline_rounded,
+          "Rate",
+          isPrimary: false,
+          onTap: _showRatingDialog,
+        ),
       ],
     );
   }
@@ -254,11 +326,14 @@ class _ChannelInfoState extends State<ChannelInfo> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ElevatedButton.icon(
       onPressed: onTap,
-      icon: _isSubscribing && label == "Processing..." 
+      icon: _isSubscribing && label == "Processing..."
           ? const SizedBox(
-              width: 20, 
-              height: 20, 
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
             )
           : Icon(icon, size: 20),
       label: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -270,7 +345,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
             ? Colors.white
             : (isDark ? Colors.white : Colors.black87),
         elevation: 0,
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
     );

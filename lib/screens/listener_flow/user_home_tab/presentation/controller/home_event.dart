@@ -126,3 +126,5 @@ class RemoveSearchQueryEvent extends HomeEvent {
   @override
   List<Object?> get props => [query];
 }
+
+class ResetHomeEvent extends HomeEvent {}

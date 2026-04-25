@@ -37,3 +37,5 @@ class UpdatePodcastEvent extends HomeTalkerEvent {
 }
 
 class DeletePodcastEvent extends HomeTalkerEvent {}
+
+class ResetHomeTalkerEvent extends HomeTalkerEvent {}

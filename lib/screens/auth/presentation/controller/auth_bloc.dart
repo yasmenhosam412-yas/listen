@@ -30,6 +30,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     this.saveUserDatalocalUseCase,
     this.getUserTypeUseCase,
   ) : super(AuthState()) {
+    on<ResetAuthEvent>((event, emit) => emit(AuthState()));
     on<SignupEvent>((event, emit) async {
       emit(AuthState(requestState: RequestState.loading));
       final result = await userSignupUseCase.call(

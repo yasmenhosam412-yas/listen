@@ -1,108 +1,87 @@
-import 'package:bloc/bloc.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/delete_episode_usecase.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 
-import '../../../../../core/utils/bloc_enum.dart';
-import '../../domain/use_cases/get_user_published_usecase.dart';
-
 class PodcastBloc extends Bloc<PodcastTalkerEvent, PodcastTalkerState> {
-  final GetUserPublishedUseCase publishPodcastUseCase;
+  final GetUserPublishedUseCase getUserPublishedUseCase;
   final DeleteEpisodeUsecase deleteEpisodeUsecase;
   final UpdateEpisodeUseCase updateEpisodeUseCase;
 
   PodcastBloc(
-    this.publishPodcastUseCase,
+    this.getUserPublishedUseCase,
     this.deleteEpisodeUsecase,
     this.updateEpisodeUseCase,
-  ) : super(PodcastTalkerState()) {
-    on<GetPublishEpisodeTalkerEvent>((event, emit) async {
-      emit(state.copyWith(requestState: RequestState.loading));
+  ) : super(const PodcastTalkerState()) {
+    on<GetPublishEpisodeTalkerEvent>(_onGetPublishEpisodeTalker);
+    on<DeletePublishEpisodeTalkerEvent>(_onDeletePublishEpisodeTalker);
+    on<UpdatePublishEpisodeTalkerEvent>(_onUpdatePublishEpisodeTalker);
+    on<ResetPodcastTalkerEvent>((event, emit) => emit(const PodcastTalkerState()));
+  }
 
-      final response = await publishPodcastUseCase.call();
+  Future<void> _onGetPublishEpisodeTalker(
+    GetPublishEpisodeTalkerEvent event,
+    Emitter<PodcastTalkerState> emit,
+  ) async {
+    emit(state.copyWith(requestState: RequestState.loading));
 
-      response.fold(
-        (failure) {
-          emit(
-            state.copyWith(
-              requestState: RequestState.error,
-              errorMessage: failure.message,
-            ),
-          );
-        },
-        (success) {
-          emit(
-            state.copyWith(
-              requestState: RequestState.loaded,
-              published: success,
-              errorMessage: "",
-            ),
-          );
-        },
-      );
-    });
+    final result = await getUserPublishedUseCase.call();
 
-    on<DeletePublishEpisodeTalkerEvent>((event, emit) async {
-      emit(
+    result.fold(
+      (failure) => emit(
         state.copyWith(
-          requestStateDelete: RequestState.loading,
-          errorMessage: "",
+          requestState: RequestState.error,
+          errorMessage: failure.message,
         ),
-      );
+      ),
+      (episodes) =>
+          emit(state.copyWith(requestState: RequestState.loaded, published: episodes)),
+    );
+  }
 
-      final response = await deleteEpisodeUsecase.call(event.id);
+  Future<void> _onDeletePublishEpisodeTalker(
+    DeletePublishEpisodeTalkerEvent event,
+    Emitter<PodcastTalkerState> emit,
+  ) async {
+    final result = await deleteEpisodeUsecase.call(event.id);
 
-      response.fold(
-        (failure) {
-          emit(
-            state.copyWith(
-              requestStateDelete: RequestState.error,
-              errorMessage: failure.message,
-            ),
-          );
-        },
-        (success) {
-          final updatedList =
-              state.published.where((episode) => episode.uuid != event.id).toList();
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          requestState: RequestState.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (_) {
+        final newEpisodes =
+            state.published.where((e) => e.uuid != event.id).toList();
+        emit(state.copyWith(published: newEpisodes));
+      },
+    );
+  }
 
-          emit(
-            state.copyWith(
-              requestStateDelete: RequestState.loaded,
-              published: updatedList,
-            ),
-          );
-        },
-      );
-    });
+  Future<void> _onUpdatePublishEpisodeTalker(
+    UpdatePublishEpisodeTalkerEvent event,
+    Emitter<PodcastTalkerState> emit,
+  ) async {
+    final result = await updateEpisodeUseCase.call(event.episode);
 
-    on<UpdatePublishEpisodeTalkerEvent>((event, emit) async {
-      emit(state.copyWith(requestState: RequestState.loading));
-
-      final response = await updateEpisodeUseCase.call(event.episode);
-
-      response.fold(
-        (failure) {
-          emit(
-            state.copyWith(
-              requestState: RequestState.error,
-              errorMessage: failure.message,
-            ),
-          );
-        },
-        (success) {
-          final updatedList = state.published.map((e) {
-            return e.uuid == event.episode.uuid ? event.episode : e;
-          }).toList();
-
-          emit(
-            state.copyWith(
-              requestState: RequestState.loaded,
-              published: updatedList,
-            ),
-          );
-        },
-      );
-    });
+    result.fold(
+      (failure) => emit(
+        state.copyWith(
+          requestState: RequestState.error,
+          errorMessage: failure.message,
+        ),
+      ),
+      (_) {
+        final newEpisodes = state.published.map((e) {
+          return e.uuid == event.episode.uuid ? event.episode : e;
+        }).toList();
+        emit(state.copyWith(published: newEpisodes));
+      },
+    );
   }
 }

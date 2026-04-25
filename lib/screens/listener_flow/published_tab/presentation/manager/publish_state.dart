@@ -4,12 +4,12 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_co
 
 class PublishState extends Equatable {
   final String? errorMessage;
-  final RequestState? requestState;
+  final RequestState requestState;
   final List<PodcastSeriesModel> publishedPodcasts;
 
   const PublishState({
     this.errorMessage,
-    this.requestState,
+    this.requestState = RequestState.initial,
     this.publishedPodcasts = const [],
   });
 

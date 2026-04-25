@@ -50,6 +50,8 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.clearUserProgresses,
     this.deleteUseCase,
   ) : super(const ProfileState()) {
+    on<ResetProfileEvent>((event, emit) => emit(const ProfileState()));
+
     on<GetUserProfileEvent>((event, emit) async {
       emit(state.copyWith(profileState: RequestState.loading));
 

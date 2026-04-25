@@ -180,7 +180,7 @@ class EpisodeItem extends StatelessWidget {
       label = "VIDEO";
     } else if (ep.contentType == ContentType.youtube) {
       color = Colors.red;
-      label = "YOUTUBE LINK";
+      label = "YOUTUBE";
     } else if (ep.contentType == ContentType.rss) {
       color = Colors.green;
       label = "RSS";
@@ -229,15 +229,17 @@ class EpisodeItem extends StatelessWidget {
                 icon: isCommented
                     ? Icons.chat_bubble_rounded
                     : Icons.chat_bubble_outline_rounded,
-                color: isCommented ? AppColors.primary2 : Colors.grey.shade400,
+                color: isCommented ? Colors.blue : Colors.grey.shade400,
                 label: ep.stats.commentsCount.toString(),
                 onTap: () => onComment(ep),
               ),
               _ActionLink(
-                icon: Icons.remove_red_eye_outlined,
-                color: isViewed ? AppColors.primary2 : Colors.grey.shade400,
+                icon: isViewed
+                    ? Icons.remove_red_eye_rounded
+                    : Icons.remove_red_eye_outlined,
+                color: isViewed ? Colors.blue : Colors.grey.shade400,
                 label: ep.stats.listenersCount.toString(),
-                onTap: () {},
+                onTap: onTap,
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,

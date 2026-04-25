@@ -18,7 +18,7 @@ class StaticsEvent extends PublishEvent {
   final String? review;
   final double? rate;
   final String? userID;
-  final EpisodeModel? episode; // Added to handle RSS/missing episodes
+  final EpisodeModel? episode;
 
   const StaticsEvent({
     required this.userId,
@@ -34,3 +34,5 @@ class StaticsEvent extends PublishEvent {
   @override
   List<Object?> get props => [userId, uuid, field, username, review, rate, userID, episode];
 }
+
+class ResetPublishEvent extends PublishEvent {}

@@ -268,7 +268,15 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                     ),
                   );
 
-                  Navigator.pop(context, true);
+                  Navigator.pop(
+                    context,
+                    ReviewModel(
+                      userId: currentUser.uid,
+                      username: username,
+                      rating: _selectedRating,
+                      comment: commentController.text,
+                    ),
+                  );
                   Toasts.displayToast("Review submitted!");
                 },
                 icon: const Icon(Icons.send_rounded),

@@ -1,5 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
@@ -22,6 +24,19 @@ class _TalkerHomeState extends State<TalkerHome> {
   int currentIndex = 0;
   String? _uploadedAudioUrl;
   String? _uploadedTopic;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribeToTalkerTopic();
+  }
+
+  void _subscribeToTalkerTopic() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      NotificationService().subscribeToTalker(user.uid);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,7 +91,9 @@ class _TalkerHomeState extends State<TalkerHome> {
             type: BottomNavigationBarType.fixed,
             selectedItemColor: AppColors.primary2,
             unselectedItemColor: Colors.grey.shade500,
-            backgroundColor: theme.bottomNavigationBarTheme.backgroundColor ?? theme.colorScheme.surface,
+            backgroundColor:
+                theme.bottomNavigationBarTheme.backgroundColor ??
+                theme.colorScheme.surface,
             currentIndex: currentIndex,
             selectedLabelStyle: const TextStyle(
               fontWeight: FontWeight.bold,

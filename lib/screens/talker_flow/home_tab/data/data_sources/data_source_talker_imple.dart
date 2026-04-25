@@ -49,7 +49,6 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         interactions: podcastData.interactions,
       );
 
-      // Use uuid as document ID to prevent duplicates and ensure interaction consistency
       await firebaseFirestore
           .collection("podcasts")
           .doc(userId)
@@ -57,13 +56,13 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(updatedPodcastData.uuid)
           .set(updatedPodcastData.toJson());
 
-      // Get Podcast Details to send notification
-      final podcastDoc =
-          await firebaseFirestore.collection("podcasts").doc(userId).get();
+      final podcastDoc = await firebaseFirestore
+          .collection("podcasts")
+          .doc(userId)
+          .get();
       if (podcastDoc.exists) {
         final podcastName = podcastDoc.data()?['podcastName'] ?? "New Episode";
 
-        // Trigger REAL notification via FCM API
         await NotificationService().sendNotification(
           topic: "podcast_$userId",
           title: "New Episode from $podcastName",
@@ -71,7 +70,7 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           data: {
             "podcastId": userId,
             "episodeId": updatedPodcastData.uuid,
-            "type": "new_episode"
+            "type": "new_episode",
           },
         );
       }
@@ -105,7 +104,10 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
       imagePath = await CloudinaryService.uploadImage(imagePath);
     }
 
-    await firebaseFirestore.collection("podcasts").doc(userId).set(
+    await firebaseFirestore
+        .collection("podcasts")
+        .doc(userId)
+        .set(
           PodcastModel(
             podcastImage: imagePath,
             podcastName: podcastData.podcastName,
@@ -128,7 +130,10 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
       imagePath = await CloudinaryService.uploadImage(imagePath);
     }
 
-    await firebaseFirestore.collection("podcasts").doc(userId).update(
+    await firebaseFirestore
+        .collection("podcasts")
+        .doc(userId)
+        .update(
           PodcastModel(
             podcastImage: imagePath,
             podcastName: podcastData.podcastName,
@@ -144,8 +149,10 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     final userId = firebaseAuth.currentUser?.uid;
     if (userId == null) return null;
 
-    final result =
-        await firebaseFirestore.collection("podcasts").doc(userId).get();
+    final result = await firebaseFirestore
+        .collection("podcasts")
+        .doc(userId)
+        .get();
 
     if (result.exists && result.data() != null) {
       return PodcastModel.fromJson(result.data()!);

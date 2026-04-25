@@ -12,6 +12,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final bool isCommented;
   final bool isReviewed;
   final bool isViewed;
+  final bool notificationsDisabled;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
@@ -30,6 +31,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     this.isCommented = false,
     this.isReviewed = false,
     this.isViewed = false,
+    this.notificationsDisabled = false,
   });
 
   factory PodcastEpisodePublishModel.fromJson(Map<String, dynamic> json) {
@@ -71,6 +73,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       isCommented: json['isCommented'] ?? false,
       isReviewed: json['isReviewed'] ?? false,
       isViewed: json['isViewed'] ?? false,
+      notificationsDisabled: json['notificationsDisabled'] ?? false,
     );
   }
 
@@ -88,6 +91,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'isFromRss': isFromRss,
       'stats': stats.toJson(),
       'interactions': interactions.toJson(),
+      'notificationsDisabled': notificationsDisabled,
       // We don't necessarily save isLiked/isViewed booleans back to the episode document 
       // as they are user-specific, but they are useful in memory.
     };
@@ -110,6 +114,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     bool? isCommented,
     bool? isReviewed,
     bool? isViewed,
+    bool? notificationsDisabled,
   }) {
     return PodcastEpisodePublishModel(
       imageUrl: imageUrl ?? this.imageUrl,
@@ -128,6 +133,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       isCommented: isCommented ?? this.isCommented,
       isReviewed: isReviewed ?? this.isReviewed,
       isViewed: isViewed ?? this.isViewed,
+      notificationsDisabled: notificationsDisabled ?? this.notificationsDisabled,
     );
   }
 }

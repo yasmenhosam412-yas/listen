@@ -126,6 +126,10 @@ class _PublishedTabState extends State<PublishedTab>
             stats: existing?.stats,
             interactions: existing?.interactions,
             reviews: existing?.reviews,
+            isLiked: existing?.isLiked,
+            isCommented: existing?.isCommented,
+            isReviewed: existing?.isReviewed,
+            isViewed: existing?.isViewed,
           ),
         );
       }
@@ -159,7 +163,11 @@ class _PublishedTabState extends State<PublishedTab>
     );
   }
 
-  Future<void> _fetchRssEpisodes(String url, String uuid) async {
+  Future<void> _fetchRssEpisodes(
+    String url,
+    String uuid, {
+    required String ownerId,
+  }) async {
     if (_rssEpisodes.containsKey(uuid)) return;
     final cached = await RssCacheManager().getCachedEpisodeModels(url);
     if (cached != null && cached.isNotEmpty) {
@@ -178,7 +186,13 @@ class _PublishedTabState extends State<PublishedTab>
 
     _isLoadingRss[uuid] = true;
     try {
-      List<EpisodeModel> baseEpisodes = await RssParser.parseRss(url);
+      // Important: RSS episodes must carry the podcast owner's id so interactions
+      // can be saved under `podcasts/{ownerId}/episodes_published/*`.
+      final safeOwnerId = ownerId.isNotEmpty ? ownerId : uuid;
+      List<EpisodeModel> baseEpisodes = await RssParser.parseRss(
+        url,
+        userId: safeOwnerId,
+      );
 
       if (baseEpisodes.isEmpty) {
         if (mounted) setState(() => _isLoadingRss[uuid] = false);
@@ -241,7 +255,11 @@ class _PublishedTabState extends State<PublishedTab>
                   final rssEp = series.episodes.firstWhere(
                     (e) => e.contentType == ContentType.rss,
                   );
-                  _fetchRssEpisodes(rssEp.mediaUrl, series.uuid);
+              final ownerId =
+                  (series.userId != null && series.userId!.isNotEmpty)
+                      ? series.userId!
+                      : series.uuid;
+              _fetchRssEpisodes(rssEp.mediaUrl, series.uuid, ownerId: ownerId);
                 }
               }
             }
@@ -441,7 +459,10 @@ class _PublishedTabState extends State<PublishedTab>
                 episodes: _getDisplayEpisodes(featured),
               ),
               onSelectNew: widget.onSelectNew,
-              userId: featured.userId ?? "",
+              userId:
+                  (featured.userId != null && featured.userId!.isNotEmpty)
+                      ? featured.userId!
+                      : featured.uuid,
             ),
           ),
         );
@@ -533,23 +554,48 @@ class _PublishedTabState extends State<PublishedTab>
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            AppTexts.featured.toUpperCase(),
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                AppTexts.featured.toUpperCase(),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
-                          ),
+                            if (featured.avgRating > 0) ...[
+                              const SizedBox(width: 8),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    color: AppColors.amberTwo,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    featured.avgRating.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
 
                         const SizedBox(height: 8),
@@ -881,7 +927,10 @@ class _PublishedTabState extends State<PublishedTab>
             builder: (context) => ChannelDetailsScreen(
               series: displaySeries,
               onSelectNew: widget.onSelectNew,
-              userId: displaySeries.userId ?? "",
+              userId:
+                  (displaySeries.userId != null && displaySeries.userId!.isNotEmpty)
+                      ? displaySeries.userId!
+                      : displaySeries.uuid,
             ),
           ),
         ).then((result) {

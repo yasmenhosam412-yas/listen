@@ -18,7 +18,6 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   final Dio _dio = Dio();
 
-
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',
     'High Importance Notifications',
@@ -39,11 +38,9 @@ class NotificationService {
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/logo');
-    const InitializationSettings initializationSettings =
-        InitializationSettings(android: initializationSettingsAndroid);
 
     await _localNotifications.initialize(
-      settings: initializationSettings,
+     settings: InitializationSettings(android: initializationSettingsAndroid),
       onDidReceiveNotificationResponse: (details) {
         if (details.payload != null) {
           final data = jsonDecode(details.payload!);
@@ -111,6 +108,16 @@ class NotificationService {
   Future<void> unsubscribeFromPodcast(String podcastId) async {
     await _fcm.unsubscribeFromTopic('podcast_$podcastId');
     if (kDebugMode) print("Unsubscribed from topic: podcast_$podcastId");
+  }
+
+  Future<void> subscribeToTalker(String userId) async {
+    await _fcm.subscribeToTopic('talker_$userId');
+    if (kDebugMode) print("Subscribed to topic: talker_$userId");
+  }
+
+  Future<void> unsubscribeFromTalker(String userId) async {
+    await _fcm.unsubscribeFromTopic('talker_$userId');
+    if (kDebugMode) print("Unsubscribed from topic: talker_$userId");
   }
 
   Future<void> sendNotification({

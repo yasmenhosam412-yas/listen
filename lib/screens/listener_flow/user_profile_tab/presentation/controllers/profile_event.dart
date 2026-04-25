@@ -103,3 +103,5 @@ class ChangePassEvent extends ProfileEvent {
 
   const ChangePassEvent({required this.oldpass, required this.newpass});
 }
+
+class ResetProfileEvent extends ProfileEvent {}
