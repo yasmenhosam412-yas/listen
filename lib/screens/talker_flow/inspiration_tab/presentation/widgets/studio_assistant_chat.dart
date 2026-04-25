@@ -106,6 +106,9 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
@@ -113,9 +116,9 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xff1A1A1A) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         ),
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -124,7 +127,7 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey[300],
+                color: isDark ? Colors.grey[800] : Colors.grey[300],
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -142,19 +145,19 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                 const SizedBox(width: 12),
                 Text(
                   AppTexts.studioPlanner.toUpperCase(),
-                  style: AppTextStyles.font16Black.copyWith(
+                  style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
                     fontWeight: FontWeight.w900,
                   ),
                 ),
                 const Spacer(),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: Icon(Icons.close, color: isDark ? Colors.white70 : Colors.black87),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            const Divider(),
+            Divider(color: isDark ? Colors.grey[800] : Colors.grey[200]),
             Expanded(
               child: ListView.builder(
                 controller: _scrollController,
@@ -173,7 +176,9 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                         maxWidth: MediaQuery.of(context).size.width * 0.75,
                       ),
                       decoration: BoxDecoration(
-                        color: isUser ? AppColors.primary2 : Colors.grey[100],
+                        color: isUser 
+                            ? AppColors.primary2 
+                            : (isDark ? Colors.grey[900] : Colors.grey[100]),
                         borderRadius: BorderRadius.circular(20).copyWith(
                           bottomRight: isUser ? const Radius.circular(0) : null,
                           bottomLeft: !isUser ? const Radius.circular(0) : null,
@@ -193,7 +198,9 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                           Text(
                             msg["text"]!,
                             style: TextStyle(
-                              color: isUser ? Colors.white : Colors.black87,
+                              color: isUser 
+                                  ? Colors.white 
+                                  : (isDark ? Colors.white70 : Colors.black87),
                               height: 1.5,
                               fontSize: 14,
                             ),
@@ -204,7 +211,7 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                               onPressed: () =>
                                   widget.onApplyScript(msg["text"]!),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
+                                backgroundColor: isDark ? Colors.grey[800] : Colors.white,
                                 foregroundColor: AppColors.primary2,
                                 elevation: 0,
                                 padding: const EdgeInsets.symmetric(
@@ -212,15 +219,16 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                                 minimumSize: Size.zero,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8),
-                                  side: const BorderSide(
-                                      color: AppColors.primary2),
+                                  side: BorderSide(
+                                      color: isDark ? Colors.grey[700]! : AppColors.primary2),
                                 ),
                               ),
                               child: Text(
                                 AppTexts.applyAsEpisodeScript.toUpperCase(),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w800,
+                                  color: isDark ? Colors.white : AppColors.primary2,
                                 ),
                               ),
                             ),
@@ -246,14 +254,18 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.grey[100],
+                      color: isDark ? Colors.grey[900] : Colors.grey[100],
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: TextField(
                       controller: _messageController,
+                      style: TextStyle(color: isDark ? Colors.white : Colors.black),
                       decoration: InputDecoration(
                         hintText: AppTexts.developEpisodeIdeaHint,
-                        hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
+                        hintStyle: TextStyle(
+                          color: isDark ? Colors.grey[600] : Colors.grey[500], 
+                          fontSize: 14,
+                        ),
                         border: InputBorder.none,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 14),

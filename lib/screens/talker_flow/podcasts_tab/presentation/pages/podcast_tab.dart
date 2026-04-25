@@ -29,6 +29,14 @@ class _PodcastTabState extends State<PodcastTab> {
   List<PodcastEpisodePublishModel> _expandedItems = [];
   bool _isLoadingRss = false;
   String? _lastPublishedUuids;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items) async {
     if (items.isEmpty) {
@@ -80,15 +88,12 @@ class _PodcastTabState extends State<PodcastTab> {
         } else {
           final parsed = await RssParser.parseRss(
             item.mediaUrl,
-            // Ensure parsed RSS episodes keep the owner id for interaction saves.
             userId: item.userId.isNotEmpty ? item.userId : null,
           );
           episodes = parsed
               .map(
                 (ep) => PodcastEpisodePublishModel(
-                  imageUrl: ep.imageUrl.isNotEmpty
-                      ? ep.imageUrl
-                      : item.imageUrl,
+                  imageUrl: ep.imageUrl.isNotEmpty ? ep.imageUrl : item.imageUrl,
                   title: ep.title,
                   desc: ep.description,
                   mediaUrl: ep.mediaUrl,
@@ -144,82 +149,120 @@ class _PodcastTabState extends State<PodcastTab> {
   Widget build(BuildContext context) {
     context.locale;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
-          },
-          backgroundColor: theme.colorScheme.surface,
-          color: AppColors.primary2,
-          child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
-            listener: (context, state) {
-              final currentUuids = state.published.map((e) => e.uuid).join(',');
+        child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
+          listener: (context, state) {
+            final currentUuids = state.published.map((e) => e.uuid).join(',');
 
-              if (_lastPublishedUuids != currentUuids) {
-                _lastPublishedUuids = currentUuids;
-                _expandRssItems(state.published);
-              } else if (state.requestState == RequestState.loaded &&
-                  _expandedItems.isNotEmpty) {
-                // UUIDs are same, but properties might have changed (like notification toggle)
-                // Sync properties from state.published to _expandedItems
-                setState(() {
-                  _expandedItems = _expandedItems.map((expanded) {
-                    final freshMatches = state.published.where(
-                      (p) => p.uuid == expanded.uuid,
+            if (_lastPublishedUuids != currentUuids) {
+              _lastPublishedUuids = currentUuids;
+              _expandRssItems(state.published);
+            } else if (state.requestState == RequestState.loaded &&
+                _expandedItems.isNotEmpty) {
+              setState(() {
+                _expandedItems = _expandedItems.map((expanded) {
+                  final freshMatches = state.published.where(
+                    (p) => p.uuid == expanded.uuid,
+                  );
+                  if (freshMatches.isNotEmpty) {
+                    final fresh = freshMatches.first;
+                    return expanded.copyWith(
+                      notificationsDisabled: fresh.notificationsDisabled,
+                      stats: fresh.stats,
+                      interactions: fresh.interactions,
+                      reviewMdoel: fresh.reviewMdoel,
+                      isLiked: fresh.isLiked,
+                      isCommented: fresh.isCommented,
+                      isReviewed: fresh.isReviewed,
+                      isViewed: fresh.isViewed,
                     );
-                    if (freshMatches.isNotEmpty) {
-                      final fresh = freshMatches.first;
-                      return expanded.copyWith(
-                        notificationsDisabled: fresh.notificationsDisabled,
-                        stats: fresh.stats,
-                        interactions: fresh.interactions,
-                        reviewMdoel: fresh.reviewMdoel,
-                        isLiked: fresh.isLiked,
-                        isCommented: fresh.isCommented,
-                        isReviewed: fresh.isReviewed,
-                        isViewed: fresh.isViewed,
-                      );
-                    }
-                    return expanded;
-                  }).toList();
-                });
-              }
-            },
-            builder: (context, state) {
-              final isInitialLoading =
-                  state.requestState == RequestState.loading;
+                  }
+                  return expanded;
+                }).toList();
+              });
+            }
+          },
+          builder: (context, state) {
+            final isInitialLoading = state.requestState == RequestState.loading;
 
-              final listToDisplay = isInitialLoading
-                  ? _getMockList()
-                  : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
-                        ? _expandedItems
-                        : state.published);
+            final allEpisodes = isInitialLoading
+                ? _getMockList()
+                : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
+                    ? _expandedItems
+                    : state.published);
 
-              if (listToDisplay.isEmpty &&
-                  !isInitialLoading &&
-                  !_isLoadingRss) {
-                return _buildEmptyState();
-              }
+            final listToDisplay = allEpisodes.where((ep) {
+              return ep.title.toLowerCase().contains(_searchQuery.toLowerCase());
+            }).toList();
 
-              return Skeletonizer(
-                enabled: isInitialLoading || _isLoadingRss,
-                child: GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
-                  itemCount: listToDisplay.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 16,
-                    childAspectRatio: 0.72,
+            return Column(
+              children: [
+                _buildSearchField(isDark),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () async {
+                      context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
+                    },
+                    backgroundColor: theme.colorScheme.surface,
+                    color: AppColors.primary2,
+                    child: Skeletonizer(
+                      enabled: isInitialLoading || _isLoadingRss,
+                      child: listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss
+                          ? _buildEmptyState()
+                          : GridView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                              itemCount: listToDisplay.length,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 16,
+                                crossAxisSpacing: 16,
+                                childAspectRatio: 0.72,
+                              ),
+                              itemBuilder: (context, index) {
+                                final item = listToDisplay[index];
+                                return _buildWrappedCard(item, state.published);
+                              },
+                            ),
+                    ),
                   ),
-                  itemBuilder: (context, index) {
-                    final item = listToDisplay[index];
-                    return _buildWrappedCard(item, state.published);
-                  },
                 ),
-              );
-            },
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value),
+        style: isDark ? AppTextStyles.font14White : AppTextStyles.font14Black,
+        decoration: InputDecoration(
+          hintText: AppTexts.searchPodcasts,
+          hintStyle: AppTextStyles.font14Grey,
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary2),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
           ),
         ),
       ),
@@ -286,18 +329,15 @@ class _PodcastTabState extends State<PodcastTab> {
               backgroundColor: Theme.of(dialogContext).colorScheme.surface,
               title: Text(
                 AppTexts.deleteE,
-                style:
-                    (Theme.of(dialogContext).brightness == Brightness.dark
-                            ? AppTextStyles.font14White
-                            : AppTextStyles.font16Black)
-                        .copyWith(fontWeight: FontWeight.w900),
+                style: (Theme.of(dialogContext).brightness == Brightness.dark
+                        ? AppTextStyles.font14White
+                        : AppTextStyles.font16Black)
+                    .copyWith(fontWeight: FontWeight.w900),
               ),
               content: Text(AppTexts.sureE, style: AppTextStyles.font14Grey),
               actions: [
                 TextButton(
-                  onPressed: isLoading
-                      ? null
-                      : () => Navigator.pop(dialogContext),
+                  onPressed: isLoading ? null : () => Navigator.pop(dialogContext),
                   child: Text(
                     AppTexts.cancel,
                     style: const TextStyle(
@@ -344,6 +384,8 @@ class _PodcastTabState extends State<PodcastTab> {
 
   Widget _buildEmptyState() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isSearching = _searchQuery.isNotEmpty;
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -361,24 +403,22 @@ class _PodcastTabState extends State<PodcastTab> {
               ],
             ),
             child: Icon(
-              Icons.mic_none_rounded,
+              isSearching ? Icons.search_off_rounded : Icons.mic_none_rounded,
               size: 64,
               color: Colors.grey.shade300,
             ),
           ),
           const SizedBox(height: 24),
           Text(
-            AppTexts.noYet,
-            style:
-                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                    .copyWith(
-                      color: isDark ? Colors.white70 : Colors.grey.shade600,
-                      fontWeight: FontWeight.w900,
-                    ),
+            isSearching ? AppTexts.noResultsFound : AppTexts.noYet,
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
+              color: isDark ? Colors.white70 : Colors.grey.shade600,
+              fontWeight: FontWeight.w900,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
-            AppTexts.yourPodcastsAppearHere,
+            isSearching ? AppTexts.tryAdjustingSearch : AppTexts.yourPodcastsAppearHere,
             style: AppTextStyles.font14Grey,
           ),
         ],

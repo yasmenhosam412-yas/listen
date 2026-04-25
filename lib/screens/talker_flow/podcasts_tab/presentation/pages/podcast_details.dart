@@ -465,7 +465,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       child: Wrap(
         alignment: WrapAlignment.spaceAround,
         runSpacing: 16,
-        spacing: 24,
+        spacing: 50,
         children: [
           _buildStatItem(
             Icons.remove_red_eye_rounded,
@@ -486,11 +486,6 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             Icons.favorite_rounded,
             currentModel.stats.likesCount.toString(),
             AppTexts.likes,
-          ),
-          _buildStatItem(
-            Icons.share_outlined,
-            currentModel.stats.sharesCount.toString(),
-            AppTexts.share,
           ),
         ],
       ),
