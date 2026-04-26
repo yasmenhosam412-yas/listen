@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:dio_smart_retry/dio_smart_retry.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
-import 'package:hive/hive.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasource_impl.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
@@ -96,6 +98,7 @@ import '../../screens/listener_flow/user_profile_tab/domain/usecases/get_user_pr
 import '../../screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 
 final sl = GetIt.instance;
+const bool _enableNetworkUsageLogs = true;
 
 class ServiceLocator {
   Future<void> init() async {
@@ -107,7 +110,32 @@ class ServiceLocator {
 
     sl.registerLazySingleton(() => FirebaseAuth.instance);
     sl.registerLazySingleton(() => FirebaseFirestore.instance);
-    sl.registerLazySingleton(() => Dio());
+    
+    // 🔵 Performance: Configure Dio with timeouts and Smart Retry
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 15),
+        sendTimeout: const Duration(seconds: 10),
+      ),
+    );
+
+    dio.interceptors.add(RetryInterceptor(
+      dio: dio,
+      logPrint: print,
+      retries: 2,
+      retryDelays: const [
+        Duration(seconds: 2),
+        Duration(seconds: 5),
+      ],
+      retryableExtraStatuses: {429}, // Taddy API Rate Limit
+    ));
+    if (kDebugMode && _enableNetworkUsageLogs) {
+      dio.interceptors.add(_NetworkUsageInterceptor());
+    }
+
+    sl.registerLazySingleton(() => dio);
+
     sl.registerLazySingleton(() => FlutterSecureStorage());
     sl.registerLazySingleton<AuthRemoteDataSource>(
       () => AuthRemoteDataSourceImpl(auth: sl(), firestore: sl()),
@@ -285,5 +313,69 @@ class ServiceLocator {
     sl.registerFactory(() => PodcastBloc(sl(), sl(), sl()));
     sl.registerFactory(() => PublishBloc(sl(), sl()));
     sl.registerFactory(() => AudiobookBloc(sl()));
+  }
+}
+
+class _NetworkUsageInterceptor extends Interceptor {
+  static int _totalUploadBytes = 0;
+  static int _totalDownloadBytes = 0;
+
+  int _estimateRequestBytes(RequestOptions options) {
+    var bytes = 0;
+    final data = options.data;
+    if (data == null) return bytes;
+    if (data is String) return utf8.encode(data).length;
+    if (data is List<int>) return data.length;
+    try {
+      return utf8.encode(jsonEncode(data)).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  int _estimateResponseBytes(Response<dynamic> response) {
+    final headerLength =
+        int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
+    if (headerLength != null && headerLength >= 0) return headerLength;
+
+    final data = response.data;
+    if (data == null) return 0;
+    if (data is String) return utf8.encode(data).length;
+    if (data is List<int>) return data.length;
+    try {
+      return utf8.encode(jsonEncode(data)).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  String _toKb(int bytes) => (bytes / 1024).toStringAsFixed(1);
+
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    final up = _estimateRequestBytes(response.requestOptions);
+    final down = _estimateResponseBytes(response);
+    _totalUploadBytes += up;
+    _totalDownloadBytes += down;
+
+    debugPrint(
+      '[NET] ${response.requestOptions.method} ${response.requestOptions.uri}'
+      ' | up=${_toKb(up)}KB down=${_toKb(down)}KB'
+      ' | totalUp=${_toKb(_totalUploadBytes)}KB totalDown=${_toKb(_totalDownloadBytes)}KB',
+    );
+    super.onResponse(response, handler);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final up = _estimateRequestBytes(err.requestOptions);
+    _totalUploadBytes += up;
+    debugPrint(
+      '[NET][ERR] ${err.requestOptions.method} ${err.requestOptions.uri}'
+      ' | status=${err.response?.statusCode}'
+      ' | up=${_toKb(up)}KB'
+      ' | totalUp=${_toKb(_totalUploadBytes)}KB totalDown=${_toKb(_totalDownloadBytes)}KB',
+    );
+    super.onError(err, handler);
   }
 }

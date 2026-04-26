@@ -22,29 +22,30 @@ class GridShimmer extends StatelessWidget {
             childAspectRatio: 0.75,
           ),
           itemBuilder: (context, index) => PodcastGridItem(
-            podcast: EpisodeModel(
+            podcast: const EpisodeModel(
               uuid: "uuid",
               title: "title",
               description: "description",
               mediaUrl: "audioUrl",
-              imageUrl: "https://picsum.photos/300/200",
+              imageUrl: "",
             ),
-            allEpisodes: [],
+            allEpisodes: const [],
             onSelected: (podcast) {},
-            podcastSelected: EpisodeModel(
+            podcastSelected: const EpisodeModel(
               uuid: "uuid",
               title: "title",
               description: "description",
               mediaUrl: "",
-              imageUrl: "https://picsum.photos/300/200",
+              imageUrl: "",
             ),
-            favUUIDS: [],
-            podcastSeriesModel: PodcastSeriesModel(
+            favUUIDS: const [],
+            hideEpisodes: true,
+            podcastSeriesModel: const PodcastSeriesModel(
               uuid: "uuid",
               name: "name",
               description: "description",
               popularityRank: "popularityRank",
-              imageUrl: "imageUrl",
+              imageUrl: "",
               episodes: [],
               genres: [],
             ),

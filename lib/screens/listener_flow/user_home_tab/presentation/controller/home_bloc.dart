@@ -1,21 +1,24 @@
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/last_listen.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_lastlisten_usecase.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_search.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_user_profile_usecase.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/remove_search_query_usecase.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_search_history_usecase.dart';
+
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
+
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../data/models/popular_content_model.dart';
+import '../../domain/entity/last_listen.dart';
+import '../../domain/usecases/clear_search_history_usecase.dart';
+import '../../domain/usecases/get_lastlisten_usecase.dart';
+import '../../domain/usecases/get_podcast_search.dart';
+import '../../domain/usecases/get_user_profile_usecase.dart';
+import '../../domain/usecases/remove_search_query_usecase.dart';
+import '../../domain/usecases/save_lastlisten_usecase.dart';
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetUserProfileCategoriesUseCase getUserProfileUseCase;
@@ -30,6 +33,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetSearchHistoryUseCase getSearchHistoryUseCase;
   final ClearSearchHistoryUseCase clearSearchHistoryUseCase;
   final RemoveSearchQueryUseCase removeSearchQueryUseCase;
+
+  bool _isLoadingPopular = false;
 
   HomeBloc({
     required this.getPodcastPopularByCat,
@@ -47,12 +52,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }) : super(const HomeState()) {
     on<GetPodcastPopular>(_onGetPodcastPopular);
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
+
     on<SaveLastListenEvent>(_onSaveLastListen);
     on<GetLastListenEvent>(_onGetLastListen);
     on<ClearSearchEvent>(_onClearSearch);
+
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
     on<GetPodcastEpisodeEvent>(_onGetPodcastEpisode);
     on<GetPodcastDeepEvent>(_onGetDeepEpisode);
+
     on<GetSearchHistoryEvent>(_onGetSearchHistory);
     on<ClearSearchHistoryEvent>(_onClearSearchHistory);
     on<RemoveSearchQueryEvent>(_onRemoveSearchQuery);
@@ -60,6 +68,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   }
 
   void _onResetHome(ResetHomeEvent event, Emitter<HomeState> emit) {
+    _isLoadingPopular = false;
     emit(const HomeState());
   }
 
@@ -78,95 +87,84 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetPodcastPopular event,
     Emitter<HomeState> emit,
   ) async {
-    final isFirstPage = event.page == 1;
-    final currentModel = state.popularContentModel;
+    final page = event.page ?? 1;
+    final isFirstPage = page == 1;
 
-    if (isFirstPage) {
-      final cacheResult = await getPodcastPopularByCat.homeRepository
-          .getCachedPopularPodcasts(event.lang, event.page ?? 1);
-
-      cacheResult.fold((_) => null, (cachedContent) {
-        if (cachedContent != null) {
-          emit(
-            state.copyWith(
-              popularContentModel: cachedContent,
-              popularRequestState: RequestState.loaded,
-              currentPage: event.page ?? 1,
-              hasReachedMax: false,
-            ),
-          );
-        }
-      });
-
-      if (state.popularContentModel == null) {
-        emit(
-          state.copyWith(
-            popularRequestState: RequestState.loading,
-            hasReachedMax: false,
-          ),
-        );
-      }
+    // تحسين: لا تقم بطلب البيانات إذا كانت الصفحة الحالية محملة بالفعل وليست طلب تحديث
+    if (!isFirstPage && page <= state.currentPage && state.popularContentModel != null) {
+       return;
     }
 
-    final response = await getPodcastPopularByCat.call(
-      event.category,
-      event.lang,
-      limitPerPage: event.limit ?? 20,
-      page: event.page ?? 1,
-    );
+    if (_isLoadingPopular) return;
+    if (!isFirstPage && state.hasReachedMax) return;
 
-    response.fold(
-      (failure) {
-        if (state.popularContentModel == null) {
+    _isLoadingPopular = true;
+
+    try {
+      if (isFirstPage && state.popularContentModel == null) {
+          emit(state.copyWith(popularRequestState: RequestState.loading));
+      }
+
+      final response = await getPodcastPopularByCat.call(
+        event.category,
+        event.lang,
+        limitPerPage: event.limit ?? 20,
+        page: page,
+      );
+
+      response.fold(
+        (failure) {
           emit(
             state.copyWith(
               popularRequestState: RequestState.error,
               error: failure.message,
             ),
           );
-        }
-      },
-      (popularContent) {
-        final newList = popularContent.podcastSeries;
-        final existingList = currentModel?.podcastSeries ?? [];
+        },
+        (data) {
+          final oldList = state.popularContentModel?.podcastSeries ?? [];
+          final List<PodcastSeriesModel> merged = [];
 
-        final mergedList = isFirstPage
-            ? newList
-            : [...existingList, ...newList];
+          if (isFirstPage) {
+            merged.addAll(data.podcastSeries);
+          } else {
+            // استخدام Set لمنع التكرار بكفاءة عالية
+            final ids = oldList.map((e) => e.uuid).toSet();
+            merged.addAll(oldList);
+            for (final item in data.podcastSeries) {
+              if (ids.add(item.uuid)) {
+                merged.add(item);
+              }
+            }
+          }
 
-        final updatedModel = popularContent.copyWith(podcastSeries: mergedList);
+          final updated = data.copyWith(podcastSeries: merged);
+          final limit = event.limit ?? 20;
+          final pageChunk = data.podcastSeries;
+          final shortPage = pageChunk.isEmpty || pageChunk.length < limit;
+          final noNewUnique =
+              !isFirstPage && merged.length == oldList.length && pageChunk.isNotEmpty;
 
-        emit(
-          state.copyWith(
-            popularContentModel: updatedModel,
-            popularRequestState: RequestState.loaded,
-            currentPage: event.page ?? 1,
-            hasReachedMax:
-                newList.isEmpty || newList.length < (event.limit ?? 20),
-          ),
-        );
-      },
-    );
+          emit(
+            state.copyWith(
+              popularContentModel: updated,
+              popularRequestState: RequestState.loaded,
+              currentPage: page,
+              hasReachedMax: shortPage || noNewUnique,
+            ),
+          );
+        },
+      );
+    } finally {
+      _isLoadingPopular = false;
+    }
   }
 
   Future<void> _onGetPodcastSearch(
     GetPodcastSearchEvent event,
     Emitter<HomeState> emit,
   ) async {
-    final isFirstPage = event.page == 1;
-    final currentSearch = state.searchResult ?? [];
-
-    if (isFirstPage && event.query.isNotEmpty) {
-      emit(state.copyWith(searchRequestState: RequestState.loading));
-      if (event.saveToHistory) {
-        await saveSearchHistoryUseCase.call(event.query);
-        final historyResult = await getSearchHistoryUseCase.call();
-        historyResult.fold(
-          (_) => null,
-          (history) => emit(state.copyWith(searchHistory: history)),
-        );
-      }
-    }
+    final isFirst = event.page == 1;
 
     if (event.query.isEmpty) {
       emit(
@@ -180,6 +178,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       return;
     }
 
+    if (isFirst) {
+      emit(state.copyWith(searchRequestState: RequestState.loading));
+    }
+
     final response = await getPodcastSearch.call(
       event.query,
       event.lang,
@@ -188,25 +190,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
 
     response.fold(
-      (failure) {
-        emit(
-          state.copyWith(
-            searchRequestState: RequestState.error,
-            error: failure.message,
-          ),
-        );
-      },
-      (searchResult) {
-        final mergedResult = isFirstPage
-            ? searchResult
-            : [...currentSearch, ...searchResult];
+      (f) => emit(state.copyWith(searchRequestState: RequestState.error)),
+      (res) {
+        final old = state.searchResult ?? [];
+        final merged = isFirst ? res : [...old, ...res];
 
         emit(
           state.copyWith(
             searchRequestState: RequestState.loaded,
-            searchResult: mergedResult,
+            searchResult: merged,
             currentPage: event.page,
-            hasReachedMax: searchResult.isEmpty,
+            hasReachedMax: res.isEmpty || res.length < event.limit,
           ),
         );
       },
@@ -224,20 +218,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
 
     response.fold(
-      (failure) {
-        emit(state.copyWith(error: failure.message));
-      },
-      (_) {
-        emit(
-          state.copyWith(
-            lastListenEntity: LastListenEntity(
-              episodeModel: event.episodeModel,
-              uid: event.uid,
-              position: event.progress,
-            ),
+      (f) => emit(state.copyWith(error: f.message)),
+      (_) => emit(
+        state.copyWith(
+          lastListenEntity: LastListenEntity(
+            episodeModel: event.episodeModel,
+            uid: event.uid,
+            position: event.progress,
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -245,26 +235,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetLastListenEvent event,
     Emitter<HomeState> emit,
   ) async {
-    emit(state.copyWith(lastListenState: RequestState.loading));
+    // تحسين: إذا كانت البيانات موجودة، لا تظهر حالة التحميل المزعجة
+    if (state.lastListenEntity == null) {
+      emit(state.copyWith(lastListenState: RequestState.loading));
+    }
+
     final response = await getLastListenUseCase.call(event.uid);
 
     response.fold(
-      (failure) {
-        emit(
-          state.copyWith(
-            error: failure.message,
-            lastListenState: RequestState.error,
-          ),
-        );
-      },
-      (lastListenEntity) {
-        emit(
-          state.copyWith(
-            lastListenEntity: lastListenEntity,
-            lastListenState: RequestState.loaded,
-          ),
-        );
-      },
+      (f) => emit(state.copyWith(lastListenState: RequestState.error)),
+      (res) => emit(
+        state.copyWith(
+          lastListenState: RequestState.loaded,
+          lastListenEntity: res,
+        ),
+      ),
     );
   }
 
@@ -273,34 +258,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     final isFirstPage = event.page == 1;
-    final currentEpisodes = state.podcastEpisodes[event.uuid] ?? [];
 
-    if (isFirstPage) {
-      final cacheResult = await getPodcastEpisodesUseCase.executeCached(
-        event.uuid,
-        event.page,
-      );
-
-      cacheResult.fold((_) => null, (cachedEpisodes) {
-        if (cachedEpisodes != null && cachedEpisodes.isNotEmpty) {
-          final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
-            state.podcastEpisodes,
-          );
-          updatedEpisodes[event.uuid] = cachedEpisodes;
-
-          emit(
-            state.copyWith(
-              podcastEpisodes: updatedEpisodes,
-              podcastEpisodesRequestState: RequestState.loaded,
-            ),
-          );
-        }
-      });
+    // تحسين: لا تقم بالتحميل إذا كانت الصفحة موجودة مسبقاً في الـ Cache
+    if (!isFirstPage && (state.podcastEpisodesPage[event.uuid] ?? 0) >= event.page) {
+       return;
     }
 
-    if (state.podcastEpisodes[event.uuid] == null || !isFirstPage) {
-      emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
-    }
+    emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));
 
     final response = await getPodcastEpisodesUseCase.call(
       event.uuid,
@@ -310,20 +274,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     response.fold(
       (failure) {
-        if (state.podcastEpisodes[event.uuid] == null) {
-          emit(
-            state.copyWith(
-              podcastEpisodesRequestState: RequestState.error,
-              error: failure.message,
-            ),
-          );
-        } else {
-          emit(
-            state.copyWith(podcastEpisodesRequestState: RequestState.loaded),
-          );
-        }
+        emit(
+          state.copyWith(
+            podcastEpisodesRequestState: RequestState.error,
+            error: failure.message,
+          ),
+        );
       },
       (episodes) {
+        final currentEpisodes = state.podcastEpisodes[event.uuid] ?? [];
         final mergedEpisodes = isFirstPage
             ? episodes
             : [...currentEpisodes, ...episodes];
@@ -359,25 +318,17 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     emit(state.copyWith(transcriptRequestState: RequestState.loading));
+
     final response = await getPodcastEpisodeUseCase.call(event.uuid);
 
     response.fold(
-      (failure) {
-        emit(
-          state.copyWith(
-            transcriptRequestState: RequestState.error,
-            error: failure.message,
-          ),
-        );
-      },
-      (episode) {
-        emit(
-          state.copyWith(
-            transcriptRequestState: RequestState.loaded,
-            currentTranscript: episode?.transcript,
-          ),
-        );
-      },
+      (f) => emit(state.copyWith(transcriptRequestState: RequestState.error)),
+      (res) => emit(
+        state.copyWith(
+          transcriptRequestState: RequestState.loaded,
+          currentTranscript: res?.transcript,
+        ),
+      ),
     );
   }
 
@@ -386,6 +337,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     emit(state.copyWith(deepState: RequestState.loading));
+
     final response = await getPodcastDeepUsecase.call(
       event.uuid,
       event.type,
@@ -393,16 +345,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     );
 
     response.fold(
-      (failure) {
-        emit(
-          state.copyWith(deepState: RequestState.error, error: failure.message),
-        );
-      },
-      (episode) {
-        emit(
-          state.copyWith(deepState: RequestState.loaded, deepEpisode: episode),
-        );
-      },
+      (f) => emit(state.copyWith(deepState: RequestState.error)),
+      (res) => emit(
+        state.copyWith(deepState: RequestState.loaded, deepEpisode: res),
+      ),
     );
   }
 
@@ -411,8 +357,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     final result = await getSearchHistoryUseCase.call();
+
     result.fold(
-      (failure) => emit(state.copyWith(error: failure.message)),
+      (f) => emit(state.copyWith(error: f.message)),
       (history) => emit(state.copyWith(searchHistory: history)),
     );
   }
@@ -422,8 +369,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     Emitter<HomeState> emit,
   ) async {
     final result = await clearSearchHistoryUseCase.call();
+
     result.fold(
-      (failure) => emit(state.copyWith(error: failure.message)),
+      (f) => emit(state.copyWith(error: f.message)),
       (_) => emit(state.copyWith(searchHistory: [])),
     );
   }
@@ -434,17 +382,12 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   ) async {
     final result = await removeSearchQueryUseCase.call(event.query);
 
-    final bool isSuccess = result.fold((failure) {
-      emit(state.copyWith(error: failure.message));
-      return false;
-    }, (_) => true);
-
-    if (isSuccess) {
-      final historyResult = await getSearchHistoryUseCase.call();
-      historyResult.fold(
-        (failure) => emit(state.copyWith(error: failure.message)),
-        (history) => emit(state.copyWith(searchHistory: history)),
+    result.fold((f) => emit(state.copyWith(error: f.message)), (_) async {
+      final history = await getSearchHistoryUseCase.call();
+      history.fold(
+        (f) => emit(state.copyWith(error: f.message)),
+        (h) => emit(state.copyWith(searchHistory: h)),
       );
-    }
+    });
   }
 }

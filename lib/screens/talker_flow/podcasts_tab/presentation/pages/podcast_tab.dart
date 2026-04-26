@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/global/rss_cache_manager.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -15,7 +14,6 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/widgets/podc
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/bloc_enum.dart';
-import '../../../../../core/utils/toasts.dart';
 import '../manager/podcast_bloc.dart';
 
 class PodcastTab extends StatefulWidget {
@@ -31,66 +29,93 @@ class _PodcastTabState extends State<PodcastTab> {
   String? _lastPublishedUuids;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  
+  final ScrollController _scrollController = ScrollController();
+  bool _hasMoreRss = true;
+  int _rssOffset = 0;
+  final int _rssLimit = 20;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 400) {
+      final state = context.read<PodcastBloc>().state;
+      if (state.requestState == RequestState.loaded && !_isLoadingRss && _hasMoreRss) {
+        _expandRssItems(state.published, isLoadMore: true);
+      }
+    }
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items) async {
+  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items, {bool isLoadMore = false}) async {
+    if (!mounted) return;
+    
     if (items.isEmpty) {
-      if (mounted) {
-        setState(() {
-          _expandedItems = [];
-          _isLoadingRss = false;
-        });
-      }
+      setState(() {
+        _expandedItems = [];
+        _isLoadingRss = false;
+        _hasMoreRss = false;
+      });
       return;
     }
 
     bool hasRss = items.any((e) => e.contentType == ContentType.rss);
     if (!hasRss) {
-      if (mounted) {
-        setState(() {
-          _expandedItems = items;
-          _isLoadingRss = false;
-        });
-      }
+      setState(() {
+        _expandedItems = items;
+        _isLoadingRss = false;
+        _hasMoreRss = false;
+      });
       return;
     }
 
-    if (mounted) setState(() => _isLoadingRss = true);
+    if (!isLoadMore) {
+      _rssOffset = 0;
+      _hasMoreRss = true;
+    }
 
-    final List<PodcastEpisodePublishModel> result = [];
-    final Map<String, PodcastEpisodePublishModel> firestoreMap = {
-      for (var e in items)
-        if (e.contentType != ContentType.rss) e.uuid: e,
-    };
-    final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
-      for (var e in items)
-        if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty)
-          e.mediaUrl: e,
-    };
-    final Set<String> processedUuids = {};
+    setState(() => _isLoadingRss = true);
 
-    for (var item in items) {
-      if (item.contentType != ContentType.rss) continue;
+    try {
+      final List<PodcastEpisodePublishModel> result = isLoadMore ? List.from(_expandedItems) : [];
+      final Map<String, PodcastEpisodePublishModel> firestoreMap = {
+        for (var e in items)
+          if (e.contentType != ContentType.rss) e.uuid: e,
+      };
+      final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
+        for (var e in items)
+          if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty)
+            e.mediaUrl: e,
+      };
+      final Set<String> processedUuids = {for (var e in result) e.uuid};
 
-      try {
-        final cached = await RssCacheManager().getCachedPodcastEpisodes(
-          item.mediaUrl,
-        );
+      for (var item in items) {
+        if (item.contentType != ContentType.rss) continue;
 
-        List<PodcastEpisodePublishModel> episodes;
-        if (cached != null) {
-          episodes = cached;
-        } else {
+        try {
           final parsed = await RssParser.parseRss(
             item.mediaUrl,
             userId: item.userId.isNotEmpty ? item.userId : null,
+            limit: _rssLimit,
+            offset: _rssOffset,
           );
-          episodes = parsed
+          
+          if (parsed.isEmpty) {
+            _hasMoreRss = false;
+            continue;
+          }
+
+          final episodes = parsed
               .map(
                 (ep) => PodcastEpisodePublishModel(
                   imageUrl: ep.imageUrl.isNotEmpty ? ep.imageUrl : item.imageUrl,
@@ -106,42 +131,51 @@ class _PodcastTabState extends State<PodcastTab> {
               )
               .toList();
 
-          await RssCacheManager().cachePodcastEpisodes(item.mediaUrl, episodes);
+          for (var ep in episodes) {
+            if (processedUuids.contains(ep.uuid)) continue;
+            processedUuids.add(ep.uuid);
+
+            final existing =
+                firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
+            result.add(
+              ep.copyWith(
+                stats: existing?.stats,
+                interactions: existing?.interactions,
+                reviewMdoel: existing?.reviewMdoel,
+                notificationsDisabled: existing?.notificationsDisabled ?? false,
+              ),
+            );
+          }
+          
+          if (parsed.length < _rssLimit) {
+             _hasMoreRss = false;
+          } else {
+             _rssOffset += parsed.length;
+          }
+          
+        } catch (e) {
+          debugPrint("Error expanding RSS: $e");
         }
+      }
 
-        for (var ep in episodes) {
-          if (processedUuids.contains(ep.uuid)) continue;
-          processedUuids.add(ep.uuid);
-
-          final existing =
-              firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
-          result.add(
-            ep.copyWith(
-              stats: existing?.stats,
-              interactions: existing?.interactions,
-              reviewMdoel: existing?.reviewMdoel,
-              notificationsDisabled: existing?.notificationsDisabled ?? false,
-            ),
-          );
+      if (!isLoadMore) {
+        for (var item in items) {
+          if (item.contentType != ContentType.rss &&
+              !processedUuids.contains(item.uuid)) {
+            result.add(item);
+            processedUuids.add(item.uuid);
+          }
         }
-      } catch (e) {
-        debugPrint("Error expanding RSS: $e");
       }
-    }
 
-    for (var item in items) {
-      if (item.contentType != ContentType.rss &&
-          !processedUuids.contains(item.uuid)) {
-        result.add(item);
-        processedUuids.add(item.uuid);
+      if (mounted) {
+        setState(() {
+          _expandedItems = result;
+          _isLoadingRss = false;
+        });
       }
-    }
-
-    if (mounted) {
-      setState(() {
-        _expandedItems = result;
-        _isLoadingRss = false;
-      });
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingRss = false);
     }
   }
 
@@ -154,6 +188,7 @@ class _PodcastTabState extends State<PodcastTab> {
     return Scaffold(
       body: SafeArea(
         child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
+          listenWhen: (prev, curr) => prev.published != curr.published || prev.requestState != curr.requestState,
           listener: (context, state) {
             final currentUuids = state.published.map((e) => e.uuid).join(',');
 
@@ -185,6 +220,9 @@ class _PodcastTabState extends State<PodcastTab> {
               });
             }
           },
+          buildWhen: (prev, curr) => 
+            prev.requestState != curr.requestState || 
+            prev.published != curr.published,
           builder: (context, state) {
             final isInitialLoading = state.requestState == RequestState.loading;
 
@@ -200,21 +238,27 @@ class _PodcastTabState extends State<PodcastTab> {
 
             return Column(
               children: [
-                _buildSearchField(isDark),
+                _PodcastSearchField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  isDark: isDark,
+                  searchQuery: _searchQuery,
+                ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: () async {
-                      context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
+                      context.read<PodcastBloc>().add(const GetPublishEpisodeTalkerEvent());
                     },
                     backgroundColor: theme.colorScheme.surface,
                     color: AppColors.primary2,
                     child: Skeletonizer(
-                      enabled: isInitialLoading || _isLoadingRss,
+                      enabled: isInitialLoading,
                       child: listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss
-                          ? _buildEmptyState()
+                          ? const _EmptyPodcastsState()
                           : GridView.builder(
+                              controller: _scrollController,
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                              itemCount: listToDisplay.length,
+                              itemCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 2,
                                 mainAxisSpacing: 16,
@@ -222,8 +266,14 @@ class _PodcastTabState extends State<PodcastTab> {
                                 childAspectRatio: 0.72,
                               ),
                               itemBuilder: (context, index) {
+                                if (index >= listToDisplay.length) {
+                                   return const Skeletonizer(child: Card());
+                                }
                                 final item = listToDisplay[index];
-                                return _buildWrappedCard(item, state.published);
+                                return _WrappedPodcastCard(
+                                  item: item,
+                                  published: state.published,
+                                );
                               },
                             ),
                     ),
@@ -232,38 +282,6 @@ class _PodcastTabState extends State<PodcastTab> {
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchField(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (value) => setState(() => _searchQuery = value),
-        style: isDark ? AppTextStyles.font14White : AppTextStyles.font14Black,
-        decoration: InputDecoration(
-          hintText: AppTexts.searchPodcasts,
-          hintStyle: AppTextStyles.font14Grey,
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary2),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,
-          ),
         ),
       ),
     );
@@ -284,17 +302,72 @@ class _PodcastTabState extends State<PodcastTab> {
       ),
     );
   }
+}
 
-  Widget _buildWrappedCard(
-    PodcastEpisodePublishModel item,
-    List<PodcastEpisodePublishModel> published,
-  ) {
+class _PodcastSearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final bool isDark;
+  final String searchQuery;
+
+  const _PodcastSearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.isDark,
+    required this.searchQuery,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: isDark ? AppTextStyles.font14White : AppTextStyles.font14Black,
+        decoration: InputDecoration(
+          hintText: AppTexts.searchPodcasts,
+          hintStyle: AppTextStyles.font14Grey,
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary2),
+          suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WrappedPodcastCard extends StatelessWidget {
+  final PodcastEpisodePublishModel item;
+  final List<PodcastEpisodePublishModel> published;
+
+  const _WrappedPodcastCard({
+    required this.item,
+    required this.published,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final bool isUserOwned = published.any(
       (e) => e.uuid == item.uuid && e.contentType != ContentType.rss,
     );
 
     return GestureDetector(
-      onLongPress: isUserOwned ? () => _showDeleteDialog(item) : null,
+      onLongPress: isUserOwned ? () => _showDeleteDialog(context, item) : null,
       child: PodcastCard(
         episode: item,
         onTap: () {
@@ -304,122 +377,44 @@ class _PodcastTabState extends State<PodcastTab> {
     );
   }
 
-  void _showDeleteDialog(PodcastEpisodePublishModel item) {
-    final bloc = context.read<PodcastBloc>();
+  void _showDeleteDialog(BuildContext context, PodcastEpisodePublishModel item) {
     showDialog(
       context: context,
-      builder: (dialogContext) {
-        return BlocConsumer<PodcastBloc, PodcastTalkerState>(
-          bloc: bloc,
-          listener: (context, state) {
-            if (state.requestStateDelete == RequestState.loaded) {
-              Navigator.pop(dialogContext);
-            }
-            if (state.requestStateDelete == RequestState.error) {
-              Toasts.displayToast(state.errorMessage);
-            }
-          },
-          builder: (context, state) {
-            final isLoading = state.requestStateDelete == RequestState.loading;
-
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              backgroundColor: Theme.of(dialogContext).colorScheme.surface,
-              title: Text(
-                AppTexts.deleteE,
-                style: (Theme.of(dialogContext).brightness == Brightness.dark
-                        ? AppTextStyles.font14White
-                        : AppTextStyles.font16Black)
-                    .copyWith(fontWeight: FontWeight.w900),
-              ),
-              content: Text(AppTexts.sureE, style: AppTextStyles.font14Grey),
-              actions: [
-                TextButton(
-                  onPressed: isLoading ? null : () => Navigator.pop(dialogContext),
-                  child: Text(
-                    AppTexts.cancel,
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.1),
-                    elevation: 0,
-                    foregroundColor: Colors.redAccent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: isLoading
-                      ? null
-                      : () {
-                          bloc.add(DeletePublishEpisodeTalkerEvent(item.uuid));
-                        },
-                  child: isLoading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.redAccent,
-                          ),
-                        )
-                      : Text(
-                          AppTexts.deletee,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (context) => AlertDialog(
+        title: Text("Delete episode"),
+        content: Text("Are you sure to delete this episode"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(AppTexts.cancel),
+          ),
+          TextButton(
+            onPressed: () {
+              context.read<PodcastBloc>().add(DeletePublishEpisodeTalkerEvent(item.uuid));
+              Navigator.pop(context);
+            },
+            child: Text(AppTexts.delete, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
     );
   }
+}
 
-  Widget _buildEmptyState() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bool isSearching = _searchQuery.isNotEmpty;
+class _EmptyPodcastsState extends StatelessWidget {
+  const _EmptyPodcastsState();
 
+  @override
+  Widget build(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.grey.shade900 : Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 20,
-                ),
-              ],
-            ),
-            child: Icon(
-              isSearching ? Icons.search_off_rounded : Icons.mic_none_rounded,
-              size: 64,
-              color: Colors.grey.shade300,
-            ),
-          ),
+          Icon(Icons.podcasts_rounded, size: 80, color: Colors.grey.shade300),
           const SizedBox(height: 24),
           Text(
-            isSearching ? AppTexts.noResultsFound : AppTexts.noYet,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-              color: isDark ? Colors.white70 : Colors.grey.shade600,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isSearching ? AppTexts.tryAdjustingSearch : AppTexts.yourPodcastsAppearHere,
-            style: AppTextStyles.font14Grey,
+            AppTexts.noPodcastsFound,
+            style: AppTextStyles.font16Black.copyWith(color: Colors.grey.shade600),
           ),
         ],
       ),

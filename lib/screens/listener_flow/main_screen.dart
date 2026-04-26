@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -48,7 +49,11 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin {
-  late final List<Widget> _pages;
+  /// Tabs stay unmounted until first opened so background tabs (especially
+  /// PublishedTab with parallel RSS fetches) do not run on cold start.
+  final List<bool> _tabEverOpened = [true, false, false, false, false];
+  final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
+
   int currentIndex = 0;
 
   bool showMiniPlayer = false;
@@ -57,6 +62,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Timer? _progressSaveTimer;
   StreamSubscription<PlaybackState>? _playbackStateSub;
   String? _lastHandledEpisodeId;
+  
+  int _lastSavedSeconds = -1;
 
   final PodcastProgressStore _progressStore = PodcastProgressStore();
 
@@ -64,19 +71,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void initState() {
     super.initState();
 
-    _initializePages();
     _listenToAudioHandler();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      
       context.read<HomeBloc>().add(
         GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
       );
 
       if (widget.episodeId != null) {
-        debugPrint(
-          "MainScreenListener: Fetching episode by deep link: ${widget.episodeId}",
-        );
         context.read<HomeBloc>().add(
           GetPodcastDeepEvent(
             uuid: widget.episodeId!,
@@ -91,8 +95,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
   @override
   void didUpdateWidget(covariant MainScreenListener oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!listEquals(widget.categories, oldWidget.categories)) {
+      _tabPageCache[0] = null;
+    }
     if (widget.episodeId != null && widget.episodeId != oldWidget.episodeId) {
-      debugPrint("MainScreenListener: Episode ID updated: ${widget.episodeId}");
       context.read<HomeBloc>().add(
         GetPodcastDeepEvent(
           uuid: widget.episodeId!,
@@ -110,7 +116,41 @@ class _MainScreenListenerState extends State<MainScreenListener>
     super.dispose();
   }
 
-  void changeTap(int index) => setState(() => currentIndex = index);
+  void changeTap(int index) {
+    if (index == currentIndex) return;
+    setState(() {
+      currentIndex = index;
+      _tabEverOpened[index] = true;
+    });
+  }
+
+  Widget _tabSlot(int index) {
+    if (!_tabEverOpened[index]) return const SizedBox.shrink();
+    return _tabPageCache[index] ??= _buildPage(index);
+  }
+
+  Widget _buildPage(int index) {
+    switch (index) {
+      case 0:
+        return PodcastHomePageAllCategories(
+          onSelectNew: _onSelectNewPodcast,
+          favedCats: widget.categories,
+        );
+      case 1:
+        return PublishedTab(
+          onSelectNew: _onSelectNewPodcast,
+          onComplete: (episode, _) => _handleCompletion(episode),
+        );
+      case 2:
+        return QuranTab(onSelectNew: _onSelectNewPodcast);
+      case 3:
+        return FavScreen(onSelectNew: _onSelectNewPodcast);
+      case 4:
+        return ListenerProfilePage(onSelectNew: _onSelectNewPodcast);
+      default:
+        return const SizedBox.shrink();
+    }
+  }
 
   void _listenToAudioHandler() {
     _playbackStateSub = audioHandler.playbackState.listen((state) async {
@@ -128,7 +168,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
     await audioHandler.stop();
     _progressSaveTimer?.cancel();
 
-    // local completion
     await _progressStore.saveProgress(
       episode.uuid,
       Duration.zero,
@@ -137,7 +176,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     if (!mounted) return;
 
-    // cloud completion
     context.read<ProfileBloc>().add(
       SaveUserCompletedEvent(
         UserProgressModel(
@@ -162,41 +200,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ),
       );
     }
-  }
-
-  void _initializePages() {
-    _pages = [
-      PodcastHomePageAllCategories(
-        onSelectNew: (episode, progress, episodes) =>
-            _onSelectNewPodcast(episode, progress, episodes),
-        favedCats: widget.categories,
-      ),
-      PublishedTab(
-        onSelectNew: (episode, progress, episodes) =>
-            _onSelectNewPodcast(episode, progress, episodes),
-        onComplete: (EpisodeModel episode, int progress) {
-          _handleCompletion(episode);
-        },
-      ),
-      QuranTab(
-        onSelectNew:
-            (
-              EpisodeModel episode,
-              Duration duration,
-              List<EpisodeModel> episodes,
-            ) {
-              _onSelectNewPodcast(episode, duration, episodes);
-            },
-      ),
-      FavScreen(
-        onSelectNew: (episode, progress, episodes) =>
-            _onSelectNewPodcast(episode, progress, episodes),
-      ),
-      ListenerProfilePage(
-        onSelectNew: (episode, progress, episodes) =>
-            _onSelectNewPodcast(episode, progress, episodes),
-      ),
-    ];
   }
 
   void _onSelectNewPodcast(
@@ -261,7 +264,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
           await audioHandler.updateMediaItem(mediaItem);
           _startProgressSaving(podcast.uuid);
         } else {
-          // Just prepare the media item without playing
           await audioHandler.setMediaItemWithoutPlay(mediaItem);
           Toasts.displayToast(AppTexts.maxVolume, backGround: Colors.orange);
         }
@@ -293,11 +295,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
-    _progressSaveTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+    // تحسين: زيادة الوقت إلى 25 ثانية لتقليل الطلبات
+    _progressSaveTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
       if (currentPodcast == null) return;
 
       final position = audioHandler.playbackState.value.position;
-      if (position.inSeconds > 0) {
+      // لا تحفظ إذا كان الفرق بسيطاً جداً أو لم يتغير الوقت
+      if (position.inSeconds > 0 && (position.inSeconds - _lastSavedSeconds).abs() > 10) {
         await _progressStore.saveProgress(episodeId, position);
         if (mounted) {
           _saveProgress(currentPodcast!, position);
@@ -307,13 +311,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   void _saveProgress(EpisodeModel podcast, Duration position) {
+    _lastSavedSeconds = position.inSeconds;
     _progressStore.saveProgress(podcast.uuid, position);
 
     if (!mounted) return;
 
+    final uid = FirebaseAuth.instance.currentUser!.uid;
+
+    // تحسين: استخدام الطلب الأكثر شمولاً وتجنب التكرار إذا كان البلوك يدعم ذلك
     context.read<HomeBloc>().add(
       SaveLastListenEvent(
-        uid: FirebaseAuth.instance.currentUser!.uid,
+        uid: uid,
         progress: position,
         episodeModel: podcast,
       ),
@@ -322,7 +330,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     context.read<ProfileBloc>().add(
       SaveUserProgressEvent(
         UserProgressModel(
-          uid: FirebaseAuth.instance.currentUser!.uid,
+          uid: uid,
           title: podcast.title,
           progress: position.inSeconds,
           imageUrl: podcast.imageUrl,
@@ -366,7 +374,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
                     showMiniPlayer = true;
                   });
 
-                  // Initialize player with last listen data without playing
                   _handleAudioTransition(
                     lastEpisode,
                     position.inSeconds,
@@ -379,7 +386,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ],
         child: Stack(
           children: [
-            IndexedStack(index: currentIndex, children: _pages),
+            IndexedStack(
+              index: currentIndex,
+              children: [
+                _tabSlot(0),
+                _tabSlot(1),
+                _tabSlot(2),
+                _tabSlot(3),
+                _tabSlot(4),
+              ],
+            ),
             if (showMiniPlayer && currentPodcast != null)
               MiniPlayer(
                 podcast: currentPodcast!,
@@ -403,7 +419,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Widget _buildFloatingPlayButton(BuildContext context) {
     return BlocBuilder<HomeBloc, HomeState>(
       builder: (context, state) {
-        final isLoadingPodcast = state.lastListenState == RequestState.loading;
+        final isLoadingPodcast = state.lastListenState == RequestState.loading && state.lastListenEntity == null;
 
         return Padding(
           padding: EdgeInsets.only(
@@ -482,7 +498,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                       );
 
                       _loadAudio(lastEpisode, progress: finalProgressSeconds);
-                    } else {}
+                    }
                   },
           ),
         );

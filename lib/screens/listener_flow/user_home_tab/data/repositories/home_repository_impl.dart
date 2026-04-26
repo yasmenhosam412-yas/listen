@@ -37,8 +37,18 @@ class HomeRepositoryImpl extends HomeRepository {
     String lang, {
     int page = 1,
     int limitPerPage = 10,
+    bool forceRefresh = false,
   }) async {
-    final String cacheKey = "popular_podcasts_${lang}_$page";
+    final String cacheKey =
+        "popular_podcasts_${lang}_${page}_$limitPerPage";
+
+    if (!forceRefresh) {
+      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
+      if (cachedData != null && cachedData.podcastSeries.isNotEmpty) {
+        return Right(cachedData);
+      }
+    }
+
     try {
       final result = await remoteDataSource.getPodcastByCategory(
         categories,
@@ -54,9 +64,8 @@ class HomeRepositoryImpl extends HomeRepository {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
-      if (cachedData != null) {
-        return Right(cachedData);
-      }
+      if (cachedData != null) return Right(cachedData);
+      
       return Left(ServerFailure(e.toString()));
     }
   }
@@ -95,8 +104,17 @@ class HomeRepositoryImpl extends HomeRepository {
     String uuid, {
     int page = 1,
     int limitPerPage = 25,
+    bool forceRefresh = false, // 🔵 Added to match interface
   }) async {
     final String cacheKey = "episodes_${uuid}_$page";
+
+    if (!forceRefresh) {
+      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
+      if (cachedData != null && cachedData.isNotEmpty) {
+        return Right(cachedData);
+      }
+    }
+
     try {
       final result = await remoteDataSource.getPodcastEpisodes(
         uuid,
@@ -111,9 +129,8 @@ class HomeRepositoryImpl extends HomeRepository {
       return Left(ServerFailure(failure.message));
     } catch (e) {
       final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
-      if (cachedData != null) {
-        return Right(cachedData);
-      }
+      if (cachedData != null) return Right(cachedData);
+
       return Left(ServerFailure(e.toString()));
     }
   }

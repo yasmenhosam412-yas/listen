@@ -28,7 +28,6 @@ class _PodcastChipsState extends State<PodcastChips> {
     super.didChangeDependencies();
     if (!_initialScrollDone) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        // تأخير صغير لتأكد أن ListView تم رسمه بالكامل
         Future.delayed(const Duration(milliseconds: 50), () {
           _scrollToSelected(initial: true);
           _initialScrollDone = true;

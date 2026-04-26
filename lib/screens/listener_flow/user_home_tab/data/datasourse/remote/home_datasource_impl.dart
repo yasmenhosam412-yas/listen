@@ -18,11 +18,17 @@ class HomeDataSourceImpl extends HomeDataSource {
 
   @override
   Future<UserCategoriesEntity> getUserProfileCategories(String uid) async {
-    final doc = await firestore.collection("users").doc(uid).get();
-    if (!doc.exists) throw Exception("User not found");
+    try {
+      final doc = await firestore.collection("users").doc(uid).get();
+      if (!doc.exists) throw Exception("User not found");
 
-    final categories = List<String>.from(doc.get('categories') ?? []);
-    return UserCategoriesEntity(categories: categories);
+      final data = doc.data();
+      final categories = List<String>.from(data?['categories'] ?? []);
+      return UserCategoriesEntity(categories: categories);
+    } catch (e) {
+      if (kDebugMode) print("Error fetching user categories: $e");
+      rethrow;
+    }
   }
 
   Future<Map<String, dynamic>> _postGraphQL(
@@ -33,29 +39,37 @@ class HomeDataSourceImpl extends HomeDataSource {
     final maxAttempts = ApiConsts.keys.length;
 
     while (attempts < maxAttempts) {
-      final response = await dio.post(
-        "https://api.taddy.org/graphql",
-        data: jsonEncode({"query": query, "variables": variables}),
-        options: Options(
-          headers: {
-            "Content-Type": "application/json",
-            "X-USER-ID": ApiConsts.current['userId']!,
-            "X-API-KEY": ApiConsts.current['apiKey']!,
-          },
-          validateStatus: (_) => true,
-        ),
-      );
-
-      if (response.statusCode == 200 && response.data["data"] != null) {
-        return Map<String, dynamic>.from(response.data["data"]);
-      } else if (response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
-        ApiConsts.nextKey();
-        attempts++;
-        continue;
-      } else {
-        throw Exception(
-          "Server error: ${response.statusCode} → ${response.data}",
+      try {
+        final response = await dio.post(
+          "https://api.taddy.org/graphql",
+          data: jsonEncode({"query": query, "variables": variables}),
+          options: Options(
+            headers: {
+              "Content-Type": "application/json",
+              "X-USER-ID": ApiConsts.current['userId'] ?? '',
+              "X-API-KEY": ApiConsts.current['apiKey'] ?? '',
+            },
+            validateStatus: (_) => true,
+          ),
         );
+
+        if (response.statusCode == 200 &&
+            response.data != null &&
+            response.data["data"] != null) {
+          return Map<String, dynamic>.from(response.data["data"]);
+        } else if (response.data != null &&
+            response.data.toString().contains("API_RATE_LIMIT_EXCEEDED")) {
+          ApiConsts.nextKey();
+          attempts++;
+          continue;
+        } else {
+          throw Exception(
+            "Server error: ${response.statusCode} → ${response.data}",
+          );
+        }
+      } catch (e) {
+        if (kDebugMode) print("GraphQL error: $e");
+        rethrow;
       }
     }
 
@@ -77,8 +91,7 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
       uuid
       name
       imageUrl
-      genres
-      episodes {
+      episodes(limitPerPage: 1) {
         uuid
         name
         description
@@ -89,10 +102,7 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
   }
 }
 """;
-    final variables = {
-      "limitPerPage": limitPerPage,
-      "page": page,
-    };
+    final variables = {"limitPerPage": limitPerPage, "page": page};
 
     final data = await _postGraphQL(query, variables);
     final topCharts = data["getTopChartsByCountry"];
@@ -101,9 +111,7 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
       return PopularContentModel(popularityRankId: "", podcastSeries: []);
     }
 
-    return PopularContentModel.fromJson(
-      Map<String, dynamic>.from(topCharts),
-    );
+    return PopularContentModel.fromJson(Map<String, dynamic>.from(topCharts));
   }
 
   @override
@@ -125,12 +133,13 @@ query SearchPodcastEpisodes(\$keyword: String!, \$page: Int, \$limitPerPage: Int
       description
       imageUrl
       genres
-      episodes(limitPerPage: 25) {
+      episodes(limitPerPage: 1) {
         uuid
         name
         description
         audioUrl
         imageUrl
+        audioUrl
       }
     }
   }
@@ -144,7 +153,8 @@ query SearchPodcastEpisodes(\$keyword: String!, \$page: Int, \$limitPerPage: Int
     };
     final data = await _postGraphQL(searchQuery, searchVariables);
 
-    final seriesRaw = data["search"]?["podcastSeries"] as List<dynamic>? ?? [];
+    final searchData = data["search"] as Map<String, dynamic>?;
+    final seriesRaw = searchData?["podcastSeries"] as List<dynamic>? ?? [];
     return seriesRaw
         .where((e) => e != null)
         .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
@@ -168,6 +178,7 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
       description
       audioUrl
       imageUrl
+      audioUrl
     }
   }
 }
@@ -180,7 +191,7 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
     };
 
     final data = await _postGraphQL(query, variables);
-    final series = data["getPodcastSeries"];
+    final series = data["getPodcastSeries"] as Map<String, dynamic>?;
 
     if (series == null || series["episodes"] == null) {
       return [];
@@ -214,13 +225,14 @@ query GetPodcastEpisode(\$uuid: ID!) {
 
     try {
       final data = await _postGraphQL(query, variables);
-      final episodeData = data["getPodcastEpisode"];
+      final episodeData = data["getPodcastEpisode"] as Map<String, dynamic>?;
       if (episodeData == null) return null;
 
       final episodeJson = Map<String, dynamic>.from(episodeData);
 
-      if (episodeJson['podcastSeries'] != null) {
-        episodeJson['userId'] = episodeJson['podcastSeries']['uuid'];
+      final seriesData = episodeJson['podcastSeries'] as Map<String, dynamic>?;
+      if (seriesData != null) {
+        episodeJson['userId'] = seriesData['uuid'];
       }
 
       return EpisodeModel.fromJson(episodeJson);
@@ -236,18 +248,27 @@ query GetPodcastEpisode(\$uuid: ID!) {
     EpisodeModel episode,
     Duration progress,
   ) async {
-    await firestore.collection("last_listen").doc(uid).set({
-      "episode": episode.toJson(),
-      "progress": progress.inMilliseconds,
-      "updatedAt": FieldValue.serverTimestamp(),
-    });
+    try {
+      await firestore.collection("last_listen").doc(uid).set({
+        "episode": episode.toJson(),
+        "progress": progress.inMilliseconds,
+        "updatedAt": FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (kDebugMode) print("Error saving last listen: $e");
+    }
   }
 
   @override
   Future<Map<String, dynamic>?> getLastListen(String uid) async {
-    final doc = await firestore.collection("last_listen").doc(uid).get();
-    final data = doc.data();
-    return data != null ? Map<String, dynamic>.from(data) : null;
+    try {
+      final doc = await firestore.collection("last_listen").doc(uid).get();
+      final data = doc.data();
+      return data != null ? Map<String, dynamic>.from(data) : null;
+    } catch (e) {
+      if (kDebugMode) print("Error getting last listen: $e");
+      return null;
+    }
   }
 
   @override
@@ -256,133 +277,59 @@ query GetPodcastEpisode(\$uuid: ID!) {
     String type,
     String channelId,
   ) async {
-    if (kDebugMode) {
-      print(
-        "HomeDataSource: Fetching deep episode UID: $uid, Channel: $channelId, Type: $type",
-      );
-    }
-
     final firebaseEpisode = await _searchFirebase(uid, channelId);
     if (firebaseEpisode != null) return firebaseEpisode;
 
-    if (kDebugMode)
-      print("HomeDataSource: Searching Taddy API (Episode) for $uid");
     final taddyEpisode = await getPodcastEpisode(uid);
     if (taddyEpisode != null) return taddyEpisode;
 
-    if (kDebugMode)
-      print("HomeDataSource: Searching Taddy API (Series Fallback) for $uid");
-    final seriesEpisodes = await getPodcastEpisodes(
-      uid,
-      page: 1,
-      limitPerPage: 1,
-    );
-    if (seriesEpisodes.isNotEmpty) {
-      final ep = seriesEpisodes.first;
-      return EpisodeModel(
-        uuid: ep.uuid,
-        title: ep.title,
-        description: ep.description,
-        mediaUrl: ep.mediaUrl,
-        imageUrl: ep.imageUrl,
-        userId: uid,
-        contentType: ep.contentType,
-      );
-    }
-
-    if (kDebugMode) print("HomeDataSource: Episode not found anywhere: $uid");
     return null;
   }
 
   Future<EpisodeModel?> _searchFirebase(String uid, String channelId) async {
     try {
       if (channelId.isNotEmpty) {
-        final docRef = firestore
+        final direct = await firestore
             .collection("podcasts")
             .doc(channelId)
-            .collection("episodes_published");
+            .collection("episodes_published")
+            .doc(uid)
+            .get();
 
-        final direct = await docRef.doc(uid).get();
-        if (direct.exists)
+        if (direct.exists && direct.data() != null) {
           return EpisodeModel.fromJson(_prepareFirebaseData(direct, channelId));
-
-        final uuidQ = await docRef.where("uuid", isEqualTo: uid).limit(1).get();
-        if (uuidQ.docs.isNotEmpty)
-          return EpisodeModel.fromJson(
-            _prepareFirebaseData(uuidQ.docs.first, channelId),
-          );
+        }
       }
+
+      final groupUUID = await firestore
+          .collectionGroup("episodes_published")
+          .where("uuid", isEqualTo: uid)
+          .limit(1)
+          .get();
+
+      if (groupUUID.docs.isNotEmpty) {
+        final doc = groupUUID.docs.first;
+        return EpisodeModel.fromJson(
+          _prepareFirebaseData(doc, doc.reference.parent.parent?.id),
+        );
+      }
+
       final seriesDoc = await firestore.collection("podcasts").doc(uid).get();
       if (seriesDoc.exists) {
         final eps = await seriesDoc.reference
             .collection("episodes_published")
             .limit(1)
             .get();
-        if (eps.docs.isNotEmpty)
+        if (eps.docs.isNotEmpty) {
           return EpisodeModel.fromJson(
             _prepareFirebaseData(eps.docs.first, uid),
           );
-      }
-
-      try {
-        final groupUUID = await firestore
-            .collectionGroup("episodes_published")
-            .where("uuid", isEqualTo: uid)
-            .limit(1)
-            .get();
-        if (groupUUID.docs.isNotEmpty) {
-          final doc = groupUUID.docs.first;
-          return EpisodeModel.fromJson(
-            _prepareFirebaseData(doc, doc.reference.parent.parent?.id),
-          );
-        }
-      } catch (e) {
-        if (!e.toString().contains("failed-precondition")) rethrow;
-      }
-
-      if (kDebugMode)
-        print(
-          "HomeDataSource: Missing index. Scanning all podcasts manually for $uid...",
-        );
-      final allPods = await firestore.collection("podcasts").get();
-      for (var pDoc in allPods.docs) {
-        final subQ = await pDoc.reference
-            .collection("episodes_published")
-            .where("uuid", isEqualTo: uid)
-            .limit(1)
-            .get();
-        if (subQ.docs.isNotEmpty)
-          return EpisodeModel.fromJson(
-            _prepareFirebaseData(subQ.docs.first, pDoc.id),
-          );
-
-        final subDirect = await pDoc.reference
-            .collection("episodes_published")
-            .doc(uid)
-            .get();
-        if (subDirect.exists)
-          return EpisodeModel.fromJson(
-            _prepareFirebaseData(subDirect, pDoc.id),
-          );
-
-        final data = pDoc.data();
-        if (data['podcasts'] is List) {
-          final list = data['podcasts'] as List;
-          final ep = list.firstWhere(
-            (p) => p is Map && (p['uuid'] == uid || p['id'] == uid),
-            orElse: () => null,
-          );
-          if (ep != null) {
-            final epMap = Map<String, dynamic>.from(ep);
-            epMap['userId'] ??= pDoc.id;
-            epMap['source'] = "Published";
-            return EpisodeModel.fromJson(epMap);
-          }
         }
       }
     } catch (e) {
-      if (kDebugMode)
-        print("HomeDataSource: Firebase Search Critical Error: $e");
+      if (kDebugMode) {
+        print("HomeDataSource: Firebase Search Error: $e");
+      }
     }
     return null;
   }
@@ -391,7 +338,7 @@ query GetPodcastEpisode(\$uuid: ID!) {
     DocumentSnapshot doc,
     String? channelId,
   ) {
-    final data = Map<String, dynamic>.from(doc.data() as Map);
+    final data = Map<String, dynamic>.from(doc.data() as Map? ?? {});
     data['uuid'] ??= doc.id;
     data['userId'] ??= channelId;
     data['source'] = "Published";

@@ -28,8 +28,7 @@ class PublishedTab extends StatefulWidget {
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  )
-  onSelectNew;
+  ) onSelectNew;
   final Function(EpisodeModel episode, int progress) onComplete;
 
   const PublishedTab({
@@ -135,7 +134,6 @@ class _PublishedTabState extends State<PublishedTab>
       }
     }
 
-    // 2. Add native episodes that weren't in the RSS feed
     for (var ep in series.episodes) {
       if (ep.contentType != ContentType.rss &&
           !processedUuids.contains(ep.uuid)) {
@@ -144,7 +142,6 @@ class _PublishedTabState extends State<PublishedTab>
       }
     }
 
-    // 3. If RSS isn't expanded yet, keep the RSS marker
     if (enrichedEpisodes == null) {
       for (var ep in series.episodes) {
         if (ep.contentType == ContentType.rss) {
@@ -154,13 +151,6 @@ class _PublishedTabState extends State<PublishedTab>
     }
 
     return displayEpisodes;
-  }
-
-  void _showVideoOverlay(EpisodeModel episode) {
-    showDialog(
-      context: context,
-      builder: (context) => VideoOverlay(activeVideoEpisode: episode),
-    );
   }
 
   Future<void> _fetchRssEpisodes(
@@ -186,8 +176,6 @@ class _PublishedTabState extends State<PublishedTab>
 
     _isLoadingRss[uuid] = true;
     try {
-      // Important: RSS episodes must carry the podcast owner's id so interactions
-      // can be saved under `podcasts/{ownerId}/episodes_published/*`.
       final safeOwnerId = ownerId.isNotEmpty ? ownerId : uuid;
       List<EpisodeModel> baseEpisodes = await RssParser.parseRss(
         url,
@@ -218,22 +206,6 @@ class _PublishedTabState extends State<PublishedTab>
     }
   }
 
-  String _getCategoryDisplayName(String category) {
-    for (var genre in Genre.values) {
-      if (genre.name == category) {
-        return genre.displayName;
-      }
-    }
-
-    for (var listeningCat in ListeningCategory.values) {
-      if (listeningCat.name == category) {
-        return listeningCat.displayName;
-      }
-    }
-
-    return category;
-  }
-
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -255,525 +227,140 @@ class _PublishedTabState extends State<PublishedTab>
                   final rssEp = series.episodes.firstWhere(
                     (e) => e.contentType == ContentType.rss,
                   );
-              final ownerId =
-                  (series.userId != null && series.userId!.isNotEmpty)
-                      ? series.userId!
-                      : series.uuid;
-              _fetchRssEpisodes(rssEp.mediaUrl, series.uuid, ownerId: ownerId);
+                  final ownerId =
+                      (series.userId != null && series.userId!.isNotEmpty)
+                          ? series.userId!
+                          : series.uuid;
+                  _fetchRssEpisodes(rssEp.mediaUrl, series.uuid, ownerId: ownerId);
                 }
               }
             }
           },
-          child: BlocBuilder<PublishBloc, PublishState>(
-            builder: (context, state) {
-              if (state.requestState == RequestState.loading &&
-                  state.publishedPodcasts.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(AppPadding.small),
-                  child: GridShimmer(),
-                );
-              }
-
-              final filteredPodcasts = state.publishedPodcasts.where((podcast) {
-                final matchesSearch = podcast.name.toLowerCase().contains(
-                  _searchQuery.toLowerCase(),
-                );
-                final matchesCategory =
-                    _selectedCategory == null ||
-                    podcast.genres.contains(_selectedCategory);
-                return matchesSearch && matchesCategory;
-              }).toList();
-
-              final Map<String, List<PodcastSeriesModel>> seriesByCategory = {};
-              for (var item in filteredPodcasts) {
-                final categories = item.genres
-                    .where((g) => g.isNotEmpty)
-                    .toList();
-                if (categories.isEmpty) {
-                  categories.add(ListeningCategory.podcasts.name);
-                }
-                for (var category in categories) {
-                  seriesByCategory.putIfAbsent(category, () => []).add(item);
-                }
-              }
-
-              final allCategories = state.publishedPodcasts
-                  .expand((p) => p.genres)
-                  .where((g) => g.isNotEmpty)
-                  .toSet()
-                  .toList();
-
-              return Column(
-                children: [
-                  _buildHeader(context),
-                  _buildCategoryFilter(context, allCategories),
-                  Expanded(
-                    child: state.publishedPodcasts.isEmpty
-                        ? _buildEmptyState()
-                        : RefreshIndicator(
-                            onRefresh: () async => _loadData(clearMemory: true),
-                            backgroundColor: theme.colorScheme.surface,
-                            color: AppColors.primary2,
-                            child: BlocBuilder<FavBloc, FavState>(
-                              builder: (context, favState) {
-                                return ListView(
-                                  key: const PageStorageKey(
-                                    'published_tab_list',
-                                  ),
-                                  padding: EdgeInsets.only(
-                                    top: 12,
-                                    bottom:
-                                        MediaQuery.of(context).padding.bottom +
-                                        100,
-                                  ),
-                                  children: [
-                                    if (_searchQuery.isEmpty &&
-                                        _selectedCategory == null) ...[
-                                      _buildFeaturedSection(
-                                        context,
-                                        state.publishedPodcasts,
-                                        favState.favListUUIDS,
-                                      ),
-                                      const SizedBox(height: 24),
-                                      _buildQuickListenSection(
-                                        context,
-                                        favState.favListUUIDS,
-                                      ),
-                                    ],
-                                    ...seriesByCategory.entries.map(
-                                      (entry) => Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 20,
-                                            ),
-                                            child: _buildSectionHeader(
-                                              context,
-                                              _getCategoryDisplayName(
-                                                entry.key,
-                                              ),
-                                            ),
-                                          ),
-                                          SizedBox(
-                                            height: 260,
-                                            child: ListView.builder(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 20,
-                                                  ),
-                                              scrollDirection: Axis.horizontal,
-                                              itemCount: entry.value.length,
-                                              clipBehavior: Clip.none,
-                                              itemBuilder: (context, sIndex) =>
-                                                  _buildPodcastCard(
-                                                    context,
-                                                    entry.value[sIndex],
-                                                    favState.favListUUIDS,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFeaturedSection(
-    BuildContext context,
-    List<PodcastSeriesModel> podcasts,
-    List<String> favUUIDS,
-  ) {
-    if (podcasts.isEmpty) return const SizedBox();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader(context, AppTexts.popularNow),
-          const SizedBox(height: 12),
-
-          SizedBox(
-            height: 200,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: podcasts.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final featured = podcasts[index];
-
-                final isFaved = favUUIDS.contains(featured.uuid);
-
-                final firstEpisode = featured.episodes.isNotEmpty
-                    ? featured.episodes.first
-                    : null;
-
-                final representative = EpisodeModel(
-                  uuid: featured.uuid,
-                  title: featured.name,
-                  description: featured.description,
-                  mediaUrl: firstEpisode?.mediaUrl ?? "",
-                  imageUrl: featured.imageUrl,
-                  userId:
-                      featured.userId ?? firstEpisode?.userId ?? featured.uuid,
-                  rating: featured.rating ?? 0.0,
-                  source: "Published",
-                );
-
-                return _buildFeaturedCard(featured, representative, isFaved);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFeaturedCard(
-    PodcastSeriesModel featured,
-    EpisodeModel representative,
-    bool isFaved,
-  ) {
-    return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ChannelDetailsScreen(
-              series: featured.copyWith(
-                episodes: _getDisplayEpisodes(featured),
-              ),
-              onSelectNew: widget.onSelectNew,
-              userId:
-                  (featured.userId != null && featured.userId!.isNotEmpty)
-                      ? featured.userId!
-                      : featured.uuid,
-            ),
-          ),
-        );
-      },
-      child: Container(
-        width: 280,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(
-            colors: [
-              AppColors.primary2,
-              AppColors.primary2.withValues(alpha: 0.7),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -20,
-              top: -20,
-              child: Opacity(
-                opacity: 0.2,
-                child: const Icon(
-                  Icons.podcasts_rounded,
-                  size: 180,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-
-            // favorite button
-            Positioned(
-              top: 12,
-              right: 12,
-              child: GestureDetector(
-                onTap: () {
-                  context.read<FavBloc>().add(
-                    ToggleFavEvent(
-                      episode: representative,
-                      podcastSerisec: featured.episodes,
-                    ),
+          child: Column(
+            children: [
+              _buildHeader(context),
+              BlocBuilder<PublishBloc, PublishState>(
+                buildWhen: (prev, curr) => 
+                  prev.publishedPodcasts != curr.publishedPodcasts || 
+                  prev.requestState != curr.requestState,
+                builder: (context, state) {
+                  final allCategories = state.publishedPodcasts
+                      .expand((p) => p.genres)
+                      .where((g) => g.isNotEmpty)
+                      .toSet()
+                      .toList();
+                  return _CategoryFilterSection(
+                    categories: allCategories,
+                    selectedCategory: _selectedCategory,
+                    onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
                   );
                 },
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isFaved ? Icons.favorite : Icons.favorite_border,
-                    color: isFaved ? Colors.red : Colors.white,
-                    size: 20,
-                  ),
-                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: CachedNetworkImage(
-                      imageUrl: featured.imageUrl.isNotEmpty
-                          ? featured.imageUrl
-                          : "",
-                      width: 100,
-                      height: 100,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) {
-                        return Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary2,
-                          ),
-                        );
-                      },
-                      errorWidget: (context, url, error) {
-                        return Center(child: Icon(Icons.error_outline));
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
+              Expanded(
+                child: BlocBuilder<PublishBloc, PublishState>(
+                  buildWhen: (prev, curr) => 
+                    prev.publishedPodcasts != curr.publishedPodcasts || 
+                    prev.requestState != curr.requestState,
+                  builder: (context, state) {
+                    if (state.requestState == RequestState.loading &&
+                        state.publishedPodcasts.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.all(AppPadding.small),
+                        child: GridShimmer(),
+                      );
+                    }
 
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                AppTexts.featured.toUpperCase(),
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                    final filteredPodcasts = state.publishedPodcasts.where((podcast) {
+                      final matchesSearch = podcast.name.toLowerCase().contains(
+                        _searchQuery.toLowerCase(),
+                      );
+                      final matchesCategory =
+                          _selectedCategory == null ||
+                          podcast.genres.contains(_selectedCategory);
+                      return matchesSearch && matchesCategory;
+                    }).toList();
+
+                    final Map<String, List<PodcastSeriesModel>> seriesByCategory = {};
+                    for (var item in filteredPodcasts) {
+                      final categories = item.genres
+                          .where((g) => g.isNotEmpty)
+                          .toList();
+                      if (categories.isEmpty) {
+                        categories.add(ListeningCategory.podcasts.name);
+                      }
+                      for (var category in categories) {
+                        seriesByCategory.putIfAbsent(category, () => []).add(item);
+                      }
+                    }
+
+                    if (state.publishedPodcasts.isEmpty) {
+                      return _buildEmptyState();
+                    }
+
+                    final categoryEntries = seriesByCategory.entries.toList();
+                    final showFeaturedAndQuick = _searchQuery.isEmpty && _selectedCategory == null;
+
+                    return RefreshIndicator(
+                      onRefresh: () async => _loadData(clearMemory: true),
+                      backgroundColor: theme.colorScheme.surface,
+                      color: AppColors.primary2,
+                      child: BlocBuilder<FavBloc, FavState>(
+                        builder: (context, favState) {
+                          return ListView.builder(
+                            key: const PageStorageKey('published_tab_list'),
+                            padding: EdgeInsets.only(
+                              top: 12,
+                              bottom: MediaQuery.of(context).padding.bottom + 100,
                             ),
-                            if (featured.avgRating > 0) ...[
-                              const SizedBox(width: 8),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.star_rounded,
-                                    color: AppColors.amberTwo,
-                                    size: 14,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    featured.avgRating.toStringAsFixed(1),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        Text(
-                          featured.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        Text(
-                          featured.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickListenSection(BuildContext context, List<String> favUUIDS) {
-    if (_quickListenItems.isEmpty) return const SizedBox();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSectionHeader(context, AppTexts.jumpBackIn),
-          ..._quickListenItems.map((episode) {
-            final isFaved = favUUIDS.contains(episode.uuid);
-            final seriesEpisodes =
-                _episodeToSeriesEpisodes[episode.uuid] ?? [episode];
-            final seriesName =
-                _episodeToSeriesName[episode.uuid] ?? AppTexts.podcast;
-            final isYoutube = episode.contentType == ContentType.youtube;
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                onTap: () {
-                  if (isYoutube) {
-                    _showVideoOverlay(episode);
-                  } else {
-                    widget.onSelectNew(episode, Duration.zero, seriesEpisodes);
-                  }
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Theme.of(context).dividerColor),
-                    borderRadius: BorderRadius.circular(16),
-                    color: Theme.of(context).colorScheme.surface,
-                  ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: CachedNetworkImage(
-                          imageUrl: episode.imageUrl,
-                          width: 50,
-                          height: 50,
-                          fit: BoxFit.cover,
-                          errorWidget: (context, url, error) {
-                            return Center(child: Icon(Icons.error_outline));
-                          },
-                          placeholder: (context, url) {
-                            return Center(
-                              child: CircularProgressIndicator(
-                                color: AppColors.primary2,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              episode.title,
-                              style:
-                                  (isDark
-                                          ? AppTextStyles.font14White
-                                          : AppTextStyles.font14Black)
-                                      .copyWith(fontWeight: FontWeight.bold),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Row(
-                              children: [
-                                if (isYoutube)
-                                  const Icon(
-                                    Icons.play_circle_fill,
-                                    color: Colors.red,
-                                    size: 12,
-                                  ),
-                                if (isYoutube) const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    isYoutube
-                                        ? AppTexts.watchOnYoutube(seriesName)
-                                        : AppTexts.newRelease(seriesName),
-                                    style: AppTextStyles.font14Grey.copyWith(
-                                      fontSize: 11,
-                                      color: isYoutube
-                                          ? Colors.red.shade800
-                                          : null,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          isFaved
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: isFaved ? Colors.red : Colors.grey,
-                          size: 22,
-                        ),
-                        onPressed: () {
-                          context.read<FavBloc>().add(
-                            ToggleFavEvent(
-                              episode: episode,
-                              podcastSerisec: seriesEpisodes,
-                            ),
+                            itemCount: (showFeaturedAndQuick ? 2 : 0) + categoryEntries.length,
+                            itemBuilder: (context, index) {
+                              if (showFeaturedAndQuick) {
+                                if (index == 0) {
+                                  return _FeaturedSection(
+                                    podcasts: state.publishedPodcasts,
+                                    favUUIDS: favState.favListUUIDS,
+                                    getDisplayEpisodes: _getDisplayEpisodes,
+                                    onSelectNew: widget.onSelectNew,
+                                  );
+                                }
+                                if (index == 1) {
+                                  return _QuickListenSection(
+                                    items: _quickListenItems,
+                                    favUUIDS: favState.favListUUIDS,
+                                    episodeToSeriesEpisodes: _episodeToSeriesEpisodes,
+                                    episodeToSeriesName: _episodeToSeriesName,
+                                    onSelectNew: widget.onSelectNew,
+                                  );
+                                }
+                                final entry = categoryEntries[index - 2];
+                                return _CategoryRow(
+                                  categoryName: entry.key,
+                                  podcasts: entry.value,
+                                  favUUIDS: favState.favListUUIDS,
+                                  getDisplayEpisodes: _getDisplayEpisodes,
+                                  onSelectNew: widget.onSelectNew,
+                                );
+                              } else {
+                                final entry = categoryEntries[index];
+                                return _CategoryRow(
+                                  categoryName: entry.key,
+                                  podcasts: entry.value,
+                                  favUUIDS: favState.favListUUIDS,
+                                  getDisplayEpisodes: _getDisplayEpisodes,
+                                  onSelectNew: widget.onSelectNew,
+                                );
+                              }
+                            },
                           );
                         },
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: (isYoutube ? Colors.red : AppColors.primary2)
-                              .withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isYoutube
-                              ? Icons.video_library_rounded
-                              : Icons.play_arrow_rounded,
-                          color: isYoutube ? Colors.red : AppColors.primary2,
-                          size: 20,
-                        ),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
-            );
-          }),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -787,13 +374,11 @@ class _PublishedTabState extends State<PublishedTab>
         children: [
           Text(
             AppTexts.discover,
-            style:
-                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                    .copyWith(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1,
-                    ),
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1,
+            ),
           ),
           const SizedBox(height: 16),
           Container(
@@ -821,7 +406,49 @@ class _PublishedTabState extends State<PublishedTab>
     );
   }
 
-  Widget _buildCategoryFilter(BuildContext context, List<String> categories) {
+  Widget _buildEmptyState() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          Text(
+            AppTexts.noResultsFound,
+            style: isDark ? AppTextStyles.font14White : AppTextStyles.font16Black,
+          ),
+          const SizedBox(height: 8),
+          Text(AppTexts.tryAdjustingSearch, style: AppTextStyles.font14Grey),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryFilterSection extends StatelessWidget {
+  final List<String> categories;
+  final String? selectedCategory;
+  final ValueChanged<String?> onCategorySelected;
+
+  const _CategoryFilterSection({
+    required this.categories,
+    required this.selectedCategory,
+    required this.onCategorySelected,
+  });
+
+  String _getCategoryDisplayName(String category) {
+    for (var genre in Genre.values) {
+      if (genre.name == category) return genre.displayName;
+    }
+    for (var listeningCat in ListeningCategory.values) {
+      if (listeningCat.name == category) return listeningCat.displayName;
+    }
+    return category;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: 50,
@@ -832,32 +459,23 @@ class _PublishedTabState extends State<PublishedTab>
         itemBuilder: (context, index) {
           final isAll = index == 0;
           final category = isAll ? null : categories[index - 1];
-          final isSelected = _selectedCategory == category;
-          final name = isAll
-              ? AppTexts.all
-              : _getCategoryDisplayName(category!);
+          final isSelected = selectedCategory == category;
+          final name = isAll ? AppTexts.all : _getCategoryDisplayName(category!);
 
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             child: ChoiceChip(
               label: Text(name),
               selected: isSelected,
-              onSelected: (val) =>
-                  setState(() => _selectedCategory = val ? category : null),
+              onSelected: (val) => onCategorySelected(val ? category : null),
               selectedColor: AppColors.primary2,
               labelStyle: TextStyle(
-                color: isSelected
-                    ? Colors.white
-                    : (isDark ? Colors.white70 : Colors.black87),
+                color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 fontSize: 13,
               ),
-              backgroundColor: isDark
-                  ? Colors.grey.shade900
-                  : Colors.grey.shade100,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              backgroundColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               side: BorderSide.none,
               showCheckmark: false,
             ),
@@ -866,58 +484,459 @@ class _PublishedTabState extends State<PublishedTab>
       ),
     );
   }
+}
 
-  Widget _buildSectionHeader(BuildContext context, String title) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+class _FeaturedSection extends StatelessWidget {
+  final List<PodcastSeriesModel> podcasts;
+  final List<String> favUUIDS;
+  final List<EpisodeModel> Function(PodcastSeriesModel) getDisplayEpisodes;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _FeaturedSection({
+    required this.podcasts,
+    required this.favUUIDS,
+    required this.getDisplayEpisodes,
+    required this.onSelectNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (podcasts.isEmpty) return const SizedBox();
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style:
-                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                    .copyWith(fontWeight: FontWeight.bold, fontSize: 20),
-          ),
-          Icon(
-            Icons.arrow_forward_ios_rounded,
-            size: 14,
-            color: Colors.grey.shade400,
+          _SectionHeader(title: AppTexts.popularNow),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 200,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: min(podcasts.length, 5),
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final featured = podcasts[index];
+                final isFaved = favUUIDS.contains(featured.uuid);
+                final firstEpisode = featured.episodes.isNotEmpty ? featured.episodes.first : null;
+                final representative = EpisodeModel(
+                  uuid: featured.uuid,
+                  title: featured.name,
+                  description: featured.description,
+                  mediaUrl: firstEpisode?.mediaUrl ?? "",
+                  imageUrl: featured.imageUrl,
+                  userId: featured.userId ?? firstEpisode?.userId ?? featured.uuid,
+                  rating: featured.rating ?? 0.0,
+                  source: "Published",
+                );
+                return _FeaturedCard(
+                  featured: featured,
+                  representative: representative,
+                  isFaved: isFaved,
+                  getDisplayEpisodes: getDisplayEpisodes,
+                  onSelectNew: onSelectNew,
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildPodcastCard(
-    BuildContext context,
-    PodcastSeriesModel series,
-    List<String> favUUIDS,
-  ) {
-    final displayEpisodes = _getDisplayEpisodes(series);
+class _FeaturedCard extends StatelessWidget {
+  final PodcastSeriesModel featured;
+  final EpisodeModel representative;
+  final bool isFaved;
+  final List<EpisodeModel> Function(PodcastSeriesModel) getDisplayEpisodes;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _FeaturedCard({
+    required this.featured,
+    required this.representative,
+    required this.isFaved,
+    required this.getDisplayEpisodes,
+    required this.onSelectNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ChannelDetailsScreen(
+              series: featured.copyWith(episodes: getDisplayEpisodes(featured)),
+              onSelectNew: onSelectNew,
+              userId: (featured.userId?.isNotEmpty == true) ? featured.userId! : featured.uuid,
+            ),
+          ),
+        );
+      },
+      child: Container(
+        width: 280,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            colors: [AppColors.primary2, AppColors.primary2.withValues(alpha: 0.7)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              right: -20,
+              top: -20,
+              child: Opacity(
+                opacity: 0.2,
+                child: const Icon(Icons.podcasts_rounded, size: 180, color: Colors.white),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: GestureDetector(
+                onTap: () {
+                  context.read<FavBloc>().add(
+                        ToggleFavEvent(
+                          episode: representative,
+                          podcastSerisec: featured.episodes,
+                        ),
+                      );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isFaved ? Icons.favorite : Icons.favorite_border,
+                    color: isFaved ? Colors.red : Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: CachedNetworkImage(
+                      imageUrl: featured.imageUrl,
+                      width: 100,
+                      height: 100,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                      ),
+                      errorWidget: (context, url, error) => const Icon(Icons.error, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _FeaturedBadge(avgRating: featured.avgRating),
+                        const SizedBox(height: 8),
+                        Text(
+                          featured.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          featured.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeaturedBadge extends StatelessWidget {
+  final double avgRating;
+  const _FeaturedBadge({required this.avgRating});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.2),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            AppTexts.featured.toUpperCase(),
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+          ),
+        ),
+        if (avgRating > 0) ...[
+          const SizedBox(width: 8),
+          Row(
+            children: [
+              const Icon(Icons.star_rounded, color: AppColors.amberTwo, size: 14),
+              const SizedBox(width: 2),
+              Text(
+                avgRating.toStringAsFixed(1),
+                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _QuickListenSection extends StatelessWidget {
+  final List<EpisodeModel> items;
+  final List<String> favUUIDS;
+  final Map<String, List<EpisodeModel>> episodeToSeriesEpisodes;
+  final Map<String, String> episodeToSeriesName;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _QuickListenSection({
+    required this.items,
+    required this.favUUIDS,
+    required this.episodeToSeriesEpisodes,
+    required this.episodeToSeriesName,
+    required this.onSelectNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionHeader(title: AppTexts.jumpBackIn),
+          const SizedBox(height: 8),
+          ...items.map((episode) => _QuickListenItem(
+                episode: episode,
+                isFaved: favUUIDS.contains(episode.uuid),
+                seriesEpisodes: episodeToSeriesEpisodes[episode.uuid] ?? [episode],
+                seriesName: episodeToSeriesName[episode.uuid] ?? AppTexts.podcast,
+                onSelectNew: onSelectNew,
+              )),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickListenItem extends StatelessWidget {
+  final EpisodeModel episode;
+  final bool isFaved;
+  final List<EpisodeModel> seriesEpisodes;
+  final String seriesName;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _QuickListenItem({
+    required this.episode,
+    required this.isFaved,
+    required this.seriesEpisodes,
+    required this.seriesName,
+    required this.onSelectNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isYoutube = episode.contentType == ContentType.youtube;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: () {
+          if (isYoutube) {
+            showDialog(
+              context: context,
+              builder: (context) => VideoOverlay(activeVideoEpisode: episode),
+            );
+          } else {
+            onSelectNew(episode, Duration.zero, seriesEpisodes);
+          }
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).dividerColor),
+            borderRadius: BorderRadius.circular(16),
+            color: Theme.of(context).colorScheme.surface,
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: CachedNetworkImage(
+                  imageUrl: episode.imageUrl,
+                  width: 50,
+                  height: 50,
+                  fit: BoxFit.cover,
+                  placeholder: (context, url) => Center(
+                    child: CircularProgressIndicator(color: AppColors.primary2, strokeWidth: 2),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      episode.title,
+                      style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black)
+                          .copyWith(fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      isYoutube ? AppTexts.watchOnYoutube(seriesName) : AppTexts.newRelease(seriesName),
+                      style: AppTextStyles.font14Grey.copyWith(
+                        fontSize: 11,
+                        color: isYoutube ? Colors.red.shade800 : null,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  isFaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: isFaved ? Colors.red : Colors.grey,
+                  size: 22,
+                ),
+                onPressed: () {
+                  context.read<FavBloc>().add(
+                        ToggleFavEvent(
+                          episode: episode,
+                          podcastSerisec: seriesEpisodes,
+                        ),
+                      );
+                },
+              ),
+              const Icon(Icons.play_arrow_rounded, color: AppColors.primary2, size: 28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  final String categoryName;
+  final List<PodcastSeriesModel> podcasts;
+  final List<String> favUUIDS;
+  final List<EpisodeModel> Function(PodcastSeriesModel) getDisplayEpisodes;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _CategoryRow({
+    required this.categoryName,
+    required this.podcasts,
+    required this.favUUIDS,
+    required this.getDisplayEpisodes,
+    required this.onSelectNew,
+  });
+
+  String _getCategoryDisplayName(String category) {
+    for (var genre in Genre.values) {
+      if (genre.name == category) return genre.displayName;
+    }
+    for (var listeningCat in ListeningCategory.values) {
+      if (listeningCat.name == category) return listeningCat.displayName;
+    }
+    return category;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: _SectionHeader(title: _getCategoryDisplayName(categoryName)),
+        ),
+        SizedBox(
+          height: 260,
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: podcasts.length,
+            clipBehavior: Clip.none,
+            itemBuilder: (context, sIndex) => _PodcastCard(
+              series: podcasts[sIndex],
+              isFaved: favUUIDS.contains(podcasts[sIndex].uuid),
+              getDisplayEpisodes: getDisplayEpisodes,
+              onSelectNew: onSelectNew,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+}
+
+class _PodcastCard extends StatelessWidget {
+  final PodcastSeriesModel series;
+  final bool isFaved;
+  final List<EpisodeModel> Function(PodcastSeriesModel) getDisplayEpisodes;
+  final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
+
+  const _PodcastCard({
+    required this.series,
+    required this.isFaved,
+    required this.getDisplayEpisodes,
+    required this.onSelectNew,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final displayEpisodes = getDisplayEpisodes(series);
     final displaySeries = series.copyWith(episodes: displayEpisodes);
-
-    final isFaved = favUUIDS.contains(series.uuid);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final representative = EpisodeModel(
       uuid: series.uuid,
       title: series.name,
       description: series.description,
-      mediaUrl: series.episodes.isNotEmpty
-          ? series.episodes.first.mediaUrl
-          : "",
+      mediaUrl: series.episodes.isNotEmpty ? series.episodes.first.mediaUrl : "",
       imageUrl: series.imageUrl,
-      userId:
-          series.userId ??
-          (series.episodes.isNotEmpty
-              ? series.episodes.first.userId
-              : series.uuid),
+      userId: series.userId ?? (series.episodes.isNotEmpty ? series.episodes.first.userId : series.uuid),
       rating: series.rating ?? 0.0,
       source: "Published",
     );
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: () {
@@ -926,18 +945,11 @@ class _PublishedTabState extends State<PublishedTab>
           MaterialPageRoute(
             builder: (context) => ChannelDetailsScreen(
               series: displaySeries,
-              onSelectNew: widget.onSelectNew,
-              userId:
-                  (displaySeries.userId != null && displaySeries.userId!.isNotEmpty)
-                      ? displaySeries.userId!
-                      : displaySeries.uuid,
+              onSelectNew: onSelectNew,
+              userId: (displaySeries.userId?.isNotEmpty == true) ? displaySeries.userId! : displaySeries.uuid,
             ),
           ),
-        ).then((result) {
-          if (result is PodcastSeriesModel) {
-            setState(() => _rssEpisodes[result.uuid] = result.episodes);
-          }
-        });
+        );
       },
       child: Container(
         width: 150,
@@ -956,16 +968,9 @@ class _PublishedTabState extends State<PublishedTab>
                       height: 150,
                       width: 150,
                       fit: BoxFit.cover,
-                      errorWidget: (context, url, error) {
-                        return Center(child: Icon(Icons.error_outline));
-                      },
-                      placeholder: (context, url) {
-                        return Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.primary2,
-                          ),
-                        );
-                      },
+                      placeholder: (context, url) => const Center(
+                        child: CircularProgressIndicator(color: AppColors.primary2, strokeWidth: 2),
+                      ),
                     ),
                   ),
                 ),
@@ -975,22 +980,17 @@ class _PublishedTabState extends State<PublishedTab>
                   child: GestureDetector(
                     onTap: () {
                       context.read<FavBloc>().add(
-                        ToggleFavEvent(
-                          episode: representative,
-                          podcastSerisec: series.episodes,
-                        ),
-                      );
+                            ToggleFavEvent(
+                              episode: representative,
+                              podcastSerisec: series.episodes,
+                            ),
+                          );
                     },
                     child: Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.3), shape: BoxShape.circle),
                       child: Icon(
-                        isFaved
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
+                        isFaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                         color: isFaved ? Colors.red : Colors.white,
                         size: 20,
                       ),
@@ -1000,53 +1000,7 @@ class _PublishedTabState extends State<PublishedTab>
                 Positioned(
                   top: 8,
                   right: 8,
-                  child: _buildGlassBadge(
-                    context,
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          color: AppColors.amberTwo,
-                          size: 12,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          displaySeries.avgRating.toStringAsFixed(1),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? Colors.white : Colors.black,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 8,
-                  left: 8,
-                  child: Row(
-                    children: [
-                      if (series.episodes.any(
-                        (e) => e.contentType == ContentType.youtube,
-                      ))
-                        _buildTypeIcon(
-                          Icons.play_circle_fill,
-                          Colors.red,
-                          label: AppTexts.youtube,
-                        ),
-                      if (series.episodes.any(
-                        (e) => e.contentType == ContentType.video,
-                      ))
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: _buildTypeIcon(
-                            Icons.videocam_rounded,
-                            Colors.blue,
-                          ),
-                        ),
-                    ],
-                  ),
+                  child: _GlassBadge(avgRating: displaySeries.avgRating),
                 ),
               ],
             ),
@@ -1055,11 +1009,8 @@ class _PublishedTabState extends State<PublishedTab>
               series.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style:
-                  (isDark
-                          ? AppTextStyles.font14White
-                          : AppTextStyles.font14Black)
-                      .copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+              style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black)
+                  .copyWith(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             const SizedBox(height: 2),
             Text(
@@ -1071,70 +1022,57 @@ class _PublishedTabState extends State<PublishedTab>
       ),
     );
   }
+}
 
-  Widget _buildGlassBadge(BuildContext context, Widget child) {
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 12),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            title,
+            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                .copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+          ),
+          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey.shade400),
+        ],
+      ),
+    );
+  }
+}
+
+class _GlassBadge extends StatelessWidget {
+  final double avgRating;
+  const _GlassBadge({required this.avgRating});
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark
-            ? Colors.black.withValues(alpha: 0.6)
-            : Colors.white.withValues(alpha: 0.85),
+        color: isDark ? Colors.black.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(8),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4),
-        ],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildTypeIcon(IconData icon, Color color, {String? label}) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: label != null ? 6 : 3,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.black.withValues(alpha: 0.75) : Colors.white,
-        borderRadius: label != null ? BorderRadius.circular(10) : null,
-        shape: label != null ? BoxShape.rectangle : BoxShape.circle,
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 12),
-          if (label != null) ...[
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.search_off_rounded, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
+          const Icon(Icons.star_rounded, color: AppColors.amberTwo, size: 12),
+          const SizedBox(width: 2),
           Text(
-            AppTexts.noResultsFound,
-            style: isDark ? AppTextStyles.font14White : AppTextStyles.font16Black,
+            avgRating.toStringAsFixed(1),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : Colors.black,
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(AppTexts.tryAdjustingSearch, style: AppTextStyles.font14Grey),
         ],
       ),
     );

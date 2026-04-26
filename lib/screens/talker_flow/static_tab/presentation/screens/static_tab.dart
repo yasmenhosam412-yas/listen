@@ -6,7 +6,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/global/rss_cache_manager.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -16,13 +15,13 @@ import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_p
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 import 'package:skeletonizer/skeletonizer.dart';
-
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../../listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
+import '../../../podcasts_tab/presentation/manager/podcast_event.dart';
 
 class StaticsTab extends StatefulWidget {
   const StaticsTab({super.key});
@@ -35,6 +34,11 @@ class _StaticsTabState extends State<StaticsTab> {
   List<PodcastEpisodePublishModel> _expandedItems = [];
   bool _isLoadingRss = false;
   String? _lastPublishedUuids;
+  
+  final ScrollController _scrollController = ScrollController();
+  bool _hasMoreRss = true;
+  int _rssOffset = 0;
+  final int _rssLimit = 20;
 
   @override
   void initState() {
@@ -42,14 +46,31 @@ class _StaticsTabState extends State<StaticsTab> {
     context.read<ProfileBloc>().add(
       GetUserProfileEvent(uid: FirebaseAuth.instance.currentUser!.uid),
     );
+    _scrollController.addListener(_onScroll);
+  }
+  
+  void _onScroll() {
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 400) {
+      final state = context.read<PodcastBloc>().state;
+      if (state.requestState == RequestState.loaded && !_isLoadingRss && _hasMoreRss) {
+        _expandRssItems(state.published, isLoadMore: true);
+      }
+    }
   }
 
-  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items) async {
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items, {bool isLoadMore = false}) async {
     if (items.isEmpty) {
       if (mounted) {
         setState(() {
           _expandedItems = [];
           _isLoadingRss = false;
+          _hasMoreRss = false;
         });
       }
       return;
@@ -61,42 +82,49 @@ class _StaticsTabState extends State<StaticsTab> {
         setState(() {
           _expandedItems = items;
           _isLoadingRss = false;
+          _hasMoreRss = false;
         });
       }
       return;
     }
 
+    if (!isLoadMore) {
+      _rssOffset = 0;
+      _hasMoreRss = true;
+    }
+
     if (mounted) setState(() => _isLoadingRss = true);
 
-    final List<PodcastEpisodePublishModel> result = [];
-    final Map<String, PodcastEpisodePublishModel> firestoreMap = {
-      for (var e in items)
-        if (e.contentType != ContentType.rss) e.uuid: e,
-    };
-    final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
-      for (var e in items)
-        if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty)
-          e.mediaUrl: e,
-    };
-    final Set<String> processedUuids = {};
+    try {
+      final List<PodcastEpisodePublishModel> result = isLoadMore ? List.from(_expandedItems) : [];
+      final Map<String, PodcastEpisodePublishModel> firestoreMap = {
+        for (var e in items)
+          if (e.contentType != ContentType.rss) e.uuid: e,
+      };
+      final Map<String, PodcastEpisodePublishModel> firestoreByMediaUrl = {
+        for (var e in items)
+          if (e.contentType != ContentType.rss && e.mediaUrl.isNotEmpty)
+            e.mediaUrl: e,
+      };
+      final Set<String> processedUuids = {for (var e in result) e.uuid};
 
-    for (var item in items) {
-      if (item.contentType != ContentType.rss) continue;
+      for (var item in items) {
+        if (item.contentType != ContentType.rss) continue;
 
-      try {
-        final cached = await RssCacheManager().getCachedPodcastEpisodes(
-          item.mediaUrl,
-        );
-
-        List<PodcastEpisodePublishModel> episodes;
-        if (cached != null) {
-          episodes = cached;
-        } else {
+        try {
           final parsed = await RssParser.parseRss(
             item.mediaUrl,
             userId: item.userId.isNotEmpty ? item.userId : null,
+            limit: _rssLimit,
+            offset: _rssOffset,
           );
-          episodes = parsed
+          
+          if (parsed.isEmpty) {
+            _hasMoreRss = false;
+            continue;
+          }
+
+          final episodes = parsed
               .map(
                 (ep) => PodcastEpisodePublishModel(
                   imageUrl: ep.imageUrl.isNotEmpty
@@ -114,41 +142,50 @@ class _StaticsTabState extends State<StaticsTab> {
               )
               .toList();
 
-          await RssCacheManager().cachePodcastEpisodes(item.mediaUrl, episodes);
+          for (var ep in episodes) {
+            if (processedUuids.contains(ep.uuid)) continue;
+            processedUuids.add(ep.uuid);
+
+            final existing =
+                firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
+            result.add(
+              ep.copyWith(
+                stats: existing?.stats,
+                interactions: existing?.interactions,
+                reviewMdoel: existing?.reviewMdoel,
+              ),
+            );
+          }
+          
+          if (parsed.length < _rssLimit) {
+            _hasMoreRss = false;
+          } else {
+            _rssOffset += parsed.length;
+          }
+          
+        } catch (e) {
+          debugPrint("Error expanding RSS in stats: $e");
         }
+      }
 
-        for (var ep in episodes) {
-          if (processedUuids.contains(ep.uuid)) continue;
-          processedUuids.add(ep.uuid);
-
-          final existing =
-              firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
-          result.add(
-            ep.copyWith(
-              stats: existing?.stats,
-              interactions: existing?.interactions,
-              reviewMdoel: existing?.reviewMdoel,
-            ),
-          );
+      if (!isLoadMore) {
+        for (var item in items) {
+          if (item.contentType != ContentType.rss &&
+              !processedUuids.contains(item.uuid)) {
+            result.add(item);
+            processedUuids.add(item.uuid);
+          }
         }
-      } catch (e) {
-        debugPrint("Error expanding RSS: $e");
       }
-    }
 
-    for (var item in items) {
-      if (item.contentType != ContentType.rss &&
-          !processedUuids.contains(item.uuid)) {
-        result.add(item);
-        processedUuids.add(item.uuid);
+      if (mounted) {
+        setState(() {
+          _expandedItems = result;
+          _isLoadingRss = false;
+        });
       }
-    }
-
-    if (mounted) {
-      setState(() {
-        _expandedItems = result;
-        _isLoadingRss = false;
-      });
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingRss = false);
     }
   }
 
@@ -156,6 +193,7 @@ class _StaticsTabState extends State<StaticsTab> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
+    
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -248,6 +286,9 @@ class _StaticsTabState extends State<StaticsTab> {
             _expandRssItems(state.published);
           }
         },
+        buildWhen: (prev, curr) => 
+            prev.requestState != curr.requestState || 
+            prev.published != curr.published,
         builder: (context, state) {
           final isInitialLoading = state.requestState == RequestState.loading;
           final listToDisplay = isInitialLoading
@@ -262,60 +303,66 @@ class _StaticsTabState extends State<StaticsTab> {
 
           return RefreshIndicator(
             onRefresh: () async {
-              context.read<ProfileBloc>().add(
-                GetUserProfileEvent(
-                  uid: FirebaseAuth.instance.currentUser!.uid,
-                ),
-              );
+              context.read<PodcastBloc>().add(const GetPublishEpisodeTalkerEvent());
             },
             color: AppColors.primary2,
             backgroundColor: theme.colorScheme.surface,
             child: Skeletonizer(
-              enabled: isInitialLoading || _isLoadingRss,
-              child: SingleChildScrollView(
+              enabled: isInitialLoading,
+              child: CustomScrollView(
+                controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 24,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSectionHeader(
-                      AppTexts.episodePerformanceDetail,
-                      null,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        _buildFlowChart(listToDisplay),
+                        const SizedBox(height: 32),
+                        _buildSectionHeader(
+                          AppTexts.episodePerformance,
+                          "",
+                        ),
+                        const SizedBox(height: 16),
+                      ]),
                     ),
-                    const SizedBox(height: 16),
-                    _buildFlowChart(listToDisplay),
-                    const SizedBox(height: 32),
-                    _buildSectionHeader(
-                      AppTexts.episodePerformance,
-                      "${listToDisplay.length} ${AppTexts.episodes}",
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          if (index >= listToDisplay.length) {
+                             return const Skeletonizer(child: Card(child: ListTile()));
+                          }
+                          final podcast = listToDisplay[index];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: _PodcastStatItem(
+                              podcast: podcast,
+                              isDark: isDark,
+                              isInitialLoading: isInitialLoading,
+                            ),
+                          );
+                        },
+                        childCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: listToDisplay.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 16),
-                      itemBuilder: (context, index) {
-                        final podcast = listToDisplay[index];
-                        return InkWell(
-                          onTap: isInitialLoading
-                              ? null
-                              : () => context.push(
-                                  Routes.podcastDetails,
-                                  extra: podcast,
-                                ),
-                          borderRadius: BorderRadius.circular(20),
-                          child: _buildPodcastStatCard(podcast, isDark),
-                        );
-                      },
+                  ),
+                  if (!_hasMoreRss && listToDisplay.isNotEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: Center(
+                          child: Text(
+                            "All episodes loaded",
+                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                          ),
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 40),
-                  ],
-                ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                ],
               ),
             ),
           );
@@ -636,109 +683,153 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildPodcastStatCard(
-    PodcastEpisodePublishModel podcast,
-    bool isDark,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.grey.shade900 : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-          width: 2,
-        ),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: podcast.imageUrl.startsWith('http')
-                ? CachedNetworkImage(
-                    imageUrl: podcast.imageUrl,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) => Container(
-                      color: isDark
-                          ? Colors.grey.shade800
-                          : Colors.grey.shade100,
-                    ),
-                    errorWidget: (context, url, error) => Container(
-                      color: isDark
-                          ? Colors.grey.shade800
-                          : Colors.grey.shade100,
-                      child: const Icon(
-                        Icons.music_note_rounded,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  )
-                : (podcast.imageUrl.isEmpty
-                      ? Container(
-                          width: 60,
-                          height: 60,
-                          color: isDark
-                              ? Colors.grey.shade800
-                              : Colors.grey.shade200,
-                        )
-                      : Image.file(
-                          File(podcast.imageUrl),
-                          width: 60,
-                          height: 60,
-                          fit: BoxFit.cover,
-                        )),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  podcast.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      (isDark
-                              ? AppTextStyles.font14White
-                              : AppTextStyles.font14Black)
-                          .copyWith(fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _buildMiniStat(
-                      Icons.remove_red_eye_outlined,
-                      podcast.stats.listenersCount.toString(),
-                    ),
-                    const SizedBox(width: 12),
-                    _buildMiniStat(
-                      Icons.favorite_border_rounded,
-                      podcast.stats.likesCount.toString(),
-                    ),
-                    const SizedBox(width: 12),
-                    _buildMiniStat(
-                      Icons.star_outline_rounded,
-                      podcast.stats.reviewsCount.toString(),
-                    ),
-                    const SizedBox(width: 12),
-                    _buildMiniStat(
-                      Icons.comment_outlined,
-                      podcast.stats.commentsCount.toString(),
-                    ),
-                  ],
-                ),
-              ],
+  Widget _buildActionIcon({
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color color = AppColors.primary2,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      icon: Icon(icon, color: color, size: 22),
+    );
+  }
+}
+
+class _PodcastStatItem extends StatelessWidget {
+  final PodcastEpisodePublishModel podcast;
+  final bool isDark;
+  final bool isInitialLoading;
+
+  const _PodcastStatItem({
+    required this.podcast,
+    required this.isDark,
+    required this.isInitialLoading,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: isInitialLoading
+          ? null
+          : () => context.push(
+              Routes.podcastDetails,
+              extra: podcast,
             ),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark ? Colors.grey.shade900 : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+            width: 2,
           ),
-          const Icon(Icons.chevron_right_rounded, color: Colors.grey),
-        ],
+        ),
+        child: Row(
+          children: [
+            _PodcastImage(imageUrl: podcast.imageUrl, isDark: isDark),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    podcast.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        (isDark
+                                ? AppTextStyles.font14White
+                                : AppTextStyles.font14Black)
+                            .copyWith(fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _MiniStat(
+                        icon: Icons.remove_red_eye_outlined,
+                        val: podcast.stats.listenersCount.toString(),
+                      ),
+                      const SizedBox(width: 12),
+                      _MiniStat(
+                        icon: Icons.favorite_border_rounded,
+                        val: podcast.stats.likesCount.toString(),
+                      ),
+                      const SizedBox(width: 12),
+                      _MiniStat(
+                        icon: Icons.star_outline_rounded,
+                        val: podcast.stats.reviewsCount.toString(),
+                      ),
+                      const SizedBox(width: 12),
+                      _MiniStat(
+                        icon: Icons.comment_outlined,
+                        val: podcast.stats.commentsCount.toString(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildMiniStat(IconData icon, String val) {
+class _PodcastImage extends StatelessWidget {
+  final String imageUrl;
+  final bool isDark;
+
+  const _PodcastImage({required this.imageUrl, required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: imageUrl.startsWith('http')
+          ? CachedNetworkImage(
+              imageUrl: imageUrl,
+              width: 60,
+              height: 60,
+              fit: BoxFit.cover,
+              placeholder: (context, url) => Container(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+              ),
+              errorWidget: (context, url, error) => Container(
+                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                child: const Icon(
+                  Icons.music_note_rounded,
+                  color: Colors.grey,
+                ),
+              ),
+            )
+          : (imageUrl.isEmpty
+                ? Container(
+                    width: 60,
+                    height: 60,
+                    color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                  )
+                : Image.file(
+                    File(imageUrl),
+                    width: 60,
+                    height: 60,
+                    fit: BoxFit.cover,
+                  )),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  final IconData icon;
+  final String val;
+
+  const _MiniStat({required this.icon, required this.val});
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       children: [
         Icon(icon, size: 14, color: Colors.grey),
@@ -748,17 +839,6 @@ class _StaticsTabState extends State<StaticsTab> {
           style: AppTextStyles.font14Grey.copyWith(fontWeight: FontWeight.bold),
         ),
       ],
-    );
-  }
-
-  Widget _buildActionIcon({
-    required IconData icon,
-    required VoidCallback onPressed,
-    Color color = AppColors.primary2,
-  }) {
-    return IconButton(
-      onPressed: onPressed,
-      icon: Icon(icon, color: color, size: 22),
     );
   }
 }

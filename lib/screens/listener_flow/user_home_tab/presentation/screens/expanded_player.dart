@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -41,7 +41,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   bool _dragging = false;
 
   bool _queueInitialized = false;
-  List<EpisodeModel> _cachedEpisodes = [];
+  int _lastRequestedPage = -1; // تحسين: تتبع آخر صفحة تم طلبها
+  Timer? _loadMoreDebounce;
 
   @override
   void initState() {
@@ -61,24 +62,36 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
             homeState.podcastEpisodes[seriesUuid]!.isNotEmpty;
 
         if (!hasEpisodes) {
+          _lastRequestedPage = 1;
           context.read<HomeBloc>().add(
             GetPodcastEpisodesEvent(uuid: seriesUuid, page: 1),
           );
+        } else {
+          _lastRequestedPage = homeState.podcastEpisodesPage[seriesUuid] ?? 1;
         }
       }
     }
   }
 
+  @override
+  void dispose() {
+    _loadMoreDebounce?.cancel();
+    super.dispose();
+  }
+
   void _updateQueueOnce(List<EpisodeModel> episodes) {
-    if (_queueInitialized) return;
     if (episodes.isEmpty) return;
+
+    final currentQueue = audioHandler.queue.value;
+    // تحسين: لا تقم بتحديث القائمة إذا كان الطول متماثلاً (أو أضف فحصاً أدق إذا لزم الأمر)
+    if (_queueInitialized && currentQueue.length == episodes.length) return;
 
     final newQueue = episodes
         .map(
           (e) => MediaItem(
             id: e.mediaUrl,
             title: e.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
-            artUri: Uri.parse(e.imageUrl),
+            artUri: e.imageUrl.isNotEmpty ? Uri.tryParse(e.imageUrl) : null,
             displayDescription: e.description,
             extras: {
               'uuid': e.uuid,
@@ -88,21 +101,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
           ),
         )
         .toList();
-
-    final currentQueue = audioHandler.queue.value;
-    if (currentQueue.length == newQueue.length) {
-      bool identical = true;
-      for (int i = 0; i < newQueue.length; i++) {
-        if (newQueue[i].id != currentQueue[i].id) {
-          identical = false;
-          break;
-        }
-      }
-      if (identical) {
-        _queueInitialized = true;
-        return;
-      }
-    }
 
     _queueInitialized = true;
     audioHandler.updateQueue(newQueue);
@@ -120,39 +118,29 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               initialData: audioHandler.mediaItem.value,
               builder: (context, mediaSnapshot) {
                 final currentItem = mediaSnapshot.data;
-
-                final activeUuid =
-                    currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
-
+                final activeUuid = currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
                 final isFromPlan = widget.source == "Plan";
 
                 final seriesUuid = widget.podcast.userId?.isNotEmpty == true
                     ? widget.podcast.userId!
                     : widget.podcast.uuid;
 
+                // تحسين: إنشاء القائمة مرة واحدة بكفاءة
                 final List<EpisodeModel> episodes = [];
                 final Set<String> seen = {};
 
-                void add(List<EpisodeModel> list) {
+                void addEpisodes(List<EpisodeModel> list) {
                   for (final e in list) {
                     if (seen.add(e.uuid)) episodes.add(e);
                   }
                 }
 
                 if (isFromPlan) {
-                  if (profileState.userPlan != null) {
-                    add(profileState.userPlan!);
-                  }
+                  if (profileState.userPlan != null) addEpisodes(profileState.userPlan!);
                 } else {
-                  if (widget.podcastEpisodes.isNotEmpty) {
-                    add(widget.podcastEpisodes);
-                  }
-
+                  if (widget.podcastEpisodes.isNotEmpty) addEpisodes(widget.podcastEpisodes);
                   final paginated = homeState.podcastEpisodes[seriesUuid];
-
-                  if (paginated != null) {
-                    add(paginated);
-                  }
+                  if (paginated != null) addEpisodes(paginated);
                 }
 
                 if (seen.add(widget.podcast.uuid)) {
@@ -169,10 +157,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   ' ',
                 );
 
-                _cachedEpisodes = episodes;
-
+                // تحسين: تحديث الطابور بعد استقرار الواجهة
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _updateQueueOnce(_cachedEpisodes);
+                   if (mounted) _updateQueueOnce(episodes);
                 });
 
                 final isSameMedia = currentItem?.id == displayEpisode.mediaUrl;
@@ -182,7 +169,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     MediaItem(
                       id: displayEpisode.mediaUrl,
                       title: cleanedTitle,
-                      artUri: Uri.parse(displayEpisode.imageUrl),
+                      artUri: displayEpisode.imageUrl.isNotEmpty ? Uri.tryParse(displayEpisode.imageUrl) : null,
                       displayDescription: displayEpisode.description,
                       extras: {
                         'uuid': displayEpisode.uuid,
@@ -201,9 +188,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     return Container(
                       decoration: BoxDecoration(
                         color: theme.scaffoldBackgroundColor,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(44),
-                        ),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(44)),
                       ),
                       child: Stack(
                         children: [
@@ -221,41 +206,58 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           ),
                           NotificationListener<ScrollNotification>(
                             onNotification: (ScrollNotification scrollInfo) {
-                              if (scrollInfo.metrics.pixels >=
-                                      scrollInfo.metrics.maxScrollExtent -
-                                          200 &&
-                                  !isFromPlan &&
-                                  homeState.podcastEpisodesRequestState !=
-                                      RequestState.loading) {
-                                final hasMore =
-                                    homeState
-                                        .podcastEpisodesHasReachedMax[seriesUuid] ==
-                                    false;
+                              if (isFromPlan) return false;
+                              if (homeState.podcastEpisodesRequestState ==
+                                  RequestState.loading) {
+                                return false;
+                              }
 
-                                if (hasMore) {
-                                  final nextPage =
-                                      (homeState
-                                              .podcastEpisodesPage[seriesUuid] ??
+                              // Avoid aggressive prefetching on first paint when
+                              // content is not yet scrollable.
+                              final maxExtent =
+                                  scrollInfo.metrics.maxScrollExtent;
+                              if (maxExtent < 500) return false;
+
+                              final nearBottom = scrollInfo.metrics.pixels >=
+                                  maxExtent - 220;
+                              if (!nearBottom) return false;
+
+                              final hasMore = homeState
+                                      .podcastEpisodesHasReachedMax[
+                                  seriesUuid] ==
+                                  false;
+                              final nextPage =
+                                  (homeState.podcastEpisodesPage[seriesUuid] ??
                                           1) +
                                       1;
-                                  context.read<HomeBloc>().add(
-                                    GetPodcastEpisodesEvent(
-                                      uuid: seriesUuid,
-                                      page: nextPage,
-                                    ),
-                                  );
-                                }
+
+                              // تحسين: لا تطلب الصفحة إذا كانت هي نفس آخر صفحة تم طلبها
+                              if (hasMore && nextPage > _lastRequestedPage) {
+                                _loadMoreDebounce?.cancel();
+                                _loadMoreDebounce = Timer(
+                                  const Duration(milliseconds: 300),
+                                  () {
+                                    if (!mounted) return;
+                                    final state = context.read<HomeBloc>().state;
+                                    if (state.podcastEpisodesRequestState ==
+                                        RequestState.loading) {
+                                      return;
+                                    }
+                                    _lastRequestedPage = nextPage;
+                                    context.read<HomeBloc>().add(
+                                      GetPodcastEpisodesEvent(
+                                        uuid: seriesUuid,
+                                        page: nextPage,
+                                      ),
+                                    );
+                                  },
+                                );
                               }
                               return false;
                             },
                             child: ListView(
                               controller: scrollController,
-                              padding: const EdgeInsets.fromLTRB(
-                                28,
-                                20,
-                                28,
-                                40,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(28, 20, 28, 40),
                               children: [
                                 PlayerHeader(imageUrl: displayEpisode.imageUrl),
                                 const SizedBox(height: 40),
@@ -268,33 +270,23 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   stream: audioHandler.player.positionStream,
                                   initialData: audioHandler.player.position,
                                   builder: (context, snapshot) {
-                                    final position =
-                                        snapshot.data ??
-                                        audioHandler.player.position;
+                                    final position = snapshot.data ?? audioHandler.player.position;
+                                    final total = currentItem?.duration ?? Duration.zero;
 
-                                    final total =
-                                        currentItem?.duration ?? Duration.zero;
-
-                                    if (!_dragging &&
-                                        total.inMilliseconds > 0) {
-                                      _sliderValue =
-                                          position.inMilliseconds /
-                                          total.inMilliseconds;
+                                    if (!_dragging && total.inMilliseconds > 0) {
+                                      _sliderValue = position.inMilliseconds / total.inMilliseconds;
                                     }
 
                                     return PlayerProgressBar(
                                       sliderValue: _sliderValue,
                                       position: position,
                                       total: total,
-                                      onChanged: (v) =>
-                                          setState(() => _sliderValue = v),
+                                      onChanged: (v) => setState(() => _sliderValue = v),
                                       onChangeStart: () => _dragging = true,
                                       onChangeEnd: (v) async {
                                         _dragging = false;
                                         final newPos = Duration(
-                                          milliseconds:
-                                              (v * total.inMilliseconds)
-                                                  .toInt(),
+                                          milliseconds: (v * total.inMilliseconds).toInt(),
                                         );
                                         await audioHandler.seek(newPos);
                                       },
@@ -307,11 +299,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   initialData: audioHandler.playbackState.value,
                                   builder: (context, snapshot) {
                                     final state = snapshot.data;
-                                    final isLoading =
-                                        state?.processingState ==
-                                            AudioProcessingState.loading ||
-                                        state?.processingState ==
-                                            AudioProcessingState.buffering;
+                                    final isLoading = state?.processingState == AudioProcessingState.loading ||
+                                        state?.processingState == AudioProcessingState.buffering;
 
                                     return PlayerControls(
                                       playing: state?.playing ?? false,
@@ -323,17 +312,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                           MediaItem(
                                             id: displayEpisode.mediaUrl,
                                             title: cleanedTitle,
-                                            artUri: Uri.parse(
-                                              displayEpisode.imageUrl,
-                                            ),
-                                            displayDescription:
-                                                displayEpisode.description,
+                                            artUri: displayEpisode.imageUrl.isNotEmpty ? Uri.tryParse(displayEpisode.imageUrl) : null,
+                                            displayDescription: displayEpisode.description,
                                             extras: {
                                               'uuid': displayEpisode.uuid,
                                               'userId': displayEpisode.userId,
-                                              'contentType': displayEpisode
-                                                  .contentType
-                                                  .name,
+                                              'contentType': displayEpisode.contentType.name,
                                             },
                                           ),
                                         );
@@ -353,14 +337,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   episodes: episodes,
                                   activeUuid: activeUuid,
                                 ),
-                                if (homeState.podcastEpisodesRequestState ==
-                                    RequestState.loading)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 20),
+                                if (homeState.podcastEpisodesRequestState == RequestState.loading)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 20),
                                     child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: AppColors.primary2,
-                                      ),
+                                      child: CircularProgressIndicator(color: AppColors.primary2),
                                     ),
                                   ),
                                 const SizedBox(height: 60),

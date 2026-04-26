@@ -146,11 +146,19 @@ class _MiniPlayerState extends State<MiniPlayer> {
     MediaItem? currentMediaItem,
     bool playing,
   ) {
-    final imageUrl =
+    String imageUrl =
         currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
+    String title = (currentMediaItem?.title ?? widget.podcast.title).replaceAll(
+      RegExp(r'<[^>]*>|&[^;]+;'),
+      ' ',
+    );
+    if (currentMediaItem == null && widget.episodes.isNotEmpty) {
+      final firstEp = widget.episodes.first;
+      imageUrl = firstEp.imageUrl.isNotEmpty ? firstEp.imageUrl : imageUrl;
+      title = firstEp.title.isNotEmpty ? firstEp.title : title;
+    }
 
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
-
     final isYoutube = contentTypeStr == ContentType.youtube.name;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -177,13 +185,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  (currentMediaItem?.title ?? widget.podcast.title).replaceAll(
-                    RegExp(r'<[^>]*>|&[^;]+;'),
-                    ' ',
-                  ),
-                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  title,
+                  style:
+                      (isDark
+                              ? AppTextStyles.font14White
+                              : AppTextStyles.font14Black)
+                          .copyWith(fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -192,10 +199,16 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   isYoutube
                       ? "YouTube Video"
                       : (playing ? "Now Playing" : "Paused"),
-                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-                    fontSize: 11,
-                    color: isDark ? Colors.white70 : Colors.grey.shade500,
-                  ),
+                  style:
+                      (isDark
+                              ? AppTextStyles.font14White
+                              : AppTextStyles.font14Black)
+                          .copyWith(
+                            fontSize: 11,
+                            color: isDark
+                                ? Colors.white70
+                                : Colors.grey.shade500,
+                          ),
                 ),
               ],
             ),
@@ -380,17 +393,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
     required VoidCallback onPressed,
   }) {
     return IconButton(
+      icon: Icon(icon, color: AppColors.primary2, size: 26),
       onPressed: onPressed,
-      icon: Icon(icon, color: AppColors.primary2, size: 28),
     );
   }
 
-  String _formatDuration(Duration duration) {
-    String two(int n) => n.toString().padLeft(2, "0");
-
-    final m = two(duration.inMinutes.remainder(60));
-    final s = two(duration.inSeconds.remainder(60));
-
-    return duration.inHours > 0 ? "${two(duration.inHours)}:$m:$s" : "$m:$s";
+  String _formatDuration(Duration d) {
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return "${d.inHours > 0 ? '${d.inHours}:' : ''}$minutes:$seconds";
   }
 }

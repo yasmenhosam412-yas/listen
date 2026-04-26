@@ -14,6 +14,7 @@ abstract class HomeRepository {
     String lang, {
     int page = 1,
     int limitPerPage = 10,
+    bool forceRefresh = false, // 🔵 Added
   });
 
   Future<Either<Failure, PopularContentModel?>> getCachedPopularPodcasts(
@@ -30,6 +31,7 @@ abstract class HomeRepository {
     String uuid, {
     int page = 1,
     int limitPerPage = 25,
+    bool forceRefresh = false, // 🔵 Added
   });
 
   Future<Either<Failure, List<EpisodeModel>?>> getCachedEpisodes(

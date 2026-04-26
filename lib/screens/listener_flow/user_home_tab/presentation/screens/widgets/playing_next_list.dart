@@ -44,88 +44,97 @@ class PlayingNextList extends StatelessWidget {
             final episode = episodes[index];
             final isPlaying = episode.uuid == activeUuid;
 
-            return GestureDetector(
-              onTap: () async {
-                if (isPlaying) return;
-                audioHandler.skipToQueueItem(index);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isPlaying
-                      ? AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.06)
-                      : theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
+            return RepaintBoundary( // تحسين الرسم
+              child: GestureDetector(
+                onTap: () async {
+                  if (isPlaying) return;
+                  audioHandler.skipToQueueItem(index);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
                     color: isPlaying
-                        ? AppColors.primary2.withValues(alpha: isDark ? 0.6 : 0.3)
-                        : (isDark ? theme.dividerColor : Colors.transparent),
-                    width: 2,
+                        ? AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.06)
+                        : theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: isPlaying
+                          ? AppColors.primary2.withValues(alpha: isDark ? 0.6 : 0.3)
+                          : (isDark ? theme.dividerColor : Colors.transparent),
+                      width: 2,
+                    ),
                   ),
-                ),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: CachedNetworkImage(
-                        imageUrl: episode.imageUrl,
-                        width: 56,
-                        height: 56,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
-                          color: isDark ? Colors.grey.shade900 : Colors.white,
-                          child: const Center(
-                            child: CircularProgressIndicator(
-                              color: AppColors.primary2,
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: CachedNetworkImage(
+                          imageUrl: episode.imageUrl,
+                          width: 56,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          memCacheHeight: 150, // تحسين الذاكرة والطلبات
+                          memCacheWidth: 150,
+                          placeholder: (context, url) => Container(
+                            color: isDark ? Colors.grey.shade900 : Colors.white,
+                            child: const Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.primary2,
+                                ),
+                              ),
                             ),
                           ),
+                          errorWidget: (context, url, error) =>
+                              Image.asset(AppImages.noImage),
                         ),
-                        errorWidget: (context, url, error) =>
-                            Image.asset(AppImages.noImage),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            episode.title.replaceAll(
-                              RegExp(r'<[^>]*>|&[^;]+;'),
-                              ' ',
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              episode.title.replaceAll(
+                                RegExp(r'<[^>]*>|&[^;]+;'),
+                                ' ',
+                              ),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                color: isPlaying
+                                    ? AppColors.primary2
+                                    : (isDark ? Colors.white : const Color(0xFF111827)),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 15,
-                              color: isPlaying
-                                  ? AppColors.primary2
-                                  : (isDark ? Colors.white : const Color(0xFF111827)),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Episode ${index + 1}",
+                              style: TextStyle(
+                                color: isPlaying
+                                    ? AppColors.primary2.withValues(alpha: isDark ? 0.8 : 0.6)
+                                    : (isDark ? Colors.white54 : Colors.grey.shade500),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            "Episode ${index + 1}",
-                            style: TextStyle(
-                              color: isPlaying
-                                  ? AppColors.primary2.withValues(alpha: isDark ? 0.8 : 0.6)
-                                  : (isDark ? Colors.white54 : Colors.grey.shade500),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    if (isPlaying)
-                      const Icon(
-                        Icons.graphic_eq_rounded,
-                        color: AppColors.primary2,
-                        size: 24,
-                      ),
-                  ],
+                      if (isPlaying)
+                        const Icon(
+                          Icons.graphic_eq_rounded,
+                          color: AppColors.primary2,
+                          size: 24,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             );

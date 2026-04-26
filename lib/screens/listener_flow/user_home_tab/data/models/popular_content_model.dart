@@ -249,7 +249,7 @@ class EpisodeModel extends Equatable {
   }
 
   static String generateUuid(String url) {
-    if (url.isEmpty) return "unknown_${DateTime.now().millisecondsSinceEpoch}";
+    if (url.isEmpty) return "unknown_${url.hashCode.abs()}";
     return url.hashCode.abs().toString();
   }
 
@@ -404,7 +404,7 @@ class EpisodeModel extends Equatable {
   ];
 }
 
-class PodcastSeriesModel {
+class PodcastSeriesModel extends Equatable {
   final String uuid;
   final String name;
   final String description;
@@ -415,9 +415,9 @@ class PodcastSeriesModel {
   final double? ratingSum;
   final int? ratingCount;
   final String? userId;
-  List<EpisodeModel> episodes;
+  final List<EpisodeModel> episodes;
 
-  PodcastSeriesModel({
+  const PodcastSeriesModel({
     required this.uuid,
     required this.name,
     required this.description,
@@ -542,13 +542,28 @@ class PodcastSeriesModel {
       'episodes': episodes.map((e) => e.toJson()).toList(),
     };
   }
+
+  @override
+  List<Object?> get props => [
+    uuid,
+    name,
+    description,
+    popularityRank,
+    imageUrl,
+    genres,
+    rating,
+    ratingSum,
+    ratingCount,
+    userId,
+    episodes,
+  ];
 }
 
-class PopularContentModel {
+class PopularContentModel extends Equatable {
   final String popularityRankId;
   final List<PodcastSeriesModel> podcastSeries;
 
-  PopularContentModel({
+  const PopularContentModel({
     required this.popularityRankId,
     required this.podcastSeries,
   });
@@ -585,4 +600,7 @@ class PopularContentModel {
       podcastSeries: podcastSeries ?? this.podcastSeries,
     );
   }
+
+  @override
+  List<Object?> get props => [popularityRankId, podcastSeries];
 }

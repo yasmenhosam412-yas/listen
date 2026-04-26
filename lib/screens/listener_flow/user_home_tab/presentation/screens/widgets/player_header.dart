@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/network_image_debug_logger.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 
 import '../../../../../../core/utils/app_colors.dart';
 import '../../../../../../core/utils/app_images.dart';
@@ -11,6 +13,10 @@ class PlayerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final optimizedImageUrl = NetworkImageUrlOptimizer.optimize(
+      imageUrl,
+      NetworkImagePreset.player,
+    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Column(
@@ -43,16 +49,28 @@ class PlayerHeader extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(48),
               child: CachedNetworkImage(
-                imageUrl: imageUrl,
+                imageUrl: optimizedImageUrl,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  color: isDark ? Colors.grey.shade900 : Colors.white,
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primary2,
+                // Expanded artwork can be higher quality than grid, but still
+                // should be capped to avoid downloading very large originals.
+                memCacheWidth: 700,
+                memCacheHeight: 700,
+                maxWidthDiskCache: 900,
+                maxHeightDiskCache: 900,
+                progressIndicatorBuilder: (context, url, progress) {
+                  NetworkImageDebugLogger.onProgress(
+                    url: url,
+                    progress: progress,
+                  );
+                  return Container(
+                    color: isDark ? Colors.grey.shade900 : Colors.white,
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary2,
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
                 errorWidget: (context, url, error) =>
                     Image.asset(AppImages.noImage),
               ),

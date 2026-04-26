@@ -1,180 +1,122 @@
-import 'package:xml/xml.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import 'package:xml/xml_events.dart' as xml_events;
+import 'package:http/http.dart' as http;
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
-
 import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../utils/enums.dart';
 
-class RssMetadata {
-  final String title;
-  final String description;
-  final String imageUrl;
-
-  RssMetadata({
-    required this.title,
-    required this.description,
-    required this.imageUrl,
-  });
-}
-
 class RssParser {
-  // -------------------------
-  // METADATA
-  // -------------------------
-  static Future<RssMetadata?> getMetadata(String url) async {
-    try {
-      final response = await http.get(Uri.parse(url));
-      if (response.statusCode != 200) return null;
-
-      return compute(_parseMetadata, response.body);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static RssMetadata? _parseMetadata(String body) {
-    try {
-      final document = XmlDocument.parse(body);
-      final channel = document.findAllElements('channel').firstOrNull;
-      if (channel == null) return null;
-
-      final title = channel.getElement('title')?.text ?? 'RSS Feed';
-      final description = _stripHtml(
-        channel.getElement('description')?.text ?? '',
-      );
-
-      String imageUrl = '';
-
-      final image = channel.getElement('image');
-      if (image != null) {
-        imageUrl = image.getElement('url')?.text ?? '';
-      }
-
-      if (imageUrl.isEmpty) {
-        final itunesImage = channel.getElement('itunes:image');
-        imageUrl = itunesImage?.getAttribute('href') ?? '';
-      }
-
-      return RssMetadata(
-        title: title,
-        description: description,
-        imageUrl: imageUrl,
-      );
-    } catch (_) {
-      return null;
-    }
-  }
-
-  // -------------------------
-  // EPISODES
-  // -------------------------
   static Future<List<EpisodeModel>> parseRss(
     String url, {
     String? userId,
+    int? limit,
+    int? offset,
   }) async {
-    try {
-      final response = await http.get(Uri.parse(url));
-      if (response.statusCode != 200) return [];
+    final List<EpisodeModel> episodes = [];
+    int count = 0;
+    int currentOffset = offset ?? 0;
 
-      return compute(_parseEpisodes, {'body': response.body, 'userId': userId});
-    } catch (_) {
-      return [];
-    }
-  }
-
-  static List<EpisodeModel> _parseEpisodes(Map<String, dynamic> params) {
-    final String body = params['body'];
-    final String? userId = params['userId'];
-
-    try {
-      final document = XmlDocument.parse(body);
-      final items = document.findAllElements('item');
-
-      final List<EpisodeModel> episodes = [];
-
-      for (final item in items) {
-        final title = item.getElement('title')?.text ?? 'No Title';
-
-        final description = _stripHtml(
-          item.getElement('description')?.text ??
-              item.getElement('itunes:summary')?.text ??
-              '',
-        );
-
-        // -------------------------
-        // SAFE MEDIA URL EXTRACTION
-        // -------------------------
-        String mediaUrl = '';
-
-        final enclosure = item.getElement('enclosure');
-        if (enclosure != null) {
-          mediaUrl = enclosure.getAttribute('url') ?? '';
-        }
-
-        if (mediaUrl.isEmpty) {
-          final mediaContent = item.findElements('media:content').firstOrNull;
-          mediaUrl = mediaContent?.getAttribute('url') ?? '';
-        }
-
-        if (mediaUrl.isEmpty) {
-          mediaUrl = item.getElement('link')?.text ?? '';
-        }
-
-        // skip invalid items
-        if (mediaUrl.isEmpty) continue;
-
-        // -------------------------
-        // IMAGE
-        // -------------------------
-        String imageUrl = '';
-
-        final itunesImage = item.getElement('itunes:image');
-        if (itunesImage != null) {
-          imageUrl = itunesImage.getAttribute('href') ?? '';
-        }
-
-        if (imageUrl.isEmpty) {
-          final channelImage = document.findAllElements('image').firstOrNull;
-          imageUrl = channelImage?.getElement('url')?.text ?? '';
-        }
-
-        // -------------------------
-        // SAFE UUID (CRITICAL FIX)
-        // -------------------------
-        final seed = mediaUrl.isNotEmpty ? mediaUrl : title;
-
-        final safeUuid = md5.convert(utf8.encode(seed)).toString();
-
-        // -------------------------
-        // BUILD MODEL
-        // -------------------------
-        episodes.add(
-          EpisodeModel(
-            uuid: safeUuid,
-            title: title,
-            description: description,
-            mediaUrl: mediaUrl,
-            imageUrl: imageUrl,
-            userId: userId,
-            contentType: ContentType.audio,
-            source: "RSS",
-          ),
-        );
+    await for (final episode in parseRssStream(url, userId: userId)) {
+      if (currentOffset > 0) {
+        currentOffset--;
+        continue;
       }
-
-      return episodes;
-    } catch (e) {
-      debugPrint("RSS parse error: $e");
-      return [];
+      episodes.add(episode);
+      count++;
+      if (limit != null && count >= limit) break;
     }
+    return episodes;
   }
 
-  // -------------------------
-  // UTIL
-  // -------------------------
-  static String _stripHtml(String text) {
-    return text.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+  static Stream<EpisodeModel> parseRssStream(
+    String url, {
+    String? userId,
+  }) async* {
+    final client = http.Client();
+    try {
+      final request = http.Request('GET', Uri.parse(url));
+      final response = await client.send(request);
+      if (response.statusCode != 200) return;
+
+      // الحل هنا: تحويل الـ List<XmlEvent> إلى Stream<XmlEvent> مفرد
+      final stream = response.stream
+          .transform(utf8.decoder)
+          .transform(xml_events.XmlEventDecoder())
+          .expand((events) => events); // دي أهم خطوة عشان تحل أخطاء الـ Getter
+
+      Map<String, String> currentItem = {};
+      String? currentTagName;
+      bool inItem = false;
+      String channelImageUrl = '';
+
+      await for (final event in stream) {
+        if (event is xml_events.XmlStartElementEvent) {
+          currentTagName = event.name;
+          if (currentTagName == 'item') {
+            inItem = true;
+            currentItem = {};
+          }
+          if (inItem) {
+            if (currentTagName == 'enclosure') {
+              currentItem['mediaUrl'] =
+                  event.attributes
+                      .where((a) => a.name == 'url')
+                      .firstOrNull
+                      ?.value ??
+                  '';
+            } else if (currentTagName == 'itunes:image') {
+              currentItem['imageUrl'] =
+                  event.attributes
+                      .where((a) => a.name == 'href')
+                      .firstOrNull
+                      ?.value ??
+                  '';
+            }
+          } else if (currentTagName == 'itunes:image' ||
+              currentTagName == 'image') {
+            channelImageUrl =
+                event.attributes
+                    .where((a) => a.name == 'href' || a.name == 'url')
+                    .firstOrNull
+                    ?.value ??
+                channelImageUrl;
+          }
+        } else if (inItem &&
+            (event is xml_events.XmlTextEvent ||
+                event is xml_events.XmlCDATAEvent)) {
+          // التعامل مع النص سواء كان Text عادي أو CDATA
+          final text = (event is xml_events.XmlTextEvent)
+              ? event.text
+              : (event as xml_events.XmlCDATAEvent).text;
+          currentItem[currentTagName ?? ''] =
+              (currentItem[currentTagName ?? ''] ?? '') + text;
+        } else if (event is xml_events.XmlEndElementEvent &&
+            event.name == 'item') {
+          inItem = false;
+          final mediaUrl = currentItem['mediaUrl'] ?? currentItem['link'] ?? '';
+          if (mediaUrl.isNotEmpty) {
+            yield EpisodeModel(
+              uuid: md5.convert(utf8.encode(mediaUrl)).toString(),
+              title: (currentItem['title'] ?? 'Untitled').trim(),
+              description: (currentItem['description'] ?? '').replaceAll(
+                RegExp(r'<[^>]*>'),
+                '',
+              ),
+              mediaUrl: mediaUrl,
+              imageUrl: currentItem['imageUrl'] ?? channelImageUrl,
+              userId: userId,
+              contentType: ContentType.audio,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print("RSS Error: $e");
+      }
+    } finally {
+      client.close();
+    }
   }
 }
