@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
 import '../../../data/models/popular_content_model.dart';
 
-class SearchLangRow extends StatelessWidget {
+class SearchLangRow extends StatefulWidget {
   final bool isEnglish;
   final VoidCallback changeLang;
   final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
@@ -17,6 +18,17 @@ class SearchLangRow extends StatelessWidget {
     required this.changeLang,
     required this.onSelectNew,
   });
+
+  @override
+  State<SearchLangRow> createState() => _SearchLangRowState();
+}
+
+class _SearchLangRowState extends State<SearchLangRow> {
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.syncUnreadCountFromStorage();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +43,8 @@ class SearchLangRow extends StatelessWidget {
           context.pushNamed(
             Routes.search,
             extra: {
-              "new": onSelectNew,
-              "lang": isEnglish ? "ENGLISH" : "ARABIC",
+              "new": widget.onSelectNew,
+              "lang": widget.isEnglish ? "ENGLISH" : "ARABIC",
             },
           );
         },
@@ -95,10 +107,58 @@ class SearchLangRow extends StatelessWidget {
                 ),
               ),
 
-              const Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 14,
-                color: Colors.grey,
+              ValueListenableBuilder<int>(
+                valueListenable: NotificationService.unreadCountNotifier,
+                builder: (context, unreadCount, _) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      context.pushNamed(Routes.notifications);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          const Icon(
+                            Icons.notifications_none_rounded,
+                            size: 20,
+                            color: Colors.grey,
+                          ),
+                          if (unreadCount > 0)
+                            Positioned(
+                              right: -6,
+                              top: -6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.red,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    unreadCount > 99 ? '99+' : '$unreadCount',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),

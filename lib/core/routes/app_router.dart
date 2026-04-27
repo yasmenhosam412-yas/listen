@@ -10,6 +10,7 @@ import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/listener_flow/main_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/search_screen.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/notifications_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/settings_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
@@ -183,6 +184,13 @@ class AppRouter {
               child: SearchScreen(onSelectNew: args['new'], lang: args['lang']),
             ),
           );
+        },
+      ),
+      GoRoute(
+        path: Routes.notifications,
+        name: Routes.notifications,
+        pageBuilder: (context, state) {
+          return _slideTransition(state, child: const NotificationsScreen());
         },
       ),
       GoRoute(

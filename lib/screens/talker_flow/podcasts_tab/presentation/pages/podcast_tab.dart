@@ -1,8 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -34,6 +37,7 @@ class _PodcastTabState extends State<PodcastTab> {
   bool _hasMoreRss = true;
   int _rssOffset = 0;
   final int _rssLimit = 20;
+  final Set<String> _sessionNotifiedRss = <String>{};
 
   @override
   void initState() {
@@ -131,6 +135,19 @@ class _PodcastTabState extends State<PodcastTab> {
               )
               .toList();
 
+          final ownerId = item.userId.isNotEmpty
+              ? item.userId
+              : (FirebaseAuth.instance.currentUser?.uid ?? '');
+          if (!item.notificationsDisabled && ownerId.isNotEmpty) {
+            for (final ep in episodes) {
+              final existing =
+                  firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
+              if (existing == null) {
+                await _notifyNewRssEpisodeIfNeeded(ownerId, ep);
+              }
+            }
+          }
+
           for (var ep in episodes) {
             if (processedUuids.contains(ep.uuid)) continue;
             processedUuids.add(ep.uuid);
@@ -176,6 +193,51 @@ class _PodcastTabState extends State<PodcastTab> {
       }
     } catch (e) {
       if (mounted) setState(() => _isLoadingRss = false);
+    }
+  }
+
+  Future<void> _notifyNewRssEpisodeIfNeeded(
+    String ownerId,
+    PodcastEpisodePublishModel episode,
+  ) async {
+    final notifyKey = '$ownerId::${episode.uuid}';
+    if (_sessionNotifiedRss.contains(notifyKey)) return;
+
+    final markerRef = FirebaseFirestore.instance
+        .collection("podcasts")
+        .doc(ownerId)
+        .collection("rss_notified_episodes")
+        .doc(episode.uuid);
+
+    try {
+      final markerSnap = await markerRef.get();
+      if (markerSnap.exists) {
+        _sessionNotifiedRss.add(notifyKey);
+        return;
+      }
+
+      final podcastDoc =
+          await FirebaseFirestore.instance.collection("podcasts").doc(ownerId).get();
+      final podcastName = podcastDoc.data()?['podcastName'] ?? "New RSS Episode";
+
+      await NotificationService().sendNotification(
+        topic: "podcast_$ownerId",
+        title: "New RSS Episode from $podcastName",
+        body: episode.title,
+        data: {
+          "podcastId": ownerId,
+          "episodeId": episode.uuid,
+          "type": "new_episode_rss",
+        },
+      );
+
+      await markerRef.set({
+        "episodeId": episode.uuid,
+        "createdAt": FieldValue.serverTimestamp(),
+      });
+      _sessionNotifiedRss.add(notifyKey);
+    } catch (e) {
+      debugPrint("RSS notification error: $e");
     }
   }
 

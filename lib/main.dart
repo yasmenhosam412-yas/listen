@@ -162,6 +162,13 @@ class _MainAppState extends State<MainApp> {
   final AppLinks _appLinks = AppLinks();
   StreamSubscription? _sub;
 
+  /// Single instance — must not be recreated in [build] or [UpgradeAlert] will
+  /// point at a new [Upgrader] whose [Upgrader.initialize] never runs (e.g. after theme rebuild).
+  late final Upgrader _appUpgrader = Upgrader(
+    durationUntilAlertAgain: const Duration(hours: 24),
+    debugLogging: kDebugMode,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -273,7 +280,7 @@ class _MainAppState extends State<MainApp> {
               textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
               child: UpgradeAlert(
                 navigatorKey: AppRouter.instance.navigatorKey,
-                upgrader: Upgrader(durationUntilAlertAgain: const Duration(hours: 24)),
+                upgrader: _appUpgrader,
                 child: child ?? const SizedBox.shrink(),
               ),
             );

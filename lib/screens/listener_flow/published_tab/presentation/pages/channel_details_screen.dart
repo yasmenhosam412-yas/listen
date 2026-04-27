@@ -10,6 +10,7 @@ import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
@@ -17,8 +18,6 @@ import '../../../../../core/utils/enums.dart';
 import '../widgets/channel_info.dart';
 import '../widgets/episode_item.dart';
 
-/// In-memory flags for the current user so popping and re-opening channel details
-/// still shows likes/views until Firestore hydration runs again.
 class _CachedEpisodeInteraction {
   const _CachedEpisodeInteraction({
     required this.isLiked,
@@ -69,9 +68,12 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   final int _pageSize = 20;
   final ScrollController _scrollController = ScrollController();
   int _hydrateGeneration = 0;
+  int _reviewHydrateGeneration = 0;
 
   static const int _maxHydrateUuidsPerPass = 48;
   static const int _hydrateChunkSize = 8;
+  static const int _maxReviewHydrateUuidsPerPass = 36;
+  static const int _maxReviewsPerEpisode = 60;
 
   @override
   void initState() {
@@ -83,7 +85,10 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     _scrollController.addListener(_onScroll);
     _initRssStream();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_hydrateInteractionFlags());
+      if (mounted) {
+        unawaited(_hydrateInteractionFlags());
+        unawaited(_hydrateReviews());
+      }
     });
   }
 
@@ -128,9 +133,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     });
   }
 
-  /// Sync `isLiked` / viewed / review flags from Firestore `interactions/{uid}` (talker schema).
-  /// Only hydrates [onlyUuids] or the current [_allEpisodes] list — never the full RSS buffer
-  /// (can be thousands of items) and uses small read chunks to avoid OOM / jank.
   Future<void> _hydrateInteractionFlags({Set<String>? onlyUuids}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || !mounted) return;
@@ -201,6 +203,62 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     }
   }
 
+  Future<void> _hydrateReviews({Set<String>? onlyUuids}) async {
+    if (!mounted) return;
+    final gen = ++_reviewHydrateGeneration;
+    final pub = _publisherId;
+
+    final List<String> uuids;
+    if (onlyUuids != null && onlyUuids.isNotEmpty) {
+      uuids = onlyUuids.take(_maxReviewHydrateUuidsPerPass).toList();
+    } else {
+      uuids = _allEpisodes
+          .map((e) => e.uuid)
+          .take(_maxReviewHydrateUuidsPerPass)
+          .toList();
+    }
+    if (uuids.isEmpty) return;
+
+    final reviewsByUuid = <String, List<ReviewModel>>{};
+
+    for (var i = 0; i < uuids.length; i += _hydrateChunkSize) {
+      if (!mounted || gen != _reviewHydrateGeneration) return;
+      final chunk = uuids.skip(i).take(_hydrateChunkSize).toList();
+      await Future.wait(
+        chunk.map((uuid) async {
+          try {
+            final snap = await FirebaseFirestore.instance
+                .collection("podcasts")
+                .doc(pub)
+                .collection("episodes_published")
+                .doc(uuid)
+                .collection("reviews")
+                .limit(_maxReviewsPerEpisode)
+                .get();
+            reviewsByUuid[uuid] = snap.docs
+                .map((d) => ReviewModel.fromMap(d.data()))
+                .toList();
+          } catch (_) {
+            reviewsByUuid[uuid] = const <ReviewModel>[];
+          }
+        }),
+      );
+    }
+
+    if (!mounted || gen != _reviewHydrateGeneration) return;
+
+    EpisodeModel mergeReviews(EpisodeModel e) {
+      if (!reviewsByUuid.containsKey(e.uuid)) return e;
+      final fromServer = reviewsByUuid[e.uuid] ?? const <ReviewModel>[];
+      return e.copyWith(reviews: fromServer);
+    }
+
+    setState(() {
+      _allEpisodes = _allEpisodes.map(mergeReviews).toList();
+      _rssStreamBuffer = _rssStreamBuffer.map(mergeReviews).toList();
+    });
+  }
+
   void _initRssStream() {
     final rssPlaceholder = widget.series.episodes.firstWhere(
       (e) => e.contentType == ContentType.rss,
@@ -229,6 +287,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
             if (!mounted) return;
             setState(() => _isLoadingRss = false);
             unawaited(_hydrateInteractionFlags());
+            unawaited(_hydrateReviews());
           },
         );
   }
@@ -249,6 +308,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       _allEpisodes.addAll(hydrated);
     });
     _scheduleHydrateInteractionFlags(onlyUuids: newUuids);
+    unawaited(_hydrateReviews(onlyUuids: newUuids));
   }
 
   void _onScroll() {
@@ -263,6 +323,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   void dispose() {
     _hydrateDebounce?.cancel();
     _hydrateGeneration++;
+    _reviewHydrateGeneration++;
     _rssSubscription?.cancel();
     _scrollController.dispose();
     super.dispose();
@@ -343,6 +404,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         userId: _publisherId,
         reviews: ep.reviews ?? const <ReviewModel>[],
         episode: ep,
+        responderName: widget.series.name,
       ),
     );
     if (!mounted || result == null) return;
@@ -350,8 +412,20 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     _patchEpisode(ep.uuid, (e) {
       final prev = e.reviews ?? <ReviewModel>[];
       final hadSameUserReview = prev.any((r) => r.userId == result.userId);
+      final previousMine = prev.cast<ReviewModel?>().firstWhere(
+        (r) => r?.userId == result.userId,
+        orElse: () => null,
+      );
+      final resultWithReply = ReviewModel(
+        userId: result.userId,
+        username: result.username,
+        rating: result.rating,
+        comment: result.comment,
+        talkerReply: previousMine?.talkerReply ?? result.talkerReply,
+        replyAtMs: previousMine?.replyAtMs ?? result.replyAtMs,
+      );
       final withoutMine = prev.where((r) => r.userId != result.userId).toList();
-      final merged = [...withoutMine, result];
+      final merged = [...withoutMine, resultWithReply];
       return e.copyWith(
         isReviewed: true,
         isCommented: true,
@@ -391,7 +465,22 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       );
     }
 
-    final latest = _episodeByUuid(episode.uuid) ?? episode;
+    final latestRaw = _episodeByUuid(episode.uuid) ?? episode;
+    final latest = latestRaw.copyWith(
+      source:
+          latestRaw.contentType == ContentType.rss ? "RSS" : "Published",
+    );
+    final shouldOpenYoutubeOverlay =
+        latest.contentType == ContentType.youtube &&
+        latest.mediaUrl.trim().isNotEmpty;
+    if (shouldOpenYoutubeOverlay) {
+      showDialog<void>(
+        context: context,
+        builder: (context) => VideoOverlay(activeVideoEpisode: latest),
+      );
+      return;
+    }
+
     widget.onSelectNew(latest, Duration.zero, _allEpisodes);
     if (mounted) Navigator.of(context).pop();
   }

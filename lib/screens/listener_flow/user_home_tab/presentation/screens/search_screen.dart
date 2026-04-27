@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -7,6 +8,7 @@ import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../data/models/popular_content_model.dart';
@@ -32,8 +34,16 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   Timer? _debounce;
+  List<String> _localRecentSearches = [];
+  Map<String, List<PodcastSeriesModel>> _cachedSearchResults = {};
+  List<PodcastSeriesModel>? _activeCachedResults;
+  String? _activeCachedQuery;
 
   static const int _pageSize = 20;
+  static const String _recentSearchesKey = 'search_recent_local_v1';
+  static const String _searchResultsCacheKey = 'search_results_cache_v1';
+  static const int _maxRecentSearches = 12;
+  static const int _maxCachedQueries = 20;
 
   int _currentPage = 1;
   bool _isFetchingMore = false;
@@ -45,6 +55,7 @@ class _SearchScreenState extends State<SearchScreen> {
     super.initState();
     _scrollController.addListener(_onScroll);
     context.read<HomeBloc>().add(GetSearchHistoryEvent());
+    _loadLocalSearchData();
   }
 
   @override
@@ -68,9 +79,17 @@ class _SearchScreenState extends State<SearchScreen> {
       _hasMore = true;
 
       if (trimmed.isEmpty) {
+        _activeCachedResults = null;
+        _activeCachedQuery = null;
         context.read<HomeBloc>().add(ClearSearchEvent());
         return;
       }
+
+      final cached = _cachedSearchResults[trimmed.toLowerCase()];
+      setState(() {
+        _activeCachedQuery = trimmed.toLowerCase();
+        _activeCachedResults = cached;
+      });
 
       context.read<HomeBloc>().add(
         GetPodcastSearchEvent(trimmed, widget.lang, _currentPage, _pageSize),
@@ -81,9 +100,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _onHistoryItemTap(String query) {
     _controller.text = query;
-    _lastQuery = query;
+    _lastQuery = '';
     _currentPage = 1;
     _hasMore = true;
+    _saveRecentSearch(query);
+    final normalized = query.trim().toLowerCase();
+    _activeCachedQuery = normalized;
+    _activeCachedResults = _cachedSearchResults[normalized];
     context.read<HomeBloc>().add(
       GetPodcastSearchEvent(query, widget.lang, _currentPage, _pageSize),
     );
@@ -95,6 +118,8 @@ class _SearchScreenState extends State<SearchScreen> {
     _lastQuery = '';
     _currentPage = 1;
     _hasMore = true;
+    _activeCachedQuery = null;
+    _activeCachedResults = null;
     context.read<HomeBloc>().add(ClearSearchEvent());
     setState(() {});
   }
@@ -128,6 +153,69 @@ class _SearchScreenState extends State<SearchScreen> {
   void _onPodcastSelected(EpisodeModel episode, List<EpisodeModel> episodes) {
     widget.onSelectNew(episode, Duration.zero, episodes);
     Navigator.pop(context);
+  }
+
+  Future<void> _loadLocalSearchData() async {
+    final prefs = await SharedPreferences.getInstance();
+    final recents = prefs.getStringList(_recentSearchesKey) ?? const <String>[];
+    final cacheString = prefs.getString(_searchResultsCacheKey);
+    final parsedCache = <String, List<PodcastSeriesModel>>{};
+
+    if (cacheString != null && cacheString.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(cacheString) as Map<String, dynamic>;
+        decoded.forEach((query, rawList) {
+          final entries = (rawList as List<dynamic>)
+              .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+          parsedCache[query] = entries;
+        });
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _localRecentSearches = recents;
+      _cachedSearchResults = parsedCache;
+    });
+  }
+
+  Future<void> _saveRecentSearch(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    final next = [..._localRecentSearches];
+    next.remove(trimmed);
+    next.insert(0, trimmed);
+    if (next.length > _maxRecentSearches) {
+      next.removeRange(_maxRecentSearches, next.length);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_recentSearchesKey, next);
+    if (!mounted) return;
+    setState(() => _localRecentSearches = next);
+  }
+
+  Future<void> _cacheQueryResults(String query, List<PodcastSeriesModel> results) async {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty || results.isEmpty) return;
+    final updated = Map<String, List<PodcastSeriesModel>>.from(_cachedSearchResults);
+    updated.remove(normalized);
+    updated[normalized] = results;
+    if (updated.length > _maxCachedQueries) {
+      final oldestKey = updated.keys.first;
+      updated.remove(oldestKey);
+    }
+    final serializable = <String, dynamic>{
+      for (final e in updated.entries) e.key: e.value.map((p) => p.toJson()).toList(),
+    };
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_searchResultsCacheKey, jsonEncode(serializable));
+    if (!mounted) return;
+    setState(() {
+      _cachedSearchResults = updated;
+      _activeCachedQuery = normalized;
+      _activeCachedResults = updated[normalized];
+    });
   }
 
   @override
@@ -197,6 +285,11 @@ class _SearchScreenState extends State<SearchScreen> {
               listener: (context, state) {
                 if (state.searchRequestState == RequestState.loaded) {
                   _isFetchingMore = false;
+                  final currentQuery = _controller.text.trim();
+                  if (_currentPage == 1 && currentQuery.isNotEmpty) {
+                    _saveRecentSearch(currentQuery);
+                    _cacheQueryResults(currentQuery, state.searchResult ?? const []);
+                  }
                   if ((state.searchResult?.length ?? 0) <
                       (_currentPage * _pageSize)) {
                     _hasMore = false;
@@ -208,8 +301,12 @@ class _SearchScreenState extends State<SearchScreen> {
               },
               builder: (context, state) {
                 if (_controller.text.isEmpty) {
-                  if (state.searchHistory.isNotEmpty) {
-                    return _buildSearchHistory(context, state.searchHistory);
+                  final history = <String>[
+                    ..._localRecentSearches,
+                    ...state.searchHistory.where((e) => !_localRecentSearches.contains(e)),
+                  ];
+                  if (history.isNotEmpty) {
+                    return _buildSearchHistory(context, history);
                   }
                   return _buildEmptyState(
                     context,
@@ -218,7 +315,14 @@ class _SearchScreenState extends State<SearchScreen> {
                   );
                 }
 
-                final results = state.searchResult ?? [];
+                final normalizedCurrent = _controller.text.trim().toLowerCase();
+                final hasCachedForQuery =
+                    _activeCachedQuery == normalizedCurrent &&
+                    (_activeCachedResults?.isNotEmpty ?? false);
+                final results = (state.searchResult == null || state.searchResult!.isEmpty) &&
+                        hasCachedForQuery
+                    ? _activeCachedResults!
+                    : (state.searchResult ?? []);
                 final isLoading =
                     state.searchRequestState == RequestState.loading &&
                     _currentPage == 1;
@@ -343,6 +447,7 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               TextButton(
                 onPressed: () {
+                  setState(() => _localRecentSearches = []);
                   context.read<HomeBloc>().add(ClearSearchHistoryEvent());
                 },
                 child: const Text(
@@ -380,6 +485,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 trailing: IconButton(
                   icon: const Icon(Icons.close, size: 18, color: Colors.grey),
                   onPressed: () {
+                    setState(() {
+                      _localRecentSearches = List<String>.from(_localRecentSearches)
+                        ..remove(query);
+                    });
                     context.read<HomeBloc>().add(RemoveSearchQueryEvent(query));
                   },
                 ),

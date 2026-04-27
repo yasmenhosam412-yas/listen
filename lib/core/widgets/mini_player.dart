@@ -11,6 +11,7 @@ import 'package:lottie/lottie.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../main.dart';
 import '../../screens/listener_flow/user_home_tab/presentation/screens/expanded_player.dart';
@@ -140,6 +141,35 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
+  EpisodeModel _resolveActiveEpisode(MediaItem? currentMediaItem) {
+    final activeUuid = currentMediaItem?.extras?['uuid'] as String?;
+    if (activeUuid != null && activeUuid.isNotEmpty) {
+      for (final ep in widget.episodes) {
+        if (ep.uuid == activeUuid) return ep;
+      }
+      if (widget.podcast.uuid == activeUuid) return widget.podcast;
+    }
+    return widget.episodes.isNotEmpty ? widget.episodes.first : widget.podcast;
+  }
+
+  Future<void> _openYoutubeOrExpand(
+    BuildContext context,
+    MediaItem? currentMediaItem,
+  ) async {
+    final activeEpisode = _resolveActiveEpisode(currentMediaItem);
+    final isYoutubeEpisode =
+        activeEpisode.contentType == ContentType.youtube &&
+        activeEpisode.mediaUrl.trim().isNotEmpty;
+    if (isYoutubeEpisode) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => VideoOverlay(activeVideoEpisode: activeEpisode),
+      );
+      return;
+    }
+    _expandPlayer(context);
+  }
+
   // ---------------- HEADER ----------------
   Widget _header(
     BuildContext context,
@@ -163,7 +193,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return InkWell(
-      onTap: () => _expandPlayer(context),
+      onTap: () => _openYoutubeOrExpand(context, currentMediaItem),
       child: Row(
         children: [
           ClipRRect(
@@ -215,7 +245,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
           ),
 
           IconButton(
-            onPressed: () => _expandPlayer(context),
+            onPressed: () => _openYoutubeOrExpand(context, currentMediaItem),
             icon: Icon(
               Icons.keyboard_arrow_up_rounded,
               color: isDark ? Colors.white70 : Colors.black54,

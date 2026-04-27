@@ -262,8 +262,11 @@ class _PublishedTabState extends State<PublishedTab>
                     prev.publishedPodcasts != curr.publishedPodcasts || 
                     prev.requestState != curr.requestState,
                   builder: (context, state) {
-                    if (state.requestState == RequestState.loading &&
-                        state.publishedPodcasts.isEmpty) {
+                    final isInitialLoading =
+                        (state.requestState == RequestState.initial ||
+                            state.requestState == RequestState.loading) &&
+                        state.publishedPodcasts.isEmpty;
+                    if (isInitialLoading) {
                       return const Padding(
                         padding: EdgeInsets.all(AppPadding.small),
                         child: GridShimmer(),
@@ -294,6 +297,10 @@ class _PublishedTabState extends State<PublishedTab>
                     }
 
                     if (state.publishedPodcasts.isEmpty) {
+                      return _buildEmptyState();
+                    }
+
+                    if (filteredPodcasts.isEmpty) {
                       return _buildEmptyState();
                     }
 
@@ -774,13 +781,25 @@ class _QuickListenItem extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: () {
+          final selectedEpisode = episode.copyWith(
+            source: episode.contentType == ContentType.rss ? "RSS" : "Published",
+          );
           if (isYoutube) {
             showDialog(
               context: context,
-              builder: (context) => VideoOverlay(activeVideoEpisode: episode),
+              builder: (context) => VideoOverlay(activeVideoEpisode: selectedEpisode),
             );
           } else {
-            onSelectNew(episode, Duration.zero, seriesEpisodes);
+            onSelectNew(
+              selectedEpisode,
+              Duration.zero,
+              [
+                for (final ep in seriesEpisodes)
+                  ep.copyWith(
+                    source: ep.contentType == ContentType.rss ? "RSS" : "Published",
+                  ),
+              ],
+            );
           }
         },
         borderRadius: BorderRadius.circular(16),

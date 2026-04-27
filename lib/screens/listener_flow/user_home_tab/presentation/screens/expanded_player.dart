@@ -9,6 +9,8 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../../main.dart';
 import 'widgets/player_actions.dart';
@@ -39,6 +41,7 @@ class ExpandedPlayer extends StatefulWidget {
 class _ExpandedPlayerState extends State<ExpandedPlayer> {
   double _sliderValue = 0;
   bool _dragging = false;
+  bool _isYoutubeOverlayVisible = false;
 
   bool _queueInitialized = false;
   int _lastRequestedPage = -1; // تحسين: تتبع آخر صفحة تم طلبها
@@ -97,6 +100,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               'uuid': e.uuid,
               'userId': e.userId,
               'contentType': e.contentType.name,
+              'source': _normalizeSource(_resolveEpisodeSource(e)),
             },
           ),
         )
@@ -104,6 +108,26 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
     _queueInitialized = true;
     audioHandler.updateQueue(newQueue);
+  }
+
+  String _resolveEpisodeSource(EpisodeModel episode, {MediaItem? currentItem}) {
+    final episodeSource = episode.source?.trim();
+    if (episodeSource != null && episodeSource.isNotEmpty) {
+      return episodeSource;
+    }
+    final mediaSource = currentItem?.extras?['source'] as String?;
+    if (mediaSource != null && mediaSource.trim().isNotEmpty) {
+      return mediaSource.trim();
+    }
+    return widget.source;
+  }
+
+  String _normalizeSource(String source) {
+    final normalized = source.trim();
+    if (normalized.toLowerCase().contains('publish')) {
+      return "Published";
+    }
+    return normalized;
   }
 
   @override
@@ -151,10 +175,34 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   (e) => e.uuid == activeUuid,
                   orElse: () => widget.podcast,
                 );
+                final isYoutubeEpisode =
+                    displayEpisode.contentType == ContentType.youtube &&
+                    displayEpisode.mediaUrl.trim().isNotEmpty;
+
+                if (isYoutubeEpisode && !_isYoutubeOverlayVisible) {
+                  _isYoutubeOverlayVisible = true;
+                  WidgetsBinding.instance.addPostFrameCallback((_) async {
+                    if (!mounted) return;
+                    await showDialog<void>(
+                      context: context,
+                      builder:
+                          (context) =>
+                              VideoOverlay(activeVideoEpisode: displayEpisode),
+                    );
+                    if (!mounted) return;
+                    Navigator.of(context).pop();
+                  });
+                }
+                if (isYoutubeEpisode) {
+                  return const SizedBox.shrink();
+                }
 
                 final cleanedTitle = displayEpisode.title.replaceAll(
                   RegExp(r'<[^>]*>|&[^;]+;'),
                   ' ',
+                );
+                final resolvedSource = _normalizeSource(
+                  _resolveEpisodeSource(displayEpisode, currentItem: currentItem),
                 );
 
                 // تحسين: تحديث الطابور بعد استقرار الواجهة
@@ -175,6 +223,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         'uuid': displayEpisode.uuid,
                         'userId': displayEpisode.userId,
                         'contentType': displayEpisode.contentType.name,
+                        'source': resolvedSource,
                       },
                     ),
                   );
@@ -318,6 +367,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                               'uuid': displayEpisode.uuid,
                                               'userId': displayEpisode.userId,
                                               'contentType': displayEpisode.contentType.name,
+                                              'source': resolvedSource,
                                             },
                                           ),
                                         );
@@ -329,7 +379,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                 const SizedBox(height: 48),
                                 PlayerActions(
                                   displayEpisode: displayEpisode,
-                                  source: widget.source,
+                                  source: resolvedSource,
                                   cleanedTitle: cleanedTitle,
                                 ),
                                 const SizedBox(height: 48),

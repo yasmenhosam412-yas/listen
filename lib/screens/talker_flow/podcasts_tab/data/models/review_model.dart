@@ -5,12 +5,16 @@ class ReviewModel {
   final double rating;
   final String userId;
   final String username;
+  final String talkerReply;
+  final int? replyAtMs;
 
   ReviewModel({
     required this.comment,
     required this.rating,
     required this.userId,
     required this.username,
+    this.talkerReply = '',
+    this.replyAtMs,
   });
 
   factory ReviewModel.fromMap(Map<String, dynamic> map) {
@@ -18,7 +22,9 @@ class ReviewModel {
       comment: map['comment'] ?? '',
       rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
       userId: map['userId'] ?? '',
-      username: map['username'] ?? ''
+      username: map['username'] ?? '',
+      talkerReply: map['talkerReply'] ?? '',
+      replyAtMs: (map['replyAt'] as num?)?.toInt(),
     );
   }
 
@@ -28,6 +34,8 @@ class ReviewModel {
       'rating': rating,
       'userId': userId,
       'username': username,
+      'talkerReply': talkerReply,
+      'replyAt': replyAtMs,
     };
   }
 
@@ -40,6 +48,8 @@ class ReviewModel {
       rating: (map['rating'] is num) ? (map['rating'] as num).toDouble() : 0.0,
       userId: userId,
       username: username?.username ?? "Unknown",
+      talkerReply: map['talkerReply'] ?? '',
+      replyAtMs: (map['replyAt'] as num?)?.toInt(),
     );
   }
 }

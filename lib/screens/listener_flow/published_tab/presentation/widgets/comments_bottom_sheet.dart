@@ -14,14 +14,16 @@ class CommentsBottomSheet extends StatefulWidget {
   final String uuid;
   final String userId;
   final List<ReviewModel> reviews;
-  final EpisodeModel? episode; // Added
+  final EpisodeModel? episode;
+  final String? responderName;
 
   const CommentsBottomSheet({
     super.key,
     required this.uuid,
     required this.userId,
     required this.reviews,
-    this.episode, // Added
+    this.episode,
+    this.responderName,
   });
 
   @override
@@ -193,6 +195,25 @@ class _CommentsBottomSheetState extends State<CommentsBottomSheet> {
                                       fontSize: 13,
                                     ),
                                   ),
+                                  if (review.talkerReply.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary2.withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        "${(widget.responderName?.trim().isNotEmpty ?? false) ? widget.responderName!.trim() : 'Podcast'} reply: ${review.talkerReply}",
+                                        style: TextStyle(
+                                          color: isDark ? Colors.white70 : Colors.black87,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

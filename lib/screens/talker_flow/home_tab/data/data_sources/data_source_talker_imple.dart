@@ -166,20 +166,45 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     final userId = firebaseAuth.currentUser?.uid;
     if (userId == null) throw Exception("User not logged in");
 
-    final episodes = await firebaseFirestore
-        .collection("podcasts")
-        .doc(userId)
-        .collection("episodes_published")
-        .get();
+    final podcastRef = firebaseFirestore.collection("podcasts").doc(userId);
+    final episodesRef = podcastRef.collection("episodes_published");
 
-    final batch = firebaseFirestore.batch();
-
-    for (var doc in episodes.docs) {
-      batch.delete(doc.reference);
+    final episodes = await episodesRef.get();
+    for (final episodeDoc in episodes.docs) {
+      await _deleteCollectionInBatches(
+        episodeDoc.reference.collection("interactions"),
+      );
+      await _deleteCollectionInBatches(
+        episodeDoc.reference.collection("reviews"),
+      );
+      await _deleteCollectionInBatches(
+        episodeDoc.reference.collection("statistics"),
+      );
+      await _deleteCollectionInBatches(
+        episodeDoc.reference.collection("ratings"),
+      );
+      await episodeDoc.reference.delete();
     }
 
-    batch.delete(firebaseFirestore.collection("podcasts").doc(userId));
+    await _deleteCollectionInBatches(podcastRef.collection("ratings"));
+    await _deleteCollectionInBatches(podcastRef.collection("rss_notified_episodes"));
 
-    await batch.commit();
+    await podcastRef.delete();
+  }
+
+  Future<void> _deleteCollectionInBatches(
+    CollectionReference<Map<String, dynamic>> collectionRef, {
+    int batchSize = 200,
+  }) async {
+    while (true) {
+      final snapshot = await collectionRef.limit(batchSize).get();
+      if (snapshot.docs.isEmpty) break;
+
+      final batch = firebaseFirestore.batch();
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    }
   }
 }

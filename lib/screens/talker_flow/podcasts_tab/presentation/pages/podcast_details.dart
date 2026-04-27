@@ -1,10 +1,13 @@
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -16,6 +19,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../home_tab/data/models/podcast_episode_publish.dart';
+import '../../data/models/review_model.dart';
 
 class PodcastDetails extends StatefulWidget {
   final PodcastEpisodePublishModel podcastDetailsModel;
@@ -28,11 +32,260 @@ class PodcastDetails extends StatefulWidget {
 
 class _PodcastDetailsState extends State<PodcastDetails> {
   late PodcastEpisodePublishModel currentModel;
+  final Set<String> _likedReviewKeys = <String>{};
+  final Map<String, int> _reviewLikesCount = <String, int>{};
+  List<ReviewModel> _displayReviews = <ReviewModel>[];
+  bool _isLoadingReviews = false;
 
   @override
   void initState() {
     super.initState();
     currentModel = widget.podcastDetailsModel;
+    _displayReviews = List<ReviewModel>.from(currentModel.reviewMdoel);
+    _loadReviews();
+    _loadReviewInteractions();
+  }
+
+  String _reviewKey(ReviewModel review) {
+    return '${review.userId}::${review.rating.toStringAsFixed(1)}::${review.comment.hashCode}';
+  }
+
+  Future<void> _loadReviewInteractions() async {
+    final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+    if (viewerUid == null || currentModel.userId.isEmpty || currentModel.uuid.isEmpty) {
+      return;
+    }
+    try {
+      final episodeRef = FirebaseFirestore.instance
+          .collection("podcasts")
+          .doc(currentModel.userId)
+          .collection("episodes_published")
+          .doc(currentModel.uuid);
+
+      final snaps = await Future.wait([
+        episodeRef.get(),
+        episodeRef.collection("interactions").doc(viewerUid).get(),
+      ]);
+      final episodeData = snaps[0].data() ?? <String, dynamic>{};
+      final interactionData = snaps[1].data() ?? <String, dynamic>{};
+
+      final rawCounts = episodeData["review_likes_counts"];
+      final rawLikedKeys = interactionData["review_liked_keys"];
+
+      final parsedCounts = <String, int>{};
+      if (rawCounts is Map) {
+        rawCounts.forEach((key, value) {
+          parsedCounts[key.toString()] = (value as num?)?.toInt() ?? 0;
+        });
+      }
+
+      final parsedLiked = <String>{};
+      if (rawLikedKeys is List) {
+        for (final e in rawLikedKeys) {
+          parsedLiked.add(e.toString());
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _reviewLikesCount
+          ..clear()
+          ..addAll(parsedCounts);
+        _likedReviewKeys
+          ..clear()
+          ..addAll(parsedLiked);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadReviews() async {
+    if (currentModel.userId.isEmpty || currentModel.uuid.isEmpty) return;
+    setState(() => _isLoadingReviews = true);
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection("podcasts")
+          .doc(currentModel.userId)
+          .collection("episodes_published")
+          .doc(currentModel.uuid)
+          .collection("reviews")
+          .get();
+
+      final fromServer = snap.docs
+          .map((d) => ReviewModel.fromMap(d.data()))
+          .toList();
+
+      if (!mounted) return;
+      setState(() {
+        _displayReviews = fromServer;
+        _isLoadingReviews = false;
+        currentModel = currentModel.copyWith(reviewMdoel: fromServer);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingReviews = false);
+    }
+  }
+
+  Future<void> _toggleReviewLike(ReviewModel review) async {
+    final viewerUid = FirebaseAuth.instance.currentUser?.uid;
+    if (viewerUid == null || currentModel.userId.isEmpty || currentModel.uuid.isEmpty) {
+      Toasts.displayToast("Please login first");
+      return;
+    }
+    final key = _reviewKey(review);
+    final currentlyLiked = _likedReviewKeys.contains(key);
+    final delta = currentlyLiked ? -1 : 1;
+
+    setState(() {
+      if (currentlyLiked) {
+        _likedReviewKeys.remove(key);
+      } else {
+        _likedReviewKeys.add(key);
+      }
+      final next = (_reviewLikesCount[key] ?? 0) + delta;
+      _reviewLikesCount[key] = next < 0 ? 0 : next;
+    });
+
+    try {
+      final episodeRef = FirebaseFirestore.instance
+          .collection("podcasts")
+          .doc(currentModel.userId)
+          .collection("episodes_published")
+          .doc(currentModel.uuid);
+      final userInteractionRef = episodeRef.collection("interactions").doc(viewerUid);
+
+      final updateMap = <String, dynamic>{
+        "review_likes_counts.$key": FieldValue.increment(delta),
+      };
+      final userMap = <String, dynamic>{
+        "review_liked_keys": currentlyLiked
+            ? FieldValue.arrayRemove([key])
+            : FieldValue.arrayUnion([key]),
+      };
+
+      await Future.wait([
+        episodeRef.set(updateMap, SetOptions(merge: true)),
+        userInteractionRef.set(userMap, SetOptions(merge: true)),
+      ]);
+    } catch (_) {
+      setState(() {
+        if (currentlyLiked) {
+          _likedReviewKeys.add(key);
+        } else {
+          _likedReviewKeys.remove(key);
+        }
+        final rollback = (_reviewLikesCount[key] ?? 0) - delta;
+        _reviewLikesCount[key] = rollback < 0 ? 0 : rollback;
+      });
+      Toasts.displayToast("Failed to update review like");
+    }
+  }
+
+  Future<void> _replyToReview(ReviewModel review, String replyText) async {
+    final text = replyText.trim();
+    if (text.isEmpty) return;
+    if (currentModel.userId.isEmpty || currentModel.uuid.isEmpty) return;
+    try {
+      final reviewRef = FirebaseFirestore.instance
+          .collection("podcasts")
+          .doc(currentModel.userId)
+          .collection("episodes_published")
+          .doc(currentModel.uuid)
+          .collection("reviews")
+          .doc(review.userId);
+
+      await reviewRef.set({
+        "talkerReply": text,
+        "replyAt": DateTime.now().millisecondsSinceEpoch,
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+      setState(() {
+        _displayReviews = _displayReviews
+            .map((r) => r.userId == review.userId
+                ? ReviewModel(
+                    comment: r.comment,
+                    rating: r.rating,
+                    userId: r.userId,
+                    username: r.username,
+                    talkerReply: text,
+                    replyAtMs: DateTime.now().millisecondsSinceEpoch,
+                  )
+                : r)
+            .toList();
+      });
+
+      await NotificationService().sendNotification(
+        topic: "talker_${review.userId}",
+        title: "Reply to your review",
+        body: "${currentModel.title}: new reply from talker",
+        data: {
+          "type": "review_reply",
+          "episodeId": currentModel.uuid,
+          "podcastId": currentModel.userId,
+        },
+      );
+
+      Toasts.displayToast("Reply sent");
+    } catch (_) {
+      Toasts.displayToast("Failed to send reply");
+    }
+  }
+
+  void _showReplyBottomSheet(ReviewModel review) {
+    final controller = TextEditingController(text: review.talkerReply);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 16,
+            right: 16,
+            top: 16,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                "Reply to review",
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  hintText: "Write your reply...",
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary2,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    await _replyToReview(review, controller.text);
+                    if (!mounted) return;
+                    Navigator.pop(ctx);
+                  },
+                  child: const Text("Send Reply"),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   String _stripHtmlTags(String htmlText) {
@@ -267,7 +520,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             _buildHeader(),
             _buildStats(),
             _buildDescription(),
-            if (currentModel.reviewMdoel.isNotEmpty) ...[
+            ...[
               const Padding(
                 padding: EdgeInsets.fromLTRB(24, 32, 24, 16),
                 child: Text(
@@ -275,83 +528,176 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                 ),
               ),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                itemCount: currentModel.reviewMdoel.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 16),
-                itemBuilder: (context, index) {
-                  final review = currentModel.reviewMdoel[index];
-                  return Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? theme.colorScheme.surface : Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(20),
+              if (_isLoadingReviews)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary2),
+                  ),
+                )
+              else if (_displayReviews.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    "No reviews yet",
+                    style: TextStyle(
+                      color: isDark ? Colors.white70 : Colors.grey.shade700,
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: AppColors.primary2.withOpacity(0.1),
-                              child: Text(
-                                review.username.isNotEmpty
-                                    ? review.username[0].toUpperCase()
-                                    : 'A',
-                                style: const TextStyle(
-                                  color: AppColors.primary2,
-                                  fontWeight: FontWeight.bold,
+                  ),
+                )
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  itemCount: _displayReviews.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 16),
+                  itemBuilder: (context, index) {
+                    final review = _displayReviews[index];
+                    final key = _reviewKey(review);
+                    final liked = _likedReviewKeys.contains(key);
+                    final likesCount = _reviewLikesCount[key] ?? 0;
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isDark ? theme.colorScheme.surface : Colors.grey.shade50,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                backgroundColor: AppColors.primary2.withOpacity(0.1),
+                                child: Text(
+                                  review.username.isNotEmpty
+                                      ? review.username[0].toUpperCase()
+                                      : 'A',
+                                  style: const TextStyle(
+                                    color: AppColors.primary2,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    review.username,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                      color: isDark ? Colors.white : Colors.black,
-                                    ),
-                                  ),
-                                  Row(
-                                    children: List.generate(
-                                      5,
-                                      (i) => Icon(
-                                        Icons.star_rounded,
-                                        size: 16,
-                                        color: i < review.rating
-                                            ? Colors.orange
-                                            : Colors.grey.shade300,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      review.username,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: isDark ? Colors.white : Colors.black,
                                       ),
                                     ),
-                                  ),
-                                ],
+                                    Row(
+                                      children: List.generate(
+                                        5,
+                                        (i) => Icon(
+                                          Icons.star_rounded,
+                                          size: 16,
+                                          color: i < review.rating
+                                              ? Colors.orange
+                                              : Colors.grey.shade300,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (review.comment.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              review.comment,
+                              style: TextStyle(
+                                color: isDark ? Colors.white70 : Colors.grey.shade700,
+                                height: 1.4,
                               ),
                             ),
-                          ],
-                        ),
-                        if (review.comment.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            review.comment,
-                            style: TextStyle(
-                              color: isDark ? Colors.white70 : Colors.grey.shade700,
-                              height: 1.4,
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: () => _toggleReviewLike(review),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          liked
+                                              ? Icons.favorite_rounded
+                                              : Icons.favorite_border_rounded,
+                                          size: 18,
+                                          color: liked ? Colors.red : Colors.grey,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: () => _showReplyBottomSheet(review),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.reply_rounded,
+                                          size: 18,
+                                          color: AppColors.primary2,
+                                        ),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          "Reply",
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primary2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
+                            if (review.talkerReply.trim().isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary2.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  "Talker reply: ${review.talkerReply}",
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white70 : Colors.black87,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ],
-                      ],
-                    ),
-                  );
-                },
-              ),
+                      ),
+                    );
+                  },
+                ),
             ],
             const SizedBox(height: 40),
           ],
