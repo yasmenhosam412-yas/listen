@@ -266,6 +266,9 @@ class _EpisodeDescription extends StatelessWidget {
   }
 }
 
+/// Like / comment / view chips read [EpisodeModel.isLiked], [EpisodeModel.stats], etc.
+/// The published channel details screen reapplies an in-memory cache when you reopen
+/// it so counts and filled icons stay in sync after likes, views, and reviews.
 class _EpisodeInteractions extends StatelessWidget {
   final EpisodeModel ep;
   final Function(EpisodeModel) onLike;

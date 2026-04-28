@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hive/hive.dart';
+import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/services/service_locator.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
+import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
+import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
+
+class AppSessionReset {
+  static void dispatchBlocResets(BuildContext context) {
+    void tryAdd(void Function() fn) {
+      try {
+        fn();
+      } catch (_) {}
+    }
+
+    tryAdd(() => context.read<AuthBloc>().add(ResetAuthEvent()));
+    tryAdd(() => context.read<HomeBloc>().add(ResetHomeEvent()));
+    tryAdd(() => context.read<ProfileBloc>().add(ResetProfileEvent()));
+    tryAdd(() => context.read<FavBloc>().add(ResetFavEvent()));
+    tryAdd(() => context.read<HomeTalkerBloc>().add(ResetHomeTalkerEvent()));
+    tryAdd(() => context.read<PodcastBloc>().add(ResetPodcastTalkerEvent()));
+    tryAdd(() => context.read<PublishBloc>().add(ResetPublishEvent()));
+  }
+
+  static Future<void> clearLocalCaches() async {
+    await sl<FlutterSecureStorage>().deleteAll();
+    await PodcastProgressStore().clearAll();
+    await NotificationService.clearListenerNotificationSession();
+    try {
+      await Hive.box('podcast_cache').clear();
+    } catch (_) {}
+  }
+}

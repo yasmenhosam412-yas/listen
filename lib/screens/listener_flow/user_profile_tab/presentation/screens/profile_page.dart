@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
@@ -22,6 +23,8 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
+/// Listener profile UI. Logout and account deletion run a full session reset
+/// from the settings screen (gear in the profile app bar) and from account actions.
 class ListenerProfilePage extends StatefulWidget {
   final Function(
     EpisodeModel episode,
@@ -76,9 +79,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                     state.userPlan == null);
 
             if (isInitialLoading) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.primary2),
-              );
+              return _buildLoadingSkeleton(isDark);
             }
 
             if (state.userModel == null) {
@@ -217,6 +218,70 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       ),
       builder: (_) =>
           BlocProvider.value(value: context.read<ProfileBloc>(), child: screen),
+    );
+  }
+
+  Widget _buildLoadingSkeleton(bool isDark) {
+    return Skeletonizer(
+      enabled: true,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Column(
+                children: [
+                  const CircleAvatar(radius: 44),
+                  const SizedBox(height: 14),
+                  Container(
+                    width: 140,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    width: 90,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black12,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                _skeletonBlock(height: 170, isDark: isDark),
+                const SizedBox(height: 24),
+                _skeletonBlock(height: 110, isDark: isDark),
+                const SizedBox(height: 24),
+                _skeletonBlock(height: 120, isDark: isDark),
+                const SizedBox(height: 24),
+                _skeletonBlock(height: 220, isDark: isDark),
+              ]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _skeletonBlock({required double height, required bool isDark}) {
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white24 : Colors.black12,
+        borderRadius: BorderRadius.circular(24),
+      ),
     );
   }
 

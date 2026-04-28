@@ -36,7 +36,7 @@ class MixerHeader extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                "Polish your audio with one tap",
+                AppTexts.polishAudioOneTap,
                 style: TextStyle(color: Colors.grey[500], fontSize: 11),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

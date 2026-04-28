@@ -1,11 +1,8 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
-import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -37,7 +34,6 @@ class _PodcastTabState extends State<PodcastTab> {
   bool _hasMoreRss = true;
   int _rssOffset = 0;
   final int _rssLimit = 20;
-  final Set<String> _sessionNotifiedRss = <String>{};
 
   @override
   void initState() {
@@ -59,6 +55,20 @@ class _PodcastTabState extends State<PodcastTab> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshPublishedList() async {
+    if (!mounted) return;
+    final bloc = context.read<PodcastBloc>();
+    final done = bloc.stream.firstWhere(
+      (s) =>
+          s.requestState == RequestState.loaded ||
+          s.requestState == RequestState.error,
+    );
+    bloc.add(const GetPublishEpisodeTalkerEvent());
+    await done;
+    if (!mounted) return;
+    await _expandRssItems(bloc.state.published);
   }
 
   Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items, {bool isLoadMore = false}) async {
@@ -131,22 +141,10 @@ class _PodcastTabState extends State<PodcastTab> {
                   category: item.category,
                   contentType: ContentType.audio,
                   reviewMdoel: [],
+                  isFromRss: true,
                 ),
               )
               .toList();
-
-          final ownerId = item.userId.isNotEmpty
-              ? item.userId
-              : (FirebaseAuth.instance.currentUser?.uid ?? '');
-          if (!item.notificationsDisabled && ownerId.isNotEmpty) {
-            for (final ep in episodes) {
-              final existing =
-                  firestoreMap[ep.uuid] ?? firestoreByMediaUrl[ep.mediaUrl];
-              if (existing == null) {
-                await _notifyNewRssEpisodeIfNeeded(ownerId, ep);
-              }
-            }
-          }
 
           for (var ep in episodes) {
             if (processedUuids.contains(ep.uuid)) continue;
@@ -196,51 +194,6 @@ class _PodcastTabState extends State<PodcastTab> {
     }
   }
 
-  Future<void> _notifyNewRssEpisodeIfNeeded(
-    String ownerId,
-    PodcastEpisodePublishModel episode,
-  ) async {
-    final notifyKey = '$ownerId::${episode.uuid}';
-    if (_sessionNotifiedRss.contains(notifyKey)) return;
-
-    final markerRef = FirebaseFirestore.instance
-        .collection("podcasts")
-        .doc(ownerId)
-        .collection("rss_notified_episodes")
-        .doc(episode.uuid);
-
-    try {
-      final markerSnap = await markerRef.get();
-      if (markerSnap.exists) {
-        _sessionNotifiedRss.add(notifyKey);
-        return;
-      }
-
-      final podcastDoc =
-          await FirebaseFirestore.instance.collection("podcasts").doc(ownerId).get();
-      final podcastName = podcastDoc.data()?['podcastName'] ?? "New RSS Episode";
-
-      await NotificationService().sendNotification(
-        topic: "podcast_$ownerId",
-        title: "New RSS Episode from $podcastName",
-        body: episode.title,
-        data: {
-          "podcastId": ownerId,
-          "episodeId": episode.uuid,
-          "type": "new_episode_rss",
-        },
-      );
-
-      await markerRef.set({
-        "episodeId": episode.uuid,
-        "createdAt": FieldValue.serverTimestamp(),
-      });
-      _sessionNotifiedRss.add(notifyKey);
-    } catch (e) {
-      debugPrint("RSS notification error: $e");
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     context.locale;
@@ -260,25 +213,33 @@ class _PodcastTabState extends State<PodcastTab> {
             } else if (state.requestState == RequestState.loaded &&
                 _expandedItems.isNotEmpty) {
               setState(() {
-                _expandedItems = _expandedItems.map((expanded) {
-                  final freshMatches = state.published.where(
-                    (p) => p.uuid == expanded.uuid,
-                  );
-                  if (freshMatches.isNotEmpty) {
-                    final fresh = freshMatches.first;
-                    return expanded.copyWith(
-                      notificationsDisabled: fresh.notificationsDisabled,
-                      stats: fresh.stats,
-                      interactions: fresh.interactions,
-                      reviewMdoel: fresh.reviewMdoel,
-                      isLiked: fresh.isLiked,
-                      isCommented: fresh.isCommented,
-                      isReviewed: fresh.isReviewed,
-                      isViewed: fresh.isViewed,
-                    );
-                  }
-                  return expanded;
-                }).toList();
+                final published = state.published;
+                _expandedItems = _expandedItems
+                    .where(
+                      (e) =>
+                          e.isFromRss ||
+                          published.any((p) => p.uuid == e.uuid),
+                    )
+                    .map((expanded) {
+                      final freshMatches = published.where(
+                        (p) => p.uuid == expanded.uuid,
+                      );
+                      if (freshMatches.isNotEmpty) {
+                        final fresh = freshMatches.first;
+                        return expanded.copyWith(
+                          notificationsDisabled: fresh.notificationsDisabled,
+                          stats: fresh.stats,
+                          interactions: fresh.interactions,
+                          reviewMdoel: fresh.reviewMdoel,
+                          isLiked: fresh.isLiked,
+                          isCommented: fresh.isCommented,
+                          isReviewed: fresh.isReviewed,
+                          isViewed: fresh.isViewed,
+                        );
+                      }
+                      return expanded;
+                    })
+                    .toList();
               });
             }
           },
@@ -308,17 +269,28 @@ class _PodcastTabState extends State<PodcastTab> {
                 ),
                 Expanded(
                   child: RefreshIndicator(
-                    onRefresh: () async {
-                      context.read<PodcastBloc>().add(const GetPublishEpisodeTalkerEvent());
-                    },
+                    onRefresh: _refreshPublishedList,
                     backgroundColor: theme.colorScheme.surface,
                     color: AppColors.primary2,
                     child: Skeletonizer(
                       enabled: isInitialLoading,
                       child: listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss
-                          ? const _EmptyPodcastsState()
+                          ? LayoutBuilder(
+                              builder: (context, constraints) {
+                                return SingleChildScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: constraints.maxHeight,
+                                    ),
+                                    child: const _EmptyPodcastsState(),
+                                  ),
+                                );
+                              },
+                            )
                           : GridView.builder(
                               controller: _scrollController,
+                              physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                               itemCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -424,9 +396,10 @@ class _WrappedPodcastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isUserOwned = published.any(
-      (e) => e.uuid == item.uuid && e.contentType != ContentType.rss,
-    );
+    final bool isUserOwned = !item.isFromRss &&
+        published.any(
+          (e) => e.uuid == item.uuid && e.contentType != ContentType.rss,
+        );
 
     return GestureDetector(
       onLongPress: isUserOwned ? () => _showDeleteDialog(context, item) : null,
@@ -443,8 +416,8 @@ class _WrappedPodcastCard extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text("Delete episode"),
-        content: Text("Are you sure to delete this episode"),
+        title: Text(AppTexts.deleteEpisodeTitle),
+        content: Text(AppTexts.deleteEpisodeConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

@@ -37,6 +37,7 @@ dependencies:
   uuid_v4: ^1.0.2
   file_picker: ^10.3.3
   collection: ^1.19.1
+  crypto: ^3.0.7
   audio_service: ^0.18.12
   just_audio_background: ^0.0.1-beta.17
   shared_preferences: ^2.5.4
@@ -48,7 +49,6 @@ dependencies:
   hive_flutter: ^1.1.0
   quran: ^1.3.3
   upgrader: ^12.5.0
-  url_launcher: ^6.3.1
   flutter_local_notifications: ^21.0.0
   permission_handler: ^12.0.1
   record: ^6.2.0
@@ -57,6 +57,7 @@ dependencies:
   youtube_player_flutter: ^9.1.1
   flutter_rating_bar: ^4.0.1
   visibility_detector: ^0.4.0+2
+  html: ^0.15.6
 
 dev_dependencies:
   flutter_test:

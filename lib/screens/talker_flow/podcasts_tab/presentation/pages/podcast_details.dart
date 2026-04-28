@@ -52,7 +52,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
   Future<void> _loadReviewInteractions() async {
     final viewerUid = FirebaseAuth.instance.currentUser?.uid;
-    if (viewerUid == null || currentModel.userId.isEmpty || currentModel.uuid.isEmpty) {
+    if (viewerUid == null ||
+        currentModel.userId.isEmpty ||
+        currentModel.uuid.isEmpty) {
       return;
     }
     try {
@@ -128,8 +130,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
   Future<void> _toggleReviewLike(ReviewModel review) async {
     final viewerUid = FirebaseAuth.instance.currentUser?.uid;
-    if (viewerUid == null || currentModel.userId.isEmpty || currentModel.uuid.isEmpty) {
-      Toasts.displayToast("Please login first");
+    if (viewerUid == null ||
+        currentModel.userId.isEmpty ||
+        currentModel.uuid.isEmpty) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
       return;
     }
     final key = _reviewKey(review);
@@ -152,7 +156,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           .doc(currentModel.userId)
           .collection("episodes_published")
           .doc(currentModel.uuid);
-      final userInteractionRef = episodeRef.collection("interactions").doc(viewerUid);
+      final userInteractionRef = episodeRef
+          .collection("interactions")
+          .doc(viewerUid);
 
       final updateMap = <String, dynamic>{
         "review_likes_counts.$key": FieldValue.increment(delta),
@@ -177,7 +183,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         final rollback = (_reviewLikesCount[key] ?? 0) - delta;
         _reviewLikesCount[key] = rollback < 0 ? 0 : rollback;
       });
-      Toasts.displayToast("Failed to update review like");
+      Toasts.displayToast(AppTexts.failedToUpdateReviewLike);
     }
   }
 
@@ -202,23 +208,25 @@ class _PodcastDetailsState extends State<PodcastDetails> {
       if (!mounted) return;
       setState(() {
         _displayReviews = _displayReviews
-            .map((r) => r.userId == review.userId
-                ? ReviewModel(
-                    comment: r.comment,
-                    rating: r.rating,
-                    userId: r.userId,
-                    username: r.username,
-                    talkerReply: text,
-                    replyAtMs: DateTime.now().millisecondsSinceEpoch,
-                  )
-                : r)
+            .map(
+              (r) => r.userId == review.userId
+                  ? ReviewModel(
+                      comment: r.comment,
+                      rating: r.rating,
+                      userId: r.userId,
+                      username: r.username,
+                      talkerReply: text,
+                      replyAtMs: DateTime.now().millisecondsSinceEpoch,
+                    )
+                  : r,
+            )
             .toList();
       });
 
       await NotificationService().sendNotification(
         topic: "talker_${review.userId}",
-        title: "Reply to your review",
-        body: "${currentModel.title}: new reply from talker",
+        title: AppTexts.replyToYourReview,
+        body: AppTexts.reviewReplyNotificationBody(currentModel.title),
         data: {
           "type": "review_reply",
           "episodeId": currentModel.uuid,
@@ -226,9 +234,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         },
       );
 
-      Toasts.displayToast("Reply sent");
+      Toasts.displayToast(AppTexts.replySent);
     } catch (_) {
-      Toasts.displayToast("Failed to send reply");
+      Toasts.displayToast(AppTexts.failedToSendReply);
     }
   }
 
@@ -250,16 +258,19 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Reply to review",
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              Text(
+                AppTexts.replyToReview,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: controller,
                 maxLines: 4,
                 decoration: InputDecoration(
-                  hintText: "Write your reply...",
+                  hintText: AppTexts.writeYourReplyHint,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -278,7 +289,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                     if (!mounted) return;
                     Navigator.pop(ctx);
                   },
-                  child: const Text("Send Reply"),
+                  child: Text(AppTexts.sendReply),
                 ),
               ),
             ],
@@ -505,7 +516,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
-          if (currentModel.contentType != ContentType.rss && !currentModel.isFromRss)
+          if (currentModel.contentType != ContentType.rss &&
+              !currentModel.isFromRss)
             IconButton(
               icon: const Icon(Icons.edit_outlined, color: AppColors.primary2),
               onPressed: _showEditEpisodeDialog,
@@ -539,7 +551,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Text(
-                    "No reviews yet",
+                    AppTexts.noReviewsYet,
                     style: TextStyle(
                       color: isDark ? Colors.white70 : Colors.grey.shade700,
                     ),
@@ -557,11 +569,12 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                     final review = _displayReviews[index];
                     final key = _reviewKey(review);
                     final liked = _likedReviewKeys.contains(key);
-                    final likesCount = _reviewLikesCount[key] ?? 0;
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isDark ? theme.colorScheme.surface : Colors.grey.shade50,
+                        color: isDark
+                            ? theme.colorScheme.surface
+                            : Colors.grey.shade50,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Column(
@@ -570,7 +583,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: AppColors.primary2.withOpacity(0.1),
+                                backgroundColor: AppColors.primary2.withOpacity(
+                                  0.1,
+                                ),
                                 child: Text(
                                   review.username.isNotEmpty
                                       ? review.username[0].toUpperCase()
@@ -591,7 +606,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
-                                        color: isDark ? Colors.white : Colors.black,
+                                        color: isDark
+                                            ? Colors.white
+                                            : Colors.black,
                                       ),
                                     ),
                                     Row(
@@ -616,7 +633,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                             Text(
                               review.comment,
                               style: TextStyle(
-                                color: isDark ? Colors.white70 : Colors.grey.shade700,
+                                color: isDark
+                                    ? Colors.white70
+                                    : Colors.grey.shade700,
                                 height: 1.4,
                               ),
                             ),
@@ -638,7 +657,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                               ? Icons.favorite_rounded
                                               : Icons.favorite_border_rounded,
                                           size: 18,
-                                          color: liked ? Colors.red : Colors.grey,
+                                          color: liked
+                                              ? Colors.red
+                                              : Colors.grey,
                                         ),
                                       ],
                                     ),
@@ -680,13 +701,19 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary2.withValues(alpha: 0.08),
+                                  color: AppColors.primary2.withValues(
+                                    alpha: 0.08,
+                                  ),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  "Talker reply: ${review.talkerReply}",
+                                  AppTexts.talkerReplyPrefix(
+                                    review.talkerReply,
+                                  ),
                                   style: TextStyle(
-                                    color: isDark ? Colors.white70 : Colors.black87,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black87,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -736,16 +763,18 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                     child: CachedNetworkImage(
                       imageUrl: currentModel.imageUrl,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) =>
-                          Container(
-                            color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                          ),
+                      placeholder: (context, url) => Container(
+                        color: isDark
+                            ? Colors.grey.shade900
+                            : Colors.grey.shade100,
+                      ),
                       errorWidget: (context, url, error) =>
                           const Icon(Icons.mic_rounded, size: 50),
                     ),
                   ),
                 ),
-                if (currentModel.contentType != ContentType.rss && !currentModel.isFromRss)
+                if (currentModel.contentType != ContentType.rss &&
+                    !currentModel.isFromRss)
                   StreamBuilder<PlaybackState>(
                     stream: audioHandler.playbackState,
                     builder: (context, snapshot) {
@@ -781,8 +810,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           Text(
             currentModel.title,
             textAlign: TextAlign.center,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                .copyWith(fontSize: 24, fontWeight: FontWeight.w900),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(fontSize: 24, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 8),
           Container(
@@ -846,8 +876,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         const SizedBox(height: 8),
         Text(
           value,
-          style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-              .copyWith(fontWeight: FontWeight.w900),
+          style:
+              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                  .copyWith(fontWeight: FontWeight.w900),
         ),
         Text(label, style: AppTextStyles.font14Grey.copyWith(fontSize: 12)),
       ],
@@ -863,8 +894,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         children: [
           Text(
             AppTexts.description,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                .copyWith(fontWeight: FontWeight.w900),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 12),
           Text(

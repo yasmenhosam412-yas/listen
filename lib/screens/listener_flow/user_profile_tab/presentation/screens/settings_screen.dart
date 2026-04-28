@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/global/theme_cubit.dart';
+import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
@@ -103,7 +104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSectionTitle(context, "Appearance"),
+              _buildSectionTitle(context, AppTexts.appearance),
               const SizedBox(height: 12),
               Container(
                 decoration: BoxDecoration(
@@ -116,13 +117,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
                     color: AppColors.primary2,
                   ),
-                  title: const Text(
-                    "Dark Mode",
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  title: Text(
+                    AppTexts.darkMode,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   trailing: Switch(
                     value: isDark,
-                    activeColor: AppColors.primary2,
+                    activeThumbColor: AppColors.primary2,
                     onChanged: (value) {
                       context.read<ThemeCubit>().toggleTheme(value);
                     },
@@ -477,8 +478,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (shouldLogout != true) return;
     if (!mounted) return;
+    AppSessionReset.dispatchBlocResets(context);
+    await AppSessionReset.clearLocalCaches();
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
     context.go(Routes.login);
-    FirebaseAuth.instance.signOut();
   }
 
   Future<void> _handleDeleteAccount() async {
@@ -512,6 +516,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     try {
       await user.delete();
+      if (!mounted) return;
+      AppSessionReset.dispatchBlocResets(context);
+      await AppSessionReset.clearLocalCaches();
       if (!mounted) return;
       context.go(Routes.login);
     } on FirebaseAuthException catch (e) {
@@ -575,6 +582,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
           await user.reauthenticateWithCredential(credential);
           await user.delete();
+          if (!mounted) return;
+          AppSessionReset.dispatchBlocResets(context);
+          await AppSessionReset.clearLocalCaches();
           if (!mounted) return;
           context.go(Routes.login);
         } catch (e) {

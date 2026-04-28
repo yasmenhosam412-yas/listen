@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
@@ -88,8 +89,8 @@ class PodcastCard extends StatelessWidget {
                             );
                       },
                       tooltip: episode.notificationsDisabled
-                          ? "Enable Notifications"
-                          : "Disable Notifications",
+                          ? AppTexts.enableNotifications
+                          : AppTexts.disableNotifications,
                     ),
                   ),
                 ),

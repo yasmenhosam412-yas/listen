@@ -6,6 +6,7 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller
 import 'package:quran/quran.dart' as quran;
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/paddings.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
@@ -115,7 +116,7 @@ class _QuranTabState extends State<QuranTab> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    "The Holy Quran",
+                    AppTexts.holyQuran,
                     style: AppTextStyles.font14White.copyWith(
                       letterSpacing: 2,
                       fontSize: 16,
@@ -153,7 +154,7 @@ class _QuranTabState extends State<QuranTab> {
           onChanged: _filterSurahs,
           style: TextStyle(color: isDark ? Colors.white : Colors.black),
           decoration: InputDecoration(
-            hintText: "Search Surah...",
+            hintText: AppTexts.searchSurahHint,
             hintStyle: TextStyle(color: Colors.grey[400]),
             prefixIcon: const Icon(Icons.search, color: AppColors.primary2),
             border: InputBorder.none,
@@ -176,7 +177,7 @@ class _QuranTabState extends State<QuranTab> {
               Icon(Icons.search_off, size: 80, color: Colors.grey[300]),
               const SizedBox(height: 16),
               Text(
-                "No Surah found",
+                AppTexts.noSurahFound,
                 style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(color: Colors.grey),
               ),
             ],
@@ -200,7 +201,10 @@ class _QuranTabState extends State<QuranTab> {
             final episode = EpisodeModel(
               uuid: uuid,
               title: surahNameAr,
-              description: "Surah $surahNameEn • $versesCount Verses",
+              description: AppTexts.surahDescription(
+                surahNameEn,
+                '$versesCount',
+              ),
               mediaUrl: quran.getAudioURLBySurah(surahNumber),
               imageUrl:
                   "https://cloud.fayezsoft.com/api/v1/file/get/569a9b3a-231a-4523-9366-417277685a42.png",

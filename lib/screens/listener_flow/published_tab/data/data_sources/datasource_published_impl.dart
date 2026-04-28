@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
@@ -9,6 +10,11 @@ class DataSourcePublishImpl extends DataSourcePublished {
   final FirebaseFirestore firebaseFirestore;
 
   DataSourcePublishImpl({required this.firebaseFirestore});
+
+  /// [_commitLike] return: no-op / applied without FCM / applied + notify talker once.
+  static const int _likeCommitNoop = 0;
+  static const int _likeCommitAppliedSilent = 1;
+  static const int _likeCommitNotifyTalker = 2;
 
   @override
   Future<List<PodcastSeriesModel>> getAllPublished({
@@ -106,14 +112,20 @@ class DataSourcePublishImpl extends DataSourcePublished {
           await _commitView(episodeRef, statsRef, viewerId);
           return;
         case 'like':
-          await _commitLike(episodeRef, statsRef, viewerId);
-          await _sendInteractionNotification(
-            userId,
-            uuid,
-            field,
-            username,
-            data: episode?.toJson(),
-          );
+          final likeNotify =
+              await _commitLike(episodeRef, statsRef, viewerId);
+          if (likeNotify == _likeCommitNotifyTalker) {
+            await _sendInteractionNotification(
+              userId,
+              uuid,
+              field,
+              username,
+              data: episode?.toJson(),
+            );
+          }
+          return;
+        case 'unlike':
+          await _commitUnlike(episodeRef, statsRef, viewerId);
           return;
         case 'review':
           await _commitReview(
@@ -153,52 +165,66 @@ class DataSourcePublishImpl extends DataSourcePublished {
     DocumentReference<Map<String, dynamic>> statsRef,
     String? viewerId,
   ) async {
-    final batch = firebaseFirestore.batch();
-    if (viewerId != null && viewerId.isNotEmpty) {
-      batch.set(
-        episodeRef.collection("interactions").doc(viewerId),
-        {
-          "viewed": true,
-          "updatedAt": FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
-    }
-    batch.set(
-      statsRef,
-      {
-        "listeners_count": FieldValue.increment(1),
-        "updated_at": FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
-    batch.set(
-      episodeRef,
-      {
-        "stats": {"listeners_count": FieldValue.increment(1)},
-      },
-      SetOptions(merge: true),
-    );
-    await batch.commit();
-  }
-
-  Future<void> _commitLike(
-    DocumentReference<Map<String, dynamic>> episodeRef,
-    DocumentReference<Map<String, dynamic>> statsRef,
-    String? viewerId,
-  ) async {
     if (viewerId == null || viewerId.isEmpty) return;
 
     await firebaseFirestore.runTransaction((tx) async {
       final intRef = episodeRef.collection("interactions").doc(viewerId);
       final intSnap = await tx.get(intRef);
-      if (intSnap.data()?["liked"] == true) return;
+      if (intSnap.data()?["viewed"] == true) return;
+
+      tx.set(
+        intRef,
+        {
+          "viewed": true,
+          "userId": viewerId,
+          "updatedAt": FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        statsRef,
+        {
+          "listeners_count": FieldValue.increment(1),
+          "updated_at": FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        episodeRef,
+        {
+          "stats": {"listeners_count": FieldValue.increment(1)},
+        },
+        SetOptions(merge: true),
+      );
+    });
+  }
+
+  /// New like applied: returns [_likeCommitNotifyTalker] the first time we should
+  /// push for this listener+episode; after an unlike, returns [_likeCommitAppliedSilent]
+  /// so toggling like/unlike/like does not spam (see `like_notification_sent`).
+  Future<int> _commitLike(
+    DocumentReference<Map<String, dynamic>> episodeRef,
+    DocumentReference<Map<String, dynamic>> statsRef,
+    String? viewerId,
+  ) async {
+    if (viewerId == null || viewerId.isEmpty) return _likeCommitNoop;
+
+    return firebaseFirestore.runTransaction<int>((tx) async {
+      final intRef = episodeRef.collection("interactions").doc(viewerId);
+      final intSnap = await tx.get(intRef);
+      final data = intSnap.data();
+      if (data?["liked"] == true) return _likeCommitNoop;
+
+      final alreadyNotified = data?["like_notification_sent"] == true;
 
       tx.set(
         intRef,
         {
           "liked": true,
           "userId": viewerId,
+          "like_notification_sent": true,
           "updatedAt": FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
@@ -217,6 +243,53 @@ class DataSourcePublishImpl extends DataSourcePublished {
         episodeRef,
         {
           "stats": {"likes_count": FieldValue.increment(1)},
+        },
+        SetOptions(merge: true),
+      );
+      return alreadyNotified
+          ? _likeCommitAppliedSilent
+          : _likeCommitNotifyTalker;
+    });
+  }
+
+  /// Clears `liked` and decrements counts; no talker notification.
+  Future<void> _commitUnlike(
+    DocumentReference<Map<String, dynamic>> episodeRef,
+    DocumentReference<Map<String, dynamic>> statsRef,
+    String? viewerId,
+  ) async {
+    if (viewerId == null || viewerId.isEmpty) return;
+
+    await firebaseFirestore.runTransaction((tx) async {
+      final intRef = episodeRef.collection("interactions").doc(viewerId);
+      final intSnap = await tx.get(intRef);
+      if (intSnap.data()?["liked"] != true) return;
+
+      tx.set(
+        intRef,
+        {
+          "liked": false,
+          "userId": viewerId,
+          // Stops a later re-like from sending another talker push for this pair.
+          "like_notification_sent": true,
+          "updatedAt": FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        statsRef,
+        {
+          "likes_count": FieldValue.increment(-1),
+          "updated_at": FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+
+      tx.set(
+        episodeRef,
+        {
+          "stats": {"likes_count": FieldValue.increment(-1)},
         },
         SetOptions(merge: true),
       );
@@ -364,12 +437,13 @@ class DataSourcePublishImpl extends DataSourcePublished {
     try {
       final normalized = field.trim().toLowerCase();
       if (normalized == 'like' || normalized == 'review') {
-        String title = normalized == 'like'
-            ? "New Like!"
-            : "New Review/Comment!";
-        String body = normalized == 'like'
-            ? "$username liked your episode"
-            : "$username left a review on your episode";
+        final uname = username ?? '';
+        final String title = normalized == 'like'
+            ? AppTexts.notificationNewLikeTitle
+            : AppTexts.newReviewCommentNotification;
+        final String body = normalized == 'like'
+            ? AppTexts.notificationNewLikeBody(uname)
+            : AppTexts.notificationNewReviewBody(uname);
 
         await NotificationService().sendNotification(
           topic: "talker_$userId",

@@ -215,7 +215,7 @@ class _PodcastHomePageAllCategoriesState
       
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("✨ Magic Choice: ${randomSeries.name}"),
+          content: Text(AppTexts.magicChoice(randomSeries.name)),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.primary,
           duration: const Duration(seconds: 3),
@@ -380,7 +380,7 @@ class _PodcastHomePageAllCategoriesState
                             child: Column(
                               children: [
                                 Text(
-                                  "Failed to load more podcasts",
+                                  AppTexts.failedLoadMorePodcasts,
                                   style: AppTextStyles.font14Black.copyWith(
                                     color: Colors.redAccent,
                                   ),
@@ -389,7 +389,7 @@ class _PodcastHomePageAllCategoriesState
                                 ElevatedButton.icon(
                                   onPressed: () => _loadMore(state.currentPage),
                                   icon: const Icon(Icons.refresh),
-                                  label: const Text("Retry"),
+                                  label: Text(AppTexts.tryAgain),
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppColors.primary2,
                                     foregroundColor: Colors.white,

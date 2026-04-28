@@ -10,31 +10,40 @@ class DiscoverBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textDir = Directionality.of(context);
+    final isRtl = textDir == TextDirection.rtl;
+
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.22,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.primary2, Color(0xFF6A11CB)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+        gradient: LinearGradient(
+          colors: const [
+            AppColors.primary,
+            AppColors.primary2,
+            Color(0xFF6A11CB),
+          ],
+          begin: AlignmentDirectional.topStart.resolve(textDir),
+          end: AlignmentDirectional.bottomEnd.resolve(textDir),
         ),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),
         child: Stack(
           children: [
-            Positioned(
-              right: -20,
-              top: -20,
-              child: CircleAvatar(
-                radius: 60,
-                backgroundColor: Colors.white.withValues(alpha: 0.1),
+            Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Transform.translate(
+                offset: Offset(isRtl ? -20 : 20, -20),
+                child: CircleAvatar(
+                  radius: 60,
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsetsDirectional.fromSTEB(24, 24, 100, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -42,15 +51,17 @@ class DiscoverBanner extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     AppTexts.mystery_discovery,
+                    textAlign: TextAlign.start,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 9),
                   Text(
                     AppTexts.discovery_desc,
+                    textAlign: TextAlign.start,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.9),
                       fontSize: 13,
@@ -59,11 +70,10 @@ class DiscoverBanner extends StatelessWidget {
                 ],
               ),
             ),
-            Positioned(
-              right: 20,
-              top: 0,
-              bottom: 0,
-              child: Center(
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 20),
                 child: GestureDetector(
                   onTap: onSurprise,
                   child: Container(

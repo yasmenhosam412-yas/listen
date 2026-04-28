@@ -13,6 +13,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final bool isReviewed;
   final bool isViewed;
   final bool notificationsDisabled;
+  final String? seriesId;
+  final String? seriesTitle;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
@@ -32,6 +34,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     this.isReviewed = false,
     this.isViewed = false,
     this.notificationsDisabled = false,
+    this.seriesId,
+    this.seriesTitle,
   });
 
   factory PodcastEpisodePublishModel.fromJson(Map<String, dynamic> json) {
@@ -74,6 +78,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       isReviewed: json['isReviewed'] ?? false,
       isViewed: json['isViewed'] ?? false,
       notificationsDisabled: json['notificationsDisabled'] ?? false,
+      seriesId: json['seriesId'] as String?,
+      seriesTitle: json['seriesTitle'] as String?,
     );
   }
 
@@ -92,6 +98,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'stats': stats.toJson(),
       'interactions': interactions.toJson(),
       'notificationsDisabled': notificationsDisabled,
+      'seriesId': seriesId,
+      'seriesTitle': seriesTitle,
       // We don't necessarily save isLiked/isViewed booleans back to the episode document 
       // as they are user-specific, but they are useful in memory.
     };
@@ -115,6 +123,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     bool? isReviewed,
     bool? isViewed,
     bool? notificationsDisabled,
+    String? seriesId,
+    String? seriesTitle,
   }) {
     return PodcastEpisodePublishModel(
       imageUrl: imageUrl ?? this.imageUrl,
@@ -134,6 +144,8 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       isReviewed: isReviewed ?? this.isReviewed,
       isViewed: isViewed ?? this.isViewed,
       notificationsDisabled: notificationsDisabled ?? this.notificationsDisabled,
+      seriesId: seriesId ?? this.seriesId,
+      seriesTitle: seriesTitle ?? this.seriesTitle,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
-import 'dart:math';
 import 'dart:io';
+import 'dart:math';
+
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:liste/core/utils/toasts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
+
 import '../../../../../core/helpers/save_image_cloudinary.dart';
 import '../widgets/full_script_card.dart';
 import '../widgets/mixer_header.dart';

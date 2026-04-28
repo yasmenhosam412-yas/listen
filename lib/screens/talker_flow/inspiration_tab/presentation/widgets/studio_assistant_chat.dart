@@ -68,7 +68,10 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
           response.data['candidates']?[0]?['content']?['parts']?[0]?['text'];
 
       setState(() {
-        _messages.add({"role": "ai", "text": reply ?? "No response"});
+        _messages.add({
+          "role": "ai",
+          "text": reply ?? AppTexts.noResponseFromAi,
+        });
       });
     } on DioException catch (e) {
       if (e.response?.statusCode == 429 ||
@@ -79,12 +82,18 @@ class _StudioAssistantChatState extends State<StudioAssistantChat> {
         });
       } else {
         setState(() {
-          _messages.add({"role": "ai", "text": "Error: ${e.message}"});
+          _messages.add({
+            "role": "ai",
+            "text": AppTexts.toastErrorWithMessage(e.message ?? ''),
+          });
         });
       }
     } catch (e) {
       setState(() {
-        _messages.add({"role": "ai", "text": "Error: $e"});
+        _messages.add({
+          "role": "ai",
+          "text": AppTexts.toastErrorWithMessage(e.toString()),
+        });
       });
     } finally {
       setState(() => _isLoading = false);

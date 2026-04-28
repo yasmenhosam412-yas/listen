@@ -28,7 +28,8 @@ class PublishedTab extends StatefulWidget {
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  ) onSelectNew;
+  )
+  onSelectNew;
   final Function(EpisodeModel episode, int progress) onComplete;
 
   const PublishedTab({
@@ -229,143 +230,134 @@ class _PublishedTabState extends State<PublishedTab>
                   );
                   final ownerId =
                       (series.userId != null && series.userId!.isNotEmpty)
-                          ? series.userId!
-                          : series.uuid;
-                  _fetchRssEpisodes(rssEp.mediaUrl, series.uuid, ownerId: ownerId);
+                      ? series.userId!
+                      : series.uuid;
+                  _fetchRssEpisodes(
+                    rssEp.mediaUrl,
+                    series.uuid,
+                    ownerId: ownerId,
+                  );
                 }
               }
             }
           },
-          child: Column(
-            children: [
-              _buildHeader(context),
-              BlocBuilder<PublishBloc, PublishState>(
-                buildWhen: (prev, curr) => 
-                  prev.publishedPodcasts != curr.publishedPodcasts || 
-                  prev.requestState != curr.requestState,
-                builder: (context, state) {
-                  final allCategories = state.publishedPodcasts
-                      .expand((p) => p.genres)
-                      .where((g) => g.isNotEmpty)
-                      .toSet()
-                      .toList();
-                  return _CategoryFilterSection(
-                    categories: allCategories,
-                    selectedCategory: _selectedCategory,
-                    onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
-                  );
-                },
-              ),
-              Expanded(
-                child: BlocBuilder<PublishBloc, PublishState>(
-                  buildWhen: (prev, curr) => 
-                    prev.publishedPodcasts != curr.publishedPodcasts || 
-                    prev.requestState != curr.requestState,
-                  builder: (context, state) {
-                    final isInitialLoading =
-                        (state.requestState == RequestState.initial ||
-                            state.requestState == RequestState.loading) &&
-                        state.publishedPodcasts.isEmpty;
-                    if (isInitialLoading) {
-                      return const Padding(
-                        padding: EdgeInsets.all(AppPadding.small),
-                        child: GridShimmer(),
-                      );
-                    }
+          child: BlocBuilder<PublishBloc, PublishState>(
+            buildWhen: (prev, curr) =>
+                prev.publishedPodcasts != curr.publishedPodcasts ||
+                prev.requestState != curr.requestState,
+            builder: (context, state) {
+              final allCategories = state.publishedPodcasts
+                  .expand((p) => p.genres)
+                  .where((g) => g.isNotEmpty)
+                  .toSet()
+                  .toList();
 
-                    final filteredPodcasts = state.publishedPodcasts.where((podcast) {
-                      final matchesSearch = podcast.name.toLowerCase().contains(
-                        _searchQuery.toLowerCase(),
-                      );
-                      final matchesCategory =
-                          _selectedCategory == null ||
-                          podcast.genres.contains(_selectedCategory);
-                      return matchesSearch && matchesCategory;
-                    }).toList();
+              final isInitialLoading =
+                  (state.requestState == RequestState.initial ||
+                      state.requestState == RequestState.loading) &&
+                  state.publishedPodcasts.isEmpty;
 
-                    final Map<String, List<PodcastSeriesModel>> seriesByCategory = {};
-                    for (var item in filteredPodcasts) {
-                      final categories = item.genres
-                          .where((g) => g.isNotEmpty)
-                          .toList();
-                      if (categories.isEmpty) {
-                        categories.add(ListeningCategory.podcasts.name);
-                      }
-                      for (var category in categories) {
-                        seriesByCategory.putIfAbsent(category, () => []).add(item);
-                      }
-                    }
+              final filteredPodcasts = state.publishedPodcasts.where((podcast) {
+                final matchesSearch = podcast.name.toLowerCase().contains(
+                  _searchQuery.toLowerCase(),
+                );
+                final matchesCategory =
+                    _selectedCategory == null ||
+                    podcast.genres.contains(_selectedCategory);
+                return matchesSearch && matchesCategory;
+              }).toList();
 
-                    if (state.publishedPodcasts.isEmpty) {
-                      return _buildEmptyState();
-                    }
+              final Map<String, List<PodcastSeriesModel>> seriesByCategory = {};
+              for (var item in filteredPodcasts) {
+                final categories = item.genres.where((g) => g.isNotEmpty).toList();
+                if (categories.isEmpty) {
+                  categories.add(ListeningCategory.podcasts.name);
+                }
+                for (var category in categories) {
+                  seriesByCategory.putIfAbsent(category, () => []).add(item);
+                }
+              }
 
-                    if (filteredPodcasts.isEmpty) {
-                      return _buildEmptyState();
-                    }
+              final categoryEntries = seriesByCategory.entries.toList();
+              final showFeaturedAndQuick =
+                  _searchQuery.isEmpty && _selectedCategory == null;
 
-                    final categoryEntries = seriesByCategory.entries.toList();
-                    final showFeaturedAndQuick = _searchQuery.isEmpty && _selectedCategory == null;
-
-                    return RefreshIndicator(
-                      onRefresh: () async => _loadData(clearMemory: true),
-                      backgroundColor: theme.colorScheme.surface,
-                      color: AppColors.primary2,
-                      child: BlocBuilder<FavBloc, FavState>(
-                        builder: (context, favState) {
-                          return ListView.builder(
-                            key: const PageStorageKey('published_tab_list'),
-                            padding: EdgeInsets.only(
-                              top: 12,
-                              bottom: MediaQuery.of(context).padding.bottom + 100,
+              return RefreshIndicator(
+                onRefresh: () async => _loadData(clearMemory: true),
+                backgroundColor: theme.colorScheme.surface,
+                color: AppColors.primary2,
+                child: BlocBuilder<FavBloc, FavState>(
+                  builder: (context, favState) {
+                    return CustomScrollView(
+                      key: const PageStorageKey('published_tab_scroll'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(child: _buildHeader(context)),
+                        SliverToBoxAdapter(
+                          child: _CategoryFilterSection(
+                            categories: allCategories,
+                            selectedCategory: _selectedCategory,
+                            onCategorySelected: (cat) =>
+                                setState(() => _selectedCategory = cat),
+                          ),
+                        ),
+                        if (isInitialLoading)
+                          const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.all(AppPadding.small),
+                              child: GridShimmer(),
                             ),
-                            itemCount: (showFeaturedAndQuick ? 2 : 0) + categoryEntries.length,
-                            itemBuilder: (context, index) {
-                              if (showFeaturedAndQuick) {
-                                if (index == 0) {
-                                  return _FeaturedSection(
-                                    podcasts: state.publishedPodcasts,
-                                    favUUIDS: favState.favListUUIDS,
-                                    getDisplayEpisodes: _getDisplayEpisodes,
-                                    onSelectNew: widget.onSelectNew,
-                                  );
-                                }
-                                if (index == 1) {
-                                  return _QuickListenSection(
-                                    items: _quickListenItems,
-                                    favUUIDS: favState.favListUUIDS,
-                                    episodeToSeriesEpisodes: _episodeToSeriesEpisodes,
-                                    episodeToSeriesName: _episodeToSeriesName,
-                                    onSelectNew: widget.onSelectNew,
-                                  );
-                                }
-                                final entry = categoryEntries[index - 2];
-                                return _CategoryRow(
-                                  categoryName: entry.key,
-                                  podcasts: entry.value,
-                                  favUUIDS: favState.favListUUIDS,
-                                  getDisplayEpisodes: _getDisplayEpisodes,
-                                  onSelectNew: widget.onSelectNew,
-                                );
-                              } else {
-                                final entry = categoryEntries[index];
-                                return _CategoryRow(
-                                  categoryName: entry.key,
-                                  podcasts: entry.value,
-                                  favUUIDS: favState.favListUUIDS,
-                                  getDisplayEpisodes: _getDisplayEpisodes,
-                                  onSelectNew: widget.onSelectNew,
-                                );
-                              }
-                            },
-                          );
-                        },
-                      ),
+                          )
+                        else if (state.publishedPodcasts.isEmpty ||
+                            filteredPodcasts.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _buildEmptyState(),
+                          )
+                        else ...[
+                          if (showFeaturedAndQuick)
+                            SliverToBoxAdapter(
+                              child: _FeaturedSection(
+                                podcasts: state.publishedPodcasts,
+                                favUUIDS: favState.favListUUIDS,
+                                getDisplayEpisodes: _getDisplayEpisodes,
+                                onSelectNew: widget.onSelectNew,
+                              ),
+                            ),
+                          if (showFeaturedAndQuick)
+                            SliverToBoxAdapter(
+                              child: _QuickListenSection(
+                                items: _quickListenItems,
+                                favUUIDS: favState.favListUUIDS,
+                                episodeToSeriesEpisodes: _episodeToSeriesEpisodes,
+                                episodeToSeriesName: _episodeToSeriesName,
+                                onSelectNew: widget.onSelectNew,
+                              ),
+                            ),
+                          SliverList(
+                            delegate: SliverChildBuilderDelegate((context, index) {
+                              final entry = categoryEntries[index];
+                              return _CategoryRow(
+                                categoryName: entry.key,
+                                podcasts: entry.value,
+                                favUUIDS: favState.favListUUIDS,
+                                getDisplayEpisodes: _getDisplayEpisodes,
+                                onSelectNew: widget.onSelectNew,
+                              );
+                            }, childCount: categoryEntries.length),
+                          ),
+                        ],
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: MediaQuery.of(context).padding.bottom + 100,
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
@@ -381,11 +373,13 @@ class _PublishedTabState extends State<PublishedTab>
         children: [
           Text(
             AppTexts.discover,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-              fontSize: 28,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1,
-            ),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                    ),
           ),
           const SizedBox(height: 16),
           Container(
@@ -423,7 +417,9 @@ class _PublishedTabState extends State<PublishedTab>
           const SizedBox(height: 16),
           Text(
             AppTexts.noResultsFound,
-            style: isDark ? AppTextStyles.font14White : AppTextStyles.font16Black,
+            style: isDark
+                ? AppTextStyles.font14White
+                : AppTextStyles.font16Black,
           ),
           const SizedBox(height: 8),
           Text(AppTexts.tryAdjustingSearch, style: AppTextStyles.font14Grey),
@@ -467,7 +463,9 @@ class _CategoryFilterSection extends StatelessWidget {
           final isAll = index == 0;
           final category = isAll ? null : categories[index - 1];
           final isSelected = selectedCategory == category;
-          final name = isAll ? AppTexts.all : _getCategoryDisplayName(category!);
+          final name = isAll
+              ? AppTexts.all
+              : _getCategoryDisplayName(category!);
 
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -477,12 +475,18 @@ class _CategoryFilterSection extends StatelessWidget {
               onSelected: (val) => onCategorySelected(val ? category : null),
               selectedColor: AppColors.primary2,
               labelStyle: TextStyle(
-                color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? Colors.white70 : Colors.black87),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                 fontSize: 13,
               ),
-              backgroundColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: isDark
+                  ? Colors.grey.shade900
+                  : Colors.grey.shade100,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               side: BorderSide.none,
               showCheckmark: false,
             ),
@@ -525,14 +529,17 @@ class _FeaturedSection extends StatelessWidget {
               itemBuilder: (context, index) {
                 final featured = podcasts[index];
                 final isFaved = favUUIDS.contains(featured.uuid);
-                final firstEpisode = featured.episodes.isNotEmpty ? featured.episodes.first : null;
+                final firstEpisode = featured.episodes.isNotEmpty
+                    ? featured.episodes.first
+                    : null;
                 final representative = EpisodeModel(
                   uuid: featured.uuid,
                   title: featured.name,
                   description: featured.description,
                   mediaUrl: firstEpisode?.mediaUrl ?? "",
                   imageUrl: featured.imageUrl,
-                  userId: featured.userId ?? firstEpisode?.userId ?? featured.uuid,
+                  userId:
+                      featured.userId ?? firstEpisode?.userId ?? featured.uuid,
                   rating: featured.rating ?? 0.0,
                   source: "Published",
                 );
@@ -577,7 +584,9 @@ class _FeaturedCard extends StatelessWidget {
             builder: (context) => ChannelDetailsScreen(
               series: featured.copyWith(episodes: getDisplayEpisodes(featured)),
               onSelectNew: onSelectNew,
-              userId: (featured.userId?.isNotEmpty == true) ? featured.userId! : featured.uuid,
+              userId: (featured.userId?.isNotEmpty == true)
+                  ? featured.userId!
+                  : featured.uuid,
             ),
           ),
         );
@@ -587,7 +596,10 @@ class _FeaturedCard extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(
-            colors: [AppColors.primary2, AppColors.primary2.withValues(alpha: 0.7)],
+            colors: [
+              AppColors.primary2,
+              AppColors.primary2.withValues(alpha: 0.7),
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -599,7 +611,11 @@ class _FeaturedCard extends StatelessWidget {
               top: -20,
               child: Opacity(
                 opacity: 0.2,
-                child: const Icon(Icons.podcasts_rounded, size: 180, color: Colors.white),
+                child: const Icon(
+                  Icons.podcasts_rounded,
+                  size: 180,
+                  color: Colors.white,
+                ),
               ),
             ),
             Positioned(
@@ -608,11 +624,11 @@ class _FeaturedCard extends StatelessWidget {
               child: GestureDetector(
                 onTap: () {
                   context.read<FavBloc>().add(
-                        ToggleFavEvent(
-                          episode: representative,
-                          podcastSerisec: featured.episodes,
-                        ),
-                      );
+                    ToggleFavEvent(
+                      episode: representative,
+                      podcastSerisec: featured.episodes,
+                    ),
+                  );
                 },
                 child: Container(
                   padding: const EdgeInsets.all(6),
@@ -640,9 +656,13 @@ class _FeaturedCard extends StatelessWidget {
                       height: 100,
                       fit: BoxFit.cover,
                       placeholder: (context, url) => const Center(
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
                       ),
-                      errorWidget: (context, url, error) => const Icon(Icons.error, color: Colors.white),
+                      errorWidget: (context, url, error) =>
+                          const Icon(Icons.error, color: Colors.white),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -668,7 +688,10 @@ class _FeaturedCard extends StatelessWidget {
                           featured.description,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 12),
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
                         ),
                       ],
                     ),
@@ -685,6 +708,7 @@ class _FeaturedCard extends StatelessWidget {
 
 class _FeaturedBadge extends StatelessWidget {
   final double avgRating;
+
   const _FeaturedBadge({required this.avgRating});
 
   @override
@@ -699,18 +723,30 @@ class _FeaturedBadge extends StatelessWidget {
           ),
           child: Text(
             AppTexts.featured.toUpperCase(),
-            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
         if (avgRating > 0) ...[
           const SizedBox(width: 8),
           Row(
             children: [
-              const Icon(Icons.star_rounded, color: AppColors.amberTwo, size: 14),
+              const Icon(
+                Icons.star_rounded,
+                color: AppColors.amberTwo,
+                size: 14,
+              ),
               const SizedBox(width: 2),
               Text(
                 avgRating.toStringAsFixed(1),
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -745,13 +781,16 @@ class _QuickListenSection extends StatelessWidget {
         children: [
           _SectionHeader(title: AppTexts.jumpBackIn),
           const SizedBox(height: 8),
-          ...items.map((episode) => _QuickListenItem(
-                episode: episode,
-                isFaved: favUUIDS.contains(episode.uuid),
-                seriesEpisodes: episodeToSeriesEpisodes[episode.uuid] ?? [episode],
-                seriesName: episodeToSeriesName[episode.uuid] ?? AppTexts.podcast,
-                onSelectNew: onSelectNew,
-              )),
+          ...items.map(
+            (episode) => _QuickListenItem(
+              episode: episode,
+              isFaved: favUUIDS.contains(episode.uuid),
+              seriesEpisodes:
+                  episodeToSeriesEpisodes[episode.uuid] ?? [episode],
+              seriesName: episodeToSeriesName[episode.uuid] ?? AppTexts.podcast,
+              onSelectNew: onSelectNew,
+            ),
+          ),
         ],
       ),
     );
@@ -782,24 +821,25 @@ class _QuickListenItem extends StatelessWidget {
       child: InkWell(
         onTap: () {
           final selectedEpisode = episode.copyWith(
-            source: episode.contentType == ContentType.rss ? "RSS" : "Published",
+            source: episode.contentType == ContentType.rss
+                ? "RSS"
+                : "Published",
           );
           if (isYoutube) {
             showDialog(
               context: context,
-              builder: (context) => VideoOverlay(activeVideoEpisode: selectedEpisode),
+              builder: (context) =>
+                  VideoOverlay(activeVideoEpisode: selectedEpisode),
             );
           } else {
-            onSelectNew(
-              selectedEpisode,
-              Duration.zero,
-              [
-                for (final ep in seriesEpisodes)
-                  ep.copyWith(
-                    source: ep.contentType == ContentType.rss ? "RSS" : "Published",
-                  ),
-              ],
-            );
+            onSelectNew(selectedEpisode, Duration.zero, [
+              for (final ep in seriesEpisodes)
+                ep.copyWith(
+                  source: ep.contentType == ContentType.rss
+                      ? "RSS"
+                      : "Published",
+                ),
+            ]);
           }
         },
         borderRadius: BorderRadius.circular(16),
@@ -819,9 +859,15 @@ class _QuickListenItem extends StatelessWidget {
                   width: 50,
                   height: 50,
                   fit: BoxFit.cover,
-                  placeholder: (context, url) => Center(
-                    child: CircularProgressIndicator(color: AppColors.primary2, strokeWidth: 2),
+                  placeholder: (context, url) => const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary2,
+                      strokeWidth: 2,
+                    ),
                   ),
+                  errorWidget: (context, url, error) {
+                    return Center(child: Icon(Icons.error_outline));
+                  },
                 ),
               ),
               const SizedBox(width: 12),
@@ -831,13 +877,18 @@ class _QuickListenItem extends StatelessWidget {
                   children: [
                     Text(
                       episode.title,
-                      style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black)
-                          .copyWith(fontWeight: FontWeight.bold),
+                      style:
+                          (isDark
+                                  ? AppTextStyles.font14White
+                                  : AppTextStyles.font14Black)
+                              .copyWith(fontWeight: FontWeight.bold),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      isYoutube ? AppTexts.watchOnYoutube(seriesName) : AppTexts.newRelease(seriesName),
+                      isYoutube
+                          ? AppTexts.watchOnYoutube(seriesName)
+                          : AppTexts.newRelease(seriesName),
                       style: AppTextStyles.font14Grey.copyWith(
                         fontSize: 11,
                         color: isYoutube ? Colors.red.shade800 : null,
@@ -850,20 +901,26 @@ class _QuickListenItem extends StatelessWidget {
               ),
               IconButton(
                 icon: Icon(
-                  isFaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  isFaved
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
                   color: isFaved ? Colors.red : Colors.grey,
                   size: 22,
                 ),
                 onPressed: () {
                   context.read<FavBloc>().add(
-                        ToggleFavEvent(
-                          episode: episode,
-                          podcastSerisec: seriesEpisodes,
-                        ),
-                      );
+                    ToggleFavEvent(
+                      episode: episode,
+                      podcastSerisec: seriesEpisodes,
+                    ),
+                  );
                 },
               ),
-              const Icon(Icons.play_arrow_rounded, color: AppColors.primary2, size: 28),
+              const Icon(
+                Icons.play_arrow_rounded,
+                color: AppColors.primary2,
+                size: 28,
+              ),
             ],
           ),
         ),
@@ -950,9 +1007,15 @@ class _PodcastCard extends StatelessWidget {
       uuid: series.uuid,
       title: series.name,
       description: series.description,
-      mediaUrl: series.episodes.isNotEmpty ? series.episodes.first.mediaUrl : "",
+      mediaUrl: series.episodes.isNotEmpty
+          ? series.episodes.first.mediaUrl
+          : "",
       imageUrl: series.imageUrl,
-      userId: series.userId ?? (series.episodes.isNotEmpty ? series.episodes.first.userId : series.uuid),
+      userId:
+          series.userId ??
+          (series.episodes.isNotEmpty
+              ? series.episodes.first.userId
+              : series.uuid),
       rating: series.rating ?? 0.0,
       source: "Published",
     );
@@ -965,7 +1028,9 @@ class _PodcastCard extends StatelessWidget {
             builder: (context) => ChannelDetailsScreen(
               series: displaySeries,
               onSelectNew: onSelectNew,
-              userId: (displaySeries.userId?.isNotEmpty == true) ? displaySeries.userId! : displaySeries.uuid,
+              userId: (displaySeries.userId?.isNotEmpty == true)
+                  ? displaySeries.userId!
+                  : displaySeries.uuid,
             ),
           ),
         );
@@ -988,8 +1053,14 @@ class _PodcastCard extends StatelessWidget {
                       width: 150,
                       fit: BoxFit.cover,
                       placeholder: (context, url) => const Center(
-                        child: CircularProgressIndicator(color: AppColors.primary2, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary2,
+                          strokeWidth: 2,
+                        ),
                       ),
+                      errorWidget: (context, url, error) {
+                        return Center(child: Icon(Icons.error_outline));
+                      },
                     ),
                   ),
                 ),
@@ -999,17 +1070,22 @@ class _PodcastCard extends StatelessWidget {
                   child: GestureDetector(
                     onTap: () {
                       context.read<FavBloc>().add(
-                            ToggleFavEvent(
-                              episode: representative,
-                              podcastSerisec: series.episodes,
-                            ),
-                          );
+                        ToggleFavEvent(
+                          episode: representative,
+                          podcastSerisec: series.episodes,
+                        ),
+                      );
                     },
                     child: Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.3), shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.3),
+                        shape: BoxShape.circle,
+                      ),
                       child: Icon(
-                        isFaved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        isFaved
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
                         color: isFaved ? Colors.red : Colors.white,
                         size: 20,
                       ),
@@ -1028,8 +1104,11 @@ class _PodcastCard extends StatelessWidget {
               series.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black)
-                  .copyWith(fontWeight: FontWeight.bold, fontSize: 14),
+              style:
+                  (isDark
+                          ? AppTextStyles.font14White
+                          : AppTextStyles.font14Black)
+                      .copyWith(fontWeight: FontWeight.bold, fontSize: 14),
             ),
             const SizedBox(height: 2),
             Text(
@@ -1045,6 +1124,7 @@ class _PodcastCard extends StatelessWidget {
 
 class _SectionHeader extends StatelessWidget {
   final String title;
+
   const _SectionHeader({required this.title});
 
   @override
@@ -1057,10 +1137,15 @@ class _SectionHeader extends StatelessWidget {
         children: [
           Text(
             title,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                .copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
+                    .copyWith(fontWeight: FontWeight.bold, fontSize: 20),
           ),
-          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey.shade400),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: Colors.grey.shade400,
+          ),
         ],
       ),
     );
@@ -1069,6 +1154,7 @@ class _SectionHeader extends StatelessWidget {
 
 class _GlassBadge extends StatelessWidget {
   final double avgRating;
+
   const _GlassBadge({required this.avgRating});
 
   @override
@@ -1077,7 +1163,9 @@ class _GlassBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: isDark ? Colors.black.withValues(alpha: 0.6) : Colors.white.withValues(alpha: 0.85),
+        color: isDark
+            ? Colors.black.withValues(alpha: 0.6)
+            : Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

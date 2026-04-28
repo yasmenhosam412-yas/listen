@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
@@ -66,8 +67,9 @@ class PodcastGridItem extends StatelessWidget {
       rawImageUrl,
       NetworkImagePreset.thumb,
     );
-    final skipGridDeferral =
-        NetworkImageUrlOptimizer.gridCoverCanSkipDeferral(optimizedImageUrl);
+    final skipGridDeferral = NetworkImageUrlOptimizer.gridCoverCanSkipDeferral(
+      optimizedImageUrl,
+    );
     final isFav = favUUIDS.contains(podcast.uuid);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -107,7 +109,9 @@ class PodcastGridItem extends StatelessWidget {
                 child: Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(20),
+                      ),
                       child: _isValidUrl(podcast.imageUrl)
                           ? DeferredGridCoverImage(
                               itemKey: podcast.uuid,
@@ -123,7 +127,10 @@ class PodcastGridItem extends StatelessWidget {
                       child: GestureDetector(
                         onTap: () {
                           context.read<FavBloc>().add(
-                            ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
+                            ToggleFavEvent(
+                              episode: podcast,
+                              podcastSerisec: allEpisodes,
+                            ),
                           );
                         },
                         child: Container(
@@ -149,10 +156,14 @@ class PodcastGridItem extends StatelessWidget {
                   podcastSeriesModel?.name ?? podcast.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12.5,
-                  ),
+                  style:
+                      (isDark
+                              ? AppTextStyles.font14White
+                              : AppTextStyles.font14Black)
+                          .copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
                 ),
               ),
               const Spacer(),
@@ -160,25 +171,31 @@ class PodcastGridItem extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                   child: InkWell(
-                    onTap: allEpisodes.isNotEmpty ? () => showEpisodesDialog(context) : null,
+                    onTap: allEpisodes.isNotEmpty
+                        ? () => showEpisodesDialog(context)
+                        : null,
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       decoration: BoxDecoration(
-                        border: Border(top: BorderSide(color: theme.dividerColor)),
+                        border: Border(
+                          top: BorderSide(color: theme.dividerColor),
+                        ),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            allEpisodes.isNotEmpty ? AppTexts.allEpisodes : AppTexts.noEpsiodesYet,
+                            allEpisodes.isNotEmpty
+                                ? AppTexts.allEpisodes
+                                : AppTexts.noEpsiodesYet,
                             style: TextStyle(
                               fontSize: 10,
-                              color: isDark ? AppColors.primary : AppColors.primary2,
+                              color: isDark
+                                  ? AppColors.primary
+                                  : AppColors.primary2,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          if (allEpisodes.isNotEmpty)
-                            const Icon(Icons.keyboard_arrow_right_rounded, size: 14, color: AppColors.primary2),
                         ],
                       ),
                     ),
@@ -243,8 +260,9 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
     if (widget.podcastSeriesUuid != null) {
       final state = context.read<HomeBloc>().state;
       final existingEpisodes = state.podcastEpisodes[widget.podcastSeriesUuid];
-      _lastRequestedPage = state.podcastEpisodesPage[widget.podcastSeriesUuid] ?? 1;
-      
+      _lastRequestedPage =
+          state.podcastEpisodesPage[widget.podcastSeriesUuid] ?? 1;
+
       if (existingEpisodes == null || existingEpisodes.isEmpty) {
         context.read<HomeBloc>().add(
           GetPodcastEpisodesEvent(uuid: widget.podcastSeriesUuid!, page: 1),
@@ -262,14 +280,20 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
   void _onScroll() {
     if (_isBottom && widget.podcastSeriesUuid != null) {
       final state = context.read<HomeBloc>().state;
-      final reachedMax = state.podcastEpisodesHasReachedMax[widget.podcastSeriesUuid] ?? false;
-      final isLoading = state.podcastEpisodesRequestState == RequestState.loading;
-      final nextPage = (state.podcastEpisodesPage[widget.podcastSeriesUuid] ?? 1) + 1;
+      final reachedMax =
+          state.podcastEpisodesHasReachedMax[widget.podcastSeriesUuid] ?? false;
+      final isLoading =
+          state.podcastEpisodesRequestState == RequestState.loading;
+      final nextPage =
+          (state.podcastEpisodesPage[widget.podcastSeriesUuid] ?? 1) + 1;
 
       if (!reachedMax && !isLoading && nextPage > _lastRequestedPage) {
         _lastRequestedPage = nextPage;
         context.read<HomeBloc>().add(
-          GetPodcastEpisodesEvent(uuid: widget.podcastSeriesUuid!, page: nextPage),
+          GetPodcastEpisodesEvent(
+            uuid: widget.podcastSeriesUuid!,
+            page: nextPage,
+          ),
         );
       }
     }
@@ -277,7 +301,8 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
 
   bool get _isBottom {
     if (!_scrollController.hasClients) return false;
-    return _scrollController.offset >= (_scrollController.position.maxScrollExtent * 0.9);
+    return _scrollController.offset >=
+        (_scrollController.position.maxScrollExtent * 0.9);
   }
 
   @override
@@ -295,7 +320,12 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
               padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
               child: Row(
                 children: [
-                  Text(AppTexts.allEpisodes2, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(
+                    AppTexts.allEpisodes2,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const Spacer(),
                   IconButton(
                     icon: const Icon(Icons.close_rounded),
@@ -307,26 +337,38 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
             const Divider(height: 1),
             Expanded(
               child: BlocBuilder<HomeBloc, HomeState>(
-                buildWhen: (p, c) => p.podcastEpisodes[widget.podcastSeriesUuid] != c.podcastEpisodes[widget.podcastSeriesUuid] ||
-                                    p.podcastEpisodesRequestState != c.podcastEpisodesRequestState,
+                buildWhen: (p, c) =>
+                    p.podcastEpisodes[widget.podcastSeriesUuid] !=
+                        c.podcastEpisodes[widget.podcastSeriesUuid] ||
+                    p.podcastEpisodesRequestState !=
+                        c.podcastEpisodesRequestState,
                 builder: (context, state) {
                   final episodes = widget.podcastSeriesUuid != null
-                      ? (state.podcastEpisodes[widget.podcastSeriesUuid] ?? widget.initialEpisodes)
+                      ? (state.podcastEpisodes[widget.podcastSeriesUuid] ??
+                            widget.initialEpisodes)
                       : widget.initialEpisodes;
 
                   return GridView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(16),
-                    itemCount: episodes.length + (state.podcastEpisodesRequestState == RequestState.loading ? 2 : 0),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: 16,
-                      childAspectRatio: 0.75,
-                    ),
+                    itemCount:
+                        episodes.length +
+                        (state.podcastEpisodesRequestState ==
+                                RequestState.loading
+                            ? 2
+                            : 0),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 16,
+                          childAspectRatio: 0.75,
+                        ),
                     itemBuilder: (context, index) {
                       if (index >= episodes.length) {
-                        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+                        return const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        );
                       }
                       final ep = episodes[index];
                       return GestureDetector(
@@ -346,24 +388,35 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                   height: double.infinity,
                                   memCacheHeight: 200,
                                   memCacheWidth: 200,
-                                  placeholder: (context, url) => Container(color: Colors.black12),
-                                  errorWidget: (context, url, error) => const Icon(Icons.error),
+                                  placeholder: (context, url) =>
+                                      Container(color: Colors.black12),
+                                  errorWidget: (context, url, error) =>
+                                      const Icon(Icons.error),
                                 ),
                                 Positioned(
-                                  bottom: 0, left: 0, right: 0,
+                                  bottom: 0,
+                                  left: 0,
+                                  right: 0,
                                   child: Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: const BoxDecoration(
                                       gradient: LinearGradient(
                                         begin: Alignment.bottomCenter,
                                         end: Alignment.topCenter,
-                                        colors: [Colors.black87, Colors.transparent],
+                                        colors: [
+                                          Colors.black87,
+                                          Colors.transparent,
+                                        ],
                                       ),
                                     ),
                                     child: Text(
-                                      ep.title,
+                                      cleanHtml(ep.title),
                                       maxLines: 2,
-                                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -381,5 +434,10 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
         ),
       ),
     );
+  }
+
+  String cleanHtml(String htmlText) {
+    final document = html_parser.parse(htmlText);
+    return document.body?.text.trim() ?? '';
   }
 }

@@ -204,6 +204,10 @@ class EpisodeModel extends Equatable {
 
   int get listenersCount => stats.listenersCount;
 
+  /// True when this is a real episode (not the empty placeholder from last-listen).
+  bool get hasPlayableMedia =>
+      uuid.trim().isNotEmpty && mediaUrl.trim().isNotEmpty;
+
   EpisodeModel copyWith({
     String? uuid,
     String? title,

@@ -68,7 +68,9 @@ class _FavScreenState extends State<FavScreen> {
                       .copyWith(fontSize: 24, fontWeight: FontWeight.w900),
             ),
             Text(
-              _quranOnly ? "Filtered: Quran only" : "All saved favorites",
+              _quranOnly
+                  ? AppTexts.favoritesFilteredQuran
+                  : AppTexts.favoritesAll,
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? Colors.white60 : Colors.grey.shade600,
@@ -168,7 +170,7 @@ class _FavScreenState extends State<FavScreen> {
           Row(
             children: [
               FilterChip(
-                label: const Text("Quran only"),
+                label: Text(AppTexts.quranOnly),
                 avatar: Icon(
                   Icons.menu_book_rounded,
                   size: 16,
@@ -189,7 +191,7 @@ class _FavScreenState extends State<FavScreen> {
                     _searchQuery = '';
                     _quranOnly = false;
                   }),
-                  child: const Text("Clear filters"),
+                  child: Text(AppTexts.clearFilters),
                 ),
             ],
           ),
@@ -210,7 +212,7 @@ class _FavScreenState extends State<FavScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
-        childAspectRatio: 0.65,
+        childAspectRatio: 0.72,
       ),
       itemBuilder: (context, index) {
         final favItem = items[index];
@@ -220,121 +222,148 @@ class _FavScreenState extends State<FavScreen> {
         final isYoutube = episode.contentType == ContentType.youtube;
         final isQuran = _isQuranEpisode(episode);
 
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: isDark ? Border.all(color: theme.dividerColor) : null,
-          ),
+        return Material(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          elevation: isDark ? 0 : 1.5,
+          shadowColor: Colors.black.withValues(alpha: 0.08),
           child: InkWell(
             onTap: () => _onPodcastSelected(episode, seriesEpisodes),
-            borderRadius: BorderRadius.circular(18),
-            child: Padding(
-              padding: const EdgeInsets.all(10),
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark ? theme.dividerColor : Colors.grey.shade100,
+                ),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: CachedNetworkImage(
-                          imageUrl: episode.imageUrl,
-                          width: double.infinity,
-                          height: 120,
-                          errorWidget: (context, url, error) {
-                            return  Center(child: Image.asset(AppImages.noImage));
-                          },
-                          placeholder: (context, url) {
-                            return const Center(
-                              child: CircularProgressIndicator(
-                                color: AppColors.primary2,
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(20),
+                            ),
+                            child: CachedNetworkImage(
+                              imageUrl: episode.imageUrl,
+                              fit: BoxFit.cover,
+                              errorWidget: (context, url, error) =>
+                                  Center(child: Image.asset(AppImages.noImage)),
+                              placeholder: (context, url) => const Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.primary2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.35),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              (isQuran
+                                      ? AppTexts.quran
+                                      : isYoutube
+                                      ? AppTexts.youtube
+                                      : AppTexts.podcast)
+                                  .toUpperCase(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          bottom: 8,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              isYoutube
+                                  ? Icons.play_circle_fill_rounded
+                                  : Icons.headphones_rounded,
+                              color: AppColors.primary2,
+                              size: 16,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 6, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            episode.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: (isDark
+                                    ? AppTextStyles.font14White
+                                    : AppTextStyles.font14Black)
+                                .copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.15,
+                                  fontSize: 13,
+                                ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            context.read<FavBloc>().add(
+                              ToggleFavEvent(
+                                episode: episode,
+                                podcastSerisec: seriesEpisodes,
                               ),
                             );
                           },
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            isQuran
-                                ? "QURAN"
-                                : isYoutube
-                                    ? "YOUTUBE"
-                                    : "AUDIO",
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
-                            ),
+                          icon: const Icon(
+                            Icons.favorite_rounded,
+                            color: Colors.redAccent,
+                            size: 20,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    episode.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        (isDark
-                                ? AppTextStyles.font14White
-                                : AppTextStyles.font14Black)
-                            .copyWith(
-                              fontWeight: FontWeight.w800,
-                              height: 1.15,
-                              fontSize: 14,
-                            ),
-                  ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Text(
-                      episode.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark ? Colors.white60 : Colors.grey.shade600,
-                        height: 1.25,
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      onPressed: () {
-                        context.read<FavBloc>().add(
-                          ToggleFavEvent(
-                            episode: episode,
-                            podcastSerisec: seriesEpisodes,
-                          ),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.favorite_rounded,
-                        color: Colors.red,
-                        size: 22,
-                      ),
+                      ],
                     ),
                   ),
                 ],

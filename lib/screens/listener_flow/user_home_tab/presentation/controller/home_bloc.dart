@@ -336,6 +336,11 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetPodcastDeepEvent event,
     Emitter<HomeState> emit,
   ) async {
+    if (event.uuid.trim().isEmpty) {
+      emit(state.copyWith(deepState: RequestState.error));
+      return;
+    }
+
     emit(state.copyWith(deepState: RequestState.loading));
 
     final response = await getPodcastDeepUsecase.call(

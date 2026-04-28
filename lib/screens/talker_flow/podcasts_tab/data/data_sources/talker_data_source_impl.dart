@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/data_sources/talker_data_source.dart';
 
@@ -110,14 +112,45 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
-      // Use doc(uuid).set(..., merge: true) to support RSS items that don't have a doc yet.
-      await firebaseFirestore
+      final docRef = firebaseFirestore
           .collection("podcasts")
           .doc(userId)
           .collection("episodes_published")
-          .doc(episode.uuid)
-          .set(episode.toJson(), SetOptions(merge: true));
+          .doc(episode.uuid);
 
+      final existingSnap = await docRef.get();
+
+      // Use doc(uuid).set(..., merge: true) to support RSS items that don't have a doc yet.
+      await docRef.set(episode.toJson(), SetOptions(merge: true));
+
+      final isNewDoc = !existingSnap.exists;
+      final isRssEpisode =
+          episode.isFromRss || episode.contentType == ContentType.rss;
+      if (isNewDoc &&
+          !isRssEpisode &&
+          !episode.notificationsDisabled &&
+          episode.title.trim().isNotEmpty) {
+        String? podcastName;
+        try {
+          final podcastDoc =
+              await firebaseFirestore.collection("podcasts").doc(userId).get();
+          if (podcastDoc.exists) {
+            podcastName = podcastDoc.data()?['podcastName'] as String?;
+          }
+        } catch (_) {}
+
+        final sent = await NotificationService().notifySubscribersNewEpisode(
+          publisherUserId: userId,
+          episodeUuid: episode.uuid,
+          episodeTitle: episode.title,
+          podcastDisplayName: podcastName,
+        );
+        if (kDebugMode && !sent) {
+          debugPrint(
+            'notifySubscribersNewEpisode (updateEpisode): push relay failed.',
+          );
+        }
+      }
     } catch (e) {
       if (kDebugMode) {
         print("Error updating episode: $e");

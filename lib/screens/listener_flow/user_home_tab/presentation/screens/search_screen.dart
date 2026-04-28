@@ -382,9 +382,9 @@ class _SearchScreenState extends State<SearchScreen> {
                           final podcastSeries = isLoading
                               ? PodcastSeriesModel(
                                   uuid: '',
-                                  name: 'Loading Podcast Name',
+                                  name: AppTexts.loadingPodcastName,
                                   description: '',
-                                  popularityRank: '',
+                                  popularityRank: AppTexts.loadingPodcastRank,
                                   imageUrl: '',
                                   episodes: [],
                                   genres: [],
@@ -438,7 +438,7 @@ class _SearchScreenState extends State<SearchScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Recent Searches',
+                AppTexts.recentSearches,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
@@ -450,9 +450,9 @@ class _SearchScreenState extends State<SearchScreen> {
                   setState(() => _localRecentSearches = []);
                   context.read<HomeBloc>().add(ClearSearchHistoryEvent());
                 },
-                child: const Text(
-                  'Clear All',
-                  style: TextStyle(color: AppColors.primary2),
+                child: Text(
+                  AppTexts.clearAll,
+                  style: const TextStyle(color: AppColors.primary2),
                 ),
               ),
             ],

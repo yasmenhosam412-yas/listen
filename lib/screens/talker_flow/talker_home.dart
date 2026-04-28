@@ -35,6 +35,7 @@ class _TalkerHomeState extends State<TalkerHome> {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       NotificationService().subscribeToTalker(user.uid);
+      NotificationService().subscribeToPodcast(user.uid);
     }
   }
 

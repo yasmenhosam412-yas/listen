@@ -34,7 +34,7 @@ class _StaticsTabState extends State<StaticsTab> {
   List<PodcastEpisodePublishModel> _expandedItems = [];
   bool _isLoadingRss = false;
   String? _lastPublishedUuids;
-  
+
   final ScrollController _scrollController = ScrollController();
   bool _hasMoreRss = true;
   int _rssOffset = 0;
@@ -48,11 +48,14 @@ class _StaticsTabState extends State<StaticsTab> {
     );
     _scrollController.addListener(_onScroll);
   }
-  
+
   void _onScroll() {
-    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 400) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 400) {
       final state = context.read<PodcastBloc>().state;
-      if (state.requestState == RequestState.loaded && !_isLoadingRss && _hasMoreRss) {
+      if (state.requestState == RequestState.loaded &&
+          !_isLoadingRss &&
+          _hasMoreRss) {
         _expandRssItems(state.published, isLoadMore: true);
       }
     }
@@ -64,7 +67,10 @@ class _StaticsTabState extends State<StaticsTab> {
     super.dispose();
   }
 
-  Future<void> _expandRssItems(List<PodcastEpisodePublishModel> items, {bool isLoadMore = false}) async {
+  Future<void> _expandRssItems(
+    List<PodcastEpisodePublishModel> items, {
+    bool isLoadMore = false,
+  }) async {
     if (items.isEmpty) {
       if (mounted) {
         setState(() {
@@ -96,7 +102,9 @@ class _StaticsTabState extends State<StaticsTab> {
     if (mounted) setState(() => _isLoadingRss = true);
 
     try {
-      final List<PodcastEpisodePublishModel> result = isLoadMore ? List.from(_expandedItems) : [];
+      final List<PodcastEpisodePublishModel> result = isLoadMore
+          ? List.from(_expandedItems)
+          : [];
       final Map<String, PodcastEpisodePublishModel> firestoreMap = {
         for (var e in items)
           if (e.contentType != ContentType.rss) e.uuid: e,
@@ -118,7 +126,7 @@ class _StaticsTabState extends State<StaticsTab> {
             limit: _rssLimit,
             offset: _rssOffset,
           );
-          
+
           if (parsed.isEmpty) {
             _hasMoreRss = false;
             continue;
@@ -156,13 +164,12 @@ class _StaticsTabState extends State<StaticsTab> {
               ),
             );
           }
-          
+
           if (parsed.length < _rssLimit) {
             _hasMoreRss = false;
           } else {
             _rssOffset += parsed.length;
           }
-          
         } catch (e) {
           debugPrint("Error expanding RSS in stats: $e");
         }
@@ -193,7 +200,7 @@ class _StaticsTabState extends State<StaticsTab> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -286,8 +293,8 @@ class _StaticsTabState extends State<StaticsTab> {
             _expandRssItems(state.published);
           }
         },
-        buildWhen: (prev, curr) => 
-            prev.requestState != curr.requestState || 
+        buildWhen: (prev, curr) =>
+            prev.requestState != curr.requestState ||
             prev.published != curr.published,
         builder: (context, state) {
           final isInitialLoading = state.requestState == RequestState.loading;
@@ -303,7 +310,9 @@ class _StaticsTabState extends State<StaticsTab> {
 
           return RefreshIndicator(
             onRefresh: () async {
-              context.read<PodcastBloc>().add(const GetPublishEpisodeTalkerEvent());
+              context.read<PodcastBloc>().add(
+                const GetPublishEpisodeTalkerEvent(),
+              );
             },
             color: AppColors.primary2,
             backgroundColor: theme.colorScheme.surface,
@@ -314,15 +323,15 @@ class _StaticsTabState extends State<StaticsTab> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 24,
+                    ),
                     sliver: SliverList(
                       delegate: SliverChildListDelegate([
                         _buildFlowChart(listToDisplay),
                         const SizedBox(height: 32),
-                        _buildSectionHeader(
-                          AppTexts.episodePerformance,
-                          "",
-                        ),
+                        _buildSectionHeader(AppTexts.episodePerformance, ""),
                         const SizedBox(height: 16),
                       ]),
                     ),
@@ -333,7 +342,9 @@ class _StaticsTabState extends State<StaticsTab> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           if (index >= listToDisplay.length) {
-                             return const Skeletonizer(child: Card(child: ListTile()));
+                            return const Skeletonizer(
+                              child: Card(child: ListTile()),
+                            );
                           }
                           final podcast = listToDisplay[index];
                           return Padding(
@@ -345,17 +356,18 @@ class _StaticsTabState extends State<StaticsTab> {
                             ),
                           );
                         },
-                        childCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
+                        childCount:
+                            listToDisplay.length + (_isLoadingRss ? 2 : 0),
                       ),
                     ),
                   ),
                   if (!_hasMoreRss && listToDisplay.isNotEmpty)
-                    const SliverToBoxAdapter(
+                    SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.symmetric(vertical: 32),
                         child: Center(
                           child: Text(
-                            "All episodes loaded",
+                            AppTexts.allEpisodesLoaded,
                             style: TextStyle(color: Colors.grey, fontSize: 12),
                           ),
                         ),
@@ -424,7 +436,7 @@ class _StaticsTabState extends State<StaticsTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "Performance Flow",
+                    AppTexts.performanceFlow,
                     style: AppTextStyles.font16Black.copyWith(
                       fontWeight: FontWeight.w900,
                       color: isDark ? Colors.white : Colors.black,
@@ -442,7 +454,7 @@ class _StaticsTabState extends State<StaticsTab> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        "Last 7 episodes activity",
+                        AppTexts.last7EpisodesActivity,
                         style: AppTextStyles.font14Grey.copyWith(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -606,7 +618,9 @@ class _StaticsTabState extends State<StaticsTab> {
                 width: 32,
                 child: Center(
                   child: Text(
-                    "Ep ${dataPoints.length - entry.key}",
+                    AppTexts.episodeNumberShort(
+                      '${dataPoints.length - entry.key}',
+                    ),
                     style: AppTextStyles.font14Grey.copyWith(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -711,10 +725,7 @@ class _PodcastStatItem extends StatelessWidget {
     return InkWell(
       onTap: isInitialLoading
           ? null
-          : () => context.push(
-              Routes.podcastDetails,
-              extra: podcast,
-            ),
+          : () => context.push(Routes.podcastDetails, extra: podcast),
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -800,10 +811,7 @@ class _PodcastImage extends StatelessWidget {
               ),
               errorWidget: (context, url, error) => Container(
                 color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                child: const Icon(
-                  Icons.music_note_rounded,
-                  color: Colors.grey,
-                ),
+                child: const Icon(Icons.music_note_rounded, color: Colors.grey),
               ),
             )
           : (imageUrl.isEmpty

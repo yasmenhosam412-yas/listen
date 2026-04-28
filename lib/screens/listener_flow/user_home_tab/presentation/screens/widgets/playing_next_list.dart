@@ -115,7 +115,7 @@ class PlayingNextList extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              "Episode ${index + 1}",
+                              AppTexts.episodeFullLabel('${index + 1}'),
                               style: TextStyle(
                                 color: isPlaying
                                     ? AppColors.primary2.withValues(alpha: isDark ? 0.8 : 0.6)

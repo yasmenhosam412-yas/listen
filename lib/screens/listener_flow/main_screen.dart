@@ -9,12 +9,14 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/pages/audio_books_tab.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
@@ -62,10 +64,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Timer? _progressSaveTimer;
   StreamSubscription<PlaybackState>? _playbackStateSub;
   String? _lastHandledEpisodeId;
-  
+
   int _lastSavedSeconds = -1;
 
   final PodcastProgressStore _progressStore = PodcastProgressStore();
+
+  /// Only when the route actually has a non-blank `episodeId` query param.
+  String? get _deeplinkEpisodeId {
+    final id = widget.episodeId?.trim();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
 
   @override
   void initState() {
@@ -75,15 +84,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      
+
       context.read<HomeBloc>().add(
         GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
       );
 
-      if (widget.episodeId != null) {
+      final deepId = _deeplinkEpisodeId;
+      if (deepId != null) {
         context.read<HomeBloc>().add(
           GetPodcastDeepEvent(
-            uuid: widget.episodeId!,
+            uuid: deepId,
             type: widget.type ?? "",
             channelId: widget.channelId ?? "",
           ),
@@ -98,10 +108,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
     if (!listEquals(widget.categories, oldWidget.categories)) {
       _tabPageCache[0] = null;
     }
-    if (widget.episodeId != null && widget.episodeId != oldWidget.episodeId) {
+    final newId = _deeplinkEpisodeId;
+    final prev = oldWidget.episodeId?.trim();
+    final prevDeep = (prev == null || prev.isEmpty) ? null : prev;
+    if (newId != null && newId != prevDeep) {
       context.read<HomeBloc>().add(
         GetPodcastDeepEvent(
-          uuid: widget.episodeId!,
+          uuid: newId,
           type: widget.type ?? "",
           channelId: widget.channelId ?? "",
         ),
@@ -202,6 +215,25 @@ class _MainScreenListenerState extends State<MainScreenListener>
     }
   }
 
+  bool _episodeOpensInVideoOverlay(EpisodeModel ep) {
+    if (ep.contentType == ContentType.youtube) {
+      return true;
+    }
+    final u = ep.mediaUrl.toLowerCase();
+    return u.contains('youtube.com') || u.contains('youtu.be');
+  }
+
+  void _openDeepLinkedEpisode(EpisodeModel ep) {
+    if (_episodeOpensInVideoOverlay(ep)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        VideoOverlay.show(context, ep);
+      });
+    } else {
+      _onSelectNewPodcast(ep, Duration.zero, []);
+    }
+  }
+
   void _onSelectNewPodcast(
     EpisodeModel podcast,
     Duration progress,
@@ -271,7 +303,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
         await audioHandler.setMediaItemWithoutPlay(mediaItem);
       }
     } catch (e) {
-      Toasts.displayToast("Problem loading podcast", backGround: Colors.red);
+      Toasts.displayToast(
+        AppTexts.problemLoadingPodcast,
+        backGround: Colors.red,
+      );
     }
   }
 
@@ -301,7 +336,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
       final position = audioHandler.playbackState.value.position;
       // لا تحفظ إذا كان الفرق بسيطاً جداً أو لم يتغير الوقت
-      if (position.inSeconds > 0 && (position.inSeconds - _lastSavedSeconds).abs() > 10) {
+      if (position.inSeconds > 0 &&
+          (position.inSeconds - _lastSavedSeconds).abs() > 10) {
         await _progressStore.saveProgress(episodeId, position);
         if (mounted) {
           _saveProgress(currentPodcast!, position);
@@ -318,13 +354,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final uid = FirebaseAuth.instance.currentUser!.uid;
 
-    // تحسين: استخدام الطلب الأكثر شمولاً وتجنب التكرار إذا كان البلوك يدعم ذلك
     context.read<HomeBloc>().add(
-      SaveLastListenEvent(
-        uid: uid,
-        progress: position,
-        episodeModel: podcast,
-      ),
+      SaveLastListenEvent(uid: uid, progress: position, episodeModel: podcast),
     );
 
     context.read<ProfileBloc>().add(
@@ -354,11 +385,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
         listeners: [
           BlocListener<HomeBloc, HomeState>(
             listener: (context, state) async {
-              if (state.deepState == RequestState.loaded) {
-                if (state.deepEpisode != null) {
+              // Open only when the URL asks for this episode (avoids stale deep
+              // state reopening VideoOverlay after query params are cleared).
+              if (state.deepState == RequestState.loaded &&
+                  state.deepEpisode != null) {
+                final targetId = _deeplinkEpisodeId;
+                if (targetId == null) {
+                  _lastHandledEpisodeId = null;
+                } else if (state.deepEpisode!.uuid == targetId) {
                   if (state.deepEpisode!.uuid != _lastHandledEpisodeId) {
                     _lastHandledEpisodeId = state.deepEpisode!.uuid;
-                    _onSelectNewPodcast(state.deepEpisode!, Duration.zero, []);
+                    _openDeepLinkedEpisode(state.deepEpisode!);
                   }
                 }
               }
@@ -368,6 +405,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 if (currentPodcast == null) {
                   final lastEpisode = state.lastListenEntity!.episodeModel;
                   final position = state.lastListenEntity!.position;
+
+                  if (!lastEpisode.hasPlayableMedia) {
+                    return;
+                  }
 
                   setState(() {
                     currentPodcast = lastEpisode;
@@ -419,7 +460,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
   Widget _buildFloatingPlayButton(BuildContext context) {
     return BlocBuilder<HomeBloc, HomeState>(
       builder: (context, state) {
-        final isLoadingPodcast = state.lastListenState == RequestState.loading && state.lastListenEntity == null;
+        final isLoadingPodcast =
+            state.lastListenState == RequestState.loading &&
+            state.lastListenEntity == null;
 
         return Padding(
           padding: EdgeInsets.only(
@@ -467,8 +510,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                     final lastEpisode = state.lastListenEntity?.episodeModel;
                     final remoteProgress = state.lastListenEntity?.position;
 
-                    if (lastEpisode != null &&
-                        lastEpisode.mediaUrl.isNotEmpty) {
+                    if (lastEpisode != null && lastEpisode.hasPlayableMedia) {
                       final localProgress = await _progressStore.getProgress(
                         lastEpisode.uuid,
                       );
@@ -498,6 +540,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
                       );
 
                       _loadAudio(lastEpisode, progress: finalProgressSeconds);
+                    } else {
+                      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
                     }
                   },
           ),

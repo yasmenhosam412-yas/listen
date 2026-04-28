@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -198,7 +199,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Rate Channel"),
+        title: Text(AppTexts.rateChannel),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -220,7 +221,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Cancel"),
+            child: Text(AppTexts.cancel),
           ),
           TextButton(
             onPressed: () {
@@ -235,10 +236,10 @@ class _ChannelInfoState extends State<ChannelInfo> {
                   ),
                 );
                 Navigator.pop(context);
-                Toasts.displayToast("Rating submitted!");
+                Toasts.displayToast(AppTexts.ratingSubmitted);
               }
             },
-            child: const Text("Submit"),
+            child: Text(AppTexts.submit),
           ),
         ],
       ),
@@ -256,21 +257,23 @@ class _ChannelInfoState extends State<ChannelInfo> {
                       ? Icons.notifications_active_rounded
                       : Icons.notifications_none_rounded),
             _isSubscribing
-                ? "Processing..."
-                : (isSubscribed ? "Subscribed" : "Subscribe"),
+                ? AppTexts.processing
+                : (isSubscribed ? AppTexts.subscribed : AppTexts.subscribe),
             isPrimary: !isSubscribed,
+            isBusy: _isSubscribing,
             onTap: _isSubscribing
                 ? null
                 : () async {
                     final uid = FirebaseAuth.instance.currentUser?.uid;
                     if (uid == null) {
-                      Toasts.displayToast("Please login first");
+                      Toasts.displayToast(AppTexts.pleaseLoginFirst);
                       return;
                     }
 
                     setState(() => _isSubscribing = true);
 
-                    final topic = "podcast_${widget.series.uuid}";
+                    final publisherId = widget.series.userId ?? widget.series.uuid;
+                    final topic = "podcast_$publisherId";
                     final subscriptionRef = FirebaseFirestore.instance
                         .collection("users")
                         .doc(uid)
@@ -283,7 +286,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
                           topic,
                         );
                         await subscriptionRef.delete();
-                        Toasts.displayToast("Unsubscribed from notifications");
+                        Toasts.displayToast(AppTexts.unsubscribedFromNotifications);
                       } else {
                         await FirebaseMessaging.instance.subscribeToTopic(
                           topic,
@@ -291,13 +294,15 @@ class _ChannelInfoState extends State<ChannelInfo> {
                         await subscriptionRef.set({
                           'subscribedAt': FieldValue.serverTimestamp(),
                         });
-                        Toasts.displayToast("Subscribed to notifications!");
+                        Toasts.displayToast(AppTexts.subscribedToNotifications);
                       }
                       if (mounted) {
                         setState(() => isSubscribed = !isSubscribed);
                       }
                     } catch (e) {
-                      Toasts.displayToast("Error: ${e.toString()}");
+                      Toasts.displayToast(
+                        AppTexts.toastErrorWithMessage(e.toString()),
+                      );
                     } finally {
                       if (mounted) {
                         setState(() => _isSubscribing = false);
@@ -309,7 +314,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
         const SizedBox(width: 12),
         _buildMainActionButton(
           Icons.star_outline_rounded,
-          "Rate",
+          AppTexts.rate,
           isPrimary: false,
           onTap: _showRatingDialog,
         ),
@@ -322,11 +327,12 @@ class _ChannelInfoState extends State<ChannelInfo> {
     String label, {
     bool isPrimary = true,
     VoidCallback? onTap,
+    bool isBusy = false,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ElevatedButton.icon(
       onPressed: onTap,
-      icon: _isSubscribing && label == "Processing..."
+      icon: isBusy
           ? const SizedBox(
               width: 20,
               height: 20,

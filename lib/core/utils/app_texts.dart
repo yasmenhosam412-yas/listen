@@ -49,7 +49,7 @@ class AppTexts {
 
   static String get validatorNameInvalid => 'validator_name_invalid'.tr();
 
-  static String get enterYourConfirmPass => 'confirmYourPass'.tr();
+  static String get enterYourConfirmPass => 'enterYourConfirmPass'.tr();
 
   static String get haveAccountAlready => 'haveAccountAlready'.tr();
 
@@ -511,6 +511,32 @@ class AppTexts {
 
   static String get podcastsE => "podcastsE".tr();
 
+  static String get seriesTab => "series_tab".tr();
+
+  static String get seriesTabSubtitle => "series_tab_subtitle".tr();
+
+  static String get seriesTitle => "series_title".tr();
+
+  static String get seriesDescription => "series_description".tr();
+
+  static String get seriesCategory => "series_category".tr();
+
+  static String get seriesPackageHint => "series_package_hint".tr();
+
+  static String get seriesPickCategoryFirst => "series_pick_category_first".tr();
+
+  static String get createSeries => "create_series".tr();
+
+  static String get createdSeries => "created_series".tr();
+
+  static String get noSeriesYet => "no_series_yet".tr();
+
+  static String get seriesFillRequired => "series_fill_required".tr();
+
+  static String get seriesCreated => "series_created".tr();
+
+  static String get seriesPackageNotFound => "series_package_not_found".tr();
+
   static String get interests => "interests".tr();
 
   static String get editorsChoice => "editors_choice".tr();
@@ -626,7 +652,192 @@ class AppTexts {
   static String get share => "share".tr();
   static String get download => "download".tr();
   static String get maxVolume => "maxVolume".tr();
+  static String get selectSomethingToOpenFirst =>
+      "select_something_to_open_first".tr();
   static String get mystery_discovery => "mystery_discovery".tr();
   static String get discovery_desc => "discovery_desc".tr();
   static String get comments => "comments".tr();
+
+  static String get noShort => "no".tr();
+
+  static String get pleaseLoginFirst => "please_login_first".tr();
+
+  static String get reviewSubmitted => "review_submitted".tr();
+
+  static String get ratingSubmitted => "rating_submitted".tr();
+
+  static String get likeRemoved => "like_removed".tr();
+
+  static String get likeSent => "like_sent".tr();
+
+  static String get unsubscribedFromNotifications =>
+      "unsubscribed_from_notifications".tr();
+
+  static String get subscribedToNotifications =>
+      "subscribed_to_notifications".tr();
+
+  static String get problemLoadingPodcast => "problem_loading_podcast".tr();
+
+  static String get reviewsAndComments => "reviews_and_comments".tr();
+
+  static String get noReviewsYetPrompt => "no_reviews_yet_prompt".tr();
+
+  static String get youtubeVideo => "youtube_video".tr();
+
+  static String get nowPlaying => "now_playing".tr();
+
+  static String get paused => "paused".tr();
+
+  static String get allNotifications => "all_notifications".tr();
+
+  static String get clearAllNotifications => "clear_all_notifications".tr();
+
+  static String get noNotificationsYet => "no_notifications_yet".tr();
+
+  static String get genericNotification => "generic_notification".tr();
+
+  static String get noSignal => "no_signal".tr();
+
+  static String get couldNotOpenThisVideo => "could_not_open_this_video".tr();
+
+  static String get darkMode => "dark_mode".tr();
+
+  static String get appearance => "appearance".tr();
+
+  static String get deleteEpisodeTitle => "delete_episode_title".tr();
+
+  static String get deleteEpisodeConfirm => "delete_episode_confirm".tr();
+
+  static String get sendReply => "send_reply".tr();
+
+  static String get replyToReview => "reply_to_review".tr();
+
+  static String get replyToYourReview => "reply_to_your_review".tr();
+
+  static String get writeYourReplyHint => "write_your_reply_hint".tr();
+
+  static String get failedToUpdateReviewLike =>
+      "failed_to_update_review_like".tr();
+
+  static String get replySent => "reply_sent".tr();
+
+  static String get failedToSendReply => "failed_to_send_reply".tr();
+
+  static String get noReviewsYet => "no_reviews_yet".tr();
+
+  static String talkerReplyPrefix(String text) =>
+      "talker_reply_prefix".tr(namedArgs: {'text': text});
+
+  static String get quranOnly => "quran_only".tr();
+
+  static String get clearFilters => "clear_filters".tr();
+
+  static String get favoritesFilteredQuran => "favorites_filtered_quran".tr();
+
+  static String get favoritesAll => "favorites_all".tr();
+
+  static String magicChoice(String name) =>
+      "magic_choice".tr(namedArgs: {'name': name});
+
+  static String get failedLoadMorePodcasts =>
+      "failed_load_more_podcasts".tr();
+
+  static String get rateChannel => "rate_channel".tr();
+
+  static String get rate => "rate".tr();
+
+  static String toastErrorWithMessage(String message) =>
+      "toast_error_with_message".tr(namedArgs: {'message': message});
+
+  static String get subscribe => "subscribe".tr();
+
+  static String get subscribed => "subscribed".tr();
+
+  static String get reLoginToDeleteAccount => "re_login_to_delete_account".tr();
+
+  static String get enableNotifications => "enable_notifications".tr();
+
+  static String get disableNotifications => "disable_notifications".tr();
+
+  static String get continueListening => "continue_listening".tr();
+
+  static String get polishAudioOneTap => "polish_audio_one_tap".tr();
+
+  static String get allEpisodesLoaded => "all_episodes_loaded".tr();
+
+  static String get performanceFlow => "performance_flow".tr();
+
+  static String get last7EpisodesActivity => "last_7_episodes_activity".tr();
+
+  static String episodeNumberShort(String n) =>
+      "episode_number_short".tr(namedArgs: {'n': n});
+
+  static String episodeFullLabel(String n) =>
+      "episode_full_label".tr(namedArgs: {'n': n});
+
+  static String get noResponseFromAi => "no_response_from_ai".tr();
+
+  static String get levelPodcastLegend => "level_podcast_legend".tr();
+
+  static String get levelPodcastGuru => "level_podcast_guru".tr();
+
+  static String get levelActiveExplorer => "level_active_explorer".tr();
+
+  static String get levelSteadyListener => "level_steady_listener".tr();
+
+  static String get levelNoviceListener => "level_novice_listener".tr();
+
+  static String levelEpisodesProgress(String current, String target) =>
+      "level_episodes_progress".tr(
+        namedArgs: {'current': current, 'target': target},
+      );
+
+  static String get challengeEarlyBird => "challenge_early_bird".tr();
+
+  static String get challengeEarlyBirdDesc => "challenge_early_bird_desc".tr();
+
+  static String get challengeEnthusiast => "challenge_enthusiast".tr();
+
+  static String get challengeEnthusiastDesc =>
+      "challenge_enthusiast_desc".tr();
+
+  static String get challengeKnowledgeSeeker =>
+      "challenge_knowledge_seeker".tr();
+
+  static String get challengeKnowledgeSeekerDesc =>
+      "challenge_knowledge_seeker_desc".tr();
+
+  static String get holyQuran => "holy_quran".tr();
+
+  static String get searchSurahHint => "search_surah_hint".tr();
+
+  static String get noSurahFound => "no_surah_found".tr();
+
+  static String surahDescription(String name, String count) =>
+      "surah_description".tr(namedArgs: {'name': name, 'count': count});
+
+  static String get newReviewCommentNotification =>
+      "new_review_comment_notification".tr();
+
+  static String get notificationNewLikeTitle =>
+      "notification_new_like_title".tr();
+
+  static String notificationNewLikeBody(String username) =>
+      "notification_new_like_body".tr(namedArgs: {'username': username});
+
+  static String notificationNewReviewBody(String username) =>
+      "notification_new_review_body".tr(namedArgs: {'username': username});
+
+  static String reviewReplyNotificationBody(String episode) =>
+      "review_reply_notification_body".tr(namedArgs: {'episode': episode});
+
+  static String get recentSearches => "recent_searches".tr();
+
+  static String get clearAll => "clear_all".tr();
+
+  static String get loadingPodcastName => "loading_podcast_name".tr();
+
+  static String get loadingPodcastRank => "loading_podcast_rank".tr();
+
+  static String get recordMode => "record_mode".tr();
 }

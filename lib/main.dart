@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
@@ -41,25 +40,16 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
 
-final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
-    FlutterLocalNotificationsPlugin();
-
-const AndroidNotificationChannel channel = AndroidNotificationChannel(
-  'high_importance_channel',
-  'High Importance Notifications',
-  description: 'This channel is used for important notifications.',
-  importance: Importance.high,
-);
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Fewer visibility recomputes while scrolling; pairs with deferred grid covers.
-  VisibilityDetectorController.instance.updateInterval =
-      const Duration(milliseconds: 120);
+  VisibilityDetectorController.instance.updateInterval = const Duration(
+    milliseconds: 120,
+  );
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  
+
   // 🔵 Network Optimization: Enable Firestore offline persistence & larger cache
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
@@ -69,12 +59,6 @@ void main() async {
   await NotificationService().init();
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-  await flutterLocalNotificationsPlugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >()
-      ?.createNotificationChannel(channel);
 
   await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
     alert: true,
@@ -115,7 +99,20 @@ void main() async {
           ),
           BlocProvider(
             create: (context) => ProfileBloc(
-              sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(), sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
+              sl(),
             )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(
@@ -173,55 +170,15 @@ class _MainAppState extends State<MainApp> {
   void initState() {
     super.initState();
     _initDeepLinks();
-    _initFirebaseMessaging();
-  }
-
-  Future<void> _initFirebaseMessaging() async {
-    FirebaseMessaging messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission(alert: true, badge: true, sound: true);
-
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      RemoteNotification? notification = message.notification;
-      AndroidNotification? android = message.notification?.android;
-
-      if (notification != null && android != null && !kIsWeb) {
-        flutterLocalNotificationsPlugin.show(
-          id:notification.hashCode,
-         title:  notification.title,
-        body:   notification.body,
-        notificationDetails:   NotificationDetails(
-            android: AndroidNotificationDetails(
-              channel.id,
-              channel.name,
-              channelDescription: channel.description,
-              icon: 'mipmap/logo',
-            ),
-          ),
-        );
-      }
-    });
-
-    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationClick);
-    RemoteMessage? initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-    if (initialMessage != null) _handleNotificationClick(initialMessage);
-  }
-
-  void _handleNotificationClick(RemoteMessage message) {
-    final episodeId = message.data['episodeId'] ?? message.data['uuid'];
-    if (episodeId != null) {
-      final type = message.data['type'] ?? "";
-      final channelId = message.data['channelId'] ?? "";
-      AppRouter.instance.router.go(
-        "${Routes.listenerHome}?episodeId=$episodeId&type=$type&channelId=$channelId",
-      );
-    }
   }
 
   Future<void> _initDeepLinks() async {
     try {
       final initialLink = await _appLinks.getInitialLinkString();
       if (initialLink != null) _handleLink(initialLink);
-      _sub = _appLinks.uriLinkStream.listen((uri) => _handleLink(uri.toString()));
+      _sub = _appLinks.uriLinkStream.listen(
+        (uri) => _handleLink(uri.toString()),
+      );
     } catch (e) {
       debugPrint("Deep link error: $e");
     }
@@ -234,7 +191,8 @@ class _MainAppState extends State<MainApp> {
       final type = uri.queryParameters['type'] ?? "";
       final channelId = uri.queryParameters['channelId'] ?? "";
 
-      if (uri.host.contains('liste-2556d') || (uri.scheme == 'liste' && uri.host == 'episode')) {
+      if (uri.host.contains('liste-2556d') ||
+          (uri.scheme == 'liste' && uri.host == 'episode')) {
         uuid = uri.queryParameters['uuid'] ?? uri.pathSegments.last;
       } else if (uri.scheme == 'lovatoon') {
         uuid = (uri.host != 'uuid') ? uri.host : uri.pathSegments.last;
@@ -244,7 +202,9 @@ class _MainAppState extends State<MainApp> {
         Future.delayed(const Duration(milliseconds: 500), () {
           if (!mounted) return;
           if (FirebaseAuth.instance.currentUser != null) {
-            AppRouter.instance.router.go("${Routes.listenerHome}?episodeId=$uuid&type=$type&channelId=$channelId");
+            AppRouter.instance.router.go(
+              "${Routes.listenerHome}?episodeId=$uuid&type=$type&channelId=$channelId",
+            );
           } else {
             AppRouter.instance.router.go(Routes.login);
           }
@@ -277,7 +237,9 @@ class _MainAppState extends State<MainApp> {
           builder: (context, child) {
             final isArabic = context.locale.languageCode == 'ar';
             return Directionality(
-              textDirection: isArabic ? ui.TextDirection.rtl : ui.TextDirection.ltr,
+              textDirection: isArabic
+                  ? ui.TextDirection.rtl
+                  : ui.TextDirection.ltr,
               child: UpgradeAlert(
                 navigatorKey: AppRouter.instance.navigatorKey,
                 upgrader: _appUpgrader,

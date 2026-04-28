@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'package:crypto/crypto.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -6,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -24,15 +28,28 @@ class _CachedEpisodeInteraction {
     required this.isViewed,
     required this.isReviewed,
     required this.isCommented,
+    required this.statsSnapshot,
   });
 
   final bool isLiked;
   final bool isViewed;
   final bool isReviewed;
   final bool isCommented;
+  /// Last optimistic / hydrated counters so reopening the channel does not reset UI.
+  final EpisodeStats statsSnapshot;
 
   static String cacheKey(String publisherId, String viewerUid, String episodeUuid) =>
       '$publisherId::$viewerUid::$episodeUuid';
+}
+
+EpisodeStats _mergeStatsPreferHigher(EpisodeStats a, EpisodeStats b) {
+  return EpisodeStats(
+    likesCount: math.max(a.likesCount, b.likesCount),
+    commentsCount: math.max(a.commentsCount, b.commentsCount),
+    reviewsCount: math.max(a.reviewsCount, b.reviewsCount),
+    sharesCount: math.max(a.sharesCount, b.sharesCount),
+    listenersCount: math.max(a.listenersCount, b.listenersCount),
+  );
 }
 
 final Map<String, _CachedEpisodeInteraction> _publishedChannelInteractionCache = {};
@@ -61,11 +78,22 @@ class ChannelDetailsScreen extends StatefulWidget {
 class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   List<EpisodeModel> _allEpisodes = [];
   List<EpisodeModel> _rssStreamBuffer = [];
-  StreamSubscription? _rssSubscription;
   Timer? _hydrateDebounce;
+  Timer? _rssLoadTimeout;
+  bool _rssFetchCancelled = false;
+
+  /// Max RSS `<item>` rows to parse for this screen (full XML is still downloaded once).
+  static const int _rssChannelFetchLimit = 100;
+
+  /// Episodes already present on the channel (published). RSS rows skip these so
+  /// the same file is not listed twice. Uses Firestore [uuid] plus the same
+  /// `md5(mediaUrl)` id [RssParser] uses, since published docs may not store that uuid.
+  final Set<String> _knownRssEpisodeUuids = {};
 
   bool _isLoadingRss = false;
   final int _pageSize = 20;
+  /// Non-RSS episodes shown at the top; RSS buffer paging skips this many items.
+  int _publishedEpisodeCount = 0;
   final ScrollController _scrollController = ScrollController();
   int _hydrateGeneration = 0;
   int _reviewHydrateGeneration = 0;
@@ -82,6 +110,8 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         .where((e) => e.contentType != ContentType.rss)
         .map(_applyInteractionCacheToEpisode)
         .toList();
+    _publishedEpisodeCount = _allEpisodes.length;
+    _seedRssDedupeFromSeries();
     _scrollController.addListener(_onScroll);
     _initRssStream();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -103,6 +133,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       isViewed: cached.isViewed || e.isViewed,
       isReviewed: cached.isReviewed || e.isReviewed,
       isCommented: cached.isCommented || e.isCommented,
+      stats: _mergeStatsPreferHigher(e.stats, cached.statsSnapshot),
     );
   }
 
@@ -110,11 +141,15 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
     final key = _CachedEpisodeInteraction.cacheKey(_publisherId, uid, e.uuid);
+    final prev = _publishedChannelInteractionCache[key];
     _publishedChannelInteractionCache[key] = _CachedEpisodeInteraction(
-      isLiked: e.isLiked,
-      isViewed: e.isViewed,
-      isReviewed: e.isReviewed,
-      isCommented: e.isCommented,
+      isLiked: e.isLiked || (prev?.isLiked ?? false),
+      isViewed: e.isViewed || (prev?.isViewed ?? false),
+      isReviewed: e.isReviewed || (prev?.isReviewed ?? false),
+      isCommented: e.isCommented || (prev?.isCommented ?? false),
+      statsSnapshot: prev != null
+          ? _mergeStatsPreferHigher(e.stats, prev.statsSnapshot)
+          : e.stats,
     );
     if (_publishedChannelInteractionCache.length > 900) {
       final keys = _publishedChannelInteractionCache.keys.toList();
@@ -259,46 +294,113 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     });
   }
 
-  void _initRssStream() {
-    final rssPlaceholder = widget.series.episodes.firstWhere(
-      (e) => e.contentType == ContentType.rss,
-      orElse: () => widget.series.episodes.first,
-    );
+  static String _stableRssIdFromMediaUrl(String mediaUrl) {
+    final t = mediaUrl.trim();
+    if (t.isEmpty) return '';
+    return md5.convert(utf8.encode(t)).toString();
+  }
 
-    if (rssPlaceholder.mediaUrl.isEmpty) return;
+  void _seedRssDedupeFromSeries() {
+    for (final e in widget.series.episodes) {
+      _knownRssEpisodeUuids.add(e.uuid);
+      if (e.contentType == ContentType.rss) {
+        continue;
+      }
+      final fromMedia = _stableRssIdFromMediaUrl(e.mediaUrl);
+      if (fromMedia.isNotEmpty) {
+        _knownRssEpisodeUuids.add(fromMedia);
+      }
+    }
+  }
+
+  bool _isAlreadyKnownRssEpisode(EpisodeModel episode) {
+    return _knownRssEpisodeUuids.contains(episode.uuid);
+  }
+
+  void _registerRssEpisodeAsKnown(EpisodeModel episode) {
+    _knownRssEpisodeUuids.add(episode.uuid);
+  }
+
+  void _finishRssLoading() {
+    _rssLoadTimeout?.cancel();
+    _rssLoadTimeout = null;
+    if (!mounted) return;
+    if (_isLoadingRss) {
+      setState(() => _isLoadingRss = false);
+    }
+    unawaited(_hydrateInteractionFlags());
+    unawaited(_hydrateReviews());
+  }
+
+  void _initRssStream() {
+    final rssPlaceholders = widget.series.episodes
+        .where((e) => e.contentType == ContentType.rss)
+        .toList();
+    if (rssPlaceholders.isEmpty) {
+      return;
+    }
+
+    final rssPlaceholder = rssPlaceholders.first;
+    if (rssPlaceholder.mediaUrl.isEmpty) {
+      return;
+    }
 
     setState(() => _isLoadingRss = true);
 
-    _rssSubscription =
-        RssParser.parseRssStream(
-          rssPlaceholder.mediaUrl,
-          userId: widget.userId,
-        ).listen(
-          (episode) {
-            _rssStreamBuffer.add(episode);
+    _rssFetchCancelled = false;
+    _rssLoadTimeout?.cancel();
+    _rssLoadTimeout = Timer(const Duration(seconds: 25), () {
+      if (!mounted) return;
+      _rssFetchCancelled = true;
+      _finishRssLoading();
+    });
 
-            if (_allEpisodes.length < _pageSize) {
-              setState(() {
-                _allEpisodes.add(_applyInteractionCacheToEpisode(episode));
-              });
-            }
-          },
-          onDone: () {
-            if (!mounted) return;
-            setState(() => _isLoadingRss = false);
-            unawaited(_hydrateInteractionFlags());
-            unawaited(_hydrateReviews());
-          },
-        );
+    unawaited(_loadRssEpisodesForChannel(rssPlaceholder.mediaUrl));
+  }
+
+  Future<void> _loadRssEpisodesForChannel(String feedUrl) async {
+    try {
+      final episodes = await RssParser.parseRss(
+        feedUrl,
+        userId: widget.userId,
+        limit: _rssChannelFetchLimit,
+      );
+      if (!mounted || _rssFetchCancelled) return;
+
+      final toAppendMain = <EpisodeModel>[];
+      var virtualMainLen = _allEpisodes.length;
+      for (final episode in episodes) {
+        if (_isAlreadyKnownRssEpisode(episode)) continue;
+        _registerRssEpisodeAsKnown(episode);
+        _rssStreamBuffer.add(episode);
+        final rssShown = virtualMainLen - _publishedEpisodeCount;
+        if (rssShown < _pageSize) {
+          toAppendMain.add(_applyInteractionCacheToEpisode(episode));
+          virtualMainLen++;
+        }
+      }
+      if (toAppendMain.isNotEmpty) {
+        setState(() {
+          _allEpisodes.addAll(toAppendMain);
+        });
+      }
+    } catch (_) {
+      // Feed errors are non-fatal; screen still shows published episodes.
+    } finally {
+      if (mounted && !_rssFetchCancelled) {
+        _finishRssLoading();
+      }
+    }
   }
 
   void _loadMoreFromBuffer() {
-    if (_allEpisodes.length >= _rssStreamBuffer.length && !_isLoadingRss) {
+    final rssShown = _allEpisodes.length - _publishedEpisodeCount;
+    if (rssShown >= _rssStreamBuffer.length && !_isLoadingRss) {
       return;
     }
 
     final nextItems = _rssStreamBuffer
-        .skip(_allEpisodes.length)
+        .skip(rssShown)
         .take(_pageSize)
         .toList();
     final newUuids = nextItems.map((e) => e.uuid).toSet();
@@ -322,9 +424,10 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   @override
   void dispose() {
     _hydrateDebounce?.cancel();
+    _rssLoadTimeout?.cancel();
     _hydrateGeneration++;
     _reviewHydrateGeneration++;
-    _rssSubscription?.cancel();
+    _rssFetchCancelled = true;
     _scrollController.dispose();
     super.dispose();
   }
@@ -335,7 +438,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     return widget.userId;
   }
 
-  /// Keeps list + RSS buffer in sync so icons stay filled after interaction.
   void _patchEpisode(String uuid, EpisodeModel Function(EpisodeModel e) transform) {
     setState(() {
       _allEpisodes = [
@@ -363,36 +465,58 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   void _onEpisodeLike(EpisodeModel ep) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
-      Toasts.displayToast("Please login first");
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
       return;
     }
-    if (ep.isLiked) return;
-    _patchEpisode(
-      ep.uuid,
-      (e) => e.copyWith(
-        isLiked: true,
-        stats: e.stats.copyWith(likesCount: e.stats.likesCount + 1),
-      ),
-    );
     final username =
         context.read<ProfileBloc>().state.userModel?.username ?? "User";
-    context.read<PublishBloc>().add(
-      StaticsEvent(
-        userId: _publisherId,
-        uuid: ep.uuid,
-        field: "like",
-        username: username,
-        userID: uid,
-        episode: ep,
-      ),
-    );
-    Toasts.displayToast("Like sent");
+    if (ep.isLiked) {
+      _patchEpisode(
+        ep.uuid,
+        (e) => e.copyWith(
+          isLiked: false,
+          stats: e.stats.copyWith(
+            likesCount: math.max(0, e.stats.likesCount - 1),
+          ),
+        ),
+      );
+      context.read<PublishBloc>().add(
+        StaticsEvent(
+          userId: _publisherId,
+          uuid: ep.uuid,
+          field: "unlike",
+          username: username,
+          userID: uid,
+          episode: ep,
+        ),
+      );
+      Toasts.displayToast(AppTexts.likeRemoved);
+    } else {
+      _patchEpisode(
+        ep.uuid,
+        (e) => e.copyWith(
+          isLiked: true,
+          stats: e.stats.copyWith(likesCount: e.stats.likesCount + 1),
+        ),
+      );
+      context.read<PublishBloc>().add(
+        StaticsEvent(
+          userId: _publisherId,
+          uuid: ep.uuid,
+          field: "like",
+          username: username,
+          userID: uid,
+          episode: ep,
+        ),
+      );
+      Toasts.displayToast(AppTexts.likeSent);
+    }
   }
 
   Future<void> _onEpisodeComment(EpisodeModel ep) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
-      Toasts.displayToast("Please login first");
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
       return;
     }
     final result = await showModalBottomSheet<ReviewModel?>(
@@ -506,7 +630,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
               );
             }, childCount: _allEpisodes.length),
           ),
-          if (_isLoadingRss)
+          if (_isLoadingRss && _rssStreamBuffer.isEmpty)
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.all(16),

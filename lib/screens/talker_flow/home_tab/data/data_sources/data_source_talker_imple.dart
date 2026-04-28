@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
@@ -56,23 +57,31 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(updatedPodcastData.uuid)
           .set(updatedPodcastData.toJson());
 
-      final podcastDoc = await firebaseFirestore
-          .collection("podcasts")
-          .doc(userId)
-          .get();
-      if (podcastDoc.exists) {
-        final podcastName = podcastDoc.data()?['podcastName'] ?? "New Episode";
+      final bool isRssEpisode = updatedPodcastData.isFromRss ||
+          updatedPodcastData.contentType == ContentType.rss;
+      if (!isRssEpisode &&
+          !updatedPodcastData.notificationsDisabled &&
+          updatedPodcastData.title.trim().isNotEmpty) {
+        String? podcastName;
+        try {
+          final podcastDoc =
+              await firebaseFirestore.collection("podcasts").doc(userId).get();
+          if (podcastDoc.exists) {
+            podcastName = podcastDoc.data()?['podcastName'] as String?;
+          }
+        } catch (_) {}
 
-        await NotificationService().sendNotification(
-          topic: "podcast_$userId",
-          title: "New Episode from $podcastName",
-          body: updatedPodcastData.title,
-          data: {
-            "podcastId": userId,
-            "episodeId": updatedPodcastData.uuid,
-            "type": "new_episode",
-          },
+        final sent = await NotificationService().notifySubscribersNewEpisode(
+          publisherUserId: userId,
+          episodeUuid: updatedPodcastData.uuid,
+          episodeTitle: updatedPodcastData.title,
+          podcastDisplayName: podcastName,
         );
+        if (kDebugMode && !sent) {
+          debugPrint(
+            'notifySubscribersNewEpisode: push relay failed (check device network / iOS HTTP / server logs).',
+          );
+        }
       }
 
       final querySnapshot = await firebaseFirestore

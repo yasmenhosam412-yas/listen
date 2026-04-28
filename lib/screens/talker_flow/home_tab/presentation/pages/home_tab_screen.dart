@@ -373,9 +373,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                             color: AppColors.primary2,
                           ),
                           const SizedBox(height: 14),
-                          const Text(
-                            "Please wait...",
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            AppTexts.pleaseWait,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
                           ClipRRect(

@@ -156,6 +156,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
     BuildContext context,
     MediaItem? currentMediaItem,
   ) async {
+    if (!widget.podcast.hasPlayableMedia) {
+      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+      return;
+    }
     final activeEpisode = _resolveActiveEpisode(currentMediaItem);
     final isYoutubeEpisode =
         activeEpisode.contentType == ContentType.youtube &&
@@ -227,8 +231,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 const SizedBox(height: 2),
                 Text(
                   isYoutube
-                      ? "YouTube Video"
-                      : (playing ? "Now Playing" : "Paused"),
+                      ? AppTexts.youtubeVideo
+                      : (playing ? AppTexts.nowPlaying : AppTexts.paused),
                   style:
                       (isDark
                               ? AppTextStyles.font14White
@@ -367,6 +371,10 @@ class _MiniPlayerState extends State<MiniPlayer> {
             onTap: isLoading
                 ? null
                 : () async {
+                    if (!widget.podcast.hasPlayableMedia) {
+                      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+                      return;
+                    }
                     if (!playing) {
                       final vol = await SystemVolume.getVolume();
                       if (vol <= 0.0) {

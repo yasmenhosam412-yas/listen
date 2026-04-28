@@ -26,8 +26,6 @@ class NetworkImageUrlOptimizer {
       }).toString();
     }
 
-    // Most other CDNs in this app do not expose stable resize params.
-    // Return unchanged URL so behavior remains safe.
     return url;
   }
 

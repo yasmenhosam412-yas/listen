@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/app_texts.dart';
 import '../controllers/profile_state.dart';
 
 class LevelBadge extends StatelessWidget {
@@ -32,31 +33,31 @@ class LevelBadge extends StatelessWidget {
     }
 
     if (completedCount >= 50) {
-      levelTitle = "Podcast Legend";
+      levelTitle = AppTexts.levelPodcastLegend;
       levelColor = AppColors.redBlood;
       levelIcon = Icons.workspace_premium_rounded;
       rank = "Diamond";
       gradientColors = [const Color(0xFF450606), AppColors.redBlood];
     } else if (completedCount >= 25) {
-      levelTitle = "Podcast Guru";
+      levelTitle = AppTexts.levelPodcastGuru;
       levelColor = AppColors.amber;
       levelIcon = Icons.military_tech_rounded;
       rank = "Platinum";
       gradientColors = [const Color(0xFF9E6E00), AppColors.amber];
     } else if (completedCount >= 10) {
-      levelTitle = "Active Explorer";
+      levelTitle = AppTexts.levelActiveExplorer;
       levelColor = AppColors.primary;
       levelIcon = Icons.explore_rounded;
       rank = "Gold";
       gradientColors = [const Color(0xFF0D47A1), AppColors.primary];
     } else if (completedCount >= 3) {
-      levelTitle = "Steady Listener";
+      levelTitle = AppTexts.levelSteadyListener;
       levelColor = Colors.blue;
       levelIcon = Icons.headset_rounded;
       rank = "Silver";
       gradientColors = [const Color(0xFF1565C0), Colors.blue];
     } else {
-      levelTitle = "Novice Listener";
+      levelTitle = AppTexts.levelNoviceListener;
       levelColor = Colors.grey;
       levelIcon = Icons.shield_outlined;
       rank = "Bronze";
@@ -162,7 +163,10 @@ class LevelBadge extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "$completedCount / $nextLevelThreshold Episodes",
+                        AppTexts.levelEpisodesProgress(
+                          '$completedCount',
+                          '$nextLevelThreshold',
+                        ),
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 13,

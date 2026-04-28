@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/app_texts.dart';
 
 class ChallengeModel {
   final String title;
@@ -29,24 +30,24 @@ class ChallengesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final challenges = [
       ChallengeModel(
-        title: "Early Bird",
-        description: "Listen to 5 episodes",
+        title: AppTexts.challengeEarlyBird,
+        description: AppTexts.challengeEarlyBirdDesc,
         icon: Icons.wb_sunny_rounded,
         progress: (completedEpisodes / 5).clamp(0.0, 1.0),
         goal: "$completedEpisodes/5",
         color: Colors.orange,
       ),
       ChallengeModel(
-        title: "Podcast Enthusiast",
-        description: "Listen to 20 episodes",
+        title: AppTexts.challengeEnthusiast,
+        description: AppTexts.challengeEnthusiastDesc,
         icon: Icons.auto_awesome_rounded,
         progress: (completedEpisodes / 20).clamp(0.0, 1.0),
         goal: "$completedEpisodes/20",
         color: AppColors.primary,
       ),
       ChallengeModel(
-        title: "Knowledge Seeker",
-        description: "Complete 50 episodes",
+        title: AppTexts.challengeKnowledgeSeeker,
+        description: AppTexts.challengeKnowledgeSeekerDesc,
         icon: Icons.psychology_rounded,
         progress: (completedEpisodes / 50).clamp(0.0, 1.0),
         goal: "$completedEpisodes/50",

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../../../core/utils/app_colors.dart';
+import '../../../../../../core/utils/app_texts.dart';
 
 class PlayerInfo extends StatelessWidget {
   final String title;
@@ -54,7 +55,7 @@ class PlayerInfo extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Text(
-              "Podcast",
+              AppTexts.podcast,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

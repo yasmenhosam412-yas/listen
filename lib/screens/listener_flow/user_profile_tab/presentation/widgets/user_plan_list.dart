@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
+import '../../../../../core/utils/app_texts.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 import '../controllers/profile_state.dart';
@@ -106,7 +107,7 @@ class UserPlanList extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        "Continue Listening",
+                        AppTexts.continueListening,
                         style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
                           color: isDark ? AppColors.primary : AppColors.primary2,
                           fontSize: 12,
