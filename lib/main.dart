@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
@@ -43,14 +44,12 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Fewer visibility recomputes while scrolling; pairs with deferred grid covers.
   VisibilityDetectorController.instance.updateInterval = const Duration(
     milliseconds: 120,
   );
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  // 🔵 Network Optimization: Enable Firestore offline persistence & larger cache
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
     cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
@@ -93,6 +92,7 @@ void main() async {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(create: (context) => ThemeCubit()),
+          BlocProvider(create: (context) => SleepTimerCubit()),
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),

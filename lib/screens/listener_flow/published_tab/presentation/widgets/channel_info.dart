@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -6,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -14,8 +17,9 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 
 class ChannelInfo extends StatefulWidget {
   final PodcastSeriesModel series;
+  final int? episodeCount;
 
-  const ChannelInfo({super.key, required this.series});
+  const ChannelInfo({super.key, required this.series, this.episodeCount});
 
   @override
   State<ChannelInfo> createState() => _ChannelInfoState();
@@ -88,7 +92,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
                     Text(
                       widget.series.genres.join(' • '),
                       style: TextStyle(
-                        color: AppColors.primary2.withOpacity(0.8),
+                        color: AppColors.primary2.withValues(alpha: .8),
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -118,12 +122,14 @@ class _ChannelInfoState extends State<ChannelInfo> {
   }
 
   Widget _buildChannelStats(int listeners, int likes) {
+    final episodesCount =
+        widget.episodeCount ??
+        widget.series.episodes
+            .where((e) => e.contentType != ContentType.rss)
+            .length;
     return Row(
       children: [
-        _buildMiniStat(
-          Icons.mic_rounded,
-          "${widget.series.episodes.length} Ep",
-        ),
+        _buildMiniStat(Icons.mic_rounded, "$episodesCount Ep"),
         _buildDivider(),
         _buildMiniStat(Icons.remove_red_eye_rounded, "$listeners Views"),
         _buildDivider(),
@@ -176,7 +182,7 @@ class _ChannelInfoState extends State<ChannelInfo> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.amber.withOpacity(0.1),
+          color: Colors.amber.withValues(alpha:0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
@@ -272,7 +278,8 @@ class _ChannelInfoState extends State<ChannelInfo> {
 
                     setState(() => _isSubscribing = true);
 
-                    final publisherId = widget.series.userId ?? widget.series.uuid;
+                    final publisherId =
+                        widget.series.userId ?? widget.series.uuid;
                     final topic = "podcast_$publisherId";
                     final subscriptionRef = FirebaseFirestore.instance
                         .collection("users")
@@ -282,30 +289,60 @@ class _ChannelInfoState extends State<ChannelInfo> {
 
                     try {
                       if (isSubscribed) {
-                        await FirebaseMessaging.instance.unsubscribeFromTopic(
-                          topic,
-                        );
                         await subscriptionRef.delete();
-                        Toasts.displayToast(AppTexts.unsubscribedFromNotifications);
-                      } else {
-                        await FirebaseMessaging.instance.subscribeToTopic(
-                          topic,
+                        if (!mounted) return;
+                        setState(() {
+                          isSubscribed = false;
+                          _isSubscribing = false;
+                        });
+                        Toasts.displayToast(
+                          AppTexts.unsubscribedFromNotifications,
                         );
+                        unawaited(
+                          FirebaseMessaging.instance
+                              .unsubscribeFromTopic(topic)
+                              .catchError((Object e) {
+                                if (mounted) {
+                                  Toasts.displayToast(
+                                    AppTexts.toastErrorWithMessage(
+                                      e.toString(),
+                                    ),
+                                  );
+                                }
+                              }),
+                        );
+                      } else {
                         await subscriptionRef.set({
                           'subscribedAt': FieldValue.serverTimestamp(),
                         });
-                        Toasts.displayToast(AppTexts.subscribedToNotifications);
-                      }
-                      if (mounted) {
-                        setState(() => isSubscribed = !isSubscribed);
+                        if (!mounted) return;
+                        setState(() {
+                          isSubscribed = true;
+                          _isSubscribing = false;
+                        });
+                        Toasts.displayToast(
+                          AppTexts.subscribedToNotifications,
+                        );
+                        unawaited(
+                          FirebaseMessaging.instance
+                              .subscribeToTopic(topic)
+                              .catchError((Object e) {
+                                if (mounted) {
+                                  Toasts.displayToast(
+                                    AppTexts.toastErrorWithMessage(
+                                      e.toString(),
+                                    ),
+                                  );
+                                }
+                              }),
+                        );
                       }
                     } catch (e) {
-                      Toasts.displayToast(
-                        AppTexts.toastErrorWithMessage(e.toString()),
-                      );
-                    } finally {
                       if (mounted) {
                         setState(() => _isSubscribing = false);
+                        Toasts.displayToast(
+                          AppTexts.toastErrorWithMessage(e.toString()),
+                        );
                       }
                     }
                   },

@@ -22,6 +22,8 @@ import '../../screens/on_boarding/splash_loading.dart';
 import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../services/service_locator.dart';
 import '../utils/app_images.dart';
+import '../utils/enums.dart';
+import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'routes.dart';
 
 class AppRouter {
@@ -134,13 +136,38 @@ class AppRouter {
         path: Routes.startPlan,
         name: Routes.startPlan,
         pageBuilder: (context, state) {
-          final plan = state.extra as Map<String, dynamic>;
+          final extra = state.extra;
+          if (extra is! Map) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Missing plan data. Please go back and try again.',
+              ),
+            );
+          }
+          final plan = Map<String, dynamic>.from(extra);
+          final targetRaw = plan['target'];
+          final int target = targetRaw is int
+              ? targetRaw
+              : (int.tryParse('$targetRaw') ?? 0);
+          final goalType = plan['type'];
+          if (target <= 0 || goalType is! GoalType) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Invalid plan. Please go back and try again.',
+              ),
+            );
+          }
+          final cats = AppRouter._castGenreList(plan['cats']);
           return _slideTransition(
             state,
             child: StartPlan(
-              cats: plan['cats']!,
-              goalType: plan['type'],
-              target: plan['target'],
+              cats: cats,
+              goalType: goalType,
+              target: target,
             ),
           );
         },
@@ -156,10 +183,19 @@ class AppRouter {
         path: Routes.podcastDetails,
         name: Routes.podcastDetails,
         pageBuilder: (context, state) {
-          final podcastDetails = state.extra as PodcastEpisodePublishModel;
+          final extra = state.extra;
+          if (extra is! PodcastEpisodePublishModel) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Episode could not be opened.',
+              ),
+            );
+          }
           return _slideTransition(
             state,
-            child: PodcastDetails(podcastDetailsModel: podcastDetails),
+            child: PodcastDetails(podcastDetailsModel: extra),
           );
         },
       ),
@@ -167,7 +203,27 @@ class AppRouter {
         path: Routes.search,
         name: Routes.search,
         pageBuilder: (context, state) {
-          final args = state.extra as Map<String, dynamic>;
+          final extra = state.extra;
+          if (extra is! Map<String, dynamic>) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Search could not be opened.',
+              ),
+            );
+          }
+          final lang = extra['lang'];
+          final onSelectNew = extra['new'];
+          if (lang is! String || onSelectNew == null) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Search arguments are invalid.',
+              ),
+            );
+          }
           return _slideTransition(
             state,
             child: BlocProvider(
@@ -181,7 +237,16 @@ class AppRouter {
                 getPodcastEpisodeUseCase: sl(),
                 getPodcastDeepUsecase: sl(), saveSearchHistoryUseCase: sl(), getSearchHistoryUseCase: sl(), clearSearchHistoryUseCase: sl(), removeSearchQueryUseCase: sl(),
               ),
-              child: SearchScreen(onSelectNew: args['new'], lang: args['lang']),
+              child: SearchScreen(
+                onSelectNew:
+                    onSelectNew
+                        as void Function(
+                          EpisodeModel,
+                          Duration,
+                          List<EpisodeModel>,
+                        ),
+                lang: lang,
+              ),
             ),
           );
         },
@@ -197,15 +262,58 @@ class AppRouter {
         path: Routes.settings,
         name: Routes.settings,
         pageBuilder: (context, state) {
-          final args = state.extra as UserModel;
+          final extra = state.extra;
+          if (extra is! UserModel) {
+            return _slideTransition(
+              state,
+              child: AppRouter._invalidNavigationPage(
+                context,
+                'Settings require a signed-in profile.',
+              ),
+            );
+          }
           return _slideTransition(
             state,
-            child: SettingsScreen(userModel: args),
+            child: SettingsScreen(userModel: extra),
           );
         },
       ),
     ],
   );
+
+  static List<Genre> _castGenreList(Object? value) {
+    if (value is List<Genre>) return value;
+    if (value is List) {
+      return value.whereType<Genre>().toList();
+    }
+    return const [];
+  }
+
+  static Widget _invalidNavigationPage(BuildContext context, String message) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Listen')),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(message, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  }
+                },
+                child: const Text('Go back'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   static CustomTransitionPage _slideTransition(
     GoRouterState state, {

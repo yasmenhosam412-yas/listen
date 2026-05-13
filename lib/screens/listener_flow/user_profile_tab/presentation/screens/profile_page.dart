@@ -33,7 +33,15 @@ class ListenerProfilePage extends StatefulWidget {
   )
   onSelectNew;
 
-  const ListenerProfilePage({super.key, required this.onSelectNew});
+  /// Switches the listener shell to the Favourites tab when the user taps
+  /// the favourites stat in the profile header.
+  final VoidCallback? onOpenFavourites;
+
+  const ListenerProfilePage({
+    super.key,
+    required this.onSelectNew,
+    this.onOpenFavourites,
+  });
 
   @override
   State<ListenerProfilePage> createState() => _ListenerProfilePageState();
@@ -131,6 +139,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                 ProfileAppBar(
                   state: state,
                   onRefresh: refresh,
+                  onFavouritesTap: widget.onOpenFavourites ?? () {},
                   onInProgressTap: () => _showBottomSheet(
                     InProgressScreen(
                       onSelectNew: (e, d) => _onEpisodeSelected(

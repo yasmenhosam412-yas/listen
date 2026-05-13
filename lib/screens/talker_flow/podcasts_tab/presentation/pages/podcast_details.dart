@@ -286,7 +286,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   ),
                   onPressed: () async {
                     await _replyToReview(review, controller.text);
-                    if (!mounted) return;
+                    if (!ctx.mounted) return;
                     Navigator.pop(ctx);
                   },
                   child: Text(AppTexts.sendReply),
@@ -583,7 +583,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: AppColors.primary2.withOpacity(
+                                backgroundColor: AppColors.primary2.withValues(alpha:
                                   0.1,
                                 ),
                                 child: Text(
@@ -789,7 +789,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.primary2.withOpacity(0.9),
+                            color: AppColors.primary2.withValues(alpha:0.9),
                             shape: BoxShape.circle,
                           ),
                           child: Icon(

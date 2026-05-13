@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 class CloudinaryService {
   static const String cloudName = "dxrgrjjcy";
   static const String uploadPreset = "sounds";
+  static const String videoUploadPreset = "videos";
 
   static final Dio _dio = Dio();
 
@@ -117,10 +118,11 @@ class CloudinaryService {
   static Future<String> uploadMedia(
     String mediaPath, {
     void Function(int sent, int total)? onProgress,
-    CancelToken? cancelToken, // Added cancelToken
+    CancelToken? cancelToken,
+    String? uploadPresetOverride,
   }) async {
     final file = File(mediaPath);
-    _validateFile(mediaPath, maxSizeMB: 200);
+    _validateFile(mediaPath, maxSizeMB: 800);
     final sizeMB = file.lengthSync() / (1024 * 1024);
 
     final endpoint = sizeMB > 100
@@ -135,7 +137,7 @@ class CloudinaryService {
             mediaPath,
             filename: file.path.split("/").last,
           ),
-          'upload_preset': uploadPreset,
+          'upload_preset': uploadPresetOverride ?? uploadPreset,
         });
       },
       onProgress: onProgress,
@@ -153,15 +155,36 @@ class CloudinaryService {
     String audioPath, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async =>
-      uploadMedia(audioPath, onProgress: onProgress, cancelToken: cancelToken);
+  }) async {
+    return uploadMedia(
+      audioPath,
+      onProgress: onProgress,
+      cancelToken: cancelToken,
+      uploadPresetOverride: uploadPreset,
+    );
+  }
 
   static Future<String> uploadVideo(
     String videoPath, {
     void Function(int sent, int total)? onProgress,
     CancelToken? cancelToken,
-  }) async =>
-      uploadMedia(videoPath, onProgress: onProgress, cancelToken: cancelToken);
+  }) async {
+    try {
+      return await uploadMedia(
+        videoPath,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+        uploadPresetOverride: videoUploadPreset,
+      );
+    } catch (_) {
+      return await uploadMedia(
+        videoPath,
+        onProgress: onProgress,
+        cancelToken: cancelToken,
+        uploadPresetOverride: uploadPreset,
+      );
+    }
+  }
 
   static Future<String> uploadAudioBytes(
     Uint8List bytes, {

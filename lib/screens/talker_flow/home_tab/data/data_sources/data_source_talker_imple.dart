@@ -32,7 +32,12 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
 
       String mediaUrl = podcastData.mediaUrl;
       if (mediaUrl.isNotEmpty && !mediaUrl.startsWith('http')) {
-        mediaUrl = await CloudinaryService.uploadMedia(mediaUrl);
+        // Upload local files with a preset that matches the selected content type.
+        if (podcastData.contentType == ContentType.video) {
+          mediaUrl = await CloudinaryService.uploadVideo(mediaUrl);
+        } else {
+          mediaUrl = await CloudinaryService.uploadAudio(mediaUrl);
+        }
       }
 
       final updatedPodcastData = PodcastEpisodePublishModel(

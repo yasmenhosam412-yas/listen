@@ -51,8 +51,6 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin {
-  /// Tabs stay unmounted until first opened so background tabs (especially
-  /// PublishedTab with parallel RSS fetches) do not run on cold start.
   final List<bool> _tabEverOpened = [true, false, false, false, false];
   final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
 
@@ -69,7 +67,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   final PodcastProgressStore _progressStore = PodcastProgressStore();
 
-  /// Only when the route actually has a non-blank `episodeId` query param.
   String? get _deeplinkEpisodeId {
     final id = widget.episodeId?.trim();
     if (id == null || id.isEmpty) return null;
@@ -85,9 +82,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
-      context.read<HomeBloc>().add(
-        GetLastListenEvent(uid: FirebaseAuth.instance.currentUser!.uid),
-      );
+      final uid = FirebaseAuth.instance.currentUser?.uid;
+      if (uid != null) {
+        context.read<HomeBloc>().add(GetLastListenEvent(uid: uid));
+      }
 
       final deepId = _deeplinkEpisodeId;
       if (deepId != null) {
@@ -159,7 +157,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
       case 3:
         return FavScreen(onSelectNew: _onSelectNewPodcast);
       case 4:
-        return ListenerProfilePage(onSelectNew: _onSelectNewPodcast);
+        return ListenerProfilePage(
+          onSelectNew: _onSelectNewPodcast,
+          onOpenFavourites: () => changeTap(3),
+        );
       default:
         return const SizedBox.shrink();
     }
@@ -167,9 +168,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _listenToAudioHandler() {
     _playbackStateSub = audioHandler.playbackState.listen((state) async {
+      final ep = currentPodcast;
       if (state.processingState == AudioProcessingState.completed &&
-          currentPodcast != null) {
-        _handleCompletion(currentPodcast!);
+          ep != null) {
+        await _handleCompletion(ep);
       }
     });
   }
@@ -189,18 +191,21 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     if (!mounted) return;
 
-    context.read<ProfileBloc>().add(
-      SaveUserCompletedEvent(
-        UserProgressModel(
-          uid: FirebaseAuth.instance.currentUser!.uid,
-          uuid: episode.uuid,
-          audioUrl: episode.mediaUrl,
-          imageUrl: episode.imageUrl,
-          progress: totalSeconds,
-          title: episode.title,
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      context.read<ProfileBloc>().add(
+        SaveUserCompletedEvent(
+          UserProgressModel(
+            uid: uid,
+            uuid: episode.uuid,
+            audioUrl: episode.mediaUrl,
+            imageUrl: episode.imageUrl,
+            progress: totalSeconds,
+            title: episode.title,
+          ),
         ),
-      ),
-    );
+      );
+    }
 
     if (episode.source == "Published") {
       context.read<PublishBloc>().add(
@@ -227,7 +232,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
     if (_episodeOpensInVideoOverlay(ep)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        VideoOverlay.show(context, ep);
+        VideoOverlay.show(
+          context,
+          ep,
+          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(ep),
+        );
       });
     } else {
       _onSelectNewPodcast(ep, Duration.zero, []);
@@ -340,7 +349,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
           (position.inSeconds - _lastSavedSeconds).abs() > 10) {
         await _progressStore.saveProgress(episodeId, position);
         if (mounted) {
-          _saveProgress(currentPodcast!, position);
+          final ep = currentPodcast;
+          if (ep != null) {
+            _saveProgress(ep, position);
+          }
         }
       }
     });
@@ -352,7 +364,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     if (!mounted) return;
 
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
 
     context.read<HomeBloc>().add(
       SaveLastListenEvent(uid: uid, progress: position, episodeModel: podcast),

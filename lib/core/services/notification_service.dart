@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,7 @@ class NotificationService {
     BaseOptions(
       connectTimeout: const Duration(seconds: 20),
       receiveTimeout: const Duration(seconds: 20),
+      headers: const {'Content-Type': 'application/json'},
       // Read error bodies instead of throwing on 4xx/5xx from the push relay.
       validateStatus: (s) => s != null && s < 600,
     ),
@@ -45,6 +47,122 @@ class NotificationService {
         .toList()
       ..sort();
     return 'fcm:data:${parts.join('|')}';
+  }
+
+  /// Picks first non-empty string value for any of [keys] from FCM [data].
+  static String? _dataString(Map<String, dynamic> data, List<String> keys) {
+    for (final key in keys) {
+      final raw = data[key];
+      if (raw == null) continue;
+      final s = raw.toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return null;
+  }
+
+  /// Firebase Console / topics / Admin SDK vary: title may live only in
+  /// [notification], only in [data], or under alternate keys.
+  static MapEntry<String, String> extractTitleBodyFromRemoteMessage(
+    RemoteMessage message,
+  ) {
+    final n = message.notification;
+    String title = (n?.title ?? '').trim();
+    String body = (n?.body ?? '').trim();
+
+    final data = message.data;
+
+    if (title.isEmpty) {
+      title = _dataString(data, const [
+            'title',
+            'notification_title',
+            'subject',
+            'headline',
+            'head_line',
+          ]) ??
+          '';
+    }
+    if (body.isEmpty) {
+      body = _dataString(data, const [
+            'body',
+            'message',
+            'content',
+            'text',
+            'body_text',
+            'alert',
+            'subtitle',
+          ]) ??
+          '';
+    }
+
+    if (title.isEmpty && body.isNotEmpty) {
+      final first = body.split(RegExp(r'[\r\n]+')).first.trim();
+      title = first.length > 72 ? '${first.substring(0, 69)}…' : first;
+    }
+    if (title.isEmpty) {
+      title = 'Notification';
+    }
+
+    return MapEntry(title, body);
+  }
+
+  /// Ensures [message.data] includes title/body strings for tray payload + inbox.
+  static Map<String, dynamic> inboxDataWithText(
+    RemoteMessage message,
+    String title,
+    String body,
+  ) {
+    final out = <String, dynamic>{
+      for (final e in message.data.entries) e.key: e.value,
+    };
+    final hasTitle = _dataString(out, const ['title', 'notification_title']) != null;
+    final hasBody = _dataString(out, const ['body', 'message', 'content']) != null;
+    if (!hasTitle) out['title'] = title;
+    if (!hasBody) out['body'] = body;
+    return out;
+  }
+
+  /// Title/body for UI when an older inbox row only stored a generic title.
+  static String effectiveInboxTitle(Map<String, dynamic> row) {
+    var t = row['title']?.toString().trim() ?? '';
+    final dataRaw = row['data'];
+    if (dataRaw is Map) {
+      final d = Map<String, dynamic>.from(
+        dataRaw.map((k, v) => MapEntry(k.toString(), v)),
+      );
+      final fromData = _dataString(d, const [
+        'title',
+        'notification_title',
+        'subject',
+        'headline',
+      ]);
+      if (fromData != null &&
+          (t.isEmpty || t == 'Notification' || t == 'notification')) {
+        t = fromData;
+      }
+    }
+    return t;
+  }
+
+  static String effectiveInboxBody(Map<String, dynamic> row) {
+    var b = row['body']?.toString().trim() ?? '';
+    final dataRaw = row['data'];
+    if (dataRaw is Map) {
+      final d = Map<String, dynamic>.from(
+        dataRaw.map((k, v) => MapEntry(k.toString(), v)),
+      );
+      final fromData = _dataString(d, const [
+        'body',
+        'message',
+        'content',
+        'text',
+        'body_text',
+        'alert',
+      ]);
+      if (fromData != null && b.isEmpty) {
+        b = fromData;
+      }
+    }
+    return b;
   }
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
@@ -121,15 +239,15 @@ class NotificationService {
     }
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      final notification = message.notification;
-      final title = notification?.title ??
-          (message.data['title']?.toString() ?? 'Notification');
-      final body = notification?.body ??
-          (message.data['body']?.toString() ?? '');
+      final tb = extractTitleBodyFromRemoteMessage(message);
+      final title = tb.key;
+      final body = tb.value;
+      final dataForStorage = inboxDataWithText(message, title, body);
+
       await saveNotificationToInbox(
         title: title,
         body: body,
-        data: message.data,
+        data: dataForStorage,
       );
 
       final isMobile = !kIsWeb &&
@@ -162,7 +280,7 @@ class NotificationService {
               presentSound: true,
             ),
           ),
-          payload: jsonEncode(message.data),
+          payload: jsonEncode(dataForStorage),
         );
       } catch (e, st) {
         if (kDebugMode) {

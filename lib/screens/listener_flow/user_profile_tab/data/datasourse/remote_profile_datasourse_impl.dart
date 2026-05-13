@@ -242,11 +242,13 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
 
   @override
   Future<List<UserProgressModel>> getUserProgresses() async {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
     final doc = await firebaseFirestore.collection("progresses").doc(uid).get();
 
     if (doc.exists) {
-      final data = doc.data() as Map<String, dynamic>;
+      final data = doc.data();
+      if (data == null) return [];
 
       final progresses = (data["progresses"] as List<dynamic>?) ?? [];
       return progresses.map((e) => UserProgressModel.fromMap(e)).toList();
@@ -257,7 +259,8 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
 
   @override
   Future<void> saveUserProgresses(UserProgressModel userProgress) async {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
     final docRef = firebaseFirestore.collection("progresses").doc(uid);
 
     final snapshot = await docRef.get();
@@ -285,12 +288,15 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
 
   @override
   Future<List<UserProgressModel>> getUserCompleted() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return [];
     final result = await firebaseFirestore
         .collection("completed")
-        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .doc(uid)
         .get();
     if (result.exists) {
-      final data = result.data() as Map<String, dynamic>;
+      final data = result.data();
+      if (data == null) return [];
 
       final completed = (data["completedList"] as List<dynamic>?) ?? [];
       return completed.map((e) => UserProgressModel.fromMap(e)).toList();
@@ -301,7 +307,8 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
 
   @override
   Future<void> saveUserCompleted(UserProgressModel userProgress) async {
-    final userId = FirebaseAuth.instance.currentUser!.uid;
+    final userId = FirebaseAuth.instance.currentUser?.uid;
+    if (userId == null) return;
     final docRef = firebaseFirestore.collection("completed").doc(userId);
 
     final docSnapshot = await docRef.get();
@@ -351,7 +358,9 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
         .doc(uid)
         .get();
 
-    return UserPlan.fromJson(updatedDoc.data()!);
+    final raw = updatedDoc.data();
+    if (raw == null) return userPlan;
+    return UserPlan.fromJson(raw);
   }
 
   @override
@@ -377,7 +386,19 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
         .collection('users')
         .doc(uid)
         .get();
-    return UserModel.fromJson(updatedDoc.data()!);
+    final data = updatedDoc.data();
+    if (data == null) {
+      final fb = FirebaseAuth.instance.currentUser;
+      return UserModel(
+        id: uid,
+        username: username,
+        email: fb?.email ?? '',
+        image: imagePath ?? '',
+        type: UserType.listener.name,
+        listeningCategories: const [],
+      );
+    }
+    return UserModel.fromJson(data);
   }
 
   @override

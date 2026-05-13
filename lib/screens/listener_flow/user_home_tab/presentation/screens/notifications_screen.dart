@@ -85,9 +85,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                     itemBuilder: (context, index) {
                       final item = _notifications[index];
-                      final title =
-                          item['title']?.toString() ?? AppTexts.genericNotification;
-                      final body = item['body']?.toString() ?? '';
+                      final titleRaw =
+                          NotificationService.effectiveInboxTitle(item);
+                      final title = titleRaw.isEmpty
+                          ? AppTexts.genericNotification
+                          : titleRaw;
+                      final body = NotificationService.effectiveInboxBody(item);
                       final timeLabel = _formatTimestamp(item['timestamp']);
 
                       return Material(

@@ -1,5 +1,8 @@
 import 'package:liste/core/utils/app_texts.dart';
 
+// `Genre` names match remote API identifiers (Taddy PODCASTSERIES_*).
+// ignore_for_file: constant_identifier_names
+
 enum UserType { listener, talker }
 
 enum ContentType { audio, video, youtube, rss , podcast}

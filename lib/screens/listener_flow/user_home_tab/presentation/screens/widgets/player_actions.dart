@@ -5,6 +5,7 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../../../core/widgets/download_button.dart';
+import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
 import '../../../../user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -97,6 +98,11 @@ class PlayerActions extends StatelessWidget {
               );
             },
             tooltip: AppTexts.plan,
+          ),
+          _ActionButton(
+            icon: Icons.bedtime_outlined,
+            onTap: () => showSleepTimerSheet(context),
+            tooltip: AppTexts.sleepTimerTitle,
           ),
           DownloadButton(
             fileUrl: displayEpisode.mediaUrl,

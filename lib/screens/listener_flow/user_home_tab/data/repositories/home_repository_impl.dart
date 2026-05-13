@@ -27,7 +27,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -66,7 +66,7 @@ class HomeRepositoryImpl extends HomeRepository {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
       if (cachedData != null) return Right(cachedData);
       
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -80,7 +80,7 @@ class HomeRepositoryImpl extends HomeRepository {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
       return Right(cachedData);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -95,7 +95,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -131,7 +131,7 @@ class HomeRepositoryImpl extends HomeRepository {
       final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
       if (cachedData != null) return Right(cachedData);
 
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -145,7 +145,7 @@ class HomeRepositoryImpl extends HomeRepository {
       final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
       return Right(cachedData);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -157,7 +157,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -173,7 +173,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -204,7 +204,7 @@ class HomeRepositoryImpl extends HomeRepository {
         final localResult = await localDataSourceHome.getLastListen(uid);
         return Right(localResult);
       } catch (innerException) {
-        return Left(ServerFailure(e.toString()));
+        return Left(failureFromException(e));
       }
     }
   }
@@ -221,7 +221,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -231,7 +231,7 @@ class HomeRepositoryImpl extends HomeRepository {
       await localDataSourceHome.saveSearchHistory(query);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -241,7 +241,7 @@ class HomeRepositoryImpl extends HomeRepository {
       final result = await localDataSourceHome.getSearchHistory();
       return Right(result);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -251,7 +251,7 @@ class HomeRepositoryImpl extends HomeRepository {
       await localDataSourceHome.clearSearchHistory();
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 
@@ -261,7 +261,7 @@ class HomeRepositoryImpl extends HomeRepository {
       await localDataSourceHome.removeSearchQuery(query);
       return const Right(null);
     } catch (e) {
-      return Left(ServerFailure(e.toString()));
+      return Left(failureFromException(e));
     }
   }
 }

@@ -24,19 +24,19 @@ Future<List<BooksEntity>> fetchBooksFromXml(String rssUrl) async {
     final books = <BooksEntity>[];
 
     for (final bookNode in document.findAllElements('book')) {
-      final title = bookNode.getElement('title')?.text ?? 'Unknown Title';
-      final language = bookNode.getElement('language')?.text ?? 'Unknown';
+      final title = bookNode.getElement('title')?.value ?? 'Unknown Title';
+      final language = bookNode.getElement('language')?.value ?? 'Unknown';
 
       // Get authors
       final authorsList = bookNode
           .findAllElements('author')
           .map((a) =>
-      '${a.getElement('first_name')?.text ?? ''} ${a.getElement('last_name')?.text ?? ''}')
+      '${a.getElement('first_name')?.value ?? ''} ${a.getElement('last_name')?.value ?? ''}')
           .toList();
       if (authorsList.isEmpty) authorsList.add('Unknown Author');
 
       // MP3 ZIP file URL
-      final zipUrl = bookNode.getElement('url_zip_file')?.text;
+      final zipUrl = bookNode.getElement('url_zip_file')?.value;
       final audioUrls = zipUrl != null ? [zipUrl] : [""];
 
       books.add(BooksEntity(

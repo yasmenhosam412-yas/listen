@@ -76,7 +76,13 @@ class _PodcastChipsState extends State<PodcastChips> {
             duration: const Duration(milliseconds: 300),
             curve: Curves.easeInOut,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            transform: Matrix4.identity()..scale(isSelected ? 1.1 : 1.0),
+            transform: Matrix4.identity()
+              ..scaleByDouble(
+                isSelected ? 1.1 : 1.0,
+                isSelected ? 1.1 : 1.0,
+                1.0,
+                1.0,
+              ),
             child: ChoiceChip(
               label: Text(
                 category.displayName,

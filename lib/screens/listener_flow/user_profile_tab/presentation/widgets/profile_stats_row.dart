@@ -7,12 +7,14 @@ import '../controllers/profile_state.dart';
 
 class ProfileStatsRow extends StatelessWidget {
   final ProfileState state;
+  final VoidCallback onFavouritesTap;
   final VoidCallback onInProgressTap;
   final VoidCallback onCompletedTap;
 
   const ProfileStatsRow({
     super.key,
     required this.state,
+    required this.onFavouritesTap,
     required this.onInProgressTap,
     required this.onCompletedTap,
   });
@@ -39,7 +41,7 @@ class ProfileStatsRow extends StatelessWidget {
             context.watch<FavBloc>().state.favListUUIDS.length.toString(),
             Icons.favorite_rounded,
             Colors.redAccent,
-            () {},
+            onFavouritesTap,
           ),
           _buildVerticalDivider(),
           _buildStatItem(

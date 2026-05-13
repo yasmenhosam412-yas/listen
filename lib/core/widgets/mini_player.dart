@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
@@ -10,7 +11,9 @@ import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
+import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../main.dart';
@@ -113,7 +116,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _header(context, currentMediaItem, playing),
-                      const SizedBox(height: AppPadding.medium),
+                      const SizedBox(height: AppPadding.small),
                       _progressSection(context, currentMediaItem),
                       _controlsRow(playing, isLoading, currentMediaItem),
                     ],
@@ -248,6 +251,21 @@ class _MiniPlayerState extends State<MiniPlayer> {
             ),
           ),
 
+          BlocBuilder<SleepTimerCubit, SleepTimerState>(
+            builder: (context, sleepState) {
+              return IconButton(
+                tooltip: AppTexts.sleepTimerTitle,
+                onPressed: () => showSleepTimerSheet(context),
+                icon: Icon(
+                  Icons.bedtime_outlined,
+                  color: sleepState.isActive
+                      ? AppColors.primary2
+                      : (isDark ? Colors.white70 : Colors.black54),
+                  size: 24,
+                ),
+              );
+            },
+          ),
           IconButton(
             onPressed: () => _openYoutubeOrExpand(context, currentMediaItem),
             icon: Icon(
@@ -310,7 +328,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                 },
               ),
             ),
-            SizedBox(height: AppPadding.small),
+            const SizedBox(height: 2),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(

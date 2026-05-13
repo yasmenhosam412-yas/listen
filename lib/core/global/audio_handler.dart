@@ -90,7 +90,14 @@ class PodcastAudioHandler extends BaseAudioHandler
     _player.sequenceStateStream.listen((SequenceState? sequenceState) {
       final sequence = sequenceState?.effectiveSequence;
       if (sequence == null || sequence.isEmpty) return;
-      final items = sequence.map((source) => source.tag as MediaItem).toList();
+      final items = <MediaItem>[];
+      for (final source in sequence) {
+        final tag = source.tag;
+        if (tag is MediaItem) {
+          items.add(tag);
+        }
+      }
+      if (items.isEmpty) return;
       queue.add(items);
     });
   }
@@ -181,14 +188,15 @@ class PodcastAudioHandler extends BaseAudioHandler
 
     try {
       if (_player.currentIndex == index && _player.audioSource != null) {
-          // Already on the right item, just seek if needed
-          if ((_player.position - initialPosition).abs() > const Duration(seconds: 2)) {
-             await _player.seek(initialPosition);
-          }
+        // Already on the right item, just seek if needed
+        if ((_player.position - initialPosition).abs() >
+            const Duration(seconds: 2)) {
+          await _player.seek(initialPosition);
+        }
       } else {
-          await _player.seek(initialPosition, index: index);
+        await _player.seek(initialPosition, index: index);
       }
-      
+
       if (autoPlay) {
         play();
       }
@@ -203,15 +211,15 @@ class PodcastAudioHandler extends BaseAudioHandler
   }
 
   @override
-  Future<void> updateQueue(List<MediaItem> newQueue) async {
-    final oldQueue = queue.value;
-    if (listEquals(oldQueue, newQueue)) return;
+  Future<void> updateQueue(List<MediaItem> queue) async {
+    final oldQueue = this.queue.value;
+    if (listEquals(oldQueue, queue)) return;
 
     final oldIds = oldQueue.map((e) => e.id).toList();
-    final newIds = newQueue.map((e) => e.id).toList();
+    final newIds = queue.map((e) => e.id).toList();
 
     if (listEquals(oldIds, newIds)) {
-      queue.add(newQueue);
+      this.queue.add(queue);
       return;
     }
 
@@ -221,28 +229,29 @@ class PodcastAudioHandler extends BaseAudioHandler
     final wasPlaying = _player.playing;
 
     // OPTIMIZATION: If we are just appending to the end of the queue, don't reload!
-    if (newIds.length > oldIds.length && listEquals(oldIds, newIds.sublist(0, oldIds.length))) {
-       final itemsToAppend = newQueue.sublist(oldIds.length);
-       final newSources = itemsToAppend.map((item) {
-         return AudioSource.uri(Uri.parse(item.id), tag: item);
-       }).toList();
-       
-       if (_player.audioSource == _playlist) {
-          await _playlist.addAll(newSources);
-          queue.add(newQueue);
-          return;
-       }
+    if (newIds.length > oldIds.length &&
+        listEquals(oldIds, newIds.sublist(0, oldIds.length))) {
+      final itemsToAppend = queue.sublist(oldIds.length);
+      final newSources = itemsToAppend.map((item) {
+        return AudioSource.uri(Uri.parse(item.id), tag: item);
+      }).toList();
+
+      if (_player.audioSource == _playlist) {
+        await _playlist.addAll(newSources);
+        this.queue.add(queue);
+        return;
+      }
     }
 
-    queue.add(newQueue);
+    this.queue.add(queue);
 
-    final sources = newQueue.map((item) {
+    final sources = queue.map((item) {
       return AudioSource.uri(Uri.parse(item.id), tag: item);
     }).toList();
 
     int nextIndex = -1;
     if (currentId != null) {
-      nextIndex = newQueue.indexWhere((item) => item.id == currentId);
+      nextIndex = queue.indexWhere((item) => item.id == currentId);
     }
 
     try {
@@ -267,8 +276,8 @@ class PodcastAudioHandler extends BaseAudioHandler
   }
 
   @override
-  Future<void> updateMediaItem(MediaItem item) async {
-    await _updateMediaItemInternal(item, autoPlay: true);
+  Future<void> updateMediaItem(MediaItem mediaItem) async {
+    await _updateMediaItemInternal(mediaItem, autoPlay: true);
   }
 
   Future<void> _updateMediaItemInternal(

@@ -60,40 +60,60 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
 
   @override
   Future<UserModel> signup(SignupEntity signupData) async {
-    final result = await auth.createUserWithEmailAndPassword(
-      email: signupData.email,
-      password: signupData.pass,
-    );
+    UserCredential? credential;
+    try {
+      credential = await auth.createUserWithEmailAndPassword(
+        email: signupData.email,
+        password: signupData.pass,
+      );
 
-    final user = result.user;
-    if (user == null) {
-      throw Exception("Failed to signup");
+      final user = credential.user;
+      if (user == null) {
+        throw Exception("Failed to signup");
+      }
+
+      await user.updateDisplayName(signupData.username);
+
+      if (signupData.favouriteCategories.length > 5) {
+        throw Exception("Maximum 5 categories allowed");
+      }
+
+      String imageUrl = "";
+      if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
+        final uploadedUrl =
+            await CloudinaryService.uploadImage(signupData.userImage!);
+        imageUrl = uploadedUrl;
+      }
+
+      final userData = UserEntity(
+        id: user.uid,
+        username: signupData.username,
+        email: signupData.email,
+        image: imageUrl,
+        type: signupData.type,
+        listeningCategories: signupData.favouriteCategories,
+      );
+
+      final userModel = await saveUserData(userData);
+      try {
+        await auth.signOut();
+      } catch (_) {
+        // Account + Firestore are valid; sign-out failure should not undo signup.
+      }
+      return userModel;
+    } on FirebaseAuthException {
+      rethrow;
+    } catch (e) {
+      final created = credential?.user;
+      if (created != null) {
+        try {
+          await created.delete();
+        } catch (_) {
+          // Best-effort: avoid leaving orphan auth users when profile/Firestore fails.
+        }
+      }
+      rethrow;
     }
-
-    await user.updateDisplayName(signupData.username);
-
-    if (signupData.favouriteCategories.length > 5) {
-      throw Exception("Maximum 5 categories allowed");
-    }
-
-    String imageUrl = "";
-    if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
-      final uploadedUrl = await CloudinaryService.uploadImage(signupData.userImage!);
-      imageUrl = uploadedUrl;
-    }
-
-    final userData = UserEntity(
-      id: user.uid,
-      username: signupData.username,
-      email: signupData.email,
-      image: imageUrl,
-      type: signupData.type,
-      listeningCategories: signupData.favouriteCategories,
-    );
-
-    final userModel = await saveUserData(userData);
-    await auth.signOut();
-    return userModel;
   }
 
   @override

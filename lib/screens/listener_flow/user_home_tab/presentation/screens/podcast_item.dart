@@ -20,7 +20,10 @@ class PodcastGridItem extends StatelessWidget {
   final EpisodeModel podcast;
   final List<EpisodeModel> allEpisodes;
   final String? podcastSeriesUuid;
-  final Function(EpisodeModel podcast) onSelected;
+  /// [queueEpisodes] should be every episode in playback order for this pick
+  /// (use the merged dialog list when opening from the episodes sheet).
+  final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
+      onSelected;
   final EpisodeModel? podcastSelected;
   final List<String> favUUIDS;
   final bool? published;
@@ -75,7 +78,7 @@ class PodcastGridItem extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return GestureDetector(
-      onTap: () => onSelected(podcast),
+      onTap: () => onSelected(podcast, allEpisodes),
       onDoubleTap: () {
         context.read<FavBloc>().add(
           ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
@@ -237,7 +240,8 @@ class PodcastGridItem extends StatelessWidget {
 class _EpisodesDialogContent extends StatefulWidget {
   final String? podcastSeriesUuid;
   final List<EpisodeModel> initialEpisodes;
-  final Function(EpisodeModel) onSelected;
+  final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
+      onSelected;
 
   const _EpisodesDialogContent({
     required this.podcastSeriesUuid,
@@ -373,7 +377,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                       final ep = episodes[index];
                       return GestureDetector(
                         onTap: () {
-                          widget.onSelected(ep);
+                          widget.onSelected(ep, episodes);
                           Navigator.pop(context);
                         },
                         child: RepaintBoundary(

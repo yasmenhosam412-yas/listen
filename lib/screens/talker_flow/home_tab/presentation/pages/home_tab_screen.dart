@@ -67,7 +67,6 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
   }
 
-  // ---------------- IMAGE ----------------
 
   Future<void> _pickImage() async {
     if (_isPickingImage) return;
@@ -86,11 +85,21 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     }
   }
 
-  // ---------------- FILE ----------------
 
   Future<void> _pickFile() async {
+    final isAudio = _contentType == ContentType.audio;
     final result = await FilePicker.platform.pickFiles(
-      type: _contentType == ContentType.audio ? FileType.audio : FileType.video,
+      type: isAudio ? FileType.audio : FileType.custom,
+      allowedExtensions: isAudio
+          ? null
+          : const [
+              'mp4',
+              'mov',
+              'm4v',
+              'webm',
+              'mkv',
+              'avi',
+            ],
     );
 
     if (result?.files.single.path != null) {
@@ -101,7 +110,6 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     }
   }
 
-  // ---------------- PUBLISH ----------------
 
   void _publish(ListeningCategory category) {
     final hasTitle = _titleController.text.trim().isNotEmpty;
@@ -184,7 +192,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
               onPressed: () => Navigator.pop(dialogContext),
               child: Text(
                 AppTexts.cancel,
-                style: TextStyle(color: isDark ? Colors.white70 : Colors.black87),
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : Colors.black87,
+                ),
               ),
             ),
             TextButton(
@@ -192,7 +202,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 Navigator.pop(dialogContext);
                 context.read<HomeTalkerBloc>().add(DeletePodcastEvent());
               },
-              child:  Text(
+              child: Text(
                 AppTexts.deletePodcastAction,
                 style: TextStyle(color: Colors.red),
               ),
@@ -364,7 +374,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surface,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Theme.of(context).dividerColor),
+                        border: Border.all(
+                          color: Theme.of(context).dividerColor,
+                        ),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,

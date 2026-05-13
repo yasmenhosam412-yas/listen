@@ -53,6 +53,14 @@ class AppTexts {
 
   static String get haveAccountAlready => 'haveAccountAlready'.tr();
 
+  static String get signupExitTitle => 'signup_exit_title'.tr();
+
+  static String get signupExitMessage => 'signup_exit_message'.tr();
+
+  static String get signupStay => 'signup_stay'.tr();
+
+  static String get signupExitToLogin => 'signup_exit_to_login'.tr();
+
   static String get chooseRoleCategories => 'choose_role_categories'.tr();
 
   static String get setUsernameProfileImage =>
@@ -816,6 +824,16 @@ class AppTexts {
   static String surahDescription(String name, String count) =>
       "surah_description".tr(namedArgs: {'name': name, 'count': count});
 
+  static String get quranBrowseByJuz => "quran_browse_by_juz".tr();
+
+  static String get quranJuzAll => "quran_juz_all".tr();
+
+  static String quranJuzN(int n) =>
+      "quran_juz_n".tr(namedArgs: {'n': '$n'});
+
+  static String surahVersesShort(int n) =>
+      "surah_verses_short".tr(namedArgs: {'n': '$n'});
+
   static String get newReviewCommentNotification =>
       "new_review_comment_notification".tr();
 
@@ -840,4 +858,32 @@ class AppTexts {
   static String get loadingPodcastRank => "loading_podcast_rank".tr();
 
   static String get recordMode => "record_mode".tr();
+
+  static String get bubblePopTitle => "bubble_pop_title".tr();
+
+  static String get bubblePopSubtitle => "bubble_pop_subtitle".tr();
+
+  static String bubblesPopped(String n) =>
+      "bubbles_popped".tr(namedArgs: {'n': n});
+
+  static String get bubblePopReset => "bubble_pop_reset".tr();
+
+  static String get bubblePopInvertGravity => "bubble_pop_invert_gravity".tr();
+
+  static String get bubblePopPausedHint => "bubble_pop_paused_hint".tr();
+
+  static String get sleepTimerTitle => "sleep_timer_title".tr();
+
+  static String get sleepTimerSubtitle => "sleep_timer_subtitle".tr();
+
+  static String get sleepTimerEnded => "sleep_timer_ended".tr();
+
+  static String get sleepTimerTurnOff => "sleep_timer_turn_off".tr();
+
+  static String get sleepTimerActive => "sleep_timer_active".tr();
+
+  static String get sleepTimerChoose => "sleep_timer_choose".tr();
+
+  static String sleepTimerMinutes(int n) =>
+      "sleep_timer_minutes".tr(namedArgs: {'n': '$n'});
 }

@@ -155,7 +155,7 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       if (kDebugMode) {
         print("Error updating episode: $e");
       }
-      throw e;
+      rethrow;
     }
   }
 }

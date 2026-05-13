@@ -18,6 +18,7 @@ import 'widgets/player_controls.dart';
 import 'widgets/player_header.dart';
 import 'widgets/player_info.dart';
 import 'widgets/player_progress_bar.dart';
+import 'widgets/bubble_pop_activity.dart';
 import 'widgets/playing_next_list.dart';
 
 class ExpandedPlayer extends StatefulWidget {
@@ -189,7 +190,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                           (context) =>
                               VideoOverlay(activeVideoEpisode: displayEpisode),
                     );
-                    if (!mounted) return;
+                    if (!context.mounted) return;
                     Navigator.of(context).pop();
                   });
                 }
@@ -382,7 +383,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   source: resolvedSource,
                                   cleanedTitle: cleanedTitle,
                                 ),
-                                const SizedBox(height: 48),
+                                const SizedBox(height: 32),
+                                const BubblePopActivity(),
+                                const SizedBox(height: 32),
                                 PlayingNextList(
                                   episodes: episodes,
                                   activeUuid: activeUuid,

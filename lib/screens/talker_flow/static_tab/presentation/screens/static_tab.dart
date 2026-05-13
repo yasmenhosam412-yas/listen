@@ -261,7 +261,7 @@ class _StaticsTabState extends State<StaticsTab> {
                       Routes.settings,
                       extra: state.userModel,
                     );
-                    if (mounted) {
+                    if (context.mounted) {
                       context.read<ProfileBloc>().add(
                         GetUserProfileEvent(
                           uid: FirebaseAuth.instance.currentUser!.uid,

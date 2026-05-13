@@ -159,7 +159,6 @@ class _PublishedTabState extends State<PublishedTab>
     String uuid, {
     required String ownerId,
   }) async {
-    if (_rssEpisodes.containsKey(uuid)) return;
     final cached = await RssCacheManager().getCachedEpisodeModels(url);
     if (cached != null && cached.isNotEmpty) {
       if (mounted) {
@@ -170,7 +169,6 @@ class _PublishedTabState extends State<PublishedTab>
           );
         });
       }
-      return;
     }
 
     if (_isLoadingRss[uuid] ?? false) return;
@@ -578,11 +576,20 @@ class _FeaturedCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
+        final displayEpisodes = getDisplayEpisodes(featured);
+        final rssPlaceholders = featured.episodes
+            .where((e) => e.contentType == ContentType.rss)
+            .toList();
+        final channelEpisodes = displayEpisodes.any(
+              (e) => e.contentType == ContentType.rss,
+            )
+            ? displayEpisodes
+            : [...displayEpisodes, ...rssPlaceholders];
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (context) => ChannelDetailsScreen(
-              series: featured.copyWith(episodes: getDisplayEpisodes(featured)),
+              series: featured.copyWith(episodes: channelEpisodes),
               onSelectNew: onSelectNew,
               userId: (featured.userId?.isNotEmpty == true)
                   ? featured.userId!
@@ -615,32 +622,6 @@ class _FeaturedCard extends StatelessWidget {
                   Icons.podcasts_rounded,
                   size: 180,
                   color: Colors.white,
-                ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: GestureDetector(
-                onTap: () {
-                  context.read<FavBloc>().add(
-                    ToggleFavEvent(
-                      episode: representative,
-                      podcastSerisec: featured.episodes,
-                    ),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    isFaved ? Icons.favorite : Icons.favorite_border,
-                    color: isFaved ? Colors.red : Colors.white,
-                    size: 20,
-                  ),
                 ),
               ),
             ),
@@ -1000,25 +981,17 @@ class _PodcastCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final displayEpisodes = getDisplayEpisodes(series);
-    final displaySeries = series.copyWith(episodes: displayEpisodes);
+    final rssPlaceholders = series.episodes
+        .where((e) => e.contentType == ContentType.rss)
+        .toList();
+    final channelEpisodes = displayEpisodes.any((e) => e.contentType == ContentType.rss)
+        ? displayEpisodes
+        : [...displayEpisodes, ...rssPlaceholders];
+    final displaySeries = series.copyWith(
+      episodes: channelEpisodes,
+    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final representative = EpisodeModel(
-      uuid: series.uuid,
-      title: series.name,
-      description: series.description,
-      mediaUrl: series.episodes.isNotEmpty
-          ? series.episodes.first.mediaUrl
-          : "",
-      imageUrl: series.imageUrl,
-      userId:
-          series.userId ??
-          (series.episodes.isNotEmpty
-              ? series.episodes.first.userId
-              : series.uuid),
-      rating: series.rating ?? 0.0,
-      source: "Published",
-    );
 
     return GestureDetector(
       onTap: () {
@@ -1066,34 +1039,6 @@ class _PodcastCard extends StatelessWidget {
                 ),
                 Positioned(
                   top: 8,
-                  left: 8,
-                  child: GestureDetector(
-                    onTap: () {
-                      context.read<FavBloc>().add(
-                        ToggleFavEvent(
-                          episode: representative,
-                          podcastSerisec: series.episodes,
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        isFaved
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: isFaved ? Colors.red : Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 8,
                   right: 8,
                   child: _GlassBadge(avgRating: displaySeries.avgRating),
                 ),
@@ -1112,7 +1057,9 @@ class _PodcastCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              AppTexts.episodesCount(displayEpisodes.length),
+              AppTexts.episodesCount(
+                displayEpisodes.where((e) => e.contentType != ContentType.rss).length,
+              ),
               style: AppTextStyles.font14Grey.copyWith(fontSize: 12),
             ),
           ],

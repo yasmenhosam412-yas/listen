@@ -10,7 +10,8 @@ import '../../controller/home_state.dart';
 
 class SearchGrid extends StatelessWidget {
   final List<SearchEpisode> searchResults;
-  final Function(EpisodeModel) onSelected;
+  final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
+      onSelected;
   final bool isPlaying;
   final EpisodeModel? podcastSelected;
   final List<String> favoriteUuids;

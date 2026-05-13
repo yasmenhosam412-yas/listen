@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -10,15 +12,37 @@ import '../../../../../core/utils/enums.dart';
 class VideoOverlay extends StatefulWidget {
   final EpisodeModel activeVideoEpisode;
 
-  const VideoOverlay({super.key, required this.activeVideoEpisode});
+  /// Retro TV frame. Defaults to [useTelevisionChromeFor] so only real YouTube
+  /// URLs get the cabinet UI; plain MP4/HLS episodes use [televisionChrome] false.
+  final bool useTelevisionChrome;
 
-  static Future<void> show(BuildContext context, EpisodeModel episode) {
+  VideoOverlay({
+    super.key,
+    required this.activeVideoEpisode,
+    bool? useTelevisionChrome,
+  }) : useTelevisionChrome =
+            useTelevisionChrome ?? useTelevisionChromeFor(activeVideoEpisode);
+
+  /// True when [mediaUrl] is a YouTube watch / youtu.be link (TV UI only for these).
+  static bool useTelevisionChromeFor(EpisodeModel ep) {
+    final id = YoutubePlayer.convertUrlToId(ep.mediaUrl.trim());
+    return id != null && id.isNotEmpty;
+  }
+
+  static Future<void> show(
+    BuildContext context,
+    EpisodeModel episode, {
+    bool? useTelevisionChrome,
+  }) {
     return showDialog<void>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.transparent,
       useSafeArea: false,
-      builder: (_) => VideoOverlay(activeVideoEpisode: episode),
+      builder: (_) => VideoOverlay(
+        activeVideoEpisode: episode,
+        useTelevisionChrome: useTelevisionChrome,
+      ),
     );
   }
 
@@ -34,6 +58,11 @@ class _VideoOverlayState extends State<VideoOverlay> {
   bool _initFailed = false;
   bool _locked = false;
 
+  bool _episodeUsesYoutubePlayer(EpisodeModel ep) {
+    final id = YoutubePlayer.convertUrlToId(ep.mediaUrl.trim());
+    return id != null && id.isNotEmpty;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -42,8 +71,8 @@ class _VideoOverlayState extends State<VideoOverlay> {
 
   Future<void> _initializePlayer() async {
     final ep = widget.activeVideoEpisode;
-    if (ep.contentType == ContentType.youtube) {
-      final videoId = YoutubePlayer.convertUrlToId(ep.mediaUrl);
+    if (_episodeUsesYoutubePlayer(ep)) {
+      final videoId = YoutubePlayer.convertUrlToId(ep.mediaUrl.trim());
       if (videoId == null || videoId.isEmpty) {
         if (mounted) setState(() => _initFailed = true);
         return;
@@ -54,6 +83,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
           autoPlay: true,
           mute: false,
           enableCaption: false,
+          showLiveFullscreenButton: false,
         ),
       );
       if (mounted) setState(() => _isInitialized = true);
@@ -81,6 +111,8 @@ class _VideoOverlayState extends State<VideoOverlay> {
         debugPrint("Error initializing video player: $e");
         if (mounted) setState(() => _initFailed = true);
       }
+    } else {
+      if (mounted) setState(() => _initFailed = true);
     }
   }
 
@@ -118,6 +150,75 @@ class _VideoOverlayState extends State<VideoOverlay> {
     Navigator.of(context).maybePop();
   }
 
+  Widget _buildPlainFullscreen(
+    BuildContext context,
+    double maxPlayerH,
+    bool isYoutube,
+  ) {
+    final ep = widget.activeVideoEpisode;
+    final screen = MediaQuery.sizeOf(context);
+    final playerMaxH = math.max(maxPlayerH, screen.height * 0.72);
+
+    return PopScope(
+      canPop: !_locked,
+      child: Material(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _locked ? null : _close,
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.92)),
+            ),
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    child: _TopControlBar(
+                      episode: ep,
+                      isYoutube: isYoutube,
+                      locked: _locked,
+                      onToggleLock: () => setState(() => _locked = !_locked),
+                      onClose: _close,
+                    ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: _buildScreenContent(context, playerMaxH, isYoutube),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                    child: Text(
+                      _locked
+                          ? 'Locked — tap lock to unlock or power to exit.'
+                          : 'Tap dimmed area to close, or use power.',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.38),
+                        fontSize: 11,
+                        height: 1.35,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _videoPlayerController?.dispose();
@@ -129,9 +230,13 @@ class _VideoOverlayState extends State<VideoOverlay> {
   @override
   Widget build(BuildContext context) {
     final ep = widget.activeVideoEpisode;
-    final isYoutube = ep.contentType == ContentType.youtube;
+    final isYoutube = _episodeUsesYoutubePlayer(ep);
     final screen = MediaQuery.sizeOf(context);
     final maxPlayerH = screen.height * 0.5;
+
+    if (!widget.useTelevisionChrome) {
+      return _buildPlainFullscreen(context, maxPlayerH, isYoutube);
+    }
 
     return PopScope(
       canPop: !_locked,
@@ -229,16 +334,29 @@ class _VideoOverlayState extends State<VideoOverlay> {
       child: isYoutube
           ? AspectRatio(
               aspectRatio: 16 / 9,
-              child: YoutubePlayer(
-                controller: _youtubeController!,
-                showVideoProgressIndicator: true,
-                progressIndicatorColor: AppColors.amber,
-                progressColors: ProgressBarColors(
-                  playedColor: AppColors.amber,
-                  handleColor: AppColors.amberTwo,
-                  bufferedColor: Colors.white.withValues(alpha: 0.35),
-                  backgroundColor: Colors.white.withValues(alpha: 0.12),
-                ),
+              child: Builder(
+                builder: (context) {
+                  final barColors = ProgressBarColors(
+                    playedColor: AppColors.amber,
+                    handleColor: AppColors.amberTwo,
+                    bufferedColor: Colors.white.withValues(alpha: 0.35),
+                    backgroundColor: Colors.white.withValues(alpha: 0.12),
+                  );
+                  return YoutubePlayer(
+                    controller: _youtubeController!,
+                    showVideoProgressIndicator: true,
+                    progressIndicatorColor: AppColors.amber,
+                    progressColors: barColors,
+                    bottomActions: [
+                      const SizedBox(width: 14),
+                      const CurrentPosition(),
+                      const SizedBox(width: 8),
+                      ProgressBar(isExpanded: true, colors: barColors),
+                      const RemainingDuration(),
+                      const PlaybackSpeedButton(),
+                    ],
+                  );
+                },
               ),
             )
           : AspectRatio(

@@ -11,6 +11,7 @@ import 'profile_stats_row.dart';
 class ProfileAppBar extends StatelessWidget {
   final ProfileState state;
   final VoidCallback onRefresh;
+  final VoidCallback onFavouritesTap;
   final VoidCallback onInProgressTap;
   final VoidCallback onCompletedTap;
 
@@ -18,6 +19,7 @@ class ProfileAppBar extends StatelessWidget {
     super.key,
     required this.state,
     required this.onRefresh,
+    required this.onFavouritesTap,
     required this.onInProgressTap,
     required this.onCompletedTap,
   });
@@ -62,79 +64,99 @@ class ProfileAppBar extends StatelessWidget {
               end: Alignment.bottomCenter,
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const SizedBox(height: 60),
-              Stack(
-                alignment: Alignment.bottomRight,
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.white, width: 4),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.3),
-                          blurRadius: 15,
-                          offset: const Offset(0, 8),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: constraints.maxWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 56),
+                      Stack(
+                        alignment: Alignment.bottomRight,
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.grey.shade800
+                                    : Colors.white,
+                                width: 4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  blurRadius: 15,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: CircleAvatar(
+                              radius: 60,
+                              backgroundColor: isDark
+                                  ? Colors.grey.shade900
+                                  : Colors.white,
+                              backgroundImage: profile.image.isNotEmpty
+                                  ? CachedNetworkImageProvider(profile.image)
+                                  : null,
+                              child: profile.image.isEmpty
+                                  ? const Icon(
+                                      Icons.person,
+                                      size: 70,
+                                      color: AppColors.primary2,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: const BoxDecoration(
+                              color: AppColors.amber,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.star_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        profile.username,
+                        style: AppTextStyles.font16White.copyWith(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                          color: isDark ? Colors.white : Colors.white,
                         ),
-                      ],
-                    ),
-                    child: CircleAvatar(
-                      radius: 60,
-                      backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
-                      backgroundImage: profile.image.isNotEmpty
-                          ? CachedNetworkImageProvider(profile.image)
-                          : null,
-                      child: profile.image.isEmpty
-                          ? const Icon(
-                              Icons.person,
-                              size: 70,
-                              color: AppColors.primary2,
-                            )
-                          : null,
-                    ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        profile.email,
+                        style: AppTextStyles.font14White.copyWith(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      ProfileStatsRow(
+                        state: state,
+                        onFavouritesTap: onFavouritesTap,
+                        onInProgressTap: onInProgressTap,
+                        onCompletedTap: onCompletedTap,
+                      ),
+                    ],
                   ),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: AppColors.amber,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.star_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                profile.username,
-                style: AppTextStyles.font16White.copyWith(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.5,
-                  color: isDark ? Colors.white : Colors.white,
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                profile.email,
-                style: AppTextStyles.font14White.copyWith(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 24),
-              ProfileStatsRow(
-                state: state,
-                onInProgressTap: onInProgressTap,
-                onCompletedTap: onCompletedTap,
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),

@@ -30,7 +30,7 @@ class GridShimmer extends StatelessWidget {
               imageUrl: "",
             ),
             allEpisodes: const [],
-            onSelected: (podcast) {},
+            onSelected: (_, __) {},
             podcastSelected: const EpisodeModel(
               uuid: "uuid",
               title: "title",

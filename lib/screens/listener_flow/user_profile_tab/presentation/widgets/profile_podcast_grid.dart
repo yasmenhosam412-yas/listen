@@ -35,6 +35,9 @@ class ProfilePodcastGrid extends StatelessWidget {
       ),
       itemBuilder: (context, index) {
         final podcast = podcasts[index];
+        if (podcast.episodes.isEmpty) {
+          return const SizedBox.shrink();
+        }
         final episode = podcast.episodes.first;
         final isSelected = selectedPodcasts.any((e) => e.uuid == episode.uuid);
 

@@ -4,7 +4,8 @@ import '../../../data/models/popular_content_model.dart';
 
 class PodcastContentSingle extends StatelessWidget {
   final List<EpisodeModel> episodes;
-  final Function(EpisodeModel) onSelected;
+  final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
+      onSelected;
   final List<String> favUUIDS;
   final List<EpisodeModel> Function(EpisodeModel)? getAllEpisodesFor;
   final String? Function(EpisodeModel)? getSeriesUuidFor;

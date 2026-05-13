@@ -44,8 +44,99 @@ class _SignupState extends State<Signup> {
 
   final GlobalKey<FormState> _formKeyStep1 = GlobalKey<FormState>();
   final GlobalKey<FormState> _formKeyStep3 = GlobalKey<FormState>();
-  Type toasts = Toasts;
   bool isTalker = false;
+
+  bool get _hasEnteredAnyData {
+    return email.text.trim().isNotEmpty ||
+        pass.text.isNotEmpty ||
+        confirmPass.text.isNotEmpty ||
+        username.text.trim().isNotEmpty ||
+        _selectedCategories.isNotEmpty ||
+        _profileImage != null;
+  }
+
+  Future<bool> _confirmAbandonSignup() async {
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppTexts.signupExitTitle),
+        content: Text(AppTexts.signupExitMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(AppTexts.signupStay),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(AppTexts.signupExitToLogin),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  /// System back / AppBar: previous step, or confirm exit on step 0.
+  Future<void> _handleBackOrExit() async {
+    if (!mounted) return;
+    if (_currentStep > 0) {
+      _previousStep();
+      return;
+    }
+    if (!_hasEnteredAnyData) {
+      context.pop();
+      return;
+    }
+    if (await _confirmAbandonSignup() && mounted) {
+      context.pop();
+    }
+  }
+
+  /// "Already have account" — never silently skips unfinished steps.
+  Future<void> _onTapLoginInstead() async {
+    if (!mounted) return;
+    if (_currentStep > 0 || _hasEnteredAnyData) {
+      if (await _confirmAbandonSignup() && mounted) {
+        context.pop();
+      }
+      return;
+    }
+    context.pop();
+  }
+
+  Widget _loginInsteadFooter() {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: GestureDetector(
+        onTap: _onTapLoginInstead,
+        child: Text.rich(
+          TextSpan(
+            style: isDark
+                ? AppTextStyles.font14White
+                : AppTextStyles.font14Black,
+            children: [
+              TextSpan(text: AppTexts.haveAccountAlready),
+              TextSpan(
+                text: ' ${AppTexts.login}',
+                style:
+                    (isDark
+                            ? AppTextStyles.font14White
+                            : AppTextStyles.font14Black)
+                        .copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.purple,
+                        ),
+              ),
+            ],
+          ),
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
 
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
@@ -121,14 +212,26 @@ class _SignupState extends State<Signup> {
     ];
 
     return PopScope(
-      canPop: (_currentStep > 0) ? false : true,
+      canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (_currentStep > 0) {
-          _previousStep();
-        }
+        if (didPop) return;
+        _handleBackOrExit();
       },
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          toolbarHeight: 48,
+          leading: IconButton(
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+            onPressed: _handleBackOrExit,
+          ),
+        ),
         body: PageView(
           controller: _pageController,
           physics: const NeverScrollableScrollPhysics(),
@@ -136,7 +239,12 @@ class _SignupState extends State<Signup> {
             Form(
               key: _formKeyStep1,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppPadding.medium),
+                padding: const EdgeInsets.fromLTRB(
+                  AppPadding.medium,
+                  AppPadding.small,
+                  AppPadding.medium,
+                  AppPadding.medium,
+                ),
                 child: Column(
                   spacing: AppPadding.small,
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -144,8 +252,9 @@ class _SignupState extends State<Signup> {
                     BuildHeader(
                       title: stepTitles[0],
                       waves: AppImages.wavesPurple,
+                      compact: true,
                     ),
-                    const SizedBox(height: AppPadding.medium),
+                    const SizedBox(height: AppPadding.small),
                     SectionTitle(text: AppTexts.enterCredentials),
                     CustomTextField(
                       controller: email,
@@ -209,21 +318,28 @@ class _SignupState extends State<Signup> {
                         textSize: 18,
                       ),
                     ),
+                    _loginInsteadFooter(),
                   ],
                 ),
               ),
             ),
 
             SingleChildScrollView(
-              padding: const EdgeInsets.all(AppPadding.medium),
+              padding: const EdgeInsets.fromLTRB(
+                AppPadding.medium,
+                AppPadding.small,
+                AppPadding.medium,
+                AppPadding.medium,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   BuildHeader(
                     title: stepTitles[1],
                     waves: AppImages.wavesPurple,
+                    compact: true,
                   ),
-                  SizedBox(height: AppPadding.medium),
+                  const SizedBox(height: AppPadding.small),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -232,7 +348,9 @@ class _SignupState extends State<Signup> {
                           UserType.listener.name,
                           style: (isTalker == false)
                               ? AppTextStyles.font16White
-                              : (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black),
+                              : (isDark
+                                    ? AppTextStyles.font16White
+                                    : AppTextStyles.font16Black),
                         ),
                         selected: !isTalker,
                         showCheckmark: false,
@@ -241,22 +359,32 @@ class _SignupState extends State<Signup> {
                             isTalker = false;
                           });
                         },
-                        disabledColor: isDark ? Colors.grey.shade900 : Colors.white,
+                        disabledColor: isDark
+                            ? Colors.grey.shade900
+                            : Colors.white,
                         selectedColor: AppColors.purple,
-                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
+                        backgroundColor: isDark
+                            ? Colors.grey.shade900
+                            : Colors.white,
                       ),
                       const SizedBox(width: 12),
                       ChoiceChip(
-                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.white,
+                        backgroundColor: isDark
+                            ? Colors.grey.shade900
+                            : Colors.white,
                         label: Text(
                           UserType.talker.name,
                           style: (isTalker == true)
                               ? AppTextStyles.font16White
-                              : (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black),
+                              : (isDark
+                                    ? AppTextStyles.font16White
+                                    : AppTextStyles.font16Black),
                         ),
                         selected: isTalker,
                         showCheckmark: false,
-                        disabledColor: isDark ? Colors.grey.shade900 : Colors.white,
+                        disabledColor: isDark
+                            ? Colors.grey.shade900
+                            : Colors.white,
                         selectedColor: AppColors.purple,
                         onSelected: (value) {
                           setState(() {
@@ -275,17 +403,23 @@ class _SignupState extends State<Signup> {
                         decoration: BoxDecoration(
                           color: _selectedCategories.contains(cat.name)
                               ? AppColors.purple.withValues(alpha: 0.1)
-                              : (isDark ? theme.colorScheme.surface : Colors.white),
+                              : (isDark
+                                    ? theme.colorScheme.surface
+                                    : Colors.white),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: _selectedCategories.contains(cat.name)
                                 ? AppColors.purple
-                                : (isDark ? Colors.grey.shade800 : Colors.grey.shade300),
+                                : (isDark
+                                      ? Colors.grey.shade800
+                                      : Colors.grey.shade300),
                             width: 1.5,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+                              color: Colors.black.withValues(
+                                alpha: isDark ? 0.2 : 0.05,
+                              ),
                               blurRadius: 6,
                               offset: const Offset(0, 3),
                             ),
@@ -299,30 +433,43 @@ class _SignupState extends State<Signup> {
                           checkColor: Colors.white,
                           title: Text(
                             cat.displayName,
-                            style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black).copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: _selectedCategories.contains(cat.name)
-                                  ? AppColors.purple
-                                  : (isDark ? Colors.white70 : Colors.black87),
-                            ),
+                            style:
+                                (isDark
+                                        ? AppTextStyles.font16White
+                                        : AppTextStyles.font16Black)
+                                    .copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          _selectedCategories.contains(cat.name)
+                                          ? AppColors.purple
+                                          : (isDark
+                                                ? Colors.white70
+                                                : Colors.black87),
+                                    ),
                           ),
                           subtitle: Text(
                             cat.description,
-                            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-                              color: isDark ? Colors.white54 : Colors.grey.shade600,
-                              fontSize: 12,
-                            ),
+                            style:
+                                (isDark
+                                        ? AppTextStyles.font14White
+                                        : AppTextStyles.font14Black)
+                                    .copyWith(
+                                      color: isDark
+                                          ? Colors.white54
+                                          : Colors.grey.shade600,
+                                      fontSize: 12,
+                                    ),
                           ),
                           value: _selectedCategories.contains(cat.name),
                           onChanged: (selected) {
-                                  setState(() {
-                                    if (selected == true) {
-                                      _selectedCategories.add(cat.name);
-                                    } else {
-                                      _selectedCategories.remove(cat.name);
-                                    }
-                                  });
-                                },
+                            setState(() {
+                              if (selected == true) {
+                                _selectedCategories.add(cat.name);
+                              } else {
+                                _selectedCategories.remove(cat.name);
+                              }
+                            });
+                          },
                         ),
                       );
                     }).toList(),
@@ -337,6 +484,7 @@ class _SignupState extends State<Signup> {
                       textSize: 18,
                     ),
                   ),
+                  _loginInsteadFooter(),
                 ],
               ),
             ),
@@ -344,22 +492,30 @@ class _SignupState extends State<Signup> {
             Form(
               key: _formKeyStep3,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppPadding.medium),
+                padding: const EdgeInsets.fromLTRB(
+                  AppPadding.medium,
+                  AppPadding.small,
+                  AppPadding.medium,
+                  AppPadding.medium,
+                ),
                 child: Column(
                   children: [
                     BuildHeader(
                       title: stepTitles[2],
                       waves: AppImages.wavesPurple,
+                      compact: true,
                     ),
-                    const SizedBox(height: AppPadding.medium),
+                    const SizedBox(height: AppPadding.small),
                     SectionTitle(text: AppTexts.finalizeProfile),
-                    const SizedBox(height: AppPadding.medium),
+                    const SizedBox(height: AppPadding.small),
 
                     GestureDetector(
                       onTap: _pickImage,
                       child: CircleAvatar(
                         radius: 45,
-                        backgroundColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
+                        backgroundColor: isDark
+                            ? Colors.grey.shade900
+                            : Colors.grey.shade100,
                         backgroundImage: _profileImage != null
                             ? FileImage(_profileImage!)
                             : null,
@@ -417,14 +573,19 @@ class _SignupState extends State<Signup> {
                           );
                         }
 
-                        return SizedBox(
-                          width: MediaQuery.sizeOf(context).width * 0.9,
-                          child: CustomElevatedButton(
-                            text: AppTexts.finish,
-                            onPressed: _finishSignup,
-                            backgroundColor: AppColors.purple,
-                            textSize: 18,
-                          ),
+                        return Column(
+                          children: [
+                            SizedBox(
+                              width: MediaQuery.sizeOf(context).width * 0.9,
+                              child: CustomElevatedButton(
+                                text: AppTexts.finish,
+                                onPressed: _finishSignup,
+                                backgroundColor: AppColors.purple,
+                                textSize: 18,
+                              ),
+                            ),
+                            _loginInsteadFooter(),
+                          ],
                         );
                       },
                     ),

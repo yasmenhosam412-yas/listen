@@ -6,9 +6,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
@@ -97,6 +99,9 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   final ScrollController _scrollController = ScrollController();
   int _hydrateGeneration = 0;
   int _reviewHydrateGeneration = 0;
+
+  /// Avoid double-taps starting duplicate loads / double pops.
+  bool _playTransitionInFlight = false;
 
   static const int _maxHydrateUuidsPerPass = 48;
   static const int _hydrateChunkSize = 8;
@@ -462,6 +467,33 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     return null;
   }
 
+  bool _episodeCanStartPlayback(EpisodeModel e) {
+    final url = e.mediaUrl.trim();
+    if (e.contentType == ContentType.youtube ||
+        e.contentType == ContentType.video) {
+      return url.isNotEmpty;
+    }
+    return e.hasPlayableMedia;
+  }
+
+  /// Playable episodes only, rotated so [selected] is first when present.
+  List<EpisodeModel> _playbackQueue(EpisodeModel selected) {
+    final playable =
+        _allEpisodes.where((e) => _episodeCanStartPlayback(e)).toList();
+    if (playable.isEmpty) {
+      return _episodeCanStartPlayback(selected) ? [selected] : const [];
+    }
+    final i = playable.indexWhere((e) => e.uuid == selected.uuid);
+    if (i <= 0) return playable;
+    return [...playable.sublist(i), ...playable.sublist(0, i)];
+  }
+
+  void _endPlayTransitionSoon() {
+    Future<void>.delayed(const Duration(milliseconds: 320), () {
+      if (mounted) _playTransitionInFlight = false;
+    });
+  }
+
   void _onEpisodeLike(EpisodeModel ep) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) {
@@ -565,6 +597,13 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   }
 
   void _onEpisodeSelected(EpisodeModel episode) {
+    if (_playTransitionInFlight) return;
+
+    if (!_episodeCanStartPlayback(episode)) {
+      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+      return;
+    }
+
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (!episode.isViewed) {
       if (uid != null) {
@@ -594,48 +633,155 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       source:
           latestRaw.contentType == ContentType.rss ? "RSS" : "Published",
     );
-    final shouldOpenYoutubeOverlay =
-        latest.contentType == ContentType.youtube &&
-        latest.mediaUrl.trim().isNotEmpty;
-    if (shouldOpenYoutubeOverlay) {
+    final shouldOpenVideoOverlay =
+        (latest.contentType == ContentType.youtube ||
+            latest.contentType == ContentType.video) &&
+            latest.mediaUrl.trim().isNotEmpty;
+    if (shouldOpenVideoOverlay) {
+      _playTransitionInFlight = true;
+      HapticFeedback.lightImpact();
       showDialog<void>(
         context: context,
-        builder: (context) => VideoOverlay(activeVideoEpisode: latest),
-      );
+        builder: (dialogContext) => VideoOverlay(
+          activeVideoEpisode: latest,
+          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(latest),
+        ),
+      ).whenComplete(() {
+        if (mounted) _playTransitionInFlight = false;
+      });
       return;
     }
 
-    widget.onSelectNew(latest, Duration.zero, _allEpisodes);
-    if (mounted) Navigator.of(context).pop();
+    final queue = _playbackQueue(latest);
+    if (queue.isEmpty) {
+      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+      return;
+    }
+
+    _playTransitionInFlight = true;
+    HapticFeedback.lightImpact();
+    widget.onSelectNew(latest, Duration.zero, queue);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        _playTransitionInFlight = false;
+        return;
+      }
+      Navigator.of(context).pop();
+      _endPlayTransitionSoon();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
-          _buildAppBar(),
-          SliverToBoxAdapter(child: ChannelInfo(series: widget.series)),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final ep = _allEpisodes[index];
-              return EpisodeItem(
-                ep: ep,
-                allEpisodes: _allEpisodes,
-                onTap: () => _onEpisodeSelected(ep),
-                onLike: _onEpisodeLike,
-                onComment: _onEpisodeComment,
-              );
-            }, childCount: _allEpisodes.length),
+          _buildAppBar(context),
+          SliverToBoxAdapter(
+            child: Transform.translate(
+              offset: const Offset(0, -22),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                child: ColoredBox(
+                  color: theme.scaffoldBackgroundColor,
+                  child: ChannelInfo(
+                    series: widget.series,
+                    episodeCount: _allEpisodes.length,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary2,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      AppTexts.episodes,
+                      style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black)
+                          .copyWith(fontWeight: FontWeight.w800, fontSize: 18),
+                    ),
+                  ),
+                  Text(
+                    AppTexts.episodesCount(_allEpisodes.length),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white54 : Colors.black45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                final ep = _allEpisodes[index];
+                return EpisodeItem(
+                  ep: ep,
+                  allEpisodes: _allEpisodes,
+                  onTap: () => _onEpisodeSelected(ep),
+                  onLike: _onEpisodeLike,
+                  onComment: _onEpisodeComment,
+                );
+              }, childCount: _allEpisodes.length),
+            ),
           ),
           if (_isLoadingRss && _rssStreamBuffer.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary2),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : AppColors.primary2.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+                    child: Column(
+                      children: [
+                        const SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary2,
+                            strokeWidth: 3,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          AppTexts.loading,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 15,
+                            color: isDark ? Colors.white70 : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -645,15 +791,75 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     );
   }
 
-  Widget _buildAppBar() {
+  Widget _buildAppBar(BuildContext context) {
+    final topPad = MediaQuery.paddingOf(context).top;
     return SliverAppBar(
-      expandedHeight: 260,
+      expandedHeight: 248 + topPad * 0.35,
       pinned: true,
+      stretch: true,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       backgroundColor: AppColors.primary2,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: Colors.white,
+      iconTheme: const IconThemeData(color: Colors.white),
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 4),
+        child: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.28),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
+          ),
+        ),
+      ),
       flexibleSpace: FlexibleSpaceBar(
-        background: CachedNetworkImage(
-          imageUrl: widget.series.imageUrl,
-          fit: BoxFit.cover,
+        collapseMode: CollapseMode.parallax,
+        stretchModes: const [StretchMode.zoomBackground, StretchMode.blurBackground],
+        titlePadding: const EdgeInsetsDirectional.only(start: 52, bottom: 14, end: 16),
+        centerTitle: false,
+        title: Text(
+          widget.series.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+            letterSpacing: -0.2,
+            shadows: [
+              Shadow(offset: Offset(0, 1), blurRadius: 6, color: Colors.black54),
+            ],
+          ),
+        ),
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            CachedNetworkImage(
+              imageUrl: widget.series.imageUrl,
+              fit: BoxFit.cover,
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.55),
+                    Colors.black.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.82),
+                  ],
+                  stops: const [0.0, 0.42, 1.0],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

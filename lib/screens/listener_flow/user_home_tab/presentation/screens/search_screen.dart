@@ -151,7 +151,10 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _onPodcastSelected(EpisodeModel episode, List<EpisodeModel> episodes) {
-    widget.onSelectNew(episode, Duration.zero, episodes);
+    final queueSource = episodes.any((e) => e.uuid == episode.uuid)
+        ? episodes
+        : <EpisodeModel>[episode, ...episodes];
+    widget.onSelectNew(episode, Duration.zero, queueSource);
     Navigator.pop(context);
   }
 
@@ -180,6 +183,17 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
+  Future<void> _persistRecentSearches(List<String> next) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (next.isEmpty) {
+      await prefs.remove(_recentSearchesKey);
+    } else {
+      await prefs.setStringList(_recentSearchesKey, next);
+    }
+    if (!mounted) return;
+    setState(() => _localRecentSearches = next);
+  }
+
   Future<void> _saveRecentSearch(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
@@ -189,10 +203,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (next.length > _maxRecentSearches) {
       next.removeRange(_maxRecentSearches, next.length);
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_recentSearchesKey, next);
-    if (!mounted) return;
-    setState(() => _localRecentSearches = next);
+    await _persistRecentSearches(next);
   }
 
   Future<void> _cacheQueryResults(String query, List<PodcastSeriesModel> results) async {
@@ -406,9 +417,9 @@ class _SearchScreenState extends State<SearchScreen> {
                             podcast: firstEpisode,
                             allEpisodes: podcastSeries.episodes,
                             podcastSeriesUuid: podcastSeries.uuid,
-                            onSelected: (episode) => _onPodcastSelected(
+                            onSelected: (episode, queue) => _onPodcastSelected(
                               episode,
-                              podcastSeries.episodes,
+                              queue,
                             ),
                             podcastSelected: null,
                             favUUIDS: favState.favListUUIDS,
@@ -446,8 +457,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
               TextButton(
-                onPressed: () {
-                  setState(() => _localRecentSearches = []);
+                onPressed: () async {
+                  await _persistRecentSearches([]);
+                  if (!context.mounted) return;
                   context.read<HomeBloc>().add(ClearSearchHistoryEvent());
                 },
                 child: Text(
@@ -484,11 +496,11 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
                 trailing: IconButton(
                   icon: const Icon(Icons.close, size: 18, color: Colors.grey),
-                  onPressed: () {
-                    setState(() {
-                      _localRecentSearches = List<String>.from(_localRecentSearches)
-                        ..remove(query);
-                    });
+                  onPressed: () async {
+                    final next = List<String>.from(_localRecentSearches)
+                      ..remove(query);
+                    await _persistRecentSearches(next);
+                    if (!context.mounted) return;
                     context.read<HomeBloc>().add(RemoveSearchQueryEvent(query));
                   },
                 ),

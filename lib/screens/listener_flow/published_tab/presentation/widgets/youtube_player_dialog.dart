@@ -28,6 +28,7 @@ class _YoutubePlayerDialogState extends State<YoutubePlayerDialog> {
       flags: const YoutubePlayerFlags(
         autoPlay: true,
         mute: false,
+        showLiveFullscreenButton: false,
       ),
     );
   }
@@ -66,6 +67,20 @@ class _YoutubePlayerDialogState extends State<YoutubePlayerDialog> {
               playedColor: AppColors.primary2,
               handleColor: AppColors.primary2,
             ),
+            bottomActions: const [
+              SizedBox(width: 14),
+              CurrentPosition(),
+              SizedBox(width: 8),
+              ProgressBar(
+                isExpanded: true,
+                colors: ProgressBarColors(
+                  playedColor: AppColors.primary2,
+                  handleColor: AppColors.primary2,
+                ),
+              ),
+              RemainingDuration(),
+              PlaybackSpeedButton(),
+            ],
           ),
         ],
       ),
