@@ -4,12 +4,24 @@ import 'package:liste/core/utils/network_image_debug_logger.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 
 import '../../../../../../core/utils/app_colors.dart';
-import '../../../../../../core/utils/app_images.dart';
 
 class PlayerHeader extends StatelessWidget {
   final String imageUrl;
 
   const PlayerHeader({super.key, required this.imageUrl});
+
+  Widget _artworkPlaceholder(bool isDark) {
+    return ColoredBox(
+      color: isDark ? const Color(0xFF1A1A1A) : const Color(0xFFE8E8E8),
+      child: Center(
+        child: Icon(
+          Icons.podcasts_rounded,
+          size: 88,
+          color: AppColors.primary2.withValues(alpha: isDark ? 0.9 : 1),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +30,7 @@ class PlayerHeader extends StatelessWidget {
       NetworkImagePreset.player,
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final artSize = MediaQuery.sizeOf(context).width * 0.82;
 
     return Column(
       children: [
@@ -34,8 +47,8 @@ class PlayerHeader extends StatelessWidget {
         const SizedBox(height: 32),
         Center(
           child: Container(
-            width: MediaQuery.sizeOf(context).width * 0.82,
-            height: MediaQuery.sizeOf(context).width * 0.82,
+            width: artSize,
+            height: artSize,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(48),
               boxShadow: [
@@ -48,32 +61,34 @@ class PlayerHeader extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(48),
-              child: CachedNetworkImage(
-                imageUrl: optimizedImageUrl,
-                fit: BoxFit.cover,
-                // Expanded artwork can be higher quality than grid, but still
-                // should be capped to avoid downloading very large originals.
-                memCacheWidth: 700,
-                memCacheHeight: 700,
-                maxWidthDiskCache: 900,
-                maxHeightDiskCache: 900,
-                progressIndicatorBuilder: (context, url, progress) {
-                  NetworkImageDebugLogger.onProgress(
-                    url: url,
-                    progress: progress,
-                  );
-                  return Container(
-                    color: isDark ? Colors.grey.shade900 : Colors.white,
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary2,
-                      ),
+              child: optimizedImageUrl.isEmpty
+                  ? _artworkPlaceholder(isDark)
+                  : CachedNetworkImage(
+                      imageUrl: optimizedImageUrl,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 700,
+                      memCacheHeight: 700,
+                      maxWidthDiskCache: 900,
+                      maxHeightDiskCache: 900,
+                      progressIndicatorBuilder: (context, url, progress) {
+                        NetworkImageDebugLogger.onProgress(
+                          url: url,
+                          progress: progress,
+                        );
+                        return ColoredBox(
+                          color: isDark
+                              ? const Color(0xFF1A1A1A)
+                              : const Color(0xFFE8E8E8),
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.primary2,
+                            ),
+                          ),
+                        );
+                      },
+                      errorWidget: (context, url, error) =>
+                          _artworkPlaceholder(isDark),
                     ),
-                  );
-                },
-                errorWidget: (context, url, error) =>
-                    Image.asset(AppImages.noImage),
-              ),
             ),
           ),
         ),

@@ -1,4 +1,11 @@
 class ApiConsts {
+  /// Podcast catalog GraphQL endpoint (Taddy-compatible by default).
+  /// Build override: `flutter run --dart-define=LISTE_GRAPHQL_URL=https://your.api/graphql`
+  static const String graphQlUrl = String.fromEnvironment(
+    'LISTE_GRAPHQL_URL',
+    defaultValue: 'https://api.taddy.org/graphql',
+  );
+
   static const String geminiApiKey = "AIzaSyAEsd4GHYLcAIBdtIgEn5Ev27I-t0Dtg7g";
 
   static final keys = [

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import '../../../../../core/utils/app_text_styles.dart';
@@ -51,7 +52,10 @@ class PodcastCardCustom extends StatelessWidget {
             children: [
               // Podcast Image
               CachedNetworkImage(
-                imageUrl: item.imageUrl,
+                imageUrl: NetworkImageUrlOptimizer.optimize(
+                  item.imageUrl,
+                  NetworkImagePreset.thumb,
+                ),
                 height: height,
                 width: double.infinity,
                 fit: BoxFit.cover,

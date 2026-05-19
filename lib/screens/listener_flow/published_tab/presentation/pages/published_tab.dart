@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
@@ -632,7 +633,10 @@ class _FeaturedCard extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(16),
                     child: CachedNetworkImage(
-                      imageUrl: featured.imageUrl,
+                      imageUrl: NetworkImageUrlOptimizer.optimize(
+                        featured.imageUrl,
+                        NetworkImagePreset.thumb,
+                      ),
                       width: 100,
                       height: 100,
                       fit: BoxFit.cover,
@@ -836,7 +840,10 @@ class _QuickListenItem extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: CachedNetworkImage(
-                  imageUrl: episode.imageUrl,
+                  imageUrl: NetworkImageUrlOptimizer.optimize(
+                    episode.imageUrl,
+                    NetworkImagePreset.thumb,
+                  ),
                   width: 50,
                   height: 50,
                   fit: BoxFit.cover,
@@ -1021,7 +1028,10 @@ class _PodcastCard extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: CachedNetworkImage(
-                      imageUrl: series.imageUrl,
+                      imageUrl: NetworkImageUrlOptimizer.optimize(
+                        series.imageUrl,
+                        NetworkImagePreset.thumb,
+                      ),
                       height: 150,
                       width: 150,
                       fit: BoxFit.cover,

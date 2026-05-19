@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:html/parser.dart' as html_parser;
@@ -47,20 +46,16 @@ class PodcastGridItem extends StatelessWidget {
 
   static bool _isValidUrl(String? imageUrl) {
     if (imageUrl == null) return false;
-    final url = imageUrl.trim().toLowerCase();
-    if (url.isEmpty) return false;
+    final trimmed = imageUrl.trim();
+    if (trimmed.isEmpty) return false;
 
-    final blacklistedDomains = [
-      "0zz0.com",
-      "buzzsprout.com",
-      "pippa.io",
-      "simplecastcdn.com",
-    ];
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasScheme || !uri.isAbsolute) return false;
+    if (uri.host.isEmpty) return false;
 
-    if (blacklistedDomains.any((domain) => url.contains(domain))) return false;
-    if (url.startsWith("http://")) return false;
-
-    return true;
+    final scheme = uri.scheme.toLowerCase();
+    // Allow http and https; hosts like Buzzsprout/Pippa are normal podcast CDNs.
+    return scheme == 'http' || scheme == 'https';
   }
 
   @override
@@ -117,6 +112,7 @@ class PodcastGridItem extends StatelessWidget {
                       ),
                       child: _isValidUrl(podcast.imageUrl)
                           ? DeferredGridCoverImage(
+                              key: ValueKey('cover_${podcast.uuid}'),
                               itemKey: podcast.uuid,
                               imageUrl: optimizedImageUrl,
                               isDark: isDark,
@@ -229,6 +225,11 @@ class PodcastGridItem extends StatelessWidget {
           child: _EpisodesDialogContent(
             podcastSeriesUuid: podcastSeriesUuid,
             initialEpisodes: allEpisodes,
+            seriesCoverUrl: () {
+              final fromEpisode = podcast.imageUrl.trim();
+              if (fromEpisode.isNotEmpty) return fromEpisode;
+              return (podcastSeriesModel?.imageUrl ?? '').trim();
+            }(),
             onSelected: onSelected,
           ),
         );
@@ -240,12 +241,15 @@ class PodcastGridItem extends StatelessWidget {
 class _EpisodesDialogContent extends StatefulWidget {
   final String? podcastSeriesUuid;
   final List<EpisodeModel> initialEpisodes;
+  /// Used when [EpisodeModel.imageUrl] is empty for a row (common from GraphQL lists).
+  final String seriesCoverUrl;
   final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
       onSelected;
 
   const _EpisodesDialogContent({
     required this.podcastSeriesUuid,
     required this.initialEpisodes,
+    required this.seriesCoverUrl,
     required this.onSelected,
   });
 
@@ -256,6 +260,18 @@ class _EpisodesDialogContent extends StatefulWidget {
 class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
   final ScrollController _scrollController = ScrollController();
   int _lastRequestedPage = 1;
+
+  String _resolveEpisodeArtUrl(EpisodeModel ep, List<EpisodeModel> list) {
+    var u = ep.imageUrl.trim();
+    if (u.isNotEmpty) return u;
+    final series = widget.seriesCoverUrl.trim();
+    if (series.isNotEmpty) return series;
+    for (final e in list) {
+      u = e.imageUrl.trim();
+      if (u.isNotEmpty) return u;
+    }
+    return '';
+  }
 
   @override
   void initState() {
@@ -309,6 +325,42 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
         (_scrollController.position.maxScrollExtent * 0.9);
   }
 
+  bool _looksLikeNetworkIssue(String? message) {
+    if (message == null || message.trim().isEmpty) return true;
+    final m = message.toLowerCase();
+    return m.contains('internet') ||
+        m.contains('network') ||
+        m.contains('timeout') ||
+        m.contains('connection') ||
+        m.contains('socket') ||
+        m.contains('host lookup') ||
+        m.contains('failed host') ||
+        m.contains('timed out');
+  }
+
+  String _messageForEpisodeLoadFailure(HomeState state) {
+    if (_looksLikeNetworkIssue(state.error)) return AppTexts.noInternet;
+    return state.error?.trim().isNotEmpty == true
+        ? state.error!.trim()
+        : AppTexts.problemLoadingPodcast;
+  }
+
+  void _retryEpisodesFetch(HomeBloc bloc, HomeState state) {
+    final uuid = widget.podcastSeriesUuid;
+    if (uuid == null) return;
+
+    final blocList = state.podcastEpisodes[uuid];
+    final hasServerList = blocList != null && blocList.isNotEmpty;
+
+    if (!hasServerList) {
+      bloc.add(GetPodcastEpisodesEvent(uuid: uuid, page: 1));
+      return;
+    }
+
+    final loadedPage = state.podcastEpisodesPage[uuid] ?? 1;
+    bloc.add(GetPodcastEpisodesEvent(uuid: uuid, page: loadedPage + 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -345,91 +397,211 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                     p.podcastEpisodes[widget.podcastSeriesUuid] !=
                         c.podcastEpisodes[widget.podcastSeriesUuid] ||
                     p.podcastEpisodesRequestState !=
-                        c.podcastEpisodesRequestState,
+                        c.podcastEpisodesRequestState ||
+                    p.error != c.error,
                 builder: (context, state) {
                   final episodes = widget.podcastSeriesUuid != null
                       ? (state.podcastEpisodes[widget.podcastSeriesUuid] ??
                             widget.initialEpisodes)
                       : widget.initialEpisodes;
 
-                  return GridView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount:
-                        episodes.length +
-                        (state.podcastEpisodesRequestState ==
-                                RequestState.loading
-                            ? 2
-                            : 0),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          childAspectRatio: 0.75,
+                  final loading =
+                      state.podcastEpisodesRequestState == RequestState.loading;
+                  final failed =
+                      state.podcastEpisodesRequestState == RequestState.error;
+
+                  if (episodes.isEmpty && loading) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
+                      ),
+                    );
+                  }
+
+                  if (episodes.isEmpty &&
+                      failed &&
+                      widget.podcastSeriesUuid != null) {
+                    final msg = _messageForEpisodeLoadFailure(state);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 16,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.wifi_off_rounded,
+                            size: 48,
+                            color: theme.colorScheme.outline,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            msg,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              height: 1.35,
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          FilledButton.icon(
+                            onPressed: () => _retryEpisodesFetch(
+                              context.read<HomeBloc>(),
+                              state,
+                            ),
+                            icon: const Icon(Icons.refresh_rounded, size: 20),
+                            label: Text(AppTexts.tryAgain),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (episodes.isEmpty && !loading && !failed) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          AppTexts.noEpsiodesYet,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyLarge,
                         ),
-                    itemBuilder: (context, index) {
-                      if (index >= episodes.length) {
-                        return const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        );
-                      }
-                      final ep = episodes[index];
-                      return GestureDetector(
-                        onTap: () {
-                          widget.onSelected(ep, episodes);
-                          Navigator.pop(context);
-                        },
-                        child: RepaintBoundary(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Stack(
+                      ),
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (failed && episodes.isNotEmpty)
+                        Material(
+                          color: theme.colorScheme.errorContainer
+                              .withValues(alpha: 0.65),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
                               children: [
-                                CachedNetworkImage(
-                                  imageUrl: ep.imageUrl,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  memCacheHeight: 200,
-                                  memCacheWidth: 200,
-                                  placeholder: (context, url) =>
-                                      Container(color: Colors.black12),
-                                  errorWidget: (context, url, error) =>
-                                      const Icon(Icons.error),
+                                Icon(
+                                  Icons.cloud_off_outlined,
+                                  size: 22,
+                                  color: theme.colorScheme.onErrorContainer,
                                 ),
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: const BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.bottomCenter,
-                                        end: Alignment.topCenter,
-                                        colors: [
-                                          Colors.black87,
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                    ),
-                                    child: Text(
-                                      cleanHtml(ep.title),
-                                      maxLines: 2,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _messageForEpisodeLoadFailure(state),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onErrorContainer,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                ),
+                                TextButton(
+                                  onPressed: () => _retryEpisodesFetch(
+                                    context.read<HomeBloc>(),
+                                    state,
+                                  ),
+                                  child: Text(AppTexts.tryAgain),
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      );
-                    },
+                      Expanded(
+                        child: GridView.builder(
+                          controller: _scrollController,
+                          padding: const EdgeInsets.all(16),
+                          itemCount: episodes.length +
+                              (loading ? 2 : 0),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 16,
+                            crossAxisSpacing: 16,
+                            childAspectRatio: 0.75,
+                          ),
+                          itemBuilder: (context, index) {
+                            if (index >= episodes.length) {
+                              return const Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              );
+                            }
+                            final ep = episodes[index];
+                            final rawArt = _resolveEpisodeArtUrl(ep, episodes);
+                            final imageUrl = NetworkImageUrlOptimizer.optimize(
+                              rawArt,
+                              NetworkImagePreset.thumb,
+                            );
+                            final showNetwork =
+                                PodcastGridItem._isValidUrl(rawArt);
+                            final isDark =
+                                theme.brightness == Brightness.dark;
+
+                            return GestureDetector(
+                              onTap: () {
+                                widget.onSelected(ep, episodes);
+                                Navigator.pop(context);
+                              },
+                              child: RepaintBoundary(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: Stack(
+                                    children: [
+                                      if (showNetwork)
+                                        DeferredGridCoverImage(
+                                          key: ValueKey('ep_cover_${ep.uuid}'),
+                                          itemKey: ep.uuid,
+                                          imageUrl: imageUrl,
+                                          isDark: isDark,
+                                          skipDeferral: true,
+                                        )
+                                      else
+                                        PodcastGridItem._buildNoImage(isDark),
+                                      Positioned(
+                                        bottom: 0,
+                                        left: 0,
+                                        right: 0,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: const BoxDecoration(
+                                            gradient: LinearGradient(
+                                              begin: Alignment.bottomCenter,
+                                              end: Alignment.topCenter,
+                                              colors: [
+                                                Colors.black87,
+                                                Colors.transparent,
+                                              ],
+                                            ),
+                                          ),
+                                          child: Text(
+                                            cleanHtml(ep.title),
+                                            maxLines: 2,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

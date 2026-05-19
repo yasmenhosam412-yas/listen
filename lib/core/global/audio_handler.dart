@@ -228,7 +228,6 @@ class PodcastAudioHandler extends BaseAudioHandler
     final currentPosition = _player.position;
     final wasPlaying = _player.playing;
 
-    // OPTIMIZATION: If we are just appending to the end of the queue, don't reload!
     if (newIds.length > oldIds.length &&
         listEquals(oldIds, newIds.sublist(0, oldIds.length))) {
       final itemsToAppend = queue.sublist(oldIds.length);

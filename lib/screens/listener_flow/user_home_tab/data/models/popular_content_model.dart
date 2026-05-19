@@ -506,12 +506,24 @@ class PodcastSeriesModel extends Equatable {
       return EpisodeModel.fromJson(map);
     }).toList();
 
+    var seriesImage = (json['imageUrl'] ?? json['podcastImage'] ?? "")
+        .toString();
+    if (seriesImage.isEmpty) {
+      for (final ep in episodes) {
+        final u = ep.imageUrl.trim();
+        if (u.isNotEmpty) {
+          seriesImage = ep.imageUrl;
+          break;
+        }
+      }
+    }
+
     return PodcastSeriesModel(
       uuid: json['uuid'] ?? "",
       name: json['name'] ?? json['podcastName'] ?? "",
       description: json['description'] ?? json['podcastDesc'] ?? "",
       popularityRank: json['popularityRank']?.toString() ?? "0",
-      imageUrl: json['imageUrl'] ?? json['podcastImage'] ?? "",
+      imageUrl: seriesImage,
       episodes: episodes,
       rating: json['rating'] != null
           ? (json['rating'] as num).toDouble()

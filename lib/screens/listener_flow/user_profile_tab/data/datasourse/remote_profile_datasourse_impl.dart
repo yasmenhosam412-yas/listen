@@ -31,7 +31,7 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
     while (attempts < maxAttempts) {
       try {
         final response = await dio.post(
-          "https://api.taddy.org/graphql",
+          ApiConsts.graphQlUrl,
           data: jsonEncode({"query": query, "variables": variables}),
           options: Options(
             headers: {

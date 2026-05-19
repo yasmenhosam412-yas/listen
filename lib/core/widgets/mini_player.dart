@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -11,8 +13,10 @@ import 'package:lottie/lottie.dart';
 
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -47,8 +51,30 @@ class _MiniPlayerState extends State<MiniPlayer> {
   double _dragOffset = 0;
   double _sliderValue = 0;
   bool _isDragging = false;
+  StreamSubscription<PlaybackState>? _playbackSub;
 
   bool get isRTL => Directionality.of(context) == TextDirection.rtl;
+
+  @override
+  void initState() {
+    super.initState();
+    _playbackSub = audioHandler.playbackState.listen(_onPlaybackStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _playbackSub?.cancel();
+    super.dispose();
+  }
+
+  void _onPlaybackStateChanged(PlaybackState state) {
+    if (state.processingState != AudioProcessingState.completed) return;
+
+    final uuid = audioHandler.mediaItem.value?.extras?['uuid'] as String?;
+    if (uuid == null || uuid.isEmpty || !mounted) return;
+
+    showConfettiCelebration(context, episodeUuid: uuid);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,16 +209,24 @@ class _MiniPlayerState extends State<MiniPlayer> {
     MediaItem? currentMediaItem,
     bool playing,
   ) {
-    String imageUrl =
-        currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl;
+    var rawArt = (currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl).trim();
+    if (currentMediaItem == null && widget.episodes.isNotEmpty) {
+      final firstEp = widget.episodes.first;
+      if (firstEp.imageUrl.trim().isNotEmpty) {
+        rawArt = firstEp.imageUrl.trim();
+      }
+    }
+    final imageUrl = rawArt.isEmpty
+        ? ''
+        : NetworkImageUrlOptimizer.optimize(rawArt, NetworkImagePreset.thumb);
+
     String title = (currentMediaItem?.title ?? widget.podcast.title).replaceAll(
       RegExp(r'<[^>]*>|&[^;]+;'),
       ' ',
     );
     if (currentMediaItem == null && widget.episodes.isNotEmpty) {
       final firstEp = widget.episodes.first;
-      imageUrl = firstEp.imageUrl.isNotEmpty ? firstEp.imageUrl : imageUrl;
-      title = firstEp.title.isNotEmpty ? firstEp.title : title;
+      if (firstEp.title.isNotEmpty) title = firstEp.title;
     }
 
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
@@ -205,15 +239,31 @@ class _MiniPlayerState extends State<MiniPlayer> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: CachedNetworkImage(
-              imageUrl: imageUrl,
-              width: 50,
-              height: 50,
-              fit: BoxFit.cover,
-              placeholder: (_, __) => Lottie.asset(AppImages.loading),
-              errorWidget: (_, __, ___) =>
-                  const Icon(Icons.music_note, color: AppColors.primary2),
-            ),
+            child: imageUrl.isEmpty
+                ? const ColoredBox(
+                    color: Color(0xFFE8E8E8),
+                    child: SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: Icon(
+                        Icons.music_note,
+                        color: AppColors.primary2,
+                      ),
+                    ),
+                  )
+                : CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    width: 50,
+                    height: 50,
+                    fit: BoxFit.cover,
+                    memCacheWidth: 100,
+                    memCacheHeight: 100,
+                    maxWidthDiskCache: 200,
+                    maxHeightDiskCache: 200,
+                    placeholder: (_, __) => Lottie.asset(AppImages.loading),
+                    errorWidget: (_, __, ___) =>
+                        const Icon(Icons.music_note, color: AppColors.primary2),
+                  ),
           ),
           const SizedBox(width: 12),
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
+import 'section_header.dart';
 
 class ChallengeModel {
   final String title;
@@ -28,6 +29,11 @@ class ChallengesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark ? const Color(0xff1e1e1e) : Colors.white;
+    final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
+    final subtitleColor = isDark ? Colors.white54 : Colors.black54;
+
     final challenges = [
       ChallengeModel(
         title: AppTexts.challengeEarlyBird,
@@ -58,41 +64,27 @@ class ChallengesSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                "Active Challenges",
-                style: AppTextStyles.font16Black.copyWith(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                "View All",
-                style: TextStyle(color: AppColors.primary2, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ],
-          ),
-        ),
+        SectionHeader(title: AppTexts.activeChallenges),
         const SizedBox(height: 16),
         SizedBox(
-          height: 140,
+          height: 148,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: challenges.length,
             separatorBuilder: (context, index) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final challenge = challenges[index];
+              final done = challenge.progress >= 1.0;
               return Container(
-                width: 200,
+                width: 210,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
+                  border: Border.all(color: borderColor),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
+                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -108,42 +100,46 @@ class ChallengesSection extends StatelessWidget {
                         Expanded(
                           child: Text(
                             challenge.title,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            style: (isDark
+                                    ? AppTextStyles.font14White
+                                    : AppTextStyles.font14Black)
+                                .copyWith(fontWeight: FontWeight.bold),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        if (done)
+                          Icon(
+                            Icons.check_circle_rounded,
+                            color: Colors.green.shade400,
+                            size: 18,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     Text(
                       challenge.description,
-                      style: const TextStyle(color: Colors.black54, fontSize: 11),
+                      style: TextStyle(color: subtitleColor, fontSize: 11),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const Spacer(),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          challenge.goal,
-                          style: TextStyle(
-                            color: challenge.color,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                        if (challenge.progress >= 1.0)
-                          const Icon(Icons.check_circle, color: Colors.green, size: 16),
-                      ],
+                    Text(
+                      challenge.goal,
+                      style: TextStyle(
+                        color: challenge.color,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: challenge.progress,
-                        backgroundColor: challenge.color.withValues(alpha: 0.1),
+                        backgroundColor: challenge.color.withValues(alpha: 0.15),
                         valueColor: AlwaysStoppedAnimation<Color>(challenge.color),
-                        minHeight: 4,
+                        minHeight: 5,
                       ),
                     ),
                   ],

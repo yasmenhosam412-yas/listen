@@ -102,7 +102,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     try {
       if (isFirstPage && state.popularContentModel == null) {
-          emit(state.copyWith(popularRequestState: RequestState.loading));
+        emit(state.copyWith(popularRequestState: RequestState.loading));
+      } else if (!isFirstPage) {
+        emit(state.copyWith(popularRequestState: RequestState.loading));
       }
 
       final response = await getPodcastPopularByCat.call(
@@ -262,6 +264,13 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     // تحسين: لا تقم بالتحميل إذا كانت الصفحة موجودة مسبقاً في الـ Cache
     if (!isFirstPage && (state.podcastEpisodesPage[event.uuid] ?? 0) >= event.page) {
        return;
+    }
+
+    if (isFirstPage) {
+      final cached = state.podcastEpisodes[event.uuid];
+      if (cached != null && cached.isNotEmpty) {
+        return;
+      }
     }
 
     emit(state.copyWith(podcastEpisodesRequestState: RequestState.loading));

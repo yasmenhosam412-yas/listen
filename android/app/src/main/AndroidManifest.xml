@@ -11,7 +11,8 @@
         android:name="${applicationName}"
         android:icon="@mipmap/logo"
         android:label="راوي بودكاست"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="true">
 
         <!-- Updated to point to our custom MainActivity -->
         <activity

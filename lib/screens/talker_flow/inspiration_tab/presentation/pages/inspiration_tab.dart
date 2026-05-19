@@ -10,6 +10,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
@@ -45,8 +46,15 @@ class _InspirationTabState extends State<InspirationTab> {
   String? _lastRecordPath;
   bool _isUploading = false;
   CancelToken? _cancelToken;
+  bool _isPreviewPlaying = false;
+  Duration _previewPosition = Duration.zero;
+  Duration? _previewDuration;
+  StreamSubscription<PlayerState>? _previewStateSub;
+  StreamSubscription<Duration>? _previewPositionSub;
+  StreamSubscription<Duration?>? _previewDurationSub;
 
   final _recorder = AudioRecorder();
+  final _previewPlayer = AudioPlayer();
 
   final List<String> _objects = [
     "topic_ai",
@@ -73,15 +81,73 @@ class _InspirationTabState extends State<InspirationTab> {
     super.initState();
     _currentObject = _objects[Random().nextInt(_objects.length)].tr();
     _topicController.text = _currentObject;
+    _previewStateSub = _previewPlayer.playerStateStream.listen((state) {
+      if (!mounted) return;
+      setState(() => _isPreviewPlaying = state.playing);
+      if (state.processingState == ProcessingState.completed) {
+        _previewPlayer.seek(Duration.zero);
+        _previewPlayer.pause();
+      }
+    });
+    _previewPositionSub = _previewPlayer.positionStream.listen((position) {
+      if (!mounted) return;
+      setState(() => _previewPosition = position);
+    });
+    _previewDurationSub = _previewPlayer.durationStream.listen((duration) {
+      if (!mounted) return;
+      setState(() => _previewDuration = duration);
+    });
   }
 
   @override
   void dispose() {
     _recordTimer?.cancel();
+    _previewStateSub?.cancel();
+    _previewPositionSub?.cancel();
+    _previewDurationSub?.cancel();
+    _previewPlayer.dispose();
     _recorder.dispose();
     _topicController.dispose();
     _cancelToken?.cancel();
     super.dispose();
+  }
+
+  Future<void> _stopPreview() async {
+    await _previewPlayer.stop();
+    if (mounted) {
+      setState(() {
+        _previewPosition = Duration.zero;
+        _previewDuration = null;
+        _isPreviewPlaying = false;
+      });
+    }
+  }
+
+  Future<void> _loadPreview(String path) async {
+    await _stopPreview();
+    await _previewPlayer.setFilePath(path);
+  }
+
+  Future<void> _togglePreviewPlayback() async {
+    if (_lastRecordPath == null) return;
+
+    if (_previewPlayer.processingState == ProcessingState.idle) {
+      await _previewPlayer.setFilePath(_lastRecordPath!);
+    }
+
+    if (_previewPlayer.playing) {
+      await _previewPlayer.pause();
+    } else {
+      await _previewPlayer.play();
+    }
+  }
+
+  void _seekPreview(double value) {
+    final duration = _previewDuration;
+    if (duration == null || duration.inMilliseconds == 0) return;
+    _previewPlayer.seek(
+      Duration(milliseconds: (value * duration.inMilliseconds).round()),
+    );
   }
 
   void _generateNewObject() {
@@ -156,6 +222,7 @@ class _InspirationTabState extends State<InspirationTab> {
         '${dir.path}/record_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
     try {
+      await _stopPreview();
       await _recorder.start(const RecordConfig(), path: path);
 
       setState(() {
@@ -202,6 +269,7 @@ class _InspirationTabState extends State<InspirationTab> {
           _lastRecordPath = path;
         });
 
+        await _loadPreview(path);
         Toasts.displayToast(AppTexts.recordingSaved);
       }
     } catch (e) {
@@ -219,6 +287,8 @@ class _InspirationTabState extends State<InspirationTab> {
 
   Future<void> _uploadAndRedirect() async {
     if (_lastRecordPath == null) return;
+
+    await _stopPreview();
 
     setState(() {
       _isUploading = true;
@@ -505,17 +575,27 @@ class _InspirationTabState extends State<InspirationTab> {
           ],
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: _buildMainRecordButton(
-              onToggleRecord: _isRecording ? _stopRecording : _startRecording,
-            ),
-          ),
           if (_lastRecordPath != null && !_isRecording) ...[
-            const SizedBox(width: 16),
-            _buildPublishButton(),
+            _buildPreviewBar(),
+            const SizedBox(height: 16),
           ],
+          Row(
+            children: [
+              Expanded(
+                child: _buildMainRecordButton(
+                  onToggleRecord:
+                      _isRecording ? _stopRecording : _startRecording,
+                ),
+              ),
+              if (_lastRecordPath != null && !_isRecording) ...[
+                const SizedBox(width: 16),
+                _buildPublishButton(),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -551,7 +631,9 @@ class _InspirationTabState extends State<InspirationTab> {
             Text(
               _isRecording
                   ? "${AppTexts.recording} (${_formatDuration(_recordDuration)})"
-                  : AppTexts.startStudioRecording,
+                  : _lastRecordPath != null
+                      ? AppTexts.recordAnotherTake
+                      : AppTexts.startStudioRecording,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w900,
@@ -560,6 +642,111 @@ class _InspirationTabState extends State<InspirationTab> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildPreviewBar() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final totalMs = _previewDuration?.inMilliseconds ?? 0;
+    final progress = totalMs > 0
+        ? (_previewPosition.inMilliseconds / totalMs).clamp(0.0, 1.0)
+        : 0.0;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: AppColors.primary2.withValues(alpha: 0.25),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppTexts.previewRecording,
+            style: AppTextStyles.font14Black.copyWith(
+              fontWeight: FontWeight.w800,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Material(
+                color: AppColors.primary2.withValues(alpha: 0.12),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  onTap: _togglePreviewPlayback,
+                  customBorder: const CircleBorder(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Icon(
+                      _isPreviewPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      color: AppColors.primary2,
+                      size: 28,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  children: [
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 4,
+                        thumbShape:
+                            const RoundSliderThumbShape(enabledThumbRadius: 6),
+                        overlayShape:
+                            const RoundSliderOverlayShape(overlayRadius: 14),
+                      ),
+                      child: Slider(
+                        value: progress,
+                        onChanged: totalMs > 0 ? _seekPreview : null,
+                        activeColor: AppColors.primary2,
+                        inactiveColor:
+                            AppColors.primary2.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _formatDuration(_previewPosition.inSeconds),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          _formatDuration(
+                            (_previewDuration?.inSeconds ?? _recordDuration),
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: theme.hintColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

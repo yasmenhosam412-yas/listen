@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 
 import '../../../../../../core/utils/app_colors.dart';
 import '../../../../../../core/utils/app_images.dart';
@@ -69,8 +70,13 @@ class PlayingNextList extends StatelessWidget {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(16),
-                        child: CachedNetworkImage(
-                          imageUrl: episode.imageUrl,
+                        child: episode.imageUrl.trim().isEmpty
+                            ? Image.asset(AppImages.noImage, width: 56, height: 56)
+                            : CachedNetworkImage(
+                                imageUrl: NetworkImageUrlOptimizer.optimize(
+                                  episode.imageUrl.trim(),
+                                  NetworkImagePreset.thumb,
+                                ),
                           width: 56,
                           height: 56,
                           fit: BoxFit.cover,
@@ -78,7 +84,7 @@ class PlayingNextList extends StatelessWidget {
                           memCacheWidth: 150,
                           placeholder: (context, url) => Container(
                             color: isDark ? Colors.grey.shade900 : Colors.white,
-                            child: const Center(
+                            child: Center(
                               child: SizedBox(
                                 width: 20,
                                 height: 20,
@@ -128,7 +134,7 @@ class PlayingNextList extends StatelessWidget {
                         ),
                       ),
                       if (isPlaying)
-                        const Icon(
+                        Icon(
                           Icons.graphic_eq_rounded,
                           color: AppColors.primary2,
                           size: 24,

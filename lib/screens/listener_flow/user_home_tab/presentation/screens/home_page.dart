@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,7 +8,9 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/paddings.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
@@ -45,6 +46,35 @@ class _PodcastHomePageAllCategoriesState
     extends State<PodcastHomePageAllCategories>
     with AutomaticKeepAliveClientMixin {
   static const int _popularPageSize = 12;
+
+  static const double _scrollCacheExtent = 320;
+
+  static const Color _kCanvas = Color(0xFFF6F9FC);
+  static const Color _kSurface = Colors.white;
+  static const Color _kInkPrimary = Color(0xFF0F1419);
+  static const Color _kHairline = Color(0xFFE2E8F0);
+  static const List<BoxShadow> _kCardShadow = [
+    BoxShadow(color: Color(0x12000000), blurRadius: 20, offset: Offset(0, 6)),
+  ];
+  static const List<BoxShadow> _kHeroShadow = [
+    BoxShadow(color: Color(0x282172B3), blurRadius: 28, offset: Offset(0, 10)),
+  ];
+
+  ThemeData _homeLightTheme(BuildContext context) {
+    final base = Theme.of(context);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: Brightness.light,
+    );
+    return base.copyWith(
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: _kCanvas,
+      canvasColor: _kCanvas,
+      cardColor: _kCanvas,
+      colorScheme: scheme,
+      dividerColor: _kHairline,
+    );
+  }
 
   bool isEnglish = false;
   final ScrollController _scrollController = ScrollController();
@@ -134,17 +164,29 @@ class _PodcastHomePageAllCategoriesState
     return selected.isEmpty ? Genre.values : selected.toSet().toList();
   }
 
-  void _fetchPodcasts({int page = 1, bool isRefresh = false}) {
-    if (_isCurrentlyFetching && !isRefresh) return;
+  void _fetchPodcasts({
+    int page = 1,
+    bool isRefresh = false,
+
+    /// After a failed load-more / offline, normal throttles must not block retry.
+    bool bypassFetchGuards = false,
+  }) {
+    if (_isCurrentlyFetching && !isRefresh && !bypassFetchGuards) return;
 
     final now = DateTime.now();
     if (page > 1 &&
         now.difference(_lastRequestTime) < const Duration(seconds: 2) &&
-        !isRefresh) {
+        !isRefresh &&
+        !bypassFetchGuards) {
       return;
     }
 
-    if (page <= _lastRequestedPage && !isRefresh && page != 1) return;
+    if (page <= _lastRequestedPage &&
+        !isRefresh &&
+        !bypassFetchGuards &&
+        page != 1) {
+      return;
+    }
 
     setState(() {
       _lastRequestedPage = page;
@@ -166,6 +208,15 @@ class _PodcastHomePageAllCategoriesState
     if (_isLoadingMore) return;
     _isLoadingMore = true;
     _fetchPodcasts(page: currentPage + 1);
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _isLoadingMore = false);
+    });
+  }
+
+  /// Retries the next page after [RequestState.error] (e.g. network came back).
+  void _retryPopularLoadMore(HomeState state) {
+    setState(() => _isLoadingMore = false);
+    _fetchPodcasts(page: state.currentPage + 1, bypassFetchGuards: true);
     Future.delayed(const Duration(milliseconds: 800), () {
       if (mounted) setState(() => _isLoadingMore = false);
     });
@@ -254,6 +305,64 @@ class _PodcastHomePageAllCategoriesState
   String _plainEpisodeTitle(String raw) =>
       raw.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ').trim();
 
+  String _timeBasedGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return AppTexts.homeGreetingMorning;
+    if (hour < 17) return AppTexts.homeGreetingAfternoon;
+    return AppTexts.homeGreetingEvening;
+  }
+
+  Widget _buildGreetingHeader({
+    required int seriesCount,
+    required int savedCount,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _timeBasedGreeting(),
+          style: const TextStyle(
+            fontSize: 28,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
+            height: 1.1,
+            color: _kInkPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 22,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [AppColors.primary, AppColors.primary2],
+            ),
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            height: 1.2,
+            color: _kInkPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _onContinueListeningResume(LastListenEntity last) async {
     if (_playTransitionInFlight) return;
 
@@ -290,6 +399,193 @@ class _PodcastHomePageAllCategoriesState
     });
   }
 
+  PodcastSeriesModel? _dailySpotlightSeries(List<PodcastSeriesModel> list) {
+    final playable = list
+        .where((s) => s.episodes.any((e) => e.hasPlayableMedia))
+        .toList();
+    if (playable.isEmpty) return null;
+    final d = DateTime.now();
+    final seed = d.year * 10000 + d.month * 100 + d.day;
+    final rnd = Random(seed);
+    return playable[rnd.nextInt(playable.length)];
+  }
+
+  Widget _spotlightCover(String imageUrl) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (imageUrl.isEmpty) {
+          return const ColoredBox(
+            color: Color(0xFF1A2B3D),
+            child: Center(
+              child: Icon(
+                Icons.podcasts_rounded,
+                color: Colors.white54,
+                size: 48,
+              ),
+            ),
+          );
+        }
+        return CompactCachedImage(
+          imageUrl: imageUrl,
+          width: constraints.maxWidth,
+          height: constraints.maxHeight,
+          preset: NetworkImagePreset.thumb,
+          fit: BoxFit.cover,
+          errorWidget: (_) => const ColoredBox(
+            color: Color(0xFF1A2B3D),
+            child: Icon(
+              Icons.podcasts_rounded,
+              color: Colors.white54,
+              size: 48,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _todaysPickSpotlight({required PodcastSeriesModel series}) {
+    final firstPlayable = series.episodes.firstWhere((e) => e.hasPlayableMedia);
+    final raw = series.imageUrl.trim();
+    final sub = _plainEpisodeTitle(series.description);
+    final desc = sub.length > 100 ? '${sub.substring(0, 97)}…' : sub;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          _onPodcastSelected(firstPlayable, series.episodes);
+        },
+        child: Ink(
+          height: 196,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: _kHeroShadow,
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _spotlightCover(raw),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.08),
+                        Colors.black.withValues(alpha: 0.55),
+                        Colors.black.withValues(alpha: 0.82),
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 18, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          AppTexts.homeTodaysPick.toUpperCase(),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        series.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          height: 1.2,
+                          letterSpacing: -0.3,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        desc.isNotEmpty ? desc : AppTexts.homeTodaysPickHint,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.3,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.play_arrow_rounded,
+                                color: AppColors.primary2,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                AppTexts.homePlayNow,
+                                style: const TextStyle(
+                                  color: AppColors.primary2,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget? _continueListeningCard(HomeState homeState) {
     final last = homeState.lastListenEntity;
     if (homeState.lastListenState != RequestState.loaded ||
@@ -298,51 +594,50 @@ class _PodcastHomePageAllCategoriesState
       return null;
     }
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ep = last.episodeModel;
     final title = _plainEpisodeTitle(ep.title);
-    final ink = isDark ? Colors.white : Colors.black87;
-    final muted = isDark ? Colors.white60 : Colors.black54;
-    final tileBg = isDark ? const Color(0xFF141414) : const Color(0xFFFFFFFF);
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.06);
 
     return Material(
-      color: Colors.transparent,
+      color: Colors.white,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => _onContinueListeningResume(last),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: tileBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: border),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppColors.primary.withValues(alpha: 0.28),
+            ),
           ),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 child: SizedBox(
-                  width: 56,
-                  height: 56,
+                  width: 64,
+                  height: 64,
                   child: ep.imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? CompactCachedImage(
                           imageUrl: ep.imageUrl,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => ColoredBox(
-                            color: isDark
-                                ? const Color(0xFF222222)
-                                : const Color(0xFFE8E8E8),
-                            child: Icon(Icons.mic_none_rounded, color: muted),
+                          width: 64,
+                          height: 64,
+                          preset: NetworkImagePreset.mini,
+                          errorWidget: (_) => const ColoredBox(
+                            color: Color(0xFFE8EEF5),
+                            child: Icon(
+                              Icons.headphones_rounded,
+                              color: AppColors.primary2,
+                            ),
                           ),
                         )
-                      : ColoredBox(
-                          color: isDark
-                              ? const Color(0xFF222222)
-                              : const Color(0xFFE8E8E8),
-                          child: Icon(Icons.mic_none_rounded, color: muted),
+                      : const ColoredBox(
+                          color: Color(0xFFE8EEF5),
+                          child: Icon(
+                            Icons.headphones_rounded,
+                            color: AppColors.primary2,
+                          ),
                         ),
                 ),
               ),
@@ -352,34 +647,62 @@ class _PodcastHomePageAllCategoriesState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      AppTexts.continueListening,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: muted,
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 14,
+                          color: AppColors.primary2.withValues(alpha: 0.9),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          AppTexts.continueListening,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.2,
+                            color: AppColors.primary2,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     Text(
                       title.isEmpty ? ep.title : title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         height: 1.25,
-                        color: ink,
+                        color: _kInkPrimary,
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
-                Icons.play_circle_fill_rounded,
-                size: 44,
-                color: AppColors.primary,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primary2],
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary2.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
               ),
             ],
           ),
@@ -432,7 +755,8 @@ class _PodcastHomePageAllCategoriesState
           previous.hasReachedMax != current.hasReachedMax ||
           previous.popularContentModel != current.popularContentModel ||
           previous.lastListenEntity != current.lastListenEntity ||
-          previous.lastListenState != current.lastListenState,
+          previous.lastListenState != current.lastListenState ||
+          previous.error != current.error,
       listener: (context, state) {
         if (state.popularRequestState != RequestState.loading) {
           _isCurrentlyFetching = false;
@@ -453,7 +777,8 @@ class _PodcastHomePageAllCategoriesState
           previous.hasReachedMax != current.hasReachedMax ||
           previous.currentPage != current.currentPage ||
           previous.lastListenEntity != current.lastListenEntity ||
-          previous.lastListenState != current.lastListenState,
+          previous.lastListenState != current.lastListenState ||
+          previous.error != current.error,
       builder: (context, state) {
         final seriesList = state.popularContentModel?.podcastSeries ?? [];
 
@@ -468,202 +793,208 @@ class _PodcastHomePageAllCategoriesState
             builder: (context, favState) {
               if (state.popularRequestState == RequestState.loading &&
                   seriesList.isEmpty) {
-                return const GridShimmer();
+                return Theme(
+                  data: _homeLightTheme(context),
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(color: Colors.white),
+                    child: SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: GridShimmer(),
+                      ),
+                    ),
+                  ),
+                );
               }
 
               final continueCard = _continueListeningCard(state);
-              final isDark = Theme.of(context).brightness == Brightness.dark;
-              final pageBg = isDark ? const Color(0xFF0A0A0A) : Colors.white;
-              final divider = isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.08);
+              final spotlight = _dailySpotlightSeries(seriesList);
+              final savedCount = favState.favListUUIDS.length;
 
-              return ColoredBox(
-                color: pageBg,
-                child: SafeArea(
-                  child: CustomScrollView(
-                    controller: _scrollController,
-                    cacheExtent: 50,
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                          child: SearchLangRow(
-                            isEnglish: isEnglish,
-                            changeLang: _changeLanguage,
-                            onSelectNew: widget.onSelectNew,
-                          ),
-                        ),
+              return Theme(
+                data: _homeLightTheme(context),
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(color: Colors.white),
+                  child: SafeArea(
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      cacheExtent: _scrollCacheExtent,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
                       ),
-                      if (continueCard != null)
+                      slivers: [
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
-                            child: continueCard,
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                            child: _buildGreetingHeader(
+                              seriesCount: seriesList.length,
+                              savedCount: savedCount,
+                            ),
                           ),
                         ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 18, 14, 0),
-                          child: DiscoverBanner(
-                            onSurprise: () {
-                              _onSurpriseMe(seriesList);
-                            },
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                            child: SearchLangRow(
+                              isEnglish: isEnglish,
+                              changeLang: _changeLanguage,
+                              onSelectNew: widget.onSelectNew,
+                            ),
                           ),
                         ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 28, 14, 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Divider(height: 1, thickness: 1, color: divider),
-                              const SizedBox(height: 16),
-                              Text(
-                                AppTexts.popularNow,
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.8,
-                                  height: 1.1,
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.92)
-                                      : const Color(0xFF1A1A1A),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Container(
-                                width: 48,
-                                height: 3,
-                                color: AppColors.primary,
-                              ),
-                            ],
+                        if (continueCard != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                              child: continueCard,
+                            ),
                           ),
-                        ),
-                      ),
-                      if (seriesList.isEmpty &&
-                          state.popularRequestState != RequestState.loading)
-                        _buildEmptyState(isDark, divider)
-                      else
-                        SliverPadding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          sliver: SliverGrid(
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  childAspectRatio: 0.7,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                ),
-                            delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                                final series = seriesList[index];
-                                final representative = EpisodeModel(
-                                  uuid: series.uuid,
-                                  title: series.name,
-                                  description: series.description,
-                                  mediaUrl: (series.episodes.isNotEmpty)
-                                      ? series.episodes.first.mediaUrl
-                                      : "",
-                                  imageUrl: series.imageUrl,
-                                  userId: series.userId ?? series.uuid,
-                                  rating: series.avgRating,
-                                );
-
-                                return PodcastGridItem(
-                                  key: ValueKey('popular_${series.uuid}'),
-                                  podcast: representative,
-                                  published: false,
-                                  allEpisodes: series.episodes,
-                                  podcastSeriesUuid: series.uuid,
-                                  podcastSelected: null,
-                                  favUUIDS: favState.favListUUIDS,
-                                  onSelected: (selectedEpisode, queue) =>
-                                      _onPodcastSelected(
-                                        selectedEpisode,
-                                        queue,
-                                      ),
-                                  avgRating: series.avgRating > 0
-                                      ? series.avgRating
-                                      : null,
-                                  hideEpisodes: false,
-                                );
+                        if (spotlight != null)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                              child: _todaysPickSpotlight(series: spotlight),
+                            ),
+                          ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                            child: DiscoverBanner(
+                              onSurprise: () {
+                                _onSurpriseMe(seriesList);
                               },
-                              childCount: seriesList.length,
-                              addAutomaticKeepAlives: false,
-                              addRepaintBoundaries: true,
                             ),
                           ),
                         ),
-
-                      if (state.popularRequestState == RequestState.loading &&
-                          seriesList.isNotEmpty)
                         SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 20,
-                              horizontal: 24,
+                            padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+                            child: _buildSectionHeader(AppTexts.popularNow),
+                          ),
+                        ),
+                        if (seriesList.isEmpty &&
+                            state.popularRequestState != RequestState.loading)
+                          state.popularRequestState == RequestState.error
+                              ? _buildPopularLoadErrorState(state)
+                              : _buildEmptyState()
+                        else
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            sliver: SliverGrid(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    childAspectRatio: 0.68,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                  ),
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  final series = seriesList[index];
+                                  final representative = EpisodeModel(
+                                    uuid: series.uuid,
+                                    title: series.name,
+                                    description: series.description,
+                                    mediaUrl: (series.episodes.isNotEmpty)
+                                        ? series.episodes.first.mediaUrl
+                                        : "",
+                                    imageUrl: series.imageUrl,
+                                    userId: series.userId ?? series.uuid,
+                                    rating: series.avgRating,
+                                  );
+
+                                  return PodcastGridItem(
+                                    key: ValueKey('popular_${series.uuid}'),
+                                    podcast: representative,
+                                    published: false,
+                                    allEpisodes: series.episodes,
+                                    podcastSeriesUuid: series.uuid,
+                                    podcastSelected: null,
+                                    favUUIDS: favState.favListUUIDS,
+                                    onSelected: (selectedEpisode, queue) =>
+                                        _onPodcastSelected(
+                                          selectedEpisode,
+                                          queue,
+                                        ),
+                                    avgRating: series.avgRating > 0
+                                        ? series.avgRating
+                                        : null,
+                                    hideEpisodes: false,
+                                  );
+                                },
+                                childCount: seriesList.length,
+                                addRepaintBoundaries: true,
+                              ),
                             ),
-                            child: Center(
-                              child: SizedBox(
-                                width: 28,
-                                height: 28,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: AppColors.primary2,
+                          ),
+
+                        if (state.popularRequestState == RequestState.loading &&
+                            seriesList.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 20,
+                                horizontal: 24,
+                              ),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 28,
+                                  height: 28,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: AppColors.primary2,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
 
-                      if (state.popularRequestState == RequestState.error &&
-                          seriesList.isNotEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 24,
-                              horizontal: 20,
-                            ),
-                            child: Center(
-                              child: Column(
-                                children: [
-                                  Text(
-                                    AppTexts.failedLoadMorePodcasts,
-                                    textAlign: TextAlign.center,
-                                    style: AppTextStyles.font14Black.copyWith(
-                                      color: isDark
-                                          ? Colors.white70
-                                          : Colors.black87,
+                        if (state.popularRequestState == RequestState.error &&
+                            seriesList.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 24,
+                                horizontal: 20,
+                              ),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      _messageForPopularPaginationFailure(
+                                        state,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.font14Black.copyWith(
+                                        color: _kInkPrimary,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  OutlinedButton.icon(
-                                    onPressed: () =>
-                                        _loadMore(state.currentPage),
-                                    icon: const Icon(Icons.refresh, size: 18),
-                                    label: Text(AppTexts.tryAgain),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: AppColors.primary2,
-                                      side: BorderSide(color: divider),
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: () =>
+                                          _retryPopularLoadMore(state),
+                                      icon: const Icon(Icons.refresh, size: 18),
+                                      label: Text(AppTexts.tryAgain),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppColors.primary2,
+                                        side: const BorderSide(
+                                          color: _kHairline,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
 
-                      SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 100 + MediaQuery.paddingOf(context).bottom,
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: 100 + MediaQuery.paddingOf(context).bottom,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -674,24 +1005,98 @@ class _PodcastHomePageAllCategoriesState
     );
   }
 
-  Widget _buildEmptyState(bool isDark, Color divider) {
-    final fg = isDark
-        ? Colors.white.withValues(alpha: 0.9)
-        : const Color(0xFF1A1A1A);
+  bool _looksLikeNetworkIssue(String? message) {
+    if (message == null || message.trim().isEmpty) return true;
+    final m = message.toLowerCase();
+    return m.contains('internet') ||
+        m.contains('network') ||
+        m.contains('timeout') ||
+        m.contains('connection') ||
+        m.contains('socket') ||
+        m.contains('host lookup') ||
+        m.contains('failed host') ||
+        m.contains('timed out');
+  }
 
+  String _messageForPopularFirstLoadFailure(HomeState state) {
+    if (_looksLikeNetworkIssue(state.error)) return AppTexts.noInternet;
+    return state.error?.trim().isNotEmpty == true
+        ? state.error!.trim()
+        : AppTexts.problemLoadingPodcast;
+  }
+
+  String _messageForPopularPaginationFailure(HomeState state) {
+    if (_looksLikeNetworkIssue(state.error)) return AppTexts.noInternet;
+    return AppTexts.failedLoadMorePodcasts;
+  }
+
+  Widget _buildPopularLoadErrorState(HomeState state) {
+    final msg = _messageForPopularFirstLoadFailure(state);
     return SliverToBoxAdapter(
       child: Center(
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 32),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
           padding: const EdgeInsets.symmetric(
             horizontal: AppPadding.large,
             vertical: AppPadding.xlarge,
           ),
           constraints: const BoxConstraints(maxWidth: 400),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF141414) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: divider, width: 1),
+            color: _kSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _kHairline),
+            boxShadow: _kCardShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.wifi_off_rounded,
+                size: 44,
+                color: Colors.grey.shade600,
+              ),
+              const SizedBox(height: 20),
+              Text(
+                msg,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                  color: _kInkPrimary,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: CustomElevatedButton(
+                  text: AppTexts.tryAgain,
+                  onPressed: () => _fetchPodcasts(page: 1, isRefresh: true),
+                  backgroundColor: AppColors.primary2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return SliverToBoxAdapter(
+      child: Center(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppPadding.large,
+            vertical: AppPadding.xlarge,
+          ),
+          constraints: const BoxConstraints(maxWidth: 400),
+          decoration: BoxDecoration(
+            color: _kSurface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _kHairline),
+            boxShadow: _kCardShadow,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -699,17 +1104,17 @@ class _PodcastHomePageAllCategoriesState
               Icon(
                 Icons.podcasts_outlined,
                 size: 40,
-                color: isDark ? Colors.white38 : Colors.black38,
+                color: Colors.grey.shade500,
               ),
               const SizedBox(height: 20),
               Text(
                 AppTexts.noPodcastsFound,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   height: 1.4,
-                  color: fg,
+                  color: _kInkPrimary,
                 ),
               ),
               const SizedBox(height: 24),

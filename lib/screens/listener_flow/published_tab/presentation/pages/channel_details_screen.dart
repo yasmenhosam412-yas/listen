@@ -12,6 +12,7 @@ import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -842,7 +843,10 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
           fit: StackFit.expand,
           children: [
             CachedNetworkImage(
-              imageUrl: widget.series.imageUrl,
+              imageUrl: NetworkImageUrlOptimizer.optimize(
+                widget.series.imageUrl,
+                NetworkImagePreset.player,
+              ),
               fit: BoxFit.cover,
             ),
             DecoratedBox(

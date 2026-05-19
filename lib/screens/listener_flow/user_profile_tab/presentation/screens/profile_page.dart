@@ -15,6 +15,8 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screen
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
@@ -23,8 +25,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 
-/// Listener profile UI. Logout and account deletion run a full session reset
-/// from the settings screen (gear in the profile app bar) and from account actions.
 class ListenerProfilePage extends StatefulWidget {
   final Function(
     EpisodeModel episode,
@@ -48,6 +48,8 @@ class ListenerProfilePage extends StatefulWidget {
 }
 
 class _ListenerProfilePageState extends State<ListenerProfilePage> {
+  int _streakRefreshKey = 0;
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +64,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       context.read<ProfileBloc>().add(GetUserProgressEvent());
       context.read<ProfileBloc>().add(GetUserCompletedEvent());
     }
+    setState(() => _streakRefreshKey++);
   }
 
   @override
@@ -115,7 +118,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                         isNetworkError
                             ? AppTexts.noInternet
                             : state.error ?? AppTexts.failedLoadProfile,
-                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black),
+                        style: (isDark
+                            ? AppTextStyles.font14White
+                            : AppTextStyles.font16Black),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 24),
@@ -165,10 +170,25 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                     delegate: SliverChildListDelegate([
                       LevelBadge(state: state),
                       const SizedBox(height: 24),
-                      // ChallengesSection(
-                      //   completedEpisodes: state.userCompltedModel?.length ?? 0,
-                      // ),
-                      // const SizedBox(height: 24),
+                      ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
+                      const SizedBox(height: 24),
+                      WeeklyInsightsCard(
+                        completedEpisodes: state.userCompltedModel,
+                        inProgressCount: state.userProgressModel?.length ?? 0,
+                        onContinueListening:
+                            (state.userProgressModel?.isNotEmpty ?? false)
+                            ? () => _showBottomSheet(
+                                InProgressScreen(
+                                  onSelectNew: (e, d) => _onEpisodeSelected(
+                                    e,
+                                    Duration(milliseconds: d),
+                                    state.episodes ?? [],
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(height: 24),
                       InterestsSection(
                         categories: state.userModel?.listeningCategories ?? [],
                       ),
@@ -270,6 +290,12 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
               delegate: SliverChildListDelegate([
                 _skeletonBlock(height: 170, isDark: isDark),
                 const SizedBox(height: 24),
+                _skeletonBlock(height: 150, isDark: isDark),
+                const SizedBox(height: 24),
+                _skeletonBlock(height: 130, isDark: isDark),
+                const SizedBox(height: 24),
+                _skeletonBlock(height: 150, isDark: isDark),
+                const SizedBox(height: 24),
                 _skeletonBlock(height: 110, isDark: isDark),
                 const SizedBox(height: 24),
                 _skeletonBlock(height: 120, isDark: isDark),
@@ -321,7 +347,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
         ),
         content: Text(
           AppTexts.sureE,
-          style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black54),
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? Colors.white70
+                : Colors.black54,
+          ),
         ),
         actions: [
           TextButton(

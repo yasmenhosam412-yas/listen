@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/enums.dart';
@@ -116,7 +117,10 @@ class _EpisodeThumbnail extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(18),
           child: CachedNetworkImage(
-            imageUrl: ep.imageUrl,
+            imageUrl: NetworkImageUrlOptimizer.optimize(
+              ep.imageUrl,
+              NetworkImagePreset.thumb,
+            ),
             width: 100,
             height: 100,
             fit: BoxFit.cover,

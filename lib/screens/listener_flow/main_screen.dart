@@ -4,12 +4,14 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/pages/audio_books_tab.dart';
@@ -27,6 +29,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/h
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/profile_page.dart';
+import '../../core/widgets/confetti_celebration.dart';
 import '../../core/widgets/mini_player.dart';
 import '../../core/widgets/nav_shape.dart';
 import '../../main.dart';
@@ -61,11 +64,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
   List<EpisodeModel> currentPodcastEpisodes = [];
   Timer? _progressSaveTimer;
   StreamSubscription<PlaybackState>? _playbackStateSub;
+  StreamSubscription<MediaItem?>? _mediaItemSub;
   String? _lastHandledEpisodeId;
+  String? _lastCompletedEpisodeUuid;
 
   int _lastSavedSeconds = -1;
+  bool _streakRecordedThisSession = false;
 
   final PodcastProgressStore _progressStore = PodcastProgressStore();
+  final ListeningStreakStore _streakStore = ListeningStreakStore();
 
   String? get _deeplinkEpisodeId {
     final id = widget.episodeId?.trim();
@@ -78,6 +85,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     super.initState();
 
     _listenToAudioHandler();
+    _listenToActiveEpisodeChanges();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -124,6 +132,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void dispose() {
     _progressSaveTimer?.cancel();
     _playbackStateSub?.cancel();
+    _mediaItemSub?.cancel();
     super.dispose();
   }
 
@@ -150,7 +159,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
       case 1:
         return PublishedTab(
           onSelectNew: _onSelectNewPodcast,
-          onComplete: (episode, _) => _handleCompletion(episode),
+          onComplete: (episode, _) => _onEpisodeFinished(
+                episode,
+                audioHandler.playbackState.value,
+                stopPlayback: true,
+              ),
         );
       case 2:
         return QuranTab(onSelectNew: _onSelectNewPodcast);
@@ -168,28 +181,108 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _listenToAudioHandler() {
     _playbackStateSub = audioHandler.playbackState.listen((state) async {
-      final ep = currentPodcast;
-      if (state.processingState == AudioProcessingState.completed &&
-          ep != null) {
-        await _handleCompletion(ep);
+      if (state.processingState != AudioProcessingState.completed) return;
+      final episode = _resolveFinishedEpisode(state);
+      if (episode == null) return;
+      await _onEpisodeFinished(episode, state);
+    });
+  }
+
+  void _listenToActiveEpisodeChanges() {
+    _mediaItemSub = audioHandler.mediaItem.listen((item) {
+      if (!mounted || item == null) return;
+      final uuid = item.extras?['uuid'] as String?;
+      if (uuid == null || uuid.isEmpty) return;
+
+      final resolved = _findEpisodeByUuid(uuid);
+      if (resolved == null || resolved.uuid == currentPodcast?.uuid) return;
+
+      setState(() => currentPodcast = resolved);
+      if (audioHandler.playbackState.value.playing) {
+        _startProgressSaving(resolved.uuid);
       }
     });
   }
 
-  Future<void> _handleCompletion(EpisodeModel episode) async {
+  EpisodeModel? _findEpisodeByUuid(String uuid) {
+    if (currentPodcast?.uuid == uuid) return currentPodcast;
+    for (final ep in currentPodcastEpisodes) {
+      if (ep.uuid == uuid) return ep;
+    }
+    final item = audioHandler.mediaItem.value;
+    if (item != null && item.extras?['uuid'] == uuid) {
+      return _episodeFromMediaItem(item);
+    }
+    return null;
+  }
+
+  EpisodeModel? _resolveFinishedEpisode(PlaybackState state) {
+    final item = audioHandler.mediaItem.value;
+    if (item != null) {
+      final uuid = item.extras?['uuid'] as String?;
+      if (uuid != null && uuid.isNotEmpty) {
+        return _findEpisodeByUuid(uuid);
+      }
+    }
+    return currentPodcast;
+  }
+
+  EpisodeModel _episodeFromMediaItem(MediaItem item) {
+    final contentTypeName = item.extras?['contentType'] as String?;
+    var contentType = ContentType.podcast;
+    if (contentTypeName != null) {
+      for (final t in ContentType.values) {
+        if (t.name == contentTypeName) {
+          contentType = t;
+          break;
+        }
+      }
+    }
+    return EpisodeModel(
+      uuid: item.extras?['uuid'] as String? ?? '',
+      title: item.title,
+      description: item.displayDescription ?? '',
+      mediaUrl: item.id,
+      imageUrl: item.artUri?.toString() ?? '',
+      source: item.extras?['source'] as String?,
+      userId: item.extras?['userId'] as String?,
+      contentType: contentType,
+    );
+  }
+
+  bool _hasNextEpisodeInQueue(PlaybackState state) {
+    final queue = audioHandler.queue.value;
+    if (queue.length <= 1) return false;
+    final index = state.queueIndex ?? audioHandler.player.currentIndex;
+    if (index == null) return false;
+    return index < queue.length - 1;
+  }
+
+  /// Called when a single episode ends — not when an entire series/queue is done.
+  Future<void> _onEpisodeFinished(
+    EpisodeModel episode,
+    PlaybackState state, {
+    bool stopPlayback = false,
+  }) async {
+    if (_lastCompletedEpisodeUuid == episode.uuid) return;
+    _lastCompletedEpisodeUuid = episode.uuid;
+
     final duration = audioHandler.mediaItem.value?.duration;
     final totalSeconds = duration?.inSeconds ?? 0;
-
-    await audioHandler.stop();
-    _progressSaveTimer?.cancel();
+    final isLastInQueue =
+        stopPlayback || !_hasNextEpisodeInQueue(state);
 
     await _progressStore.saveProgress(
       episode.uuid,
       Duration.zero,
       isCompleted: true,
     );
+    await _streakStore.recordListening();
+    _streakRecordedThisSession = true;
 
     if (!mounted) return;
+
+    showConfettiCelebration(context, episodeUuid: episode.uuid);
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
@@ -217,6 +310,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
           episode: episode,
         ),
       );
+    }
+
+    if (isLastInQueue) {
+      await audioHandler.stop();
+      _progressSaveTimer?.cancel();
+    } else {
+      // More episodes in queue — keep playing; only this episode finished.
+      _progressSaveTimer?.cancel();
     }
   }
 
@@ -248,6 +349,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     Duration progress,
     List<EpisodeModel> episodes,
   ) {
+    _lastCompletedEpisodeUuid = null;
     setState(() {
       currentPodcast = podcast;
       currentPodcastEpisodes = episodes;
@@ -286,9 +388,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
         id: podcast.mediaUrl,
         album: "Listen",
         title: podcast.title,
-        artUri: podcast.imageUrl.isNotEmpty
-            ? Uri.tryParse(podcast.imageUrl)
-            : null,
+        artUri: () {
+          final raw = podcast.imageUrl.trim();
+          if (raw.isEmpty) return null;
+          final optimized = NetworkImageUrlOptimizer.optimize(
+            raw,
+            NetworkImagePreset.thumb,
+          );
+          return Uri.tryParse(optimized);
+        }(),
         displayDescription: podcast.description,
         extras: {
           'uuid': podcast.uuid,
@@ -337,6 +445,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
     }
   }
 
+  void _maybeRecordListeningStreak(Duration position) {
+    if (_streakRecordedThisSession || position.inSeconds < 60) return;
+    _streakRecordedThisSession = true;
+    _streakStore.recordListening();
+  }
+
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
     // تحسين: زيادة الوقت إلى 25 ثانية لتقليل الطلبات
@@ -361,6 +475,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _saveProgress(EpisodeModel podcast, Duration position) {
     _lastSavedSeconds = position.inSeconds;
     _progressStore.saveProgress(podcast.uuid, position);
+    _maybeRecordListeningStreak(position);
 
     if (!mounted) return;
 

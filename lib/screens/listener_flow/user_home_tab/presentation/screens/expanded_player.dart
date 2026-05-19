@@ -10,6 +10,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../../main.dart';
@@ -47,6 +48,70 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   bool _queueInitialized = false;
   int _lastRequestedPage = -1; // تحسين: تتبع آخر صفحة تم طلبها
   Timer? _loadMoreDebounce;
+  String? _lastQueueSyncSig;
+  StreamSubscription<PlaybackState>? _playbackSub;
+  bool _showConfetti = false;
+  String? _confettiEpisodeUuid;
+
+  String _seriesCacheKey(HomeState homeState) {
+    final id = widget.podcast.uuid.trim();
+    final uid = (widget.podcast.userId ?? '').trim();
+    if (id.isNotEmpty && (homeState.podcastEpisodes[id]?.isNotEmpty ?? false)) {
+      return id;
+    }
+    if (uid.isNotEmpty &&
+        uid != id &&
+        (homeState.podcastEpisodes[uid]?.isNotEmpty ?? false)) {
+      return uid;
+    }
+    if (id.isNotEmpty) return id;
+    if (uid.isNotEmpty) return uid;
+    return id;
+  }
+
+  List<EpisodeModel> _orderEpisodesLikeCurrentQueue(List<EpisodeModel> episodes) {
+    final current = audioHandler.queue.value;
+    if (current.isEmpty || episodes.isEmpty) return episodes;
+
+    final byUuid = <String, EpisodeModel>{};
+    for (final e in episodes) {
+      byUuid[e.uuid] = e;
+    }
+
+    final ordered = <EpisodeModel>[];
+    final used = <String>{};
+
+    for (final item in current) {
+      final uuid = item.extras?['uuid'] as String? ?? '';
+      if (uuid.isEmpty) continue;
+      final ep = byUuid[uuid];
+      if (ep != null) {
+        ordered.add(ep);
+        used.add(uuid);
+      }
+    }
+
+    for (final e in episodes) {
+      if (!used.contains(e.uuid)) {
+        ordered.add(e);
+        used.add(e.uuid);
+      }
+    }
+
+    return ordered;
+  }
+
+  void _scheduleQueueSyncIfNeeded(List<EpisodeModel> episodes) {
+    if (episodes.isEmpty) return;
+    final ordered = _orderEpisodesLikeCurrentQueue(episodes);
+    final sig = (ordered.map((e) => e.uuid).toList()..sort()).join(',');
+    if (_lastQueueSyncSig == sig) return;
+    _lastQueueSyncSig = sig;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _updateQueueOnce(ordered);
+    });
+  }
 
   @override
   void initState() {
@@ -55,42 +120,61 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     final isUserPlan = widget.source == "Plan";
 
     if (!isUserPlan) {
-      final seriesUuid = widget.podcast.userId?.isNotEmpty == true
-          ? widget.podcast.userId!
-          : widget.podcast.uuid;
+      final homeState = context.read<HomeBloc>().state;
+      final seriesKey = _seriesCacheKey(homeState);
 
-      if (seriesUuid.isNotEmpty) {
-        final homeState = context.read<HomeBloc>().state;
+      if (seriesKey.isNotEmpty) {
         final hasEpisodes =
-            homeState.podcastEpisodes.containsKey(seriesUuid) &&
-            homeState.podcastEpisodes[seriesUuid]!.isNotEmpty;
+            homeState.podcastEpisodes[seriesKey]?.isNotEmpty ?? false;
 
         if (!hasEpisodes) {
           _lastRequestedPage = 1;
           context.read<HomeBloc>().add(
-            GetPodcastEpisodesEvent(uuid: seriesUuid, page: 1),
+            GetPodcastEpisodesEvent(uuid: seriesKey, page: 1),
           );
         } else {
-          _lastRequestedPage = homeState.podcastEpisodesPage[seriesUuid] ?? 1;
+          _lastRequestedPage = homeState.podcastEpisodesPage[seriesKey] ?? 1;
         }
       }
     }
+
+    _playbackSub = audioHandler.playbackState.listen((state) {
+      if (state.processingState != AudioProcessingState.completed) return;
+      final uuid = audioHandler.mediaItem.value?.extras?['uuid'] as String?;
+      if (uuid == null || uuid.isEmpty) return;
+      if (!ConfettiCelebrationLayer.shouldPlay(uuid)) return;
+      if (!mounted) return;
+      setState(() {
+        _showConfetti = true;
+        _confettiEpisodeUuid = uuid;
+      });
+    });
   }
 
   @override
   void dispose() {
     _loadMoreDebounce?.cancel();
+    _playbackSub?.cancel();
     super.dispose();
   }
 
   void _updateQueueOnce(List<EpisodeModel> episodes) {
     if (episodes.isEmpty) return;
 
+    final ordered = _orderEpisodesLikeCurrentQueue(episodes);
     final currentQueue = audioHandler.queue.value;
-    // تحسين: لا تقم بتحديث القائمة إذا كان الطول متماثلاً (أو أضف فحصاً أدق إذا لزم الأمر)
-    if (_queueInitialized && currentQueue.length == episodes.length) return;
+    final newIds = ordered.map((e) => e.mediaUrl).toList();
+    final oldIds = currentQueue.map((e) => e.id).toList();
+    if (oldIds.isNotEmpty &&
+        newIds.length == oldIds.length &&
+        _listEqualsIds(oldIds, newIds)) {
+      _queueInitialized = true;
+      return;
+    }
 
-    final newQueue = episodes
+    if (_queueInitialized && currentQueue.length == ordered.length) return;
+
+    final newQueue = ordered
         .map(
           (e) => MediaItem(
             id: e.mediaUrl,
@@ -109,6 +193,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
     _queueInitialized = true;
     audioHandler.updateQueue(newQueue);
+  }
+
+  bool _listEqualsIds(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   String _resolveEpisodeSource(EpisodeModel episode, {MediaItem? currentItem}) {
@@ -146,11 +238,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 final activeUuid = currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
                 final isFromPlan = widget.source == "Plan";
 
-                final seriesUuid = widget.podcast.userId?.isNotEmpty == true
-                    ? widget.podcast.userId!
-                    : widget.podcast.uuid;
+                final seriesKey = _seriesCacheKey(homeState);
 
-                // تحسين: إنشاء القائمة مرة واحدة بكفاءة
                 final List<EpisodeModel> episodes = [];
                 final Set<String> seen = {};
 
@@ -164,7 +253,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   if (profileState.userPlan != null) addEpisodes(profileState.userPlan!);
                 } else {
                   if (widget.podcastEpisodes.isNotEmpty) addEpisodes(widget.podcastEpisodes);
-                  final paginated = homeState.podcastEpisodes[seriesUuid];
+                  final paginated = homeState.podcastEpisodes[seriesKey];
                   if (paginated != null) addEpisodes(paginated);
                 }
 
@@ -206,10 +295,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   _resolveEpisodeSource(displayEpisode, currentItem: currentItem),
                 );
 
-                // تحسين: تحديث الطابور بعد استقرار الواجهة
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                   if (mounted) _updateQueueOnce(episodes);
-                });
+                _scheduleQueueSyncIfNeeded(episodes);
 
                 final isSameMedia = currentItem?.id == displayEpisode.mediaUrl;
 
@@ -262,8 +348,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                 return false;
                               }
 
-                              // Avoid aggressive prefetching on first paint when
-                              // content is not yet scrollable.
                               final maxExtent =
                                   scrollInfo.metrics.maxScrollExtent;
                               if (maxExtent < 500) return false;
@@ -274,14 +358,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
                               final hasMore = homeState
                                       .podcastEpisodesHasReachedMax[
-                                  seriesUuid] ==
+                                  seriesKey] ==
                                   false;
                               final nextPage =
-                                  (homeState.podcastEpisodesPage[seriesUuid] ??
+                                  (homeState.podcastEpisodesPage[seriesKey] ??
                                           1) +
                                       1;
 
-                              // تحسين: لا تطلب الصفحة إذا كانت هي نفس آخر صفحة تم طلبها
                               if (hasMore && nextPage > _lastRequestedPage) {
                                 _loadMoreDebounce?.cancel();
                                 _loadMoreDebounce = Timer(
@@ -296,7 +379,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     _lastRequestedPage = nextPage;
                                     context.read<HomeBloc>().add(
                                       GetPodcastEpisodesEvent(
-                                        uuid: seriesUuid,
+                                        uuid: seriesKey,
                                         page: nextPage,
                                       ),
                                     );
@@ -401,6 +484,16 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                               ],
                             ),
                           ),
+                          if (_showConfetti)
+                            Positioned.fill(
+                              child: ConfettiCelebrationLayer(
+                                episodeUuid: _confettiEpisodeUuid,
+                                onFinished: () {
+                                  if (!mounted) return;
+                                  setState(() => _showConfetti = false);
+                                },
+                              ),
+                            ),
                         ],
                       ),
                     );

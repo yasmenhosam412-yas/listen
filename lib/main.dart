@@ -7,7 +7,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -77,7 +76,7 @@ void main() async {
     builder: () => PodcastAudioHandler(),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.yasmen.liste.channel.audio',
-      androidNotificationChannelName: 'Podcast Player',
+      androidNotificationChannelName: 'Rawi Podcast',
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       androidNotificationIcon: 'mipmap/logo',
@@ -159,11 +158,9 @@ class _MainAppState extends State<MainApp> {
   final AppLinks _appLinks = AppLinks();
   StreamSubscription? _sub;
 
-  /// Single instance — must not be recreated in [build] or [UpgradeAlert] will
-  /// point at a new [Upgrader] whose [Upgrader.initialize] never runs (e.g. after theme rebuild).
   late final Upgrader _appUpgrader = Upgrader(
     durationUntilAlertAgain: const Duration(hours: 24),
-    debugLogging: kDebugMode,
+    debugLogging: false,
   );
 
   @override

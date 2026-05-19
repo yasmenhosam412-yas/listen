@@ -108,6 +108,24 @@ class AppTexts {
 
   static String get popularNow => 'popularNow'.tr();
 
+  static String get homeGreetingMorning => 'home_greeting_morning'.tr();
+
+  static String get homeGreetingAfternoon => 'home_greeting_afternoon'.tr();
+
+  static String get homeGreetingEvening => 'home_greeting_evening'.tr();
+
+  static String homeHeroSubtitle(int count) =>
+      'home_hero_subtitle'.tr(namedArgs: {'count': '$count'});
+
+  static String get homeTodaysPick => 'home_todays_pick'.tr();
+
+  static String get homeTodaysPickHint => 'home_todays_pick_hint'.tr();
+
+  static String get homePlayNow => 'home_play_now'.tr();
+
+  static String homeSavedChip(int count) =>
+      'home_saved_chip'.tr(namedArgs: {'count': '$count'});
+
   static String get selectPodcasts => 'select_podcasts'.tr();
 
   static String get totalSelectionLimit => 'total_selection_limit'.tr();
@@ -462,6 +480,8 @@ class AppTexts {
   static String get recording => "recording".tr();
 
   static String get recordAnotherTake => "record_another_take".tr();
+
+  static String get previewRecording => "preview_recording".tr();
 
   static String get startStudioRecording => "start_studio_recording".tr();
 
@@ -886,4 +906,24 @@ class AppTexts {
 
   static String sleepTimerMinutes(int n) =>
       "sleep_timer_minutes".tr(namedArgs: {'n': '$n'});
+
+  static String get listeningStreak => "listening_streak".tr();
+
+  static String streakDaysCount(int n) => n == 1
+      ? "streak_days_count".tr(namedArgs: {'n': '$n'})
+      : "streak_days_count_plural".tr(namedArgs: {'n': '$n'});
+
+  static String get streakKeepGoing => "streak_keep_going".tr();
+
+  static String get streakListenToday => "streak_listen_today".tr();
+
+  static String get streakBest => "streak_best".tr();
+
+  static String get weeklyInsights => "weekly_insights".tr();
+
+  static String get insightsThisWeek => "insights_this_week".tr();
+
+  static String get insightsAllTime => "insights_all_time".tr();
+
+  static String get activeChallenges => "active_challenges".tr();
 }

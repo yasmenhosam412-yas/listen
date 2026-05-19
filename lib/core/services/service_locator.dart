@@ -98,7 +98,7 @@ import '../../screens/listener_flow/user_profile_tab/domain/usecases/get_user_pr
 import '../../screens/talker_flow/podcasts_tab/domain/use_cases/get_user_published_usecase.dart';
 
 final sl = GetIt.instance;
-const bool _enableNetworkUsageLogs = true;
+const bool _enableNetworkUsageLogs = false;
 
 class ServiceLocator {
   Future<void> init() async {
