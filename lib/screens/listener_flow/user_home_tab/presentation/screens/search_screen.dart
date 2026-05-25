@@ -8,6 +8,7 @@ import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
+import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -256,6 +257,7 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
       body: Column(
         children: [
+          const ListenerJoyBanner(padding: EdgeInsets.fromLTRB(16, 8, 16, 0)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Hero(

@@ -430,6 +430,14 @@ class AppTexts {
 
   static String get bannerTalkerDesc => "banner_talker_desc".tr();
 
+  static String get joyBannerTitle => "joy_banner_title".tr();
+
+  static String get joyBannerSubtitle => "joy_banner_subtitle".tr();
+
+  static String get joyBannerCta => "joy_banner_cta".tr();
+
+  static String get joyBannerOpenFailed => "joy_banner_open_failed".tr();
+
   static String get switchToCreator => "switch_to_creator".tr();
 
   static String get items => "items".tr();

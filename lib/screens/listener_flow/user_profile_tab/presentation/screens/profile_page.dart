@@ -17,6 +17,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
+import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
@@ -33,8 +34,6 @@ class ListenerProfilePage extends StatefulWidget {
   )
   onSelectNew;
 
-  /// Switches the listener shell to the Favourites tab when the user taps
-  /// the favourites stat in the profile header.
   final VoidCallback? onOpenFavourites;
 
   const ListenerProfilePage({
@@ -163,6 +162,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       ),
                     ),
                   ),
+                ),
+                const ListenerJoyBannerSliver(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),

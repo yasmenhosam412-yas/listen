@@ -9,6 +9,7 @@ import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/paddings.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
+import '../../../widgets/listener_joy_banner.dart';
 
 class QuranTab extends StatefulWidget {
   final Function(
@@ -50,6 +51,9 @@ class _QuranTabState extends State<QuranTab> {
       body: CustomScrollView(
         slivers: [
           _buildSliverAppBar(context),
+          const ListenerJoyBannerSliver(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+          ),
           SliverToBoxAdapter(
             child: _buildSearchBar(context),
           ),

@@ -320,6 +320,10 @@
   "checkYourSpam": "Please check your spam",
   "share_your_story": "Share Your Story",
   "banner_talker_desc": "Transform from a listener to a creator. Start your own podcast and reach thousands.",
+  "joy_banner_title": "Try Joy — our new app",
+  "joy_banner_subtitle": "Match-day vibes, fan posts, and quick online mini-games.",
+  "joy_banner_cta": "Get it",
+  "joy_banner_open_failed": "Could not open Google Play. Please try again.",
   "switch_to_creator": "Switch to Creator Mode",
   "items": "Items",
   "interests": "My Interests",
@@ -522,5 +526,4 @@
   "weekly_insights": "Your Week",
   "insights_this_week": "This week",
   "insights_all_time": "All time",
-  "active_challenges": "Active Challenges"
-}
+  "active_challenges": "Active Challenges"}

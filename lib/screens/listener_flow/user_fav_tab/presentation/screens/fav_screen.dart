@@ -16,6 +16,7 @@ import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../published_tab/presentation/widgets/video_overlay.dart';
+import '../../../widgets/listener_joy_banner.dart';
 
 class FavScreen extends StatefulWidget {
   final Function(
@@ -83,24 +84,46 @@ class _FavScreenState extends State<FavScreen> {
         builder: (context, state) {
           if (state.requestState == RequestState.loading &&
               state.favListEoisodes.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(8.0),
-              child: GridShimmer(),
+            return const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListenerJoyBanner(),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.all(8.0),
+                    child: GridShimmer(),
+                  ),
+                ),
+              ],
             );
           }
 
           if (state.error != null && state.favListEoisodes.isEmpty) {
-            return Center(
-              child: Text(
-                state.error!,
-                style: const TextStyle(color: Colors.red),
-              ),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ListenerJoyBanner(),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      state.error!,
+                      style: const TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
             );
           }
 
           if (state.favListEoisodes.isEmpty &&
               state.requestState == RequestState.loaded) {
-            return _buildEmptyState();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ListenerJoyBanner(),
+                Expanded(child: _buildEmptyState()),
+              ],
+            );
           }
 
           final allFavs = state.favListEoisodes;
@@ -118,6 +141,7 @@ class _FavScreenState extends State<FavScreen> {
 
           return Column(
             children: [
+              const ListenerJoyBanner(padding: EdgeInsets.fromLTRB(16, 4, 16, 0)),
               _buildControls(),
               Expanded(child: _buildFavoritesGrid(visibleItems)),
             ],

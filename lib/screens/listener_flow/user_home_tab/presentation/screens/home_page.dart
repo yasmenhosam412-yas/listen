@@ -18,6 +18,7 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/discover_banner.dart';
+import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_lang_row.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -798,9 +799,19 @@ class _PodcastHomePageAllCategoriesState
                   child: DecoratedBox(
                     decoration: const BoxDecoration(color: Colors.white),
                     child: SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: GridShimmer(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const ListenerJoyBanner(
+                            padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
+                          ),
+                          const Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 12),
+                              child: GridShimmer(),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -841,6 +852,9 @@ class _PodcastHomePageAllCategoriesState
                               onSelectNew: widget.onSelectNew,
                             ),
                           ),
+                        ),
+                        const ListenerJoyBannerSliver(
+                          padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
                         ),
                         if (continueCard != null)
                           SliverToBoxAdapter(

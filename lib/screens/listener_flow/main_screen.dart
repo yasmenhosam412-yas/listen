@@ -453,12 +453,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
-    // تحسين: زيادة الوقت إلى 25 ثانية لتقليل الطلبات
     _progressSaveTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
       if (currentPodcast == null) return;
 
       final position = audioHandler.playbackState.value.position;
-      // لا تحفظ إذا كان الفرق بسيطاً جداً أو لم يتغير الوقت
       if (position.inSeconds > 0 &&
           (position.inSeconds - _lastSavedSeconds).abs() > 10) {
         await _progressStore.saveProgress(episodeId, position);
@@ -513,8 +511,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
         listeners: [
           BlocListener<HomeBloc, HomeState>(
             listener: (context, state) async {
-              // Open only when the URL asks for this episode (avoids stale deep
-              // state reopening VideoOverlay after query params are cleared).
               if (state.deepState == RequestState.loaded &&
                   state.deepEpisode != null) {
                 final targetId = _deeplinkEpisodeId;

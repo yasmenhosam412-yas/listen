@@ -23,6 +23,7 @@ import '../manager/publish_event.dart';
 import '../manager/publish_state.dart';
 import '../widgets/video_overlay.dart';
 import 'channel_details_screen.dart';
+import '../../../widgets/listener_joy_banner.dart';
 
 class PublishedTab extends StatefulWidget {
   final Function(
@@ -292,6 +293,9 @@ class _PublishedTabState extends State<PublishedTab>
                       physics: const AlwaysScrollableScrollPhysics(),
                       slivers: [
                         SliverToBoxAdapter(child: _buildHeader(context)),
+                        const ListenerJoyBannerSliver(
+                          padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        ),
                         SliverToBoxAdapter(
                           child: _CategoryFilterSection(
                             categories: allCategories,
