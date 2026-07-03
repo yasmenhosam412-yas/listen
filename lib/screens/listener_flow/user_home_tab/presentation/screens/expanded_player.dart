@@ -19,6 +19,8 @@ import 'widgets/player_controls.dart';
 import 'widgets/player_header.dart';
 import 'widgets/player_info.dart';
 import 'widgets/player_progress_bar.dart';
+import 'home_page_utils.dart';
+import 'widgets/player_theme.dart';
 import 'widgets/bubble_pop_activity.dart';
 import 'widgets/playing_next_list.dart';
 
@@ -225,7 +227,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return BlocBuilder<ProfileBloc, ProfileState>(
       builder: (context, profileState) {
         return BlocBuilder<HomeBloc, HomeState>(
@@ -321,25 +322,15 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   minChildSize: 0.7,
                   maxChildSize: 0.95,
                   builder: (_, scrollController) {
-                    return Container(
-                      decoration: BoxDecoration(
-                        color: theme.scaffoldBackgroundColor,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(44)),
+                    return DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: PlayerTheme.sheetGradient,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(32),
+                        ),
                       ),
                       child: Stack(
                         children: [
-                          Positioned(
-                            top: -100,
-                            right: -100,
-                            child: Container(
-                              width: 300,
-                              height: 300,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.primary2.withValues(alpha: 0.05),
-                              ),
-                            ),
-                          ),
                           NotificationListener<ScrollNotification>(
                             onNotification: (ScrollNotification scrollInfo) {
                               if (isFromPlan) return false;
@@ -390,15 +381,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             },
                             child: ListView(
                               controller: scrollController,
-                              padding: const EdgeInsets.fromLTRB(28, 20, 28, 40),
+                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
                               children: [
-                                PlayerHeader(imageUrl: displayEpisode.imageUrl),
-                                const SizedBox(height: 40),
+                                PlayerHeader(
+                                  imageUrl: displayEpisode.imageUrl,
+                                  isQuran: isQuranEpisode(displayEpisode),
+                                ),
+                                const SizedBox(height: 28),
                                 PlayerInfo(
                                   title: cleanedTitle,
                                   source: widget.source,
                                 ),
-                                const SizedBox(height: 36),
+                                const SizedBox(height: 28),
                                 StreamBuilder<Duration>(
                                   stream: audioHandler.player.positionStream,
                                   initialData: audioHandler.player.position,
@@ -426,7 +420,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     );
                                   },
                                 ),
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 24),
                                 StreamBuilder<PlaybackState>(
                                   stream: audioHandler.playbackState,
                                   initialData: audioHandler.playbackState.value,
@@ -460,7 +454,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     );
                                   },
                                 ),
-                                const SizedBox(height: 48),
+                                const SizedBox(height: 28),
                                 PlayerActions(
                                   displayEpisode: displayEpisode,
                                   source: resolvedSource,

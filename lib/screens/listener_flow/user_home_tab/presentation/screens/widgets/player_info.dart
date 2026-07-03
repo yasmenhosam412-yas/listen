@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../../../core/utils/app_colors.dart';
-import '../../../../../../core/utils/app_texts.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'player_theme.dart';
 
 class PlayerInfo extends StatelessWidget {
   final String title;
@@ -14,55 +15,47 @@ class PlayerInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.primary2.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.primary2.withValues(alpha: 0.2)),
+          ),
+          child: Text(
+            source.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary2,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Text(
           title,
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : const Color(0xFF111827),
-            letterSpacing: -1.0,
-            height: 1.2,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: PlayerTheme.ink,
+            letterSpacing: -0.6,
+            height: 1.25,
           ),
-          maxLines: 2,
+          maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Text(
-              source.toUpperCase(),
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary2,
-                letterSpacing: 1.5,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isDark ? Colors.white38 : Colors.grey,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              AppTexts.podcast,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white54 : Colors.grey,
-              ),
-            ),
-          ],
+        const SizedBox(height: 8),
+        Text(
+          AppTexts.podcast,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: PlayerTheme.inkMuted.withValues(alpha: 0.9),
+          ),
         ),
       ],
     );

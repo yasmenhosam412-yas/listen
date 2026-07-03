@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 import 'section_header.dart';
 
@@ -32,8 +32,6 @@ class WeeklyInsightsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final border = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
     final weekCount = _episodesThisWeek();
     final totalCompleted = completedEpisodes?.length ?? 0;
 
@@ -41,20 +39,15 @@ class WeeklyInsightsCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: AppTexts.weeklyInsights),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark
-                  ? [const Color(0xff252525), const Color(0xff1a1a1a)]
-                  : [AppColors.primary2.withValues(alpha: 0.08), Colors.white],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: border),
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: HomePageTheme.hairline),
+            boxShadow: HomePageTheme.cardShadow,
           ),
           child: Column(
             children: [
@@ -66,33 +59,30 @@ class WeeklyInsightsCard extends StatelessWidget {
                       label: AppTexts.insightsThisWeek,
                       value: '$weekCount',
                       accent: AppColors.primary2,
-                      isDark: isDark,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _InsightTile(
                       icon: Icons.check_circle_outline_rounded,
                       label: AppTexts.insightsAllTime,
                       value: '$totalCompleted',
-                      accent: Colors.green,
-                      isDark: isDark,
+                      accent: const Color(0xFF2E7D32),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: _InsightTile(
                       icon: Icons.headphones_rounded,
                       label: AppTexts.inProgress,
                       value: '$inProgressCount',
                       accent: Colors.blueAccent,
-                      isDark: isDark,
                     ),
                   ),
                 ],
               ),
               if (inProgressCount > 0 && onContinueListening != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -100,17 +90,15 @@ class WeeklyInsightsCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primary2,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     label: Text(
                       AppTexts.continueListening,
-                      style: AppTextStyles.font14White.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -128,37 +116,36 @@ class _InsightTile extends StatelessWidget {
   final String label;
   final String value;
   final Color accent;
-  final bool isDark;
 
   const _InsightTile({
     required this.icon,
     required this.label,
     required this.value,
     required this.accent,
-    required this.isDark,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white12 : Colors.grey.shade200,
-        ),
+        color: HomePageTheme.canvas,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: HomePageTheme.hairline),
       ),
       child: Column(
         children: [
-          Icon(icon, color: accent, size: 22),
-          const SizedBox(height: 8),
+          Icon(icon, color: accent, size: 20),
+          const SizedBox(height: 6),
           Text(
             value,
-            style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black)
-                .copyWith(fontWeight: FontWeight.bold, fontSize: 20),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              color: HomePageTheme.inkPrimary,
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             label,
             textAlign: TextAlign.center,
@@ -167,7 +154,7 @@ class _InsightTile extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white54 : Colors.black54,
+              color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
             ),
           ),
         ],

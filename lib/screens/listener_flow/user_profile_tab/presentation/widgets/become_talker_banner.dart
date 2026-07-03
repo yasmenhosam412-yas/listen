@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../../core/routes/routes.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_texts.dart';
+import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class BecomeTalkerBanner extends StatelessWidget {
   final List<String> categories;
@@ -12,68 +12,77 @@ class BecomeTalkerBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xff1e1e1e) : Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: isDark ? Border.all(color: Colors.grey.shade800) : null,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.amber.withValues(alpha: 0.15),
+            HomePageTheme.surface,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.35)),
+        boxShadow: HomePageTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.mic_none_rounded,
-                color: AppColors.amber,
-                size: 36,
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.mic_rounded,
+                  color: AppColors.amberTwo,
+                  size: 24,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   AppTexts.shareYourStory,
-                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 22,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 17,
+                    color: HomePageTheme.inkPrimary,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
             AppTexts.bannerTalkerDesc,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-              fontSize: 14,
-              height: 1.4,
-              color: isDark ? Colors.white70 : Colors.black87,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: HomePageTheme.inkPrimary.withValues(alpha: 0.65),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: FilledButton(
               onPressed: () =>
                   context.push(Routes.talkerHome, extra: categories),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.amber,
-                foregroundColor: Colors.black,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.amberTwo,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                elevation: 0,
               ),
               child: Text(
                 AppTexts.switchToCreator,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: Colors.white,
-                ),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
             ),
           ),

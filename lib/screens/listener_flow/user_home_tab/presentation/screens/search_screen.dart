@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
-import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_bar_field.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_empty_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_header.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_history_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -230,367 +233,219 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: theme.appBarTheme.backgroundColor,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new,
-            color: isDark ? Colors.white : Colors.black,
-            size: 20,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          AppTexts.searchPodcasts,
-          style: theme.appBarTheme.titleTextStyle?.copyWith(fontSize: 18),
-        ),
-        centerTitle: true,
-      ),
-      body: Column(
-        children: [
-          const ListenerJoyBanner(padding: EdgeInsets.fromLTRB(16, 8, 16, 0)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Hero(
-              tag: 'search_bar',
-              child: Material(
-                color: Colors.transparent,
-                child: CustomTextField(
-                  controller: _controller,
-                  hintText: AppTexts.search,
-                  onChanged: _onSearchChanged,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (query) {
-                    if (query.trim().isNotEmpty) {
-                      _onSearchChanged(query);
-                    }
-                  },
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: AppColors.primary2,
-                    size: 22,
-                  ),
-                  suffixIcon: _controller.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(
-                            Icons.cancel_rounded,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          onPressed: _clearSearch,
-                        )
-                      : null,
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: BlocConsumer<HomeBloc, HomeState>(
-              listener: (context, state) {
-                if (state.searchRequestState == RequestState.loaded) {
-                  _isFetchingMore = false;
-                  final currentQuery = _controller.text.trim();
-                  if (_currentPage == 1 && currentQuery.isNotEmpty) {
-                    _saveRecentSearch(currentQuery);
-                    _cacheQueryResults(currentQuery, state.searchResult ?? const []);
-                  }
-                  if ((state.searchResult?.length ?? 0) <
-                      (_currentPage * _pageSize)) {
-                    _hasMore = false;
-                  }
-                }
-                if (state.searchRequestState == RequestState.error) {
-                  _isFetchingMore = false;
-                }
-              },
-              builder: (context, state) {
-                if (_controller.text.isEmpty) {
-                  final history = <String>[
-                    ..._localRecentSearches,
-                    ...state.searchHistory.where((e) => !_localRecentSearches.contains(e)),
-                  ];
-                  if (history.isNotEmpty) {
-                    return _buildSearchHistory(context, history);
-                  }
-                  return _buildEmptyState(
-                    context,
-                    icon: Icons.search_rounded,
-                    message: AppTexts.startTypingSearch,
-                  );
-                }
-
-                final normalizedCurrent = _controller.text.trim().toLowerCase();
-                final hasCachedForQuery =
-                    _activeCachedQuery == normalizedCurrent &&
-                    (_activeCachedResults?.isNotEmpty ?? false);
-                final results = (state.searchResult == null || state.searchResult!.isEmpty) &&
-                        hasCachedForQuery
-                    ? _activeCachedResults!
-                    : (state.searchResult ?? []);
-                final isLoading =
-                    state.searchRequestState == RequestState.loading &&
-                    _currentPage == 1;
-
-                if (state.searchRequestState == RequestState.error &&
-                    _currentPage == 1) {
-                  return _buildEmptyState(
-                    context,
-                    icon: Icons.error_outline,
-                    message: state.error ?? AppTexts.unexpectedError,
-                  );
-                }
-
-                if (!isLoading &&
-                    results.isEmpty &&
-                    state.searchRequestState == RequestState.loaded) {
-                  return _buildEmptyState(
-                    context,
-                    icon: Icons.search_off_rounded,
-                    message: AppTexts.noPodcastsFound,
-                  );
-                }
-
-                return BlocBuilder<FavBloc, FavState>(
-                  builder: (context, favState) {
-                    return Skeletonizer(
-                      enabled: isLoading,
-                      child: GridView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        itemCount: isLoading
-                            ? 6
-                            : results.length + (_isFetchingMore ? 1 : 0),
-                        physics: const BouncingScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 16,
-                              mainAxisSpacing: 16,
-                              childAspectRatio: 0.72,
-                            ),
-                        itemBuilder: (context, index) {
-                          if (!isLoading && index == results.length) {
-                            return const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(16.0),
-                                child: CircularProgressIndicator(
-                                  color: AppColors.primary2,
-                                ),
-                              ),
-                            );
-                          }
-
-                          final podcastSeries = isLoading
-                              ? PodcastSeriesModel(
-                                  uuid: '',
-                                  name: AppTexts.loadingPodcastName,
-                                  description: '',
-                                  popularityRank: AppTexts.loadingPodcastRank,
-                                  imageUrl: '',
-                                  episodes: [],
-                                  genres: [],
-                                )
-                              : results[index];
-
-                          final firstEpisode =
-                              (podcastSeries.episodes.isNotEmpty)
-                              ? podcastSeries.episodes.first
-                              : EpisodeModel(
-                                  uuid: podcastSeries.uuid,
-                                  title: podcastSeries.name,
-                                  description: podcastSeries.description,
-                                  mediaUrl: "",
-                                  imageUrl: podcastSeries.imageUrl,
-                                );
-
-                          return PodcastGridItem(
-                            podcast: firstEpisode,
-                            allEpisodes: podcastSeries.episodes,
-                            podcastSeriesUuid: podcastSeries.uuid,
-                            onSelected: (episode, queue) => _onPodcastSelected(
-                              episode,
-                              queue,
-                            ),
-                            podcastSelected: null,
-                            favUUIDS: favState.favListUUIDS,
-                            podcastSeriesModel: podcastSeries,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
+  Future<void> _clearAllHistory() async {
+    await _persistRecentSearches([]);
+    if (!mounted) return;
+    context.read<HomeBloc>().add(ClearSearchHistoryEvent());
   }
 
-  Widget _buildSearchHistory(BuildContext context, List<String> history) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Future<void> _removeHistoryItem(String query) async {
+    final next = List<String>.from(_localRecentSearches)..remove(query);
+    await _persistRecentSearches(next);
+    if (!mounted) return;
+    context.read<HomeBloc>().add(RemoveSearchQueryEvent(query));
+  }
+
+  String? _headerSubtitle(HomeState state, List<PodcastSeriesModel> results) {
+    final query = _controller.text.trim();
+    if (query.isEmpty) return null;
+    if (state.searchRequestState == RequestState.loading && _currentPage == 1) {
+      return AppTexts.search;
+    }
+    if (results.isNotEmpty) {
+      return '${results.length} ${AppTexts.podcasts.toLowerCase()}';
+    }
+    return '"$query"';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: HomePageTheme.lightTheme(context),
+      child: Scaffold(
+        backgroundColor: HomePageTheme.canvas,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                AppTexts.recentSearches,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: isDark ? Colors.white : Colors.black,
-                ),
-              ),
-              TextButton(
-                onPressed: () async {
-                  await _persistRecentSearches([]);
-                  if (!context.mounted) return;
-                  context.read<HomeBloc>().add(ClearSearchHistoryEvent());
+              BlocBuilder<HomeBloc, HomeState>(
+                builder: (context, state) {
+                  final hasQuery = _controller.text.trim().isNotEmpty;
+                  final results = hasQuery
+                      ? _resolveResults(state)
+                      : const <PodcastSeriesModel>[];
+                  return SearchHeader(
+                    subtitle: _headerSubtitle(state, results),
+                    onBack: () => Navigator.pop(context),
+                  );
                 },
-                child: Text(
-                  AppTexts.clearAll,
-                  style: const TextStyle(color: AppColors.primary2),
+              ),
+              SearchBarField(
+                controller: _controller,
+                hasText: _controller.text.isNotEmpty,
+                onChanged: _onSearchChanged,
+                onClear: _clearSearch,
+                onSubmitted: (query) {
+                  if (query.trim().isNotEmpty) {
+                    _onSearchChanged(query);
+                  }
+                },
+              ),
+              Expanded(
+                child: BlocConsumer<HomeBloc, HomeState>(
+                  listener: (context, state) {
+                    if (state.searchRequestState == RequestState.loaded) {
+                      _isFetchingMore = false;
+                      final currentQuery = _controller.text.trim();
+                      if (_currentPage == 1 && currentQuery.isNotEmpty) {
+                        _saveRecentSearch(currentQuery);
+                        _cacheQueryResults(
+                          currentQuery,
+                          state.searchResult ?? const [],
+                        );
+                      }
+                      if ((state.searchResult?.length ?? 0) <
+                          (_currentPage * _pageSize)) {
+                        _hasMore = false;
+                      }
+                    }
+                    if (state.searchRequestState == RequestState.error) {
+                      _isFetchingMore = false;
+                    }
+                  },
+                  builder: (context, state) {
+                    if (_controller.text.isEmpty) {
+                      final history = <String>[
+                        ..._localRecentSearches,
+                        ...state.searchHistory
+                            .where((e) => !_localRecentSearches.contains(e)),
+                      ];
+                      if (history.isNotEmpty) {
+                        return SearchHistorySection(
+                          history: history,
+                          onItemTap: _onHistoryItemTap,
+                          onItemRemove: _removeHistoryItem,
+                          onClearAll: _clearAllHistory,
+                        );
+                      }
+                      return SearchEmptyState(
+                        icon: Icons.search_rounded,
+                        message: AppTexts.startTypingSearch,
+                      );
+                    }
+
+                    final results = _resolveResults(state);
+                    final isLoading =
+                        state.searchRequestState == RequestState.loading &&
+                        _currentPage == 1;
+
+                    if (state.searchRequestState == RequestState.error &&
+                        _currentPage == 1) {
+                      return SearchEmptyState(
+                        icon: Icons.error_outline_rounded,
+                        message: state.error ?? AppTexts.unexpectedError,
+                      );
+                    }
+
+                    if (!isLoading &&
+                        results.isEmpty &&
+                        state.searchRequestState == RequestState.loaded) {
+                      return SearchEmptyState(
+                        icon: Icons.search_off_rounded,
+                        message: AppTexts.noPodcastsFound,
+                        subtitle: AppTexts.tryAdjustingSearch,
+                      );
+                    }
+
+                    return BlocBuilder<FavBloc, FavState>(
+                      builder: (context, favState) {
+                        return Skeletonizer(
+                          enabled: isLoading,
+                          child: GridView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                            itemCount: isLoading
+                                ? 6
+                                : results.length + (_isFetchingMore ? 1 : 0),
+                            physics: const BouncingScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: 0.72,
+                                ),
+                            itemBuilder: (context, index) {
+                              if (!isLoading && index == results.length) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: CircularProgressIndicator(
+                                      color: AppColors.primary2,
+                                      strokeWidth: 2.5,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final podcastSeries = isLoading
+                                  ? PodcastSeriesModel(
+                                      uuid: '',
+                                      name: AppTexts.loadingPodcastName,
+                                      description: '',
+                                      popularityRank: AppTexts.loadingPodcastRank,
+                                      imageUrl: '',
+                                      episodes: [],
+                                      genres: [],
+                                    )
+                                  : results[index];
+
+                              final firstEpisode =
+                                  (podcastSeries.episodes.isNotEmpty)
+                                  ? podcastSeries.episodes.first
+                                  : EpisodeModel(
+                                      uuid: podcastSeries.uuid,
+                                      title: podcastSeries.name,
+                                      description: podcastSeries.description,
+                                      mediaUrl: "",
+                                      imageUrl: podcastSeries.imageUrl,
+                                    );
+
+                              return PodcastGridItem(
+                                podcast: firstEpisode,
+                                allEpisodes: podcastSeries.episodes,
+                                podcastSeriesUuid: podcastSeries.uuid,
+                                onSelected: (episode, queue) =>
+                                    _onPodcastSelected(episode, queue),
+                                podcastSelected: null,
+                                favUUIDS: favState.favListUUIDS,
+                                podcastSeriesModel: podcastSeries,
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ],
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: history.length,
-            separatorBuilder: (context, index) => Divider(
-              height: 1,
-              color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-            ),
-            itemBuilder: (context, index) {
-              final query = history[index];
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(
-                  Icons.history,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-                title: Text(
-                  query,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: isDark ? Colors.white70 : Colors.black87,
-                  ),
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.close, size: 18, color: Colors.grey),
-                  onPressed: () async {
-                    final next = List<String>.from(_localRecentSearches)
-                      ..remove(query);
-                    await _persistRecentSearches(next);
-                    if (!context.mounted) return;
-                    context.read<HomeBloc>().add(RemoveSearchQueryEvent(query));
-                  },
-                ),
-                onTap: () => _onHistoryItemTap(query),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildEmptyState(
-    BuildContext context, {
-    required IconData icon,
-    required String message,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: FadeIn(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppColors.primary2.withValues(alpha: 0.05),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 64,
-                color: AppColors.primary2.withValues(alpha: 0.3),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 48),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isDark ? Colors.white70 : Colors.grey.shade600,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
-}
 
-class FadeIn extends StatefulWidget {
-  final Widget child;
-
-  const FadeIn({super.key, required this.child});
-
-  @override
-  State<FadeIn> createState() => _FadeInState();
-}
-
-class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
-    );
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(opacity: _animation, child: widget.child);
+  List<PodcastSeriesModel> _resolveResults(HomeState state) {
+    final normalizedCurrent = _controller.text.trim().toLowerCase();
+    final hasCachedForQuery =
+        _activeCachedQuery == normalizedCurrent &&
+        (_activeCachedResults?.isNotEmpty ?? false);
+    if ((state.searchResult == null || state.searchResult!.isEmpty) &&
+        hasCachedForQuery) {
+      return _activeCachedResults!;
+    }
+    return state.searchResult ?? [];
   }
 }

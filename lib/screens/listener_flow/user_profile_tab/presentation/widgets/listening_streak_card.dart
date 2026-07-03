@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'section_header.dart';
 
 class ListeningStreakCard extends StatefulWidget {
@@ -35,29 +35,19 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? const Color(0xff1e1e1e) : Colors.white;
-    final border = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: AppTexts.listeningStreak),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: border),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: HomePageTheme.hairline),
+            boxShadow: HomePageTheme.cardShadow,
           ),
           child: _loading
               ? const SizedBox(
@@ -66,7 +56,10 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                     child: SizedBox(
                       width: 28,
                       height: 28,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: AppColors.primary2,
+                      ),
                     ),
                   ),
                 )
@@ -76,45 +69,43 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(12),
+                          padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: _info.currentStreak > 0
                                   ? [Colors.deepOrange, Colors.orange.shade700]
-                                  : [Colors.grey.shade600, Colors.grey.shade500],
+                                  : [Colors.grey.shade500, Colors.grey.shade400],
                             ),
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
                             _info.listenedToday
                                 ? Icons.local_fire_department_rounded
                                 : Icons.local_fire_department_outlined,
                             color: Colors.white,
-                            size: 28,
+                            size: 26,
                           ),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 AppTexts.streakDaysCount(_info.currentStreak),
-                                style: (isDark
-                                        ? AppTextStyles.font16White
-                                        : AppTextStyles.font16Black)
-                                    .copyWith(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: HomePageTheme.inkPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 _info.listenedToday
                                     ? AppTexts.streakKeepGoing
                                     : AppTexts.streakListenToday,
                                 style: TextStyle(
-                                  color: isDark ? Colors.white60 : Colors.black54,
+                                  color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
                                   fontSize: 13,
                                 ),
                               ),
@@ -122,72 +113,74 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                           ),
                         ),
                         if (_info.longestStreak > 0)
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                AppTexts.streakBest,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark ? Colors.white54 : Colors.black45,
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.amber.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  AppTexts.streakBest,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: HomePageTheme.inkPrimary.withValues(alpha: 0.5),
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '${_info.longestStreak}',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.amber,
+                                Text(
+                                  '${_info.longestStreak}',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.amberTwo,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: List.generate(7, (i) {
                         final active = _info.last7DaysActive[i];
-                        final day = DateTime.now()
-                            .subtract(Duration(days: 6 - i));
+                        final day = DateTime.now().subtract(Duration(days: 6 - i));
                         final label = _weekdayShort(context, day.weekday);
                         return Column(
                           children: [
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 300),
-                              width: 32,
-                              height: 32,
+                              width: 30,
+                              height: 30,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: active
                                     ? AppColors.primary2
-                                    : (isDark
-                                        ? Colors.white12
-                                        : Colors.grey.shade200),
+                                    : HomePageTheme.canvas,
                                 border: active
                                     ? null
-                                    : Border.all(
-                                        color: isDark
-                                            ? Colors.white24
-                                            : Colors.grey.shade300,
-                                      ),
+                                    : Border.all(color: HomePageTheme.hairline),
                               ),
                               child: active
                                   ? const Icon(
                                       Icons.check_rounded,
                                       color: Colors.white,
-                                      size: 18,
+                                      size: 16,
                                     )
                                   : null,
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 5),
                             Text(
                               label,
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? Colors.white54 : Colors.black45,
+                                color: HomePageTheme.inkPrimary.withValues(alpha: 0.45),
                               ),
                             ),
                           ],

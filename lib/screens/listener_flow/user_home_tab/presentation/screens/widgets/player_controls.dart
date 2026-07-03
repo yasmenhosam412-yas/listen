@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import '../../../../../../main.dart';
+import 'player_theme.dart';
 
 class PlayerControls extends StatelessWidget {
   final bool playing;
@@ -19,106 +21,114 @@ class PlayerControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    final iconColor = isDark ? Colors.white70 : const Color(0xFF1F2937);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        IconButton(
-          icon: Transform.scale(
-            scaleX: isRtl ? -1 : 1,
-            child: Icon(
-              Icons.skip_previous_rounded,
-              color: iconColor,
-              size: 48,
-            ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      decoration: BoxDecoration(
+        color: PlayerTheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: PlayerTheme.hairline),
+        boxShadow: PlayerTheme.cardShadow,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _circleControl(
+            icon: Icons.skip_previous_rounded,
+            flip: isRtl,
+            onPressed: () => audioHandler.skipToPrevious(),
           ),
-          onPressed: () => audioHandler.skipToPrevious(),
-        ),
-        IconButton(
-          icon: Transform.scale(
-            scaleX: isRtl ? -1 : 1,
-            child: Icon(
-              Icons.replay_5_rounded,
-              color: iconColor,
-              size: 34,
-            ),
+          _circleControl(
+            icon: Icons.replay_5_rounded,
+            flip: isRtl,
+            size: 22,
+            onPressed: () {
+              final currentPos = audioHandler.player.position;
+              final newPos = currentPos - const Duration(seconds: 5);
+              audioHandler.seek(newPos < Duration.zero ? Duration.zero : newPos);
+            },
           ),
-          onPressed: () {
-            final currentPos = audioHandler.player.position;
-            final newPos = currentPos - const Duration(seconds: 5);
-            audioHandler.seek(newPos < Duration.zero ? Duration.zero : newPos);
-          },
-        ),
-        GestureDetector(
-          onTap: isLoading
-              ? null
-              : (isMediaLoaded ? onTogglePlayback : onPlayInitial),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            height: 88,
-            width: 88,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white : const Color(0xFF111827),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Center(
-              child: isLoading
-                  ? SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: CircularProgressIndicator(
-                        color: isDark ? Colors.black : Colors.white,
-                        strokeWidth: 3,
+          GestureDetector(
+            onTap: isLoading
+                ? null
+                : (isMediaLoaded ? onTogglePlayback : onPlayInitial),
+            child: Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(
+                gradient: PlayerTheme.playGradient,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x452172B3),
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: isLoading
+                    ? const SizedBox(
+                        width: 30,
+                        height: 30,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : Icon(
+                        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                        size: 40,
+                        color: Colors.white,
                       ),
-                    )
-                  : Icon(
-                      playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      size: 52,
-                      color: isDark ? Colors.black : Colors.white,
-                    ),
+              ),
+            ),
+          ),
+          _circleControl(
+            icon: Icons.forward_5_rounded,
+            flip: isRtl,
+            size: 22,
+            onPressed: () {
+              final currentPos = audioHandler.player.position;
+              final totalDuration = audioHandler.player.duration ?? Duration.zero;
+              final newPos = currentPos + const Duration(seconds: 5);
+              audioHandler.seek(newPos > totalDuration ? totalDuration : newPos);
+            },
+          ),
+          _circleControl(
+            icon: Icons.skip_next_rounded,
+            flip: isRtl,
+            onPressed: () => audioHandler.skipToNext(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _circleControl({
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool flip = false,
+    double size = 28,
+  }) {
+    return Material(
+      color: PlayerTheme.canvas,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onPressed,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: Transform.scale(
+              scaleX: flip ? -1 : 1,
+              child: Icon(icon, color: AppColors.primary2, size: size),
             ),
           ),
         ),
-        IconButton(
-          icon: Transform.scale(
-            scaleX: isRtl ? -1 : 1,
-            child: Icon(
-              Icons.forward_5_rounded,
-              color: iconColor,
-              size: 34,
-            ),
-          ),
-          onPressed: () {
-            final currentPos = audioHandler.player.position;
-            final totalDuration = audioHandler.player.duration ?? Duration.zero;
-            final newPos = currentPos + const Duration(seconds: 5);
-            audioHandler.seek(newPos > totalDuration ? totalDuration : newPos);
-          },
-        ),
-        IconButton(
-          icon: Transform.scale(
-            scaleX: isRtl ? -1 : 1,
-            child: Icon(
-              Icons.skip_next_rounded,
-              color: iconColor,
-              size: 48,
-            ),
-          ),
-          onPressed: () => audioHandler.skipToNext(),
-        ),
-      ],
+      ),
     );
   }
 }

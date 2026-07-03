@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -11,6 +12,7 @@ import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
 import '../../../../user_profile_tab/presentation/controllers/profile_bloc.dart';
 import '../../../../user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../data/models/popular_content_model.dart';
+import 'player_theme.dart';
 
 class PlayerActions extends StatelessWidget {
   final EpisodeModel displayEpisode;
@@ -26,28 +28,13 @@ class PlayerActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.surface : Colors.white,
-        borderRadius: BorderRadius.circular(32),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: isDark ? Border.all(color: theme.dividerColor) : null,
-      ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _ActionButton(
+          _ActionChip(
             icon: Icons.favorite_border_rounded,
+            label: AppTexts.like,
             onTap: () {
               context.read<FavBloc>().add(
                 ToggleFavEvent(
@@ -69,26 +56,26 @@ class PlayerActions extends StatelessWidget {
                 ),
               );
             },
-            tooltip: AppTexts.like,
           ),
-          _ActionButton(
+          const SizedBox(width: 10),
+          _ActionChip(
             icon: Icons.ios_share_rounded,
+            label: AppTexts.share,
             onTap: () {
               if (displayEpisode.uuid.isNotEmpty) {
                 final encodedAudioUrl = Uri.encodeComponent(
                   displayEpisode.mediaUrl,
                 );
-
                 final link =
                     "https://liste-2556d.web.app/index.html?uuid=${displayEpisode.uuid}&audioUrl=$encodedAudioUrl";
-
                 Share.share(link);
               }
             },
-            tooltip: AppTexts.share,
           ),
-          _ActionButton(
+          const SizedBox(width: 10),
+          _ActionChip(
             icon: Icons.playlist_add_rounded,
+            label: AppTexts.plan,
             onTap: () {
               context.read<ProfileBloc>().add(
                 SaveUserPlanEvent(
@@ -97,14 +84,16 @@ class PlayerActions extends StatelessWidget {
                 ),
               );
             },
-            tooltip: AppTexts.plan,
           ),
-          _ActionButton(
-            icon: Icons.bedtime_outlined,
+          const SizedBox(width: 10),
+          _ActionChip(
+            icon: Icons.nightlight_round,
+            label: AppTexts.sleepTimerTitle,
             onTap: () => showSleepTimerSheet(context),
-            tooltip: AppTexts.sleepTimerTitle,
           ),
+          const SizedBox(width: 10),
           DownloadButton(
+            compact: true,
             fileUrl: displayEpisode.mediaUrl,
             fileName: '$cleanedTitle.mp3',
           ),
@@ -114,54 +103,48 @@ class PlayerActions extends StatelessWidget {
   }
 }
 
-class _ActionButton extends StatelessWidget {
+class _ActionChip extends StatelessWidget {
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
-  final String tooltip;
 
-  const _ActionButton({
+  const _ActionChip({
     required this.icon,
+    required this.label,
     required this.onTap,
-    required this.tooltip,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? theme.scaffoldBackgroundColor : Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+    return Material(
+      color: PlayerTheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: PlayerTheme.hairline),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: AppColors.primary2),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: PlayerTheme.ink,
                 ),
-              ],
-            ),
-            child: Icon(icon, size: 20, color: isDark ? Colors.white : Colors.black),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          tooltip,
-          style: TextStyle(
-            fontSize: 10,
-            color: isDark ? Colors.white70 : Colors.grey.shade600,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

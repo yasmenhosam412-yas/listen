@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +12,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
 
+  /// FCM topic every listener subscribes to for new published episodes.
+  static const String allAppUsersTopic = 'all_users';
+  static const String _broadcastCollection = 'notification_broadcasts';
+
   factory NotificationService() => _instance;
 
   NotificationService._internal();
@@ -19,15 +23,6 @@ class NotificationService {
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 20),
-      receiveTimeout: const Duration(seconds: 20),
-      headers: const {'Content-Type': 'application/json'},
-      // Read error bodies instead of throwing on 4xx/5xx from the push relay.
-      validateStatus: (s) => s != null && s < 600,
-    ),
-  );
   static const String _notificationInboxKey = 'listener_notification_inbox_v1';
   static const String _notificationUnreadCountKey =
       'listener_notification_unread_count_v1';
@@ -180,8 +175,10 @@ class NotificationService {
       sound: true,
     );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+        settings.authorizationStatus == AuthorizationStatus.provisional) {
       if (kDebugMode) print('User granted permission');
+      await subscribeToAllUsersBroadcast();
     }
 
     const AndroidInitializationSettings initializationSettingsAndroid =
@@ -438,14 +435,9 @@ class NotificationService {
     return count;
   }
 
-  Future<void> subscribeToPodcast(String podcastId) async {
-    await _fcm.subscribeToTopic('podcast_$podcastId');
-    if (kDebugMode) print("Subscribed to topic: podcast_$podcastId");
-  }
-
-  Future<void> unsubscribeFromPodcast(String podcastId) async {
-    await _fcm.unsubscribeFromTopic('podcast_$podcastId');
-    if (kDebugMode) print("Unsubscribed from topic: podcast_$podcastId");
+  Future<void> subscribeToAllUsersBroadcast() async {
+    await _fcm.subscribeToTopic(allAppUsersTopic);
+    if (kDebugMode) print('Subscribed to topic: $allAppUsersTopic');
   }
 
   Future<void> subscribeToTalker(String userId) async {
@@ -458,17 +450,8 @@ class NotificationService {
     if (kDebugMode) print("Unsubscribed from topic: talker_$userId");
   }
 
-  /// FCM `data` payloads must use string values for reliable delivery.
-  Map<String, String> _stringifyData(Map<String, dynamic>? data) {
-    if (data == null || data.isEmpty) return {};
-    return {
-      for (final e in data.entries)
-        e.key.toString(): e.value == null ? '' : e.value.toString(),
-    };
-  }
-
-  /// Notifies listeners subscribed to topic `podcast_{publisherUserId}`.
-  Future<bool> notifySubscribersNewEpisode({
+  /// Writes a broadcast request to Firestore; Cloud Function delivers FCM to [allAppUsersTopic].
+  Future<bool> queueAllUsersNewEpisode({
     required String publisherUserId,
     required String episodeUuid,
     required String episodeTitle,
@@ -476,51 +459,42 @@ class NotificationService {
   }) async {
     final name = podcastDisplayName?.trim();
     final label = (name != null && name.isNotEmpty) ? name : 'Podcast';
-    return sendNotification(
-      topic: 'podcast_$publisherUserId',
-      title: 'New Episode from $label',
-      body: episodeTitle,
-      data: {
-        'podcastId': publisherUserId,
-        'episodeId': episodeUuid,
-        'channelId': publisherUserId,
-        'type': 'new_episode',
-      },
-    );
-  }
+    final title = 'New Episode from $label';
+    final body = episodeTitle.trim();
+    if (body.isEmpty) return false;
 
-  /// Returns whether the relay server accepted the request (2xx).
-  Future<bool> sendNotification({
-    required String topic,
-    required String title,
-    required String body,
-    Map<String, dynamic>? data,
-  }) async {
+    final data = <String, dynamic>{
+      'podcastId': publisherUserId,
+      'episodeId': episodeUuid,
+      'channelId': publisherUserId,
+      'type': 'new_episode',
+    };
+
     try {
-      final response = await _dio.post(
-        'http://207.154.231.40:3000/send-notification',
-        data: {
-          "topic": topic,
-          "title": title,
-          "body": body,
-          "data": _stringifyData(data),
-        },
-      );
-      final code = response.statusCode ?? 0;
-      final ok = code >= 200 && code < 300;
-      if (!ok) {
-        if (kDebugMode) {
-          print(
-            'send-notification failed: HTTP $code body=${response.data}',
-          );
-        }
-        return false;
+      final docId = '${publisherUserId}_$episodeUuid';
+      final ref = FirebaseFirestore.instance
+          .collection(_broadcastCollection)
+          .doc(docId);
+      final existing = await ref.get();
+      if (existing.exists) {
+        final status = existing.data()?['status']?.toString();
+        if (status == 'sent' || status == 'pending') return true;
       }
-      if (kDebugMode) print('send-notification OK: ${response.data}');
+
+      await ref.set({
+        'topic': allAppUsersTopic,
+        'title': title,
+        'body': body,
+        'data': data,
+        'publisherUserId': publisherUserId,
+        'episodeUuid': episodeUuid,
+        'createdAt': FieldValue.serverTimestamp(),
+        'status': 'pending',
+      });
       return true;
     } catch (e, st) {
       if (kDebugMode) {
-        print('send-notification error: $e\n$st');
+        print('queueAllUsersNewEpisode error: $e\n$st');
       }
       return false;
     }

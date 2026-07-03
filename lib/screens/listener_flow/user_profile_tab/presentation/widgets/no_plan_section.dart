@@ -1,42 +1,43 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import '../../../../../core/utils/app_text_styles.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class NoPlanSection extends StatelessWidget {
   const NoPlanSection({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 40),
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xff1e1e1e) : Colors.white,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: isDark ? Colors.grey.shade800 : Colors.grey.shade100),
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
       ),
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.all(20),
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
-              color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.grey.shade50,
-              shape: BoxShape.circle,
+              color: AppColors.primary2.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(
               Icons.bookmark_add_outlined,
-              size: 50,
-              color: isDark ? Colors.grey.shade600 : Colors.grey.shade300,
+              size: 32,
+              color: AppColors.primary2.withValues(alpha: 0.7),
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Text(
             AppTexts.noActivePlans,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-              color: isDark ? Colors.white70 : Colors.grey.shade700,
-              fontWeight: FontWeight.bold,
+            style: const TextStyle(
+              color: HomePageTheme.inkPrimary,
+              fontWeight: FontWeight.w700,
               fontSize: 16,
             ),
           ),
@@ -44,10 +45,10 @@ class NoPlanSection extends StatelessWidget {
           Text(
             AppTexts.browsePodcastsAddPlan,
             textAlign: TextAlign.center,
-            style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-              color: isDark ? Colors.white54 : Colors.grey,
+            style: TextStyle(
+              color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
               fontSize: 13,
-              height: 1.5,
+              height: 1.45,
             ),
           ),
         ],

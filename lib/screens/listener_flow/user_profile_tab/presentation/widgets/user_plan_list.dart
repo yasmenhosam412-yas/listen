@@ -1,15 +1,21 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_texts.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_home_tab/data/models/user_progress_model.dart';
 import '../controllers/profile_state.dart';
 
 class UserPlanList extends StatelessWidget {
   final ProfileState state;
-  final Function(EpisodeModel episode, Duration duration, List<EpisodeModel> episodes) onEpisodeSelected;
+  final Function(
+    EpisodeModel episode,
+    Duration duration,
+    List<EpisodeModel> episodes,
+  )
+  onEpisodeSelected;
   final Function(EpisodeModel? episode) onDeleteTap;
 
   const UserPlanList({
@@ -21,140 +27,152 @@ class UserPlanList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return ListView.separated(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 50),
       physics: const NeverScrollableScrollPhysics(),
       itemCount: state.userPlan?.length ?? 0,
-      separatorBuilder: (_, __) => const SizedBox(height: 16),
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final episode = state.userPlan?[index];
         final progress = state.userProgressModel?.firstWhere(
           (p) => p.uuid == episode?.uuid,
           orElse: () => UserProgressModel(
-            uid: "",
-            audioUrl: "",
-            uuid: "",
+            uid: '',
+            audioUrl: '',
+            uuid: '',
             progress: 0,
-            imageUrl: "",
-            title: "",
+            imageUrl: '',
+            title: '',
           ),
         );
 
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                blurRadius: 15,
-                offset: const Offset(0, 5),
-              ),
-            ],
-            border: isDark ? Border.all(color: theme.dividerColor) : null,
-          ),
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                leading: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+        return Material(
+          color: HomePageTheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: () => onEpisodeSelected(
+              episode ??
+                  EpisodeModel(
+                    uuid: '',
+                    title: '',
+                    description: '',
+                    mediaUrl: '',
+                    imageUrl: '',
                   ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: CachedNetworkImage(
-                      imageUrl: episode?.imageUrl ?? '',
-                      width: 64,
-                      height: 64,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => Container(
-                        color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-                        child: const Icon(Icons.mic, color: Colors.grey),
-                      ),
+              Duration.zero,
+              state.userPlan ?? [],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: HomePageTheme.hairline),
+                boxShadow: HomePageTheme.cardShadow,
+              ),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: (episode?.imageUrl ?? '').trim().isEmpty
+                                ? const ColoredBox(
+                                    color: Color(0xFFE8F0F8),
+                                    child: Icon(
+                                      Icons.podcasts_rounded,
+                                      color: AppColors.primary2,
+                                    ),
+                                  )
+                                : CompactCachedImage(
+                                    imageUrl: episode!.imageUrl,
+                                    width: 56,
+                                    height: 56,
+                                    preset: NetworkImagePreset.thumb,
+                                    errorWidget: (_) => const ColoredBox(
+                                      color: Color(0xFFE8F0F8),
+                                      child: Icon(
+                                        Icons.podcasts_rounded,
+                                        color: AppColors.primary2,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                episode?.title.replaceAll(
+                                      RegExp(r'<[^>]*>|&[^;]+;'),
+                                      ' ',
+                                    ) ??
+                                    '',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: HomePageTheme.inkPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: AppColors.primary2,
+                                    size: 16,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    AppTexts.continueListening,
+                                    style: TextStyle(
+                                      color: AppColors.primary2.withValues(alpha: 0.9),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Color(0xFFE53935),
+                            size: 20,
+                          ),
+                          onPressed: () => onDeleteTap(episode),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                title: Text(
-                  episode?.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' ') ??
-                      "",
-                  style: (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black).copyWith(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.play_arrow_rounded,
-                        color: AppColors.primary2,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        AppTexts.continueListening,
-                        style: (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black).copyWith(
-                          color: isDark ? AppColors.primary : AppColors.primary2,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                  if (progress != null && progress.progress > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: 0.4,
+                          backgroundColor: HomePageTheme.canvas,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.primary2,
+                          ),
+                          minHeight: 4,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                trailing: IconButton(
-                  icon: const Icon(
-                    Icons.remove_circle_outline_rounded,
-                    color: Colors.redAccent,
-                    size: 22,
-                  ),
-                  onPressed: () => onDeleteTap(episode),
-                ),
-                onTap: () => onEpisodeSelected(
-                  episode ??
-                      EpisodeModel(
-                        uuid: "",
-                        title: '',
-                        description: '',
-                        mediaUrl: '',
-                        imageUrl: '',
-                      ),
-                  Duration.zero,
-                  state.userPlan ?? [],
-                ),
-              ),
-              if (progress != null && progress.progress > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      value: 0.4,
-                      // We don't have total duration here, using placeholder or could estimate
-                      backgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                      valueColor: const AlwaysStoppedAnimation<Color>(
-                        AppColors.primary2,
-                      ),
-                      minHeight: 4,
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         );
       },

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -10,15 +9,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/channel_details_hero.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../core/utils/enums.dart';
@@ -38,11 +38,15 @@ class _CachedEpisodeInteraction {
   final bool isViewed;
   final bool isReviewed;
   final bool isCommented;
+
   /// Last optimistic / hydrated counters so reopening the channel does not reset UI.
   final EpisodeStats statsSnapshot;
 
-  static String cacheKey(String publisherId, String viewerUid, String episodeUuid) =>
-      '$publisherId::$viewerUid::$episodeUuid';
+  static String cacheKey(
+    String publisherId,
+    String viewerUid,
+    String episodeUuid,
+  ) => '$publisherId::$viewerUid::$episodeUuid';
 }
 
 EpisodeStats _mergeStatsPreferHigher(EpisodeStats a, EpisodeStats b) {
@@ -55,7 +59,8 @@ EpisodeStats _mergeStatsPreferHigher(EpisodeStats a, EpisodeStats b) {
   );
 }
 
-final Map<String, _CachedEpisodeInteraction> _publishedChannelInteractionCache = {};
+final Map<String, _CachedEpisodeInteraction> _publishedChannelInteractionCache =
+    {};
 
 class ChannelDetailsScreen extends StatefulWidget {
   final PodcastSeriesModel series;
@@ -95,6 +100,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
   bool _isLoadingRss = false;
   final int _pageSize = 20;
+
   /// Non-RSS episodes shown at the top; RSS buffer paging skips this many items.
   int _publishedEpisodeCount = 0;
   final ScrollController _scrollController = ScrollController();
@@ -131,8 +137,12 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   EpisodeModel _applyInteractionCacheToEpisode(EpisodeModel e) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return e;
-    final cached = _publishedChannelInteractionCache[
-        _CachedEpisodeInteraction.cacheKey(_publisherId, uid, e.uuid)];
+    final cached =
+        _publishedChannelInteractionCache[_CachedEpisodeInteraction.cacheKey(
+          _publisherId,
+          uid,
+          e.uuid,
+        )];
     if (cached == null) return e;
     return e.copyWith(
       isLiked: cached.isLiked || e.isLiked,
@@ -405,10 +415,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       return;
     }
 
-    final nextItems = _rssStreamBuffer
-        .skip(rssShown)
-        .take(_pageSize)
-        .toList();
+    final nextItems = _rssStreamBuffer.skip(rssShown).take(_pageSize).toList();
     final newUuids = nextItems.map((e) => e.uuid).toSet();
     final hydrated = nextItems.map(_applyInteractionCacheToEpisode).toList();
 
@@ -444,7 +451,10 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     return widget.userId;
   }
 
-  void _patchEpisode(String uuid, EpisodeModel Function(EpisodeModel e) transform) {
+  void _patchEpisode(
+    String uuid,
+    EpisodeModel Function(EpisodeModel e) transform,
+  ) {
     setState(() {
       _allEpisodes = [
         for (final e in _allEpisodes)
@@ -479,8 +489,9 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
   /// Playable episodes only, rotated so [selected] is first when present.
   List<EpisodeModel> _playbackQueue(EpisodeModel selected) {
-    final playable =
-        _allEpisodes.where((e) => _episodeCanStartPlayback(e)).toList();
+    final playable = _allEpisodes
+        .where((e) => _episodeCanStartPlayback(e))
+        .toList();
     if (playable.isEmpty) {
       return _episodeCanStartPlayback(selected) ? [selected] : const [];
     }
@@ -588,10 +599,12 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         isCommented: true,
         reviews: merged,
         stats: e.stats.copyWith(
-          commentsCount:
-              hadSameUserReview ? e.stats.commentsCount : e.stats.commentsCount + 1,
-          reviewsCount:
-              hadSameUserReview ? e.stats.reviewsCount : e.stats.reviewsCount + 1,
+          commentsCount: hadSameUserReview
+              ? e.stats.commentsCount
+              : e.stats.commentsCount + 1,
+          reviewsCount: hadSameUserReview
+              ? e.stats.reviewsCount
+              : e.stats.reviewsCount + 1,
         ),
       );
     });
@@ -622,22 +635,19 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         episode.uuid,
         (e) => e.copyWith(
           isViewed: true,
-          stats: e.stats.copyWith(
-            listenersCount: e.stats.listenersCount + 1,
-          ),
+          stats: e.stats.copyWith(listenersCount: e.stats.listenersCount + 1),
         ),
       );
     }
 
     final latestRaw = _episodeByUuid(episode.uuid) ?? episode;
     final latest = latestRaw.copyWith(
-      source:
-          latestRaw.contentType == ContentType.rss ? "RSS" : "Published",
+      source: latestRaw.contentType == ContentType.rss ? "RSS" : "Published",
     );
     final shouldOpenVideoOverlay =
         (latest.contentType == ContentType.youtube ||
             latest.contentType == ContentType.video) &&
-            latest.mediaUrl.trim().isNotEmpty;
+        latest.mediaUrl.trim().isNotEmpty;
     if (shouldOpenVideoOverlay) {
       _playTransitionInFlight = true;
       HapticFeedback.lightImpact();
@@ -675,192 +685,89 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final topPad = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          _buildAppBar(context),
-          SliverToBoxAdapter(
-            child: Transform.translate(
-              offset: const Offset(0, -22),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                child: ColoredBox(
-                  color: theme.scaffoldBackgroundColor,
-                  child: ChannelInfo(
-                    series: widget.series,
-                    episodeCount: _allEpisodes.length,
-                  ),
-                ),
+    return Theme(
+      data: HomePageTheme.lightTheme(context),
+      child: Scaffold(
+        backgroundColor: HomePageTheme.canvas,
+        body: CustomScrollView(
+          controller: _scrollController,
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
+          slivers: [
+            ChannelDetailsHero(series: widget.series, topPadding: topPad),
+            SliverToBoxAdapter(
+              child: ChannelInfo(
+                series: widget.series,
+                episodeCount: _allEpisodes.length,
               ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 4,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary2,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      AppTexts.episodes,
-                      style: (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black)
-                          .copyWith(fontWeight: FontWeight.w800, fontSize: 18),
-                    ),
-                  ),
-                  Text(
-                    AppTexts.episodesCount(_allEpisodes.length),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white54 : Colors.black45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                final ep = _allEpisodes[index];
-                return EpisodeItem(
-                  ep: ep,
-                  allEpisodes: _allEpisodes,
-                  onTap: () => _onEpisodeSelected(ep),
-                  onLike: _onEpisodeLike,
-                  onComment: _onEpisodeComment,
-                );
-              }, childCount: _allEpisodes.length),
-            ),
-          ),
-          if (_isLoadingRss && _rssStreamBuffer.isEmpty)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : AppColors.primary2.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-                    child: Column(
-                      children: [
-                        const SizedBox(
-                          width: 32,
-                          height: 32,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: HomeSectionHeader(title: AppTexts.episodes),
+                    ),
+                    Text(
+                      AppTexts.episodesCount(_allEpisodes.length),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: HomePageTheme.inkPrimary.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final ep = _allEpisodes[index];
+                  return EpisodeItem(
+                    ep: ep,
+                    allEpisodes: _allEpisodes,
+                    onTap: () => _onEpisodeSelected(ep),
+                    onLike: _onEpisodeLike,
+                    onComment: _onEpisodeComment,
+                  );
+                }, childCount: _allEpisodes.length),
+              ),
+            ),
+            if (_isLoadingRss && _rssStreamBuffer.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: HomePageTheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: HomePageTheme.hairline),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
                           child: CircularProgressIndicator(
                             color: AppColors.primary2,
-                            strokeWidth: 3,
+                            strokeWidth: 2.5,
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          AppTexts.loading,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: isDark ? Colors.white70 : Colors.black87,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 100)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAppBar(BuildContext context) {
-    final topPad = MediaQuery.paddingOf(context).top;
-    return SliverAppBar(
-      expandedHeight: 248 + topPad * 0.35,
-      pinned: true,
-      stretch: true,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: AppColors.primary2,
-      surfaceTintColor: Colors.transparent,
-      foregroundColor: Colors.white,
-      iconTheme: const IconThemeData(color: Colors.white),
-      leading: Padding(
-        padding: const EdgeInsets.only(left: 4),
-        child: IconButton(
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.28),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
-            ),
-            child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
-          ),
-        ),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        collapseMode: CollapseMode.parallax,
-        stretchModes: const [StretchMode.zoomBackground, StretchMode.blurBackground],
-        titlePadding: const EdgeInsetsDirectional.only(start: 52, bottom: 14, end: 16),
-        centerTitle: false,
-        title: Text(
-          widget.series.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w800,
-            fontSize: 17,
-            letterSpacing: -0.2,
-            shadows: [
-              Shadow(offset: Offset(0, 1), blurRadius: 6, color: Colors.black54),
-            ],
-          ),
-        ),
-        background: Stack(
-          fit: StackFit.expand,
-          children: [
-            CachedNetworkImage(
-              imageUrl: NetworkImageUrlOptimizer.optimize(
-                widget.series.imageUrl,
-                NetworkImagePreset.player,
-              ),
-              fit: BoxFit.cover,
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.55),
-                    Colors.black.withValues(alpha: 0.12),
-                    Colors.black.withValues(alpha: 0.82),
-                  ],
-                  stops: const [0.0, 0.42, 1.0],
-                ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: MediaQuery.paddingOf(context).bottom + 20,
               ),
             ),
           ],

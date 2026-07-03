@@ -1,8 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:liste/core/services/notification_service.dart';
-import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
@@ -112,17 +110,7 @@ class DataSourcePublishImpl extends DataSourcePublished {
           await _commitView(episodeRef, statsRef, viewerId);
           return;
         case 'like':
-          final likeNotify =
-              await _commitLike(episodeRef, statsRef, viewerId);
-          if (likeNotify == _likeCommitNotifyTalker) {
-            await _sendInteractionNotification(
-              userId,
-              uuid,
-              field,
-              username,
-              data: episode?.toJson(),
-            );
-          }
+          await _commitLike(episodeRef, statsRef, viewerId);
           return;
         case 'unlike':
           await _commitUnlike(episodeRef, statsRef, viewerId);
@@ -135,13 +123,6 @@ class DataSourcePublishImpl extends DataSourcePublished {
             username: username,
             comment: comment,
             rating: rating,
-          );
-          await _sendInteractionNotification(
-            userId,
-            uuid,
-            field,
-            username,
-            data: episode?.toJson(),
           );
           return;
         case 'completions':
@@ -425,40 +406,5 @@ class DataSourcePublishImpl extends DataSourcePublished {
         SetOptions(merge: true),
       );
     });
-  }
-
-  Future<void> _sendInteractionNotification(
-    String userId,
-    String uuid,
-    String field,
-    String? username, {
-    Map? data,
-  }) async {
-    try {
-      final normalized = field.trim().toLowerCase();
-      if (normalized == 'like' || normalized == 'review') {
-        final uname = username ?? '';
-        final String title = normalized == 'like'
-            ? AppTexts.notificationNewLikeTitle
-            : AppTexts.newReviewCommentNotification;
-        final String body = normalized == 'like'
-            ? AppTexts.notificationNewLikeBody(uname)
-            : AppTexts.notificationNewReviewBody(uname);
-
-        await NotificationService().sendNotification(
-          topic: "talker_$userId",
-          title: title,
-          body: body,
-          data: {
-            "type": "interaction",
-            "episodeId": uuid,
-            "userId": userId,
-            "field": normalized,
-          },
-        );
-      }
-    } catch (e) {
-      if (kDebugMode) print("Error sending notification: $e");
-    }
   }
 }

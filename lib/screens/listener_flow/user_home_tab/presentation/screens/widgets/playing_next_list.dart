@@ -1,12 +1,14 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 
-import '../../../../../../core/utils/app_colors.dart';
-import '../../../../../../core/utils/app_images.dart';
 import '../../../../../../main.dart';
 import '../../../data/models/popular_content_model.dart';
+import '../home_page_utils.dart';
+import 'player_theme.dart';
 
 class PlayingNextList extends StatelessWidget {
   final List<EpisodeModel> episodes;
@@ -20,125 +22,166 @@ class PlayingNextList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          AppTexts.playingNext,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            color: isDark ? Colors.white : const Color(0xFF111827),
-            letterSpacing: -0.5,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                AppTexts.playingNext,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: PlayerTheme.ink,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.primary2.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '${episodes.length}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary2,
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         ListView.separated(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: episodes.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 14),
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
           itemBuilder: (context, index) {
             final episode = episodes[index];
             final isPlaying = episode.uuid == activeUuid;
+            final isQuran = isQuranEpisode(episode);
 
-            return RepaintBoundary( // تحسين الرسم
+            return RepaintBoundary(
               child: GestureDetector(
                 onTap: () async {
                   if (isPlaying) return;
                   audioHandler.skipToQueueItem(index);
                 },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  padding: const EdgeInsets.all(14),
+                child: Container(
                   decoration: BoxDecoration(
                     color: isPlaying
-                        ? AppColors.primary2.withValues(alpha: isDark ? 0.2 : 0.06)
-                        : theme.colorScheme.surface,
-                    borderRadius: BorderRadius.circular(24),
+                        ? AppColors.primary2.withValues(alpha: 0.06)
+                        : PlayerTheme.surface,
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isPlaying
-                          ? AppColors.primary2.withValues(alpha: isDark ? 0.6 : 0.3)
-                          : (isDark ? theme.dividerColor : Colors.transparent),
-                      width: 2,
+                          ? AppColors.primary2.withValues(alpha: 0.35)
+                          : PlayerTheme.hairline,
                     ),
                   ),
                   child: Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: episode.imageUrl.trim().isEmpty
-                            ? Image.asset(AppImages.noImage, width: 56, height: 56)
-                            : CachedNetworkImage(
-                                imageUrl: NetworkImageUrlOptimizer.optimize(
-                                  episode.imageUrl.trim(),
-                                  NetworkImagePreset.thumb,
-                                ),
-                          width: 56,
-                          height: 56,
-                          fit: BoxFit.cover,
-                          memCacheHeight: 150, // تحسين الذاكرة والطلبات
-                          memCacheWidth: 150,
-                          placeholder: (context, url) => Container(
-                            color: isDark ? Colors.grey.shade900 : Colors.white,
-                            child: Center(
-                              child: SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.primary2,
-                                ),
-                              ),
-                            ),
+                      Container(
+                        width: 4,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: isPlaying
+                              ? AppColors.primary2
+                              : Colors.transparent,
+                          borderRadius: const BorderRadius.horizontal(
+                            left: Radius.circular(16),
                           ),
-                          errorWidget: (context, url, error) =>
-                              Image.asset(AppImages.noImage),
                         ),
                       ),
-                      const SizedBox(width: 16),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              episode.title.replaceAll(
-                                RegExp(r'<[^>]*>|&[^;]+;'),
-                                ' ',
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+                          child: Row(
+                            children: [
+                              if (!isQuran) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: episode.imageUrl.trim().isEmpty
+                                      ? Image.asset(
+                                          AppImages.noImage,
+                                          width: 44,
+                                          height: 44,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : CachedNetworkImage(
+                                          imageUrl:
+                                              NetworkImageUrlOptimizer.optimize(
+                                            episode.imageUrl.trim(),
+                                            NetworkImagePreset.thumb,
+                                          ),
+                                          width: 44,
+                                          height: 44,
+                                          fit: BoxFit.cover,
+                                          memCacheHeight: 120,
+                                          memCacheWidth: 120,
+                                          placeholder: (context, url) =>
+                                              const ColoredBox(
+                                            color: Color(0xFFE8F0F8),
+                                            child: SizedBox(
+                                              width: 44,
+                                              height: 44,
+                                            ),
+                                          ),
+                                          errorWidget: (context, url, error) =>
+                                              Image.asset(AppImages.noImage),
+                                        ),
+                                ),
+                                const SizedBox(width: 12),
+                              ],
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      episode.title.replaceAll(
+                                        RegExp(r'<[^>]*>|&[^;]+;'),
+                                        ' ',
+                                      ),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                        color: isPlaying
+                                            ? AppColors.primary2
+                                            : PlayerTheme.ink,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      AppTexts.episodeFullLabel('${index + 1}'),
+                                      style: TextStyle(
+                                        color: isPlaying
+                                            ? AppColors.primary2
+                                                .withValues(alpha: 0.7)
+                                            : PlayerTheme.inkMuted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                color: isPlaying
-                                    ? AppColors.primary2
-                                    : (isDark ? Colors.white : const Color(0xFF111827)),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              AppTexts.episodeFullLabel('${index + 1}'),
-                              style: TextStyle(
-                                color: isPlaying
-                                    ? AppColors.primary2.withValues(alpha: isDark ? 0.8 : 0.6)
-                                    : (isDark ? Colors.white54 : Colors.grey.shade500),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                              if (isPlaying)
+                                const Icon(
+                                  Icons.equalizer_rounded,
+                                  color: AppColors.primary2,
+                                  size: 22,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                      if (isPlaying)
-                        Icon(
-                          Icons.graphic_eq_rounded,
-                          color: AppColors.primary2,
-                          size: 24,
-                        ),
                     ],
                   ),
                 ),

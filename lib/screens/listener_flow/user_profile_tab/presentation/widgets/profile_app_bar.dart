@@ -2,9 +2,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../../../core/routes/routes.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
 import '../controllers/profile_state.dart';
 import 'profile_stats_row.dart';
 
@@ -26,138 +26,158 @@ class ProfileAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final profile = state.userModel!;
-    
-    return SliverAppBar(
-      expandedHeight: MediaQuery.sizeOf(context).height * 0.5,
-      pinned: true,
-      elevation: 0,
-      backgroundColor: isDark ? const Color(0xff1e1e1e) : AppColors.primary2,
-      automaticallyImplyLeading: false,
-      actions: [
-        IconButton(
-          onPressed: () => context.setLocale(
-            context.locale.languageCode == "ar"
-                ? const Locale("en")
-                : const Locale("ar"),
-          ),
-          icon: const Icon(Icons.translate_rounded, color: Colors.white),
-        ),
-        IconButton(
-          onPressed: () async {
-            await context.pushNamed(Routes.settings, extra: state.userModel);
-            onRefresh();
-          },
-          icon: const Icon(Icons.settings_rounded, color: Colors.white),
-        ),
-      ],
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: isDark 
-                ? [const Color(0xff1e1e1e), const Color(0xff121212)]
-                : [AppColors.primary2, AppColors.primary],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.center,
-                child: SizedBox(
-                  width: constraints.maxWidth,
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height: 56),
-                      Stack(
-                        alignment: Alignment.bottomRight,
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.grey.shade800
-                                    : Colors.white,
-                                width: 4,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.3),
-                                  blurRadius: 15,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: CircleAvatar(
-                              radius: 60,
-                              backgroundColor: isDark
-                                  ? Colors.grey.shade900
-                                  : Colors.white,
-                              backgroundImage: profile.image.isNotEmpty
-                                  ? CachedNetworkImageProvider(profile.image)
-                                  : null,
-                              child: profile.image.isEmpty
-                                  ? const Icon(
-                                      Icons.person,
-                                      size: 70,
-                                      color: AppColors.primary2,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: const BoxDecoration(
-                              color: AppColors.amber,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.star_rounded,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
                       Text(
                         profile.username,
-                        style: AppTextStyles.font16White.copyWith(
+                        style: const TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                          color: isDark ? Colors.white : Colors.white,
+                          fontWeight: FontWeight.w800,
+                          color: HomePageTheme.inkPrimary,
+                          letterSpacing: -0.6,
+                          height: 1.1,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         profile.email,
-                        style: AppTextStyles.font14White.copyWith(
-                          color: Colors.white.withValues(alpha: 0.8),
+                        style: TextStyle(
                           fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      ProfileStatsRow(
-                        state: state,
-                        onFavouritesTap: onFavouritesTap,
-                        onInProgressTap: onInProgressTap,
-                        onCompletedTap: onCompletedTap,
                       ),
                     ],
                   ),
                 ),
-              );
-            },
+                _HeaderIconButton(
+                  icon: Icons.translate_rounded,
+                  onPressed: () => context.setLocale(
+                    context.locale.languageCode == 'ar'
+                        ? const Locale('en')
+                        : const Locale('ar'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _HeaderIconButton(
+                  icon: Icons.settings_rounded,
+                  onPressed: () async {
+                    await context.pushNamed(
+                      Routes.settings,
+                      extra: state.userModel,
+                    );
+                    onRefresh();
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: HomePageTheme.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: HomePageTheme.hairline),
+                boxShadow: HomePageTheme.cardShadow,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+                child: Column(
+                  children: [
+                    Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.primary2.withValues(alpha: 0.2),
+                              width: 3,
+                            ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 44,
+                            backgroundColor: const Color(0xFFE8F0F8),
+                            backgroundImage: profile.image.isNotEmpty
+                                ? CachedNetworkImageProvider(profile.image)
+                                : null,
+                            child: profile.image.isEmpty
+                                ? const Icon(
+                                    Icons.person_rounded,
+                                    size: 44,
+                                    color: AppColors.primary2,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [AppColors.amber, AppColors.amberTwo],
+                            ),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.star_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    ProfileStatsRow(
+                      state: state,
+                      onFavouritesTap: onFavouritesTap,
+                      onInProgressTap: onInProgressTap,
+                      onCompletedTap: onCompletedTap,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderIconButton extends StatelessWidget {
+  const _HeaderIconButton({required this.icon, required this.onPressed});
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: HomePageTheme.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: HomePageTheme.hairline),
           ),
+          child: Icon(icon, color: AppColors.primary2, size: 22),
         ),
       ),
     );

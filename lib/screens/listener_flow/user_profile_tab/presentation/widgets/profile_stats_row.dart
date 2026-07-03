@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_texts.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../controllers/profile_state.dart';
 
@@ -21,89 +22,109 @@ class ProfileStatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 24),
-      padding: const EdgeInsets.symmetric(vertical: 18),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
-        color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.1)),
+        color: HomePageTheme.canvas,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _buildStatItem(
-            context,
-            AppTexts.favourites,
-            context.watch<FavBloc>().state.favListUUIDS.length.toString(),
-            Icons.favorite_rounded,
-            Colors.redAccent,
-            onFavouritesTap,
+          Expanded(
+            child: _StatTile(
+              label: AppTexts.favourites,
+              value: context.watch<FavBloc>().state.favListUUIDS.length.toString(),
+              icon: Icons.favorite_rounded,
+              color: const Color(0xFFE53935),
+              onTap: onFavouritesTap,
+            ),
           ),
-          _buildVerticalDivider(),
-          _buildStatItem(
-            context,
-            AppTexts.inProgress,
-            (state.userProgressModel?.length ?? 0).toString(),
-            Icons.play_circle_fill_rounded,
-            Colors.blueAccent,
-            onInProgressTap,
+          _divider(),
+          Expanded(
+            child: _StatTile(
+              label: AppTexts.inProgress,
+              value: (state.userProgressModel?.length ?? 0).toString(),
+              icon: Icons.play_circle_fill_rounded,
+              color: AppColors.primary2,
+              onTap: onInProgressTap,
+            ),
           ),
-          _buildVerticalDivider(),
-          _buildStatItem(
-            context,
-            AppTexts.completed,
-            (state.userCompltedModel?.length ?? 0).toString(),
-            Icons.check_circle_rounded,
-            Colors.greenAccent,
-            onCompletedTap,
+          _divider(),
+          Expanded(
+            child: _StatTile(
+              label: AppTexts.completed,
+              value: (state.userCompltedModel?.length ?? 0).toString(),
+              icon: Icons.check_circle_rounded,
+              color: const Color(0xFF2E7D32),
+              onTap: onCompletedTap,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon,
-    Color color,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Column(
-          children: [
-            Icon(icon, color: Colors.white.withValues(alpha: 0.9), size: 22),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: AppTextStyles.font16White.copyWith(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
+  Widget _divider() {
+    return Container(
+      width: 1,
+      height: 40,
+      color: HomePageTheme.hairline,
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 6),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.inkPrimary,
+                ),
               ),
-            ),
-            Text(
-              label,
-              style: AppTextStyles.font14White.copyWith(
-                fontSize: 10,
-                color: Colors.white70,
+              const SizedBox(height: 2),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
-  }
-
-  Widget _buildVerticalDivider() {
-    return Container(height: 35, width: 1, color: Colors.white24);
   }
 }

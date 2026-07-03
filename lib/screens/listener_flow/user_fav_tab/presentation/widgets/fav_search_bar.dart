@@ -1,0 +1,67 @@
+import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+
+class FavSearchBar extends StatelessWidget {
+  const FavSearchBar({
+    super.key,
+    required this.query,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final String query;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: TextField(
+        onChanged: onChanged,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: HomePageTheme.inkPrimary,
+        ),
+        decoration: InputDecoration(
+          hintText: "${AppTexts.search} ${AppTexts.podcasts}",
+          hintStyle: TextStyle(
+            color: HomePageTheme.inkPrimary.withValues(alpha: 0.4),
+            fontWeight: FontWeight.w500,
+          ),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: HomePageTheme.inkPrimary.withValues(alpha: 0.45),
+          ),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  onPressed: onClear,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: HomePageTheme.inkPrimary.withValues(alpha: 0.45),
+                  ),
+                ),
+          filled: true,
+          fillColor: HomePageTheme.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: HomePageTheme.hairline),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: HomePageTheme.hairline),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: AppColors.primary2, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}

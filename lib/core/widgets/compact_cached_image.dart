@@ -34,9 +34,17 @@ class _CompactCachedImageState extends State<CompactCachedImage> {
   int _retryGeneration = 0;
   bool _retryScheduled = false;
 
-  int get _memPx => (widget.width * 2).round().clamp(80, 360);
+  int get _memPx {
+    final w = widget.width;
+    if (!w.isFinite || w <= 0) return 200;
+    return (w * 2).round().clamp(80, 360);
+  }
 
-  int get _diskPx => (widget.width * 3).round().clamp(120, 480);
+  int get _diskPx {
+    final w = widget.width;
+    if (!w.isFinite || w <= 0) return 300;
+    return (w * 3).round().clamp(120, 480);
+  }
 
   String get _optimizedUrl => NetworkImageUrlOptimizer.optimize(
         widget.imageUrl,

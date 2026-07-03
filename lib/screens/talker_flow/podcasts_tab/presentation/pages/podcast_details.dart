@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
-import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -222,17 +221,6 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             )
             .toList();
       });
-
-      await NotificationService().sendNotification(
-        topic: "talker_${review.userId}",
-        title: AppTexts.replyToYourReview,
-        body: AppTexts.reviewReplyNotificationBody(currentModel.title),
-        data: {
-          "type": "review_reply",
-          "episodeId": currentModel.uuid,
-          "podcastId": currentModel.userId,
-        },
-      );
 
       Toasts.displayToast(AppTexts.replySent);
     } catch (_) {

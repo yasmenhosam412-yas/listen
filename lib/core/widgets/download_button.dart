@@ -9,10 +9,12 @@ import 'package:liste/core/utils/toasts.dart';
 class DownloadButton extends StatelessWidget {
   final String fileUrl;
   final String fileName;
+  final bool compact;
 
   const DownloadButton({
     required this.fileUrl,
     required this.fileName,
+    this.compact = false,
     super.key,
   });
 
@@ -62,6 +64,39 @@ class DownloadButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (compact) {
+      return Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () => _downloadFile(context),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.download_rounded, size: 18, color: AppColors.primary2),
+                const SizedBox(width: 8),
+                Text(
+                  AppTexts.download,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF0F1419),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

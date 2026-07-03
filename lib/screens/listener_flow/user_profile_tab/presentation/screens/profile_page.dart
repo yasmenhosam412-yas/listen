@@ -2,10 +2,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:skeletonizer/skeletonizer.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -17,10 +16,10 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
-import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_loading_skeleton.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/user_plan_list.dart';
 import '../../../../../core/utils/bloc_enum.dart';
@@ -69,173 +68,195 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
   @override
   Widget build(BuildContext context) {
     context.locale;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        refresh();
-      },
-      backgroundColor: theme.colorScheme.surface,
-      color: AppColors.primary2,
-      child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: BlocBuilder<ProfileBloc, ProfileState>(
-          builder: (context, state) {
-            final bool isInitialLoading =
-                (state.profileState == RequestState.loading &&
-                    state.userModel == null) ||
-                (state.planState == RequestState.loading &&
-                    state.userPlan == null);
+    return Theme(
+      data: HomePageTheme.lightTheme(context),
+      child: RefreshIndicator(
+        onRefresh: () async => refresh(),
+        backgroundColor: HomePageTheme.surface,
+        color: AppColors.primary2,
+        child: Scaffold(
+          backgroundColor: HomePageTheme.canvas,
+          body: SafeArea(
+            bottom: false,
+            child: BlocBuilder<ProfileBloc, ProfileState>(
+              builder: (context, state) {
+                final bool isInitialLoading =
+                    (state.profileState == RequestState.loading &&
+                        state.userModel == null) ||
+                    (state.planState == RequestState.loading &&
+                        state.userPlan == null);
 
-            if (isInitialLoading) {
-              return _buildLoadingSkeleton(isDark);
-            }
+                if (isInitialLoading) {
+                  return const ProfileLoadingSkeleton();
+                }
 
-            if (state.userModel == null) {
-              final error = (state.error ?? "").toLowerCase();
-              final isNetworkError =
-                  error.contains("socket") ||
-                  error.contains("network") ||
-                  error.contains("unavailable");
+                if (state.userModel == null) {
+                  return _buildErrorState(state);
+                }
 
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        isNetworkError
-                            ? Icons.wifi_off_rounded
-                            : Icons.error_outline_rounded,
-                        size: 64,
-                        color: Colors.grey,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        isNetworkError
-                            ? AppTexts.noInternet
-                            : state.error ?? AppTexts.failedLoadProfile,
-                        style: (isDark
-                            ? AppTextStyles.font14White
-                            : AppTextStyles.font16Black),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: 150,
-                        child: CustomElevatedButton(
-                          text: AppTexts.tryAgain,
-                          onPressed: refresh,
-                          backgroundColor: AppColors.primary2,
+                return CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    ProfileAppBar(
+                      state: state,
+                      onRefresh: refresh,
+                      onFavouritesTap: widget.onOpenFavourites ?? () {},
+                      onInProgressTap: () => _showBottomSheet(
+                        InProgressScreen(
+                          onSelectNew: (e, d) => _onEpisodeSelected(
+                            e,
+                            Duration(milliseconds: d),
+                            state.episodes ?? [],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                ProfileAppBar(
-                  state: state,
-                  onRefresh: refresh,
-                  onFavouritesTap: widget.onOpenFavourites ?? () {},
-                  onInProgressTap: () => _showBottomSheet(
-                    InProgressScreen(
-                      onSelectNew: (e, d) => _onEpisodeSelected(
-                        e,
-                        Duration(milliseconds: d),
-                        state.episodes ?? [],
+                      onCompletedTap: () => _showBottomSheet(
+                        CompletedScreen(
+                          onSelectNew: (e, d) => _onEpisodeSelected(
+                            e,
+                            Duration(milliseconds: d),
+                            state.episodes ?? [],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  onCompletedTap: () => _showBottomSheet(
-                    CompletedScreen(
-                      onSelectNew: (e, d) => _onEpisodeSelected(
-                        e,
-                        Duration(milliseconds: d),
-                        state.episodes ?? [],
-                      ),
-                    ),
-                  ),
-                ),
-                const ListenerJoyBannerSliver(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                ),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      LevelBadge(state: state),
-                      const SizedBox(height: 24),
-                      ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
-                      const SizedBox(height: 24),
-                      WeeklyInsightsCard(
-                        completedEpisodes: state.userCompltedModel,
-                        inProgressCount: state.userProgressModel?.length ?? 0,
-                        onContinueListening:
-                            (state.userProgressModel?.isNotEmpty ?? false)
-                            ? () => _showBottomSheet(
-                                InProgressScreen(
-                                  onSelectNew: (e, d) => _onEpisodeSelected(
-                                    e,
-                                    Duration(milliseconds: d),
-                                    state.episodes ?? [],
-                                  ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                      sliver: SliverList(
+                        delegate: SliverChildListDelegate([
+                          LevelBadge(state: state),
+                          const SizedBox(height: 16),
+                          ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
+                          const SizedBox(height: 16),
+                          WeeklyInsightsCard(
+                            completedEpisodes: state.userCompltedModel,
+                            inProgressCount:
+                                state.userProgressModel?.length ?? 0,
+                            onContinueListening:
+                                (state.userProgressModel?.isNotEmpty ?? false)
+                                ? () => _showBottomSheet(
+                                    InProgressScreen(
+                                      onSelectNew: (e, d) => _onEpisodeSelected(
+                                        e,
+                                        Duration(milliseconds: d),
+                                        state.episodes ?? [],
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+                          InterestsSection(
+                            categories:
+                                state.userModel?.listeningCategories ?? [],
+                          ),
+                          const SizedBox(height: 16),
+                          BecomeTalkerBanner(
+                            categories:
+                                state.userModel?.listeningCategories ?? [],
+                          ),
+                          const SizedBox(height: 20),
+                          SectionHeader(
+                            title: AppTexts.listeningPlan,
+                            trailing: state.userPlan?.isNotEmpty == true
+                                ? "${state.userPlan!.length} ${AppTexts.items}"
+                                : null,
+                            trailingIcon: state.userPlan?.isNotEmpty == true
+                                ? Icons.play_circle_fill_rounded
+                                : null,
+                            onTrailingTap: state.userPlan?.isNotEmpty == true
+                                ? () {
+                                    if (state.userPlan!.isNotEmpty) {
+                                      _onEpisodeSelected(
+                                        state.userPlan!.first,
+                                        Duration.zero,
+                                        state.userPlan!,
+                                      );
+                                    }
+                                  }
+                                : null,
+                          ),
+                          const SizedBox(height: 12),
+                          (state.userPlan == null || state.userPlan!.isEmpty)
+                              ? const NoPlanSection()
+                              : UserPlanList(
+                                  state: state,
+                                  onEpisodeSelected: _onEpisodeSelected,
+                                  onDeleteTap: (episode) =>
+                                      _showDeleteConfirmDialog(context, episode),
                                 ),
-                              )
-                            : null,
+                        ]),
                       ),
-                      const SizedBox(height: 24),
-                      InterestsSection(
-                        categories: state.userModel?.listeningCategories ?? [],
-                      ),
-                      const SizedBox(height: 24),
-                      BecomeTalkerBanner(
-                        categories: state.userModel?.listeningCategories ?? [],
-                      ),
-                      const SizedBox(height: 32),
-                      SectionHeader(
-                        title: AppTexts.listeningPlan,
-                        trailing: state.userPlan?.isNotEmpty == true
-                            ? "${state.userPlan!.length} ${AppTexts.items}"
-                            : null,
-                        trailingIcon: state.userPlan?.isNotEmpty == true
-                            ? Icons.play_circle_fill_rounded
-                            : null,
-                        onTrailingTap: state.userPlan?.isNotEmpty == true
-                            ? () {
-                                if (state.userPlan!.isNotEmpty) {
-                                  _onEpisodeSelected(
-                                    state.userPlan!.first,
-                                    Duration.zero,
-                                    state.userPlan!,
-                                  );
-                                }
-                              }
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      (state.userPlan == null || state.userPlan!.isEmpty)
-                          ? const NoPlanSection()
-                          : UserPlanList(
-                              state: state,
-                              onEpisodeSelected: _onEpisodeSelected,
-                              onDeleteTap: (episode) =>
-                                  _showDeleteConfirmDialog(context, episode),
-                            ),
-                    ]),
-                  ),
-                ),
-              ],
-            );
-          },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _buildErrorState(ProfileState state) {
+    final error = (state.error ?? '').toLowerCase();
+    final isNetworkError =
+        error.contains('socket') ||
+        error.contains('network') ||
+        error.contains('unavailable');
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.35,
+          child: Center(
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.all(28),
+              decoration: BoxDecoration(
+                color: HomePageTheme.surface,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: HomePageTheme.hairline),
+                boxShadow: HomePageTheme.cardShadow,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isNetworkError
+                        ? Icons.wifi_off_rounded
+                        : Icons.error_outline_rounded,
+                    size: 48,
+                    color: HomePageTheme.inkPrimary.withValues(alpha: 0.35),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    isNetworkError
+                        ? AppTexts.noInternet
+                        : state.error ?? AppTexts.failedLoadProfile,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: 150,
+                    child: CustomElevatedButton(
+                      text: AppTexts.tryAgain,
+                      onPressed: refresh,
+                      backgroundColor: AppColors.primary2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -243,82 +264,12 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: HomePageTheme.canvas,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) =>
           BlocProvider.value(value: context.read<ProfileBloc>(), child: screen),
-    );
-  }
-
-  Widget _buildLoadingSkeleton(bool isDark) {
-    return Skeletonizer(
-      enabled: true,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-              child: Column(
-                children: [
-                  const CircleAvatar(radius: 44),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: 140,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: 90,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-            sliver: SliverList(
-              delegate: SliverChildListDelegate([
-                _skeletonBlock(height: 170, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 150, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 130, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 150, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 110, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 120, isDark: isDark),
-                const SizedBox(height: 24),
-                _skeletonBlock(height: 220, isDark: isDark),
-              ]),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _skeletonBlock({required double height, required bool isDark}) {
-    return Container(
-      height: height,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white24 : Colors.black12,
-        borderRadius: BorderRadius.circular(24),
-      ),
     );
   }
 
