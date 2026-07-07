@@ -139,7 +139,7 @@ class _InsightTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 18,
               color: HomePageTheme.inkPrimary,

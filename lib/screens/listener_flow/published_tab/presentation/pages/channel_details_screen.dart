@@ -688,7 +688,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     final topPad = MediaQuery.paddingOf(context).top;
 
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: CustomScrollView(

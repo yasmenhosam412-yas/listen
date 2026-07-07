@@ -146,6 +146,17 @@ class PodcastAudioHandler extends BaseAudioHandler
   }
 
   @override
+  Future<void> setSpeed(double speed) async {
+    try {
+      await _player.setSpeed(speed);
+    } catch (e) {
+      debugPrint("Error setting speed: $e");
+    }
+  }
+
+  double get speed => _player.speed;
+
+  @override
   Future<void> seek(Duration position) async {
     try {
       await _player.seek(position);

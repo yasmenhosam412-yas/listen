@@ -29,7 +29,7 @@ class SearchHistorySection extends StatelessWidget {
               Expanded(
                 child: Text(
                   AppTexts.recentSearches,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: HomePageTheme.inkPrimary,
@@ -120,7 +120,7 @@ class _HistoryTile extends StatelessWidget {
                   query,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: HomePageTheme.inkPrimary,

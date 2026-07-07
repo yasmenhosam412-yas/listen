@@ -111,7 +111,7 @@ class FavGridCard extends StatelessWidget {
                         episode.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: HomePageTheme.inkPrimary,

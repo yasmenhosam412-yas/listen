@@ -89,6 +89,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
+import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_genres.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
@@ -207,6 +208,7 @@ class ServiceLocator {
     sl.registerLazySingleton(() => GetPodcastEpisodes(profileRepository: sl()));
     sl.registerLazySingleton(() => GetUserFavouriteUseCase(favRepo: sl()));
     sl.registerLazySingleton(() => GetPodcastByCategory(homeRepository: sl()));
+    sl.registerLazySingleton(() => GetPodcastByGenres(homeRepository: sl()));
     sl.registerLazySingleton(() => GetLastListenUseCase(homeRepository: sl()));
     sl.registerLazySingleton(() => SaveLastListenUseCase(homeRepository: sl()));
     sl.registerLazySingleton(() => GetPodcastSearch(homeRepository: sl()));

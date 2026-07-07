@@ -11,11 +11,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/theme/app_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_user_favourites_usecases.dart';
@@ -92,6 +95,7 @@ void main() async {
         providers: [
           BlocProvider(create: (context) => ThemeCubit()),
           BlocProvider(create: (context) => SleepTimerCubit()),
+          BlocProvider(create: (context) => PlaybackSpeedCubit()),
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),
@@ -232,15 +236,21 @@ class _MainAppState extends State<MainApp> {
           supportedLocales: context.supportedLocales,
           locale: context.locale,
           builder: (context, child) {
+            final brightness = Theme.of(context).brightness;
+            HomePageTheme.isDark = brightness == Brightness.dark;
+            PlayerTheme.isDark = brightness == Brightness.dark;
             final isArabic = context.locale.languageCode == 'ar';
-            return Directionality(
-              textDirection: isArabic
-                  ? ui.TextDirection.rtl
-                  : ui.TextDirection.ltr,
-              child: UpgradeAlert(
-                navigatorKey: AppRouter.instance.navigatorKey,
-                upgrader: _appUpgrader,
-                child: child ?? const SizedBox.shrink(),
+            return BlocListener<PlaybackSpeedCubit, PlaybackSpeedState>(
+              listener: (_, state) => audioHandler.setSpeed(state.speed),
+              child: Directionality(
+                textDirection: isArabic
+                    ? ui.TextDirection.rtl
+                    : ui.TextDirection.ltr,
+                child: UpgradeAlert(
+                  navigatorKey: AppRouter.instance.navigatorKey,
+                  upgrader: _appUpgrader,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             );
           },

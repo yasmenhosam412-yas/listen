@@ -35,7 +35,7 @@ class NoPlanSection extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             AppTexts.noActivePlans,
-            style: const TextStyle(
+            style: TextStyle(
               color: HomePageTheme.inkPrimary,
               fontWeight: FontWeight.w700,
               fontSize: 16,

@@ -64,7 +64,7 @@ class _FavScreenState extends State<FavScreen> {
     context.locale;
 
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: SafeArea(

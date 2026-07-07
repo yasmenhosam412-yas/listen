@@ -68,7 +68,7 @@ class PublishedQuickListenTile extends StatelessWidget {
                         episode.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: HomePageTheme.inkPrimary,

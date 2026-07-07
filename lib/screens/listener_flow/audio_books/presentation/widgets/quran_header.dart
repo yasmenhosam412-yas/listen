@@ -21,7 +21,7 @@ class QuranHeader extends StatelessWidget {
               children: [
                 Text(
                   AppTexts.holyQuran,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     color: HomePageTheme.inkPrimary,

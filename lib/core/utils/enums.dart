@@ -76,6 +76,53 @@ extension ListeningCategoryExtension on ListeningCategory {
     }
   }
 
+  /// Arabic label for the category, independent of the active app locale.
+  /// Used for keyword chips that must always render in Arabic.
+  String get arabicName {
+    switch (this) {
+      case ListeningCategory.science:
+        return 'العلوم';
+      case ListeningCategory.education:
+        return 'التعليم';
+      case ListeningCategory.news:
+        return 'الأخبار';
+      case ListeningCategory.health:
+        return 'الصحة واللياقة';
+      case ListeningCategory.business:
+        return 'الأعمال';
+      case ListeningCategory.arts:
+        return 'الفنون';
+      case ListeningCategory.music:
+        return 'الموسيقى';
+      case ListeningCategory.podcasts:
+        return 'بودكاست';
+      case ListeningCategory.spirituality:
+        return 'الروحانية والديانة';
+      case ListeningCategory.languageLearning:
+        return 'تعلم اللغات';
+      case ListeningCategory.selfImprovement:
+        return 'تطوير الذات';
+      case ListeningCategory.sports:
+        return 'الرياضة';
+      case ListeningCategory.comedy:
+        return 'الكوميديا';
+      case ListeningCategory.fiction:
+        return 'الخيال';
+      case ListeningCategory.government:
+        return 'الحكومة';
+      case ListeningCategory.history:
+        return 'التاريخ';
+      case ListeningCategory.societyAndCulture:
+        return 'المجتمع والثقافة';
+      case ListeningCategory.technology:
+        return 'التكنولوجيا';
+      case ListeningCategory.trueCrime:
+        return 'الجرائم الواقعية';
+      case ListeningCategory.tvAndFilm:
+        return 'التلفزيون والسينما';
+    }
+  }
+
   String get description {
     switch (this) {
       case ListeningCategory.science:

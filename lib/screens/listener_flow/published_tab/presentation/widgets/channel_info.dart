@@ -57,7 +57,7 @@ class ChannelInfo extends StatelessWidget {
                       children: [
                         Text(
                           series.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.4,
@@ -206,7 +206,7 @@ class _StatChip extends StatelessWidget {
             const SizedBox(width: 5),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: HomePageTheme.inkPrimary,
@@ -242,7 +242,7 @@ class _RatingChip extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 rating.toStringAsFixed(1),
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
                   color: HomePageTheme.inkPrimary,

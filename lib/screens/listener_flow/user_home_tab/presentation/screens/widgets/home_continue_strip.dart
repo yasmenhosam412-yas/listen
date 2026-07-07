@@ -73,7 +73,7 @@ class HomeContinueStrip extends StatelessWidget {
                         title.isEmpty ? ep.title : title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: HomePageTheme.inkPrimary,

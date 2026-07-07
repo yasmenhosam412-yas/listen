@@ -70,7 +70,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     context.locale;
 
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: RefreshIndicator(
         onRefresh: () async => refresh(),
         backgroundColor: HomePageTheme.surface,
@@ -237,7 +237,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                         ? AppTexts.noInternet
                         : state.error ?? AppTexts.failedLoadProfile,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w600,
                       color: HomePageTheme.inkPrimary,
                     ),

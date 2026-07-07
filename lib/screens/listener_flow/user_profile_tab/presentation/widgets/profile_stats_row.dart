@@ -103,7 +103,7 @@ class _StatTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
                   color: HomePageTheme.inkPrimary,

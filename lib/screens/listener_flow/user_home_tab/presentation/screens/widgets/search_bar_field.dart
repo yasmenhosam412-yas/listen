@@ -35,7 +35,7 @@ class SearchBarField extends StatelessWidget {
             textInputAction: TextInputAction.search,
             onSubmitted: onSubmitted,
             autofocus: true,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: HomePageTheme.inkPrimary,
@@ -64,11 +64,11 @@ class SearchBarField extends StatelessWidget {
               contentPadding: const EdgeInsets.symmetric(vertical: 14),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: HomePageTheme.hairline),
+                borderSide: BorderSide(color: HomePageTheme.hairline),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: const BorderSide(color: HomePageTheme.hairline),
+                borderSide: BorderSide(color: HomePageTheme.hairline),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),

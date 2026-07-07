@@ -1,18 +1,24 @@
 import 'dart:async';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_category_keywords.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_compact_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -178,6 +184,17 @@ class _PodcastHomePageAllCategoriesState
 
   String _getLangCode() => isEnglish ? 'ENGLISH' : 'ARABIC';
 
+  void _openSearchForCategory(ListeningCategory category) {
+    context.pushNamed(
+      Routes.search,
+      extra: {
+        'new': widget.onSelectNew,
+        'lang': 'ARABIC',
+        'initialQuery': category.arabicName,
+      },
+    );
+  }
+
   Future<void> _changeLanguage() async {
     setState(() {
       isEnglish = !isEnglish;
@@ -268,6 +285,7 @@ class _PodcastHomePageAllCategoriesState
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    context.locale;
 
     return BlocConsumer<HomeBloc, HomeState>(
       listenWhen: (previous, current) =>
@@ -320,7 +338,7 @@ class _PodcastHomePageAllCategoriesState
               }
 
               return Theme(
-                data: HomePageTheme.lightTheme(context),
+                data: HomePageTheme.pageTheme(context),
                 child: ColoredBox(
                   color: HomePageTheme.surface,
                   child: SafeArea(
@@ -336,6 +354,8 @@ class _PodcastHomePageAllCategoriesState
                           pinned: true,
                           delegate: HomePinnedToolbarDelegate(
                             isEnglish: isEnglish,
+                            isDark:
+                                Theme.of(context).brightness == Brightness.dark,
                             onToggleLanguage: _changeLanguage,
                             onSelectNew: widget.onSelectNew,
                           ),
@@ -348,6 +368,12 @@ class _PodcastHomePageAllCategoriesState
                                   _onContinueListeningResume(continueTarget),
                             ),
                           ),
+                        SliverToBoxAdapter(
+                          child: HomeCategoryKeywords(
+                            onKeywordTap: _openSearchForCategory,
+                          ),
+                        ),
+                        const ListenerJoyBannerSliver(),
                         if (seriesList.isEmpty &&
                             state.popularRequestState != RequestState.loading)
                           state.popularRequestState == RequestState.error
@@ -406,7 +432,7 @@ class _HomeLoadingShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: ColoredBox(
         color: HomePageTheme.surface,
         child: SafeArea(

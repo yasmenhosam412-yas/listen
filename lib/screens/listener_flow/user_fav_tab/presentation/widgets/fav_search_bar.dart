@@ -21,7 +21,7 @@ class FavSearchBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: TextField(
         onChanged: onChanged,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w500,
           color: HomePageTheme.inkPrimary,
@@ -50,11 +50,11 @@ class FavSearchBar extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: HomePageTheme.hairline),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: HomePageTheme.hairline),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),

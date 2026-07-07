@@ -114,7 +114,7 @@ class UserPlanList extends StatelessWidget {
                                       ' ',
                                     ) ??
                                     '',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
                                   color: HomePageTheme.inkPrimary,

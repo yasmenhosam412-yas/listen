@@ -12,6 +12,13 @@ abstract class HomeDataSource {
     int limitPerPage = 10,
   });
 
+  Future<PopularContentModel> getPodcastByGenres(
+    List<Genre> genres,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  });
+
   Future<List<PodcastSeriesModel>> searchPodcasts(
     String keyword,
     String lang, {

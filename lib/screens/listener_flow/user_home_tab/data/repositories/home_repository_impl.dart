@@ -71,6 +71,42 @@ class HomeRepositoryImpl extends HomeRepository {
   }
 
   @override
+  Future<Either<Failure, PopularContentModel>> getPodcastByGenres(
+    List<Genre> genres,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  }) async {
+    final genreKey = (genres.map((e) => e.name).toList()..sort()).join('-');
+    final cacheKey = "genre_podcasts_${genreKey}_${lang}_${page}_$limitPerPage";
+
+    final cached = await localDataSourceHome.getCachedPodcasts(cacheKey);
+    if (cached != null && cached.podcastSeries.isNotEmpty) {
+      return Right(cached);
+    }
+
+    try {
+      final result = await remoteDataSource.getPodcastByGenres(
+        genres,
+        lang,
+        page: page,
+        limitPerPage: limitPerPage,
+      );
+
+      await localDataSourceHome.cachePodcasts(cacheKey, result);
+
+      return Right(result);
+    } on ServerFailure catch (failure) {
+      return Left(ServerFailure(failure.message));
+    } catch (e) {
+      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
+      if (cachedData != null) return Right(cachedData);
+
+      return Left(failureFromException(e));
+    }
+  }
+
+  @override
   Future<Either<Failure, PopularContentModel?>> getCachedPopularPodcasts(
     String lang,
     int page,

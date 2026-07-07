@@ -49,7 +49,7 @@ class HomePopularLoadErrorSliver extends StatelessWidget {
               Text(
                 msg,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   height: 1.4,
@@ -107,7 +107,7 @@ class HomePopularEmptySliver extends StatelessWidget {
               Text(
                 AppTexts.noPodcastsFound,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   height: 1.4,
@@ -163,7 +163,7 @@ class HomePopularPaginationErrorSliver extends StatelessWidget {
                 label: Text(AppTexts.tryAgain),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary2,
-                  side: const BorderSide(color: HomePageTheme.hairline),
+                  side: BorderSide(color: HomePageTheme.hairline),
                 ),
               ),
             ],

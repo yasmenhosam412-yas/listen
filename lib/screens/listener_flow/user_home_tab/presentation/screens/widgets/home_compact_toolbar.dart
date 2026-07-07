@@ -24,7 +24,7 @@ class HomeCompactToolbar extends StatelessWidget {
     return Container(
       height: 52,
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: HomePageTheme.surface,
         border: Border(bottom: BorderSide(color: HomePageTheme.hairline)),
       ),
@@ -32,7 +32,7 @@ class HomeCompactToolbar extends StatelessWidget {
         children: [
           Text(
             AppTexts.podcasts,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.4,

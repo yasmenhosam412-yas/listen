@@ -239,7 +239,7 @@ class _PublishedTabState extends State<PublishedTab>
     super.build(context);
 
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.surface,
         body: SafeArea(
@@ -325,6 +325,9 @@ class _PublishedTabState extends State<PublishedTab>
                           SliverPersistentHeader(
                             pinned: true,
                             delegate: PublishedHeaderDelegate(
+                              isDark:
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark,
                               onSearchChanged: (val) =>
                                   setState(() => _searchQuery = val),
                             ),
@@ -478,7 +481,7 @@ class _PublishedTabState extends State<PublishedTab>
             ),
           ),
         ),
-      ),
+      ),                                                                                                                         
     );
   }
 }

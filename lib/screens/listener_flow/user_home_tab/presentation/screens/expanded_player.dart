@@ -20,6 +20,7 @@ import 'widgets/player_header.dart';
 import 'widgets/player_info.dart';
 import 'widgets/player_progress_bar.dart';
 import 'home_page_utils.dart';
+import 'widgets/player_speed_presets.dart';
 import 'widgets/player_theme.dart';
 import 'widgets/bubble_pop_activity.dart';
 import 'widgets/playing_next_list.dart';
@@ -323,9 +324,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   maxChildSize: 0.95,
                   builder: (_, scrollController) {
                     return DecoratedBox(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: PlayerTheme.sheetGradient,
-                        borderRadius: BorderRadius.vertical(
+                        borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(32),
                         ),
                       ),
@@ -454,6 +455,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     );
                                   },
                                 ),
+                                const SizedBox(height: 20),
+                                const PlayerSpeedPresets(),
                                 const SizedBox(height: 28),
                                 PlayerActions(
                                   displayEpisode: displayEpisode,

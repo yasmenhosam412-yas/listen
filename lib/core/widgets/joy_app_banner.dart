@@ -4,8 +4,20 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/store_launcher.dart';
 import 'package:liste/core/utils/toasts.dart';
 
-class JoyAppBanner extends StatelessWidget {
+class JoyAppBanner extends StatefulWidget {
   const JoyAppBanner({super.key});
+
+  @override
+  State<JoyAppBanner> createState() => _JoyAppBannerState();
+}
+
+class _JoyAppBannerState extends State<JoyAppBanner> {
+  static const Color _plum = Color(0xFF3A0CA3);
+  static const Color _violet = Color(0xFF7209B7);
+  static const Color _magenta = Color(0xFFF72585);
+  static const Color _amber = Color(0xFFFF9E00);
+
+  bool _pressed = false;
 
   Future<void> _onTap() async {
     HapticFeedback.lightImpact();
@@ -17,90 +29,194 @@ class JoyAppBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      elevation: 4,
-      shadowColor: const Color(0xFFE91E63).withValues(alpha: 0.35),
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: _onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) => setState(() => _pressed = false),
+      onTap: _onTap,
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: Container(
           width: double.infinity,
-          padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(22),
             gradient: const LinearGradient(
-              colors: [Color(0xFFFF6B35), Color(0xFFFF8E53), Color(0xFFE91E63)],
-              begin: AlignmentDirectional.centerStart,
-              end: AlignmentDirectional.centerEnd,
+              colors: [_plum, _violet, _magenta],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _magenta.withValues(alpha: 0.35),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: -34,
+                  right: -18,
+                  child: _glow(120, Colors.white.withValues(alpha: 0.14)),
+                ),
+                Positioned(
+                  bottom: -46,
+                  left: -30,
+                  child: _glow(140, _amber.withValues(alpha: 0.20)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  child: Row(
+                    children: [
+                      _appIcon(),
+                      const SizedBox(width: 14),
+                      Expanded(child: _copy()),
+                      const SizedBox(width: 10),
+                      _cta(),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _glow(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [color, color.withValues(alpha: 0)],
+        ),
+      ),
+    );
+  }
+
+  Widget _appIcon() {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(
+          colors: [_amber, _magenta],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.20),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: const Icon(
+        Icons.celebration_rounded,
+        color: Colors.white,
+        size: 30,
+      ),
+    );
+  }
+
+  Widget _copy() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(999),
+          ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.sports_soccer_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
+              const Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white,
+                size: 12,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      AppTexts.joyBannerTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                     AppTexts.joyBannerSubtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        fontSize: 11,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
+              const SizedBox(width: 4),
+              Text(
+                AppTexts.joyBannerCta,
+                style: const TextStyle(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  AppTexts.joyBannerCta,
-                  style: const TextStyle(
-                    color: Color(0xFFE91E63),
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.3,
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(height: 7),
+        Text(
+          AppTexts.joyBannerTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            height: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppTexts.joyBannerSubtitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.85),
+            fontSize: 11.5,
+            height: 1.25,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _cta() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.play_arrow_rounded, color: _violet, size: 22),
+          const SizedBox(height: 2),
+          Text(
+            'Google Play',
+            style: TextStyle(
+              color: _plum.withValues(alpha: 0.9),
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
+            ),
+          ),
+        ],
       ),
     );
   }

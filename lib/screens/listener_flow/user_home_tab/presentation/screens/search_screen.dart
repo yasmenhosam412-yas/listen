@@ -6,9 +6,12 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/category_browse_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_bar_field.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_category_suggestions.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_empty_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_header.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_history_section.dart';
@@ -23,11 +26,13 @@ import '../controller/home_state.dart';
 class SearchScreen extends StatefulWidget {
   final Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
   final String lang;
+  final String? initialQuery;
 
   const SearchScreen({
     super.key,
     required this.onSelectNew,
     required this.lang,
+    this.initialQuery,
   });
 
   @override
@@ -60,6 +65,36 @@ class _SearchScreenState extends State<SearchScreen> {
     _scrollController.addListener(_onScroll);
     context.read<HomeBloc>().add(GetSearchHistoryEvent());
     _loadLocalSearchData();
+    _applyInitialQuery();
+  }
+
+  void _applyInitialQuery() {
+    final query = widget.initialQuery?.trim();
+    if (query == null || query.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _searchImmediately(query);
+    });
+  }
+
+  void _searchImmediately(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+
+    _debounce?.cancel();
+    _lastQuery = trimmed;
+    _currentPage = 1;
+    _hasMore = true;
+    _controller.text = trimmed;
+
+    final normalized = trimmed.toLowerCase();
+    _activeCachedQuery = normalized;
+    _activeCachedResults = _cachedSearchResults[normalized];
+
+    context.read<HomeBloc>().add(
+      GetPodcastSearchEvent(trimmed, widget.lang, _currentPage, _pageSize),
+    );
+    setState(() {});
   }
 
   @override
@@ -162,6 +197,18 @@ class _SearchScreenState extends State<SearchScreen> {
     Navigator.pop(context);
   }
 
+  void _openCategoryBrowse(ListeningCategory category) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CategoryBrowseScreen(
+          initialCategory: category,
+          lang: widget.lang,
+          onSelectNew: widget.onSelectNew,
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadLocalSearchData() async {
     final prefs = await SharedPreferences.getInstance();
     final recents = prefs.getStringList(_recentSearchesKey) ?? const <String>[];
@@ -261,7 +308,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: SafeArea(
@@ -321,17 +368,28 @@ class _SearchScreenState extends State<SearchScreen> {
                         ...state.searchHistory
                             .where((e) => !_localRecentSearches.contains(e)),
                       ];
-                      if (history.isNotEmpty) {
-                        return SearchHistorySection(
-                          history: history,
-                          onItemTap: _onHistoryItemTap,
-                          onItemRemove: _removeHistoryItem,
-                          onClearAll: _clearAllHistory,
-                        );
-                      }
-                      return SearchEmptyState(
-                        icon: Icons.search_rounded,
-                        message: AppTexts.startTypingSearch,
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 4),
+                          SearchCategorySuggestions(
+                            onCategoryTap: _openCategoryBrowse,
+                          ),
+                          const SizedBox(height: 12),
+                          Expanded(
+                            child: history.isNotEmpty
+                                ? SearchHistorySection(
+                                    history: history,
+                                    onItemTap: _onHistoryItemTap,
+                                    onItemRemove: _removeHistoryItem,
+                                    onClearAll: _clearAllHistory,
+                                  )
+                                : SearchEmptyState(
+                                    icon: Icons.search_rounded,
+                                    message: AppTexts.startTypingSearch,
+                                  ),
+                          ),
+                        ],
                       );
                     }
 

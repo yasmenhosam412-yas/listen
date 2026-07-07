@@ -533,9 +533,9 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
       maxChildSize: 0.92,
       builder: (_, scrollController) {
         return DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: HomePageTheme.canvas,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
             children: [
@@ -560,7 +560,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         children: [
                           Text(
                             AppTexts.allEpisodes2,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
                               color: HomePageTheme.inkPrimary,
@@ -813,7 +813,7 @@ class _EpisodesErrorBody extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w600,
               color: HomePageTheme.inkPrimary,
               height: 1.35,
@@ -917,7 +917,7 @@ class _EpisodeSheetTile extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           height: 1.25,

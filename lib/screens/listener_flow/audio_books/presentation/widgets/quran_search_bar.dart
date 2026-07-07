@@ -24,7 +24,7 @@ class QuranSearchBar extends StatelessWidget {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w500,
           color: HomePageTheme.inkPrimary,
@@ -53,11 +53,11 @@ class QuranSearchBar extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: HomePageTheme.hairline),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: HomePageTheme.hairline),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),

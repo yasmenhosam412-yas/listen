@@ -5,11 +5,13 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 class HomePinnedToolbarDelegate extends SliverPersistentHeaderDelegate {
   HomePinnedToolbarDelegate({
     required this.isEnglish,
+    required this.isDark,
     required this.onToggleLanguage,
     required this.onSelectNew,
   });
 
   final bool isEnglish;
+  final bool isDark;
   final VoidCallback onToggleLanguage;
   final void Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
 
@@ -36,6 +38,6 @@ class HomePinnedToolbarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant HomePinnedToolbarDelegate oldDelegate) {
-    return oldDelegate.isEnglish != isEnglish;
+    return oldDelegate.isEnglish != isEnglish || oldDelegate.isDark != isDark;
   }
 }

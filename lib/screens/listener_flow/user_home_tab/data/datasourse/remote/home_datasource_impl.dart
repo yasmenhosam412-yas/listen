@@ -114,6 +114,75 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
     return PopularContentModel.fromJson(Map<String, dynamic>.from(topCharts));
   }
 
+  /// Maps the app language string to a Taddy `Language` enum value.
+  /// Returns null (no filter) for unknown values.
+  String? _taddyLanguage(String lang) {
+    switch (lang.trim().toUpperCase()) {
+      case 'ARABIC':
+      case 'AR':
+        return 'ARABIC';
+      case 'ENGLISH':
+      case 'EN':
+        return 'ENGLISH';
+      default:
+        return null;
+    }
+  }
+
+  @override
+  Future<PopularContentModel> getPodcastByGenres(
+    List<Genre> genres,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  }) async {
+    if (genres.isEmpty) {
+      return PopularContentModel(popularityRankId: "", podcastSeries: []);
+    }
+
+    final language = _taddyLanguage(lang);
+
+    final String query =
+        """
+query GetPopularContent(\$genres: [Genre!], ${language != null ? '\$language: Language, ' : ''}\$limitPerPage: Int, \$page: Int) {
+  getPopularContent(filterByGenres: \$genres, ${language != null ? 'filterByLanguage: \$language, ' : ''}limitPerPage: \$limitPerPage, page: \$page) {
+    popularityRankId
+    podcastSeries {
+      uuid
+      name
+      description
+      imageUrl
+      episodes(limitPerPage: 1) {
+        uuid
+        name
+        description
+        imageUrl
+        audioUrl
+      }
+    }
+  }
+}
+""";
+
+    final variables = <String, dynamic>{
+      "genres": genres.map((g) => g.name).toList(),
+      "limitPerPage": limitPerPage > 25 ? 25 : limitPerPage,
+      "page": page > 20 ? 20 : page,
+    };
+    if (language != null) {
+      variables["language"] = language;
+    }
+
+    final data = await _postGraphQL(query, variables);
+    final popular = data["getPopularContent"];
+
+    if (popular == null) {
+      return PopularContentModel(popularityRankId: "", podcastSeries: []);
+    }
+
+    return PopularContentModel.fromJson(Map<String, dynamic>.from(popular));
+  }
+
   @override
   Future<List<PodcastSeriesModel>> searchPodcasts(
     String keyword,
@@ -123,9 +192,12 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
   }) async {
     if (keyword.isEmpty) throw Exception("Keyword cannot be empty");
 
-    const String searchQuery = """
-query SearchPodcastEpisodes(\$keyword: String!, \$page: Int, \$limitPerPage: Int) {
-  search(term: \$keyword, filterForTypes: [PODCASTSERIES], page: \$page, limitPerPage: \$limitPerPage) {
+    final language = _taddyLanguage(lang);
+
+    final String searchQuery =
+        """
+query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$languages: [Language], ' : ''}\$page: Int, \$limitPerPage: Int) {
+  search(term: \$keyword, filterForTypes: [PODCASTSERIES], ${language != null ? 'filterForLanguages: \$languages, ' : ''}page: \$page, limitPerPage: \$limitPerPage) {
     searchId
     podcastSeries {
       uuid
@@ -146,11 +218,14 @@ query SearchPodcastEpisodes(\$keyword: String!, \$page: Int, \$limitPerPage: Int
 }
 """;
 
-    final searchVariables = {
+    final searchVariables = <String, dynamic>{
       "keyword": keyword,
       "page": page,
       "limitPerPage": limitPerPage,
     };
+    if (language != null) {
+      searchVariables["languages"] = [language];
+    }
     final data = await _postGraphQL(searchQuery, searchVariables);
 
     final searchData = data["search"] as Map<String, dynamic>?;

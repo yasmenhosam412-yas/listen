@@ -32,7 +32,7 @@ class SearchHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: HomePageTheme.hairline),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.arrow_back_ios_new_rounded,
                   size: 18,
                   color: HomePageTheme.inkPrimary,
@@ -47,7 +47,7 @@ class SearchHeader extends StatelessWidget {
               children: [
                 Text(
                   AppTexts.searchPodcasts,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                     color: HomePageTheme.inkPrimary,

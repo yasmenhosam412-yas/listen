@@ -11,6 +11,7 @@ import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
@@ -365,7 +366,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: PlayerTheme.ink,
@@ -395,6 +396,32 @@ class _MiniPlayerState extends State<MiniPlayer> {
               ],
             ),
           ),
+          BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
+            builder: (context, speedState) {
+              if (speedState.speed == 1.0) return const SizedBox.shrink();
+              final label = speedState.speed == speedState.speed.roundToDouble()
+                  ? '${speedState.speed.toInt()}x'
+                  : '${speedState.speed}x';
+              return Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary2.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary2,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
           BlocBuilder<SleepTimerCubit, SleepTimerState>(
             builder: (context, sleepState) {
               return IconButton(
@@ -415,7 +442,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: () => _openYoutubeOrExpand(context, currentMediaItem),
-            icon: const Icon(
+            icon: Icon(
               Icons.open_in_full_rounded,
               color: PlayerTheme.inkMuted,
               size: 20,
@@ -522,11 +549,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
               final total = currentMediaItem?.duration ?? Duration.zero;
               return Text(
                 '${_formatDuration(position)} / ${_formatDuration(total)}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: PlayerTheme.inkMuted,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               );
             },

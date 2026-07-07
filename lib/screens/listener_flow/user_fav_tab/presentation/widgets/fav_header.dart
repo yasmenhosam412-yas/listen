@@ -31,7 +31,7 @@ class FavHeader extends StatelessWidget {
               children: [
                 Text(
                   AppTexts.favourites,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     color: HomePageTheme.inkPrimary,

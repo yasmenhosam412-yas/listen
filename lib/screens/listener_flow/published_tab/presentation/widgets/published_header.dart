@@ -18,7 +18,7 @@ class PublishedTabHeader extends StatelessWidget {
     return Container(
       height: height,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: HomePageTheme.surface,
         border: Border(bottom: BorderSide(color: HomePageTheme.hairline)),
       ),
@@ -27,7 +27,7 @@ class PublishedTabHeader extends StatelessWidget {
         children: [
           Text(
             AppTexts.discover,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
@@ -38,7 +38,7 @@ class PublishedTabHeader extends StatelessWidget {
           Expanded(
             child: TextField(
               onChanged: onSearchChanged,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: HomePageTheme.inkPrimary,
@@ -63,7 +63,7 @@ class PublishedTabHeader extends StatelessWidget {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: HomePageTheme.hairline),
+                  borderSide: BorderSide(color: HomePageTheme.hairline),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -82,9 +82,13 @@ class PublishedTabHeader extends StatelessWidget {
 }
 
 class PublishedHeaderDelegate extends SliverPersistentHeaderDelegate {
-  PublishedHeaderDelegate({required this.onSearchChanged});
+  PublishedHeaderDelegate({
+    required this.onSearchChanged,
+    this.isDark = false,
+  });
 
   final ValueChanged<String> onSearchChanged;
+  final bool isDark;
 
   @override
   double get minExtent => PublishedTabHeader.height;
@@ -102,5 +106,6 @@ class PublishedHeaderDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant PublishedHeaderDelegate oldDelegate) => false;
+  bool shouldRebuild(covariant PublishedHeaderDelegate oldDelegate) =>
+      oldDelegate.isDark != isDark;
 }

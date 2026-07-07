@@ -215,6 +215,7 @@ class AppRouter {
           }
           final lang = extra['lang'];
           final onSelectNew = extra['new'];
+          final initialQuery = extra['initialQuery'] as String?;
           if (lang is! String || onSelectNew == null) {
             return _slideTransition(
               state,
@@ -246,6 +247,7 @@ class AppRouter {
                           List<EpisodeModel>,
                         ),
                 lang: lang,
+                initialQuery: initialQuery,
               ),
             ),
           );

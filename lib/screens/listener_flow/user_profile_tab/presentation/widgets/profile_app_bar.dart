@@ -43,7 +43,7 @@ class ProfileAppBar extends StatelessWidget {
                     children: [
                       Text(
                         profile.username,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                           color: HomePageTheme.inkPrimary,

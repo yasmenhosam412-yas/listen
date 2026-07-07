@@ -93,7 +93,7 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                             children: [
                               Text(
                                 AppTexts.streakDaysCount(_info.currentStreak),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
                                   color: HomePageTheme.inkPrimary,

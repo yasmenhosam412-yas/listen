@@ -17,6 +17,13 @@ abstract class HomeRepository {
     bool forceRefresh = false, // 🔵 Added
   });
 
+  Future<Either<Failure, PopularContentModel>> getPodcastByGenres(
+    List<Genre> genres,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 10,
+  });
+
   Future<Either<Failure, PopularContentModel?>> getCachedPopularPodcasts(
     String lang,
     int page,

@@ -88,7 +88,7 @@ class ContinueListeningCard extends StatelessWidget {
                       title.isEmpty ? ep.title : title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         height: 1.25,

@@ -10,7 +10,7 @@ class HomeGreetingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       timeBasedGreeting(),
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.w800,
         letterSpacing: -0.6,

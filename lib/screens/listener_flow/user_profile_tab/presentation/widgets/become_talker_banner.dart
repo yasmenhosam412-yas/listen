@@ -48,7 +48,7 @@ class BecomeTalkerBanner extends StatelessWidget {
               Expanded(
                 child: Text(
                   AppTexts.shareYourStory,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 17,
                     color: HomePageTheme.inkPrimary,

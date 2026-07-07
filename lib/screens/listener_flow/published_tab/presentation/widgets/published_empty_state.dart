@@ -38,7 +38,7 @@ class PublishedEmptyState extends StatelessWidget {
             Text(
               AppTexts.noResultsFound,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: HomePageTheme.inkPrimary,

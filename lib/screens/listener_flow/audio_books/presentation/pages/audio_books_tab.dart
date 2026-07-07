@@ -73,7 +73,7 @@ class _QuranTabState extends State<QuranTab> {
   @override
   Widget build(BuildContext context) {
     return Theme(
-      data: HomePageTheme.lightTheme(context),
+      data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: SafeArea(

@@ -231,6 +231,8 @@ class AppTexts {
 
   static String get searchPodcasts => "search_podcasts".tr();
 
+  static String get browseByCategory => "browse_by_category".tr();
+
   static String get startTypingSearch => "start_typing_search".tr();
 
   static String get noPodcastsFound => "no_podcasts_found".tr();
@@ -914,6 +916,8 @@ class AppTexts {
 
   static String sleepTimerMinutes(int n) =>
       "sleep_timer_minutes".tr(namedArgs: {'n': '$n'});
+
+  static String get playbackSpeed => "playback_speed".tr();
 
   static String get listeningStreak => "listening_streak".tr();
 
