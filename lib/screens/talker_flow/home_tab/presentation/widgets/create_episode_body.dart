@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
@@ -44,8 +45,11 @@ class CreateEpisodeBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final dockClearance = TalkerBottomNavBar.clearance(bottomPad);
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, dockClearance),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -63,20 +67,20 @@ class CreateEpisodeBody extends StatelessWidget {
               isPublishing: isPublishing,
               onTap: onPickImage,
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 24),
             CustomTextField(
               controller: titleController,
               hintText: AppTexts.title,
               enabled: !isPublishing,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             CustomTextField(
               controller: descriptionController,
               maxLines: 4,
               hintText: AppTexts.description,
               enabled: !isPublishing,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
           ],
           if (contentType == ContentType.rss) ...[
             const RssInfoCard(),
@@ -90,12 +94,12 @@ class CreateEpisodeBody extends StatelessWidget {
               isPublishing: isPublishing,
               onTap: onPickFile,
             ),
-            const DividerWithText(text: "OR"),
+            const DividerWithText(text: 'OR'),
             const InfoBox(
               text:
-                  "Enter a direct link to your media (Google Drive, Dropbox, etc.)",
+                  'Enter a direct link to your media (Google Drive, Dropbox, etc.)',
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
           ],
           CustomTextField(
             controller: driveLinkController,
@@ -103,24 +107,24 @@ class CreateEpisodeBody extends StatelessWidget {
             enabled: !isPublishing,
             onChanged: onDriveLinkChanged,
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 32),
           SizedBox(
-            height: 55,
+            height: 52,
             child: CustomElevatedButton(
               onPressed: isPublishing ? null : onPublish,
-              text: isPublishing ? AppTexts.loading : "Publish Content",
+              text: isPublishing ? AppTexts.loading : 'Publish Content',
               backgroundColor: AppColors.primary2,
             ),
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 12),
         ],
       ),
     );
   }
 
   String _getHintText() {
-    if (contentType == ContentType.youtube) return "Paste YouTube link...";
-    if (contentType == ContentType.rss) return "Paste RSS feed link...";
-    return "Paste link here...";
+    if (contentType == ContentType.youtube) return 'Paste YouTube link...';
+    if (contentType == ContentType.rss) return 'Paste RSS feed link...';
+    return 'Paste link here...';
   }
 }

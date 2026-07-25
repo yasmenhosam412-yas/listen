@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
-import '../../../../../core/utils/app_texts.dart';
-import 'section_header.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 
 class ChallengeModel {
   final String title;
@@ -24,23 +24,25 @@ class ChallengeModel {
 
 class ChallengesSection extends StatelessWidget {
   final int completedEpisodes;
+  final int weekCompleted;
+  final int currentStreak;
 
-  const ChallengesSection({super.key, required this.completedEpisodes});
+  const ChallengesSection({
+    super.key,
+    required this.completedEpisodes,
+    this.weekCompleted = 0,
+    this.currentStreak = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xff1e1e1e) : Colors.white;
-    final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
-    final subtitleColor = isDark ? Colors.white54 : Colors.black54;
-
     final challenges = [
       ChallengeModel(
         title: AppTexts.challengeEarlyBird,
         description: AppTexts.challengeEarlyBirdDesc,
         icon: Icons.wb_sunny_rounded,
         progress: (completedEpisodes / 5).clamp(0.0, 1.0),
-        goal: "$completedEpisodes/5",
+        goal: '$completedEpisodes/5',
         color: Colors.orange,
       ),
       ChallengeModel(
@@ -48,7 +50,7 @@ class ChallengesSection extends StatelessWidget {
         description: AppTexts.challengeEnthusiastDesc,
         icon: Icons.auto_awesome_rounded,
         progress: (completedEpisodes / 20).clamp(0.0, 1.0),
-        goal: "$completedEpisodes/20",
+        goal: '$completedEpisodes/20',
         color: AppColors.primary,
       ),
       ChallengeModel(
@@ -56,8 +58,24 @@ class ChallengesSection extends StatelessWidget {
         description: AppTexts.challengeKnowledgeSeekerDesc,
         icon: Icons.psychology_rounded,
         progress: (completedEpisodes / 50).clamp(0.0, 1.0),
-        goal: "$completedEpisodes/50",
+        goal: '$completedEpisodes/50',
         color: Colors.purple,
+      ),
+      ChallengeModel(
+        title: AppTexts.challengeWeeklyWarrior,
+        description: AppTexts.challengeWeeklyWarriorDesc,
+        icon: Icons.calendar_month_rounded,
+        progress: (weekCompleted / 5).clamp(0.0, 1.0),
+        goal: '$weekCompleted/5',
+        color: AppColors.amberTwo,
+      ),
+      ChallengeModel(
+        title: AppTexts.challengeStreakStarter,
+        description: AppTexts.challengeStreakStarterDesc,
+        icon: Icons.local_fire_department_rounded,
+        progress: (currentStreak / 7).clamp(0.0, 1.0),
+        goal: '$currentStreak/7',
+        color: Colors.deepOrange,
       ),
     ];
 
@@ -65,45 +83,57 @@ class ChallengesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(title: AppTexts.activeChallenges),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         SizedBox(
-          height: 148,
+          height: 156,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
             itemCount: challenges.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final challenge = challenges[index];
               final done = challenge.progress >= 1.0;
               return Container(
                 width: 210,
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: borderColor),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  color: HomePageTheme.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: done
+                        ? challenge.color.withValues(alpha: 0.45)
+                        : HomePageTheme.hairline,
+                  ),
+                  boxShadow: HomePageTheme.cardShadow,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(challenge.icon, color: challenge.color, size: 20),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: challenge.color.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            challenge.icon,
+                            color: challenge.color,
+                            size: 18,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             challenge.title,
-                            style: (isDark
-                                    ? AppTextStyles.font14White
-                                    : AppTextStyles.font14Black)
-                                .copyWith(fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              color: HomePageTheme.inkPrimary,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -119,7 +149,11 @@ class ChallengesSection extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       challenge.description,
-                      style: TextStyle(color: subtitleColor, fontSize: 11),
+                      style: TextStyle(
+                        color: HomePageTheme.inkMuted,
+                        fontSize: 11,
+                        height: 1.3,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -128,7 +162,7 @@ class ChallengesSection extends StatelessWidget {
                       challenge.goal,
                       style: TextStyle(
                         color: challenge.color,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
                     ),
@@ -137,8 +171,10 @@ class ChallengesSection extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: challenge.progress,
-                        backgroundColor: challenge.color.withValues(alpha: 0.15),
-                        valueColor: AlwaysStoppedAnimation<Color>(challenge.color),
+                        backgroundColor:
+                            challenge.color.withValues(alpha: 0.12),
+                        valueColor:
+                            AlwaysStoppedAnimation<Color>(challenge.color),
                         minHeight: 5,
                       ),
                     ),

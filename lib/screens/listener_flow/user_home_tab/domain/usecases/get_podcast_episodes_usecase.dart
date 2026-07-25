@@ -12,11 +12,13 @@ class GetPodcastEpisodesUseCase {
     String uuid, {
     int page = 1,
     int limitPerPage = 25,
+    bool forceRefresh = false,
   }) async {
     return await repository.getPodcastEpisodes(
       uuid,
       page: page,
       limitPerPage: limitPerPage,
+      forceRefresh: forceRefresh,
     );
   }
 

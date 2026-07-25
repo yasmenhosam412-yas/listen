@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
@@ -36,11 +37,13 @@ class CreatePodcastBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final dockClearance = TalkerBottomNavBar.clearance(bottomPad);
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, dockClearance),
       child: Column(
         children: [
-          const SizedBox(height: 30),
           PodcastImagePicker(
             selectedImage: selectedImage,
             imageUrl: imageUrl,
@@ -48,37 +51,39 @@ class CreatePodcastBody extends StatelessWidget {
             isPublishing: isPublishing,
             onTap: onPickImage,
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 28),
           CustomTextField(
             controller: titleController,
             hintText: AppTexts.titleChannel,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           CustomTextField(
             controller: descriptionController,
             hintText: AppTexts.descChannel,
             maxLines: 3,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           CustomDropdown(
             hintText: AppTexts.selectCatOne,
             items: ListeningCategory.values,
             value: selectedCategory,
             onChanged: onCategoryChanged,
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 32),
           SizedBox(
             width: double.infinity,
-            height: 55,
+            height: 52,
             child: CustomElevatedButton(
               backgroundColor: AppColors.primary2,
               text: isPublishing
                   ? AppTexts.loading
-                  : (isEditing ? AppTexts.updateChannel : AppTexts.createChannel),
+                  : (isEditing
+                      ? AppTexts.updateChannel
+                      : AppTexts.createChannel),
               onPressed: isPublishing ? null : onCreateChannel,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
         ],
       ),
     );

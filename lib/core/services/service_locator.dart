@@ -102,10 +102,14 @@ final sl = GetIt.instance;
 const bool _enableNetworkUsageLogs = false;
 
 class ServiceLocator {
+  static const String _podcastCacheBox = 'podcast_cache';
+  static const int _maxPodcastCacheEntries = 60;
+
   Future<void> init() async {
     await Hive.initFlutter();
 
-    final podcastBox = await Hive.openBox("podcast_cache");
+    final podcastBox = await _openPodcastCacheBox();
+    await _prunePodcastCacheIfNeeded(podcastBox);
 
     sl.registerLazySingleton<Box>(() => podcastBox);
 
@@ -277,10 +281,10 @@ class ServiceLocator {
     sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()));
     sl.registerFactory(
       () => HomeBloc(
+        getPodcastByGenres: sl(),
         getUserProfileUseCase: sl(),
-        getPodcastPopularByCat: sl(),
-        saveLastListenUseCase: sl(),
         getLastListenUseCase: sl(),
+        saveLastListenUseCase: sl(),
         getPodcastSearch: sl(),
         getPodcastEpisodesUseCase: sl(),
         getPodcastEpisodeUseCase: sl(),
@@ -315,6 +319,36 @@ class ServiceLocator {
     sl.registerFactory(() => PodcastBloc(sl(), sl(), sl()));
     sl.registerFactory(() => PublishBloc(sl(), sl()));
     sl.registerFactory(() => AudiobookBloc(sl()));
+  }
+
+  /// Recovers from a corrupted Hive file (common reason users must clear app data).
+  Future<Box> _openPodcastCacheBox() async {
+    try {
+      return await Hive.openBox(_podcastCacheBox);
+    } catch (e, st) {
+      if (kDebugMode) {
+        debugPrint('Hive open failed, recreating box: $e\n$st');
+      }
+      try {
+        await Hive.deleteBoxFromDisk(_podcastCacheBox);
+      } catch (_) {}
+      return Hive.openBox(_podcastCacheBox);
+    }
+  }
+
+  /// Prevents unbounded Hive growth from slowing cold starts.
+  Future<void> _prunePodcastCacheIfNeeded(Box box) async {
+    try {
+      if (box.length <= _maxPodcastCacheEntries) return;
+      if (kDebugMode) {
+        debugPrint(
+          'Pruning podcast_cache (${box.length} > $_maxPodcastCacheEntries)',
+        );
+      }
+      await box.clear();
+    } catch (e) {
+      if (kDebugMode) debugPrint('Hive prune failed: $e');
+    }
   }
 }
 

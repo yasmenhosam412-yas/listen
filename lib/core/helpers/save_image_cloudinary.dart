@@ -98,10 +98,19 @@ class CloudinaryService {
   }) async {
     _validateFile(imagePath, maxSizeMB: 10);
 
+    final file = File(imagePath);
+    final rawName = file.uri.pathSegments.isNotEmpty
+        ? file.uri.pathSegments.last
+        : 'profile.jpg';
+    // Some older Android devices choke on non-ASCII / extension-less cache names.
+    final safeName = rawName.contains('.')
+        ? rawName.replaceAll(RegExp(r'[^\w.\-]'), '_')
+        : 'profile_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
     final response = await _safePost(
       url: "https://api.cloudinary.com/v1_1/$cloudName/image/upload",
       formDataBuilder: () async => FormData.fromMap({
-        'file': await MultipartFile.fromFile(imagePath),
+        'file': await MultipartFile.fromFile(imagePath, filename: safeName),
         'upload_preset': uploadPreset,
       }),
       onProgress: onProgress,

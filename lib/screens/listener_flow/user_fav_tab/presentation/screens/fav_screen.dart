@@ -1,7 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
@@ -15,17 +18,14 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_co
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-
-import '../../../../../core/utils/enums.dart';
-import '../../../published_tab/presentation/widgets/video_overlay.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 
 class FavScreen extends StatefulWidget {
   final Function(
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  )
-  onSelectNew;
+  ) onSelectNew;
 
   const FavScreen({super.key, required this.onSelectNew});
 
@@ -67,67 +67,115 @@ class _FavScreenState extends State<FavScreen> {
       data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
-        body: SafeArea(
-          bottom: false,
-          child: BlocBuilder<FavBloc, FavState>(
-            builder: (context, state) {
-              if (state.requestState == RequestState.loading &&
-                  state.favListEoisodes.isEmpty) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: GridShimmer(),
-                );
-              }
-
-              if (state.error != null && state.favListEoisodes.isEmpty) {
-                return _ErrorBody(message: state.error!);
-              }
-
-              final allFavs = state.favListEoisodes;
-              final visibleItems = _filterFavs(allFavs);
-              final isEmptyLibrary = allFavs.isEmpty &&
-                  state.requestState == RequestState.loaded;
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FavHeader(
-                    itemCount: visibleItems.length,
-                    quranOnly: _quranOnly,
+        body: Stack(
+          children: [
+            Positioned(
+              top: -90,
+              right: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        const Color(0xFFE53935).withValues(
+                          alpha: HomePageTheme.isDark ? 0.18 : 0.12,
+                        ),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
-                  if (!isEmptyLibrary) ...[
-                    FavSearchBar(
-                      query: _searchQuery,
-                      onChanged: (value) => setState(() => _searchQuery = value),
-                      onClear: () => setState(() => _searchQuery = ''),
-                    ),
-                    FavFilterChips(
-                      quranOnly: _quranOnly,
-                      hasActiveFilters: _hasActiveFilters,
-                      onQuranOnlyChanged: (value) =>
-                          setState(() => _quranOnly = value),
-                      onClearFilters: () => setState(() {
-                        _searchQuery = '';
-                        _quranOnly = false;
-                      }),
-                    ),
-                  ],
-                  Expanded(
-                    child: isEmptyLibrary
-                        ? const FavEmptyState()
-                        : visibleItems.isEmpty
-                        ? FavEmptyState(filtered: _hasActiveFilters)
-                        : _FavoritesGrid(
-                            items: visibleItems,
-                            onPodcastSelected: _onPodcastSelected,
-                            mapToSeries: _mapToSeries,
-                            mapToEpisode: _mapToEpisode,
+                ),
+              ),
+            ),
+            SafeArea(
+              bottom: false,
+              child: BlocBuilder<FavBloc, FavState>(
+                builder: (context, state) {
+                  if (state.requestState == RequestState.loading &&
+                      state.favListEoisodes.isEmpty) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FavHeader(itemCount: 0, quranOnly: false),
+                        const Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: GridShimmer(),
                           ),
-                  ),
-                ],
-              );
-            },
-          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  if (state.error != null && state.favListEoisodes.isEmpty) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FavHeader(itemCount: 0, quranOnly: false),
+                        Expanded(child: _ErrorBody(message: state.error!)),
+                      ],
+                    );
+                  }
+
+                  final allFavs = state.favListEoisodes;
+                  final visibleItems = _filterFavs(allFavs);
+                  final isEmptyLibrary = allFavs.isEmpty &&
+                      state.requestState == RequestState.loaded;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FavHeader(
+                        itemCount: visibleItems.length,
+                        quranOnly: _quranOnly,
+                      ),
+                      if (!isEmptyLibrary) ...[
+                        FavSearchBar(
+                          query: _searchQuery,
+                          onChanged: (value) =>
+                              setState(() => _searchQuery = value),
+                          onClear: () => setState(() => _searchQuery = ''),
+                        ),
+                        FavFilterChips(
+                          quranOnly: _quranOnly,
+                          hasActiveFilters: _hasActiveFilters,
+                          onQuranOnlyChanged: (value) =>
+                              setState(() => _quranOnly = value),
+                          onClearFilters: () => setState(() {
+                            _searchQuery = '';
+                            _quranOnly = false;
+                          }),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                          child: HomeSectionHeader(
+                            title: _quranOnly
+                                ? AppTexts.quranOnly
+                                : AppTexts.favourites,
+                          ),
+                        ),
+                      ],
+                      Expanded(
+                        child: isEmptyLibrary
+                            ? const FavEmptyState()
+                            : visibleItems.isEmpty
+                                ? FavEmptyState(filtered: _hasActiveFilters)
+                                : _FavoritesGrid(
+                                    items: visibleItems,
+                                    onPodcastSelected: _onPodcastSelected,
+                                    mapToSeries: _mapToSeries,
+                                    mapToEpisode: _mapToEpisode,
+                                  ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -153,16 +201,16 @@ class _FavScreenState extends State<FavScreen> {
 
     return foundEpisode ??
         EpisodeModel(
-          uuid: favItem.uuid ?? "",
-          title: favItem.subtitle ?? "",
-          description: favItem.description ?? "",
-          mediaUrl: favItem.audioUrl ?? "",
-          imageUrl: favItem.imageUrl ?? "",
+          uuid: favItem.uuid ?? '',
+          title: favItem.subtitle ?? '',
+          description: favItem.description ?? '',
+          mediaUrl: favItem.audioUrl ?? '',
+          imageUrl: favItem.imageUrl ?? '',
           rating: 0,
           source: favItem.source,
           contentType:
-              (favItem.audioUrl?.contains("youtube") == true ||
-                  favItem.audioUrl?.contains("youtu.be") == true)
+              (favItem.audioUrl?.contains('youtube') == true ||
+                  favItem.audioUrl?.contains('youtu.be') == true)
               ? ContentType.youtube
               : ContentType.audio,
         );
@@ -204,7 +252,8 @@ class _FavoritesGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
+      physics: const BouncingScrollPhysics(),
       itemCount: items.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -238,21 +287,35 @@ class _ErrorBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 24),
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: HomePageTheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: HomePageTheme.hairline),
-        ),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: Color(0xFFE53935),
-            fontWeight: FontWeight.w600,
-          ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFE53935).withValues(alpha: 0.12),
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                size: 34,
+                color: Color(0xFFE53935),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: HomePageTheme.inkPrimary,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+          ],
         ),
       ),
     );

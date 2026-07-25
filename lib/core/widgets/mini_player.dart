@@ -13,6 +13,7 @@ import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
+import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -97,7 +98,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
           curve: Curves.easeOut,
           transform: Matrix4.translationValues(0, _dragOffset, 0),
           margin: EdgeInsets.only(
-            bottom: widget.bottomPadding + 88,
+            bottom: ListenerBottomNavBar.clearance(widget.bottomPadding),
             right: 14,
             left: 14,
           ),
@@ -182,16 +183,51 @@ class _MiniPlayerState extends State<MiniPlayer> {
       for (final ep in widget.episodes) {
         if (ep.uuid == activeUuid) return ep;
       }
-      if (widget.podcast.uuid == activeUuid) return widget.podcast;
+      if (widget.podcast.uuid == activeUuid && widget.podcast.hasPlayableMedia) {
+        return widget.podcast;
+      }
     }
-    return widget.episodes.isNotEmpty ? widget.episodes.first : widget.podcast;
+
+    if (currentMediaItem != null && currentMediaItem.id.trim().isNotEmpty) {
+      final contentTypeName = currentMediaItem.extras?['contentType'] as String?;
+      var contentType = ContentType.podcast;
+      if (contentTypeName != null) {
+        for (final t in ContentType.values) {
+          if (t.name == contentTypeName) {
+            contentType = t;
+            break;
+          }
+        }
+      }
+      return EpisodeModel(
+        uuid: activeUuid ?? '',
+        title: currentMediaItem.title,
+        description: currentMediaItem.displayDescription ?? '',
+        mediaUrl: currentMediaItem.id,
+        imageUrl: currentMediaItem.artUri?.toString() ?? '',
+        source: currentMediaItem.extras?['source'] as String?,
+        userId: currentMediaItem.extras?['userId'] as String?,
+        contentType: contentType,
+      );
+    }
+
+    if (widget.podcast.hasPlayableMedia) return widget.podcast;
+    for (final ep in widget.episodes) {
+      if (ep.hasPlayableMedia) return ep;
+    }
+    return widget.podcast;
+  }
+
+  bool _canControlPlayback(MediaItem? currentMediaItem) {
+    if (_resolveActiveEpisode(currentMediaItem).hasPlayableMedia) return true;
+    return currentMediaItem != null && currentMediaItem.id.trim().isNotEmpty;
   }
 
   Future<void> _openYoutubeOrExpand(
     BuildContext context,
     MediaItem? currentMediaItem,
   ) async {
-    if (!widget.podcast.hasPlayableMedia) {
+    if (!_canControlPlayback(currentMediaItem)) {
       Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
       return;
     }
@@ -462,7 +498,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
       onTap: isLoading
           ? null
           : () async {
-              if (!widget.podcast.hasPlayableMedia) {
+              if (!_canControlPlayback(currentMediaItem)) {
                 Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
                 return;
               }

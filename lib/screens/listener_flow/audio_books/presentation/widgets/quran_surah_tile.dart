@@ -31,36 +31,41 @@ class QuranSurahTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: HomePageTheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Ink(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              color: HomePageTheme.surface,
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(color: HomePageTheme.hairline),
-              boxShadow: HomePageTheme.cardShadow,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: HomePageTheme.isDark ? 0.25 : 0.04,
+                  ),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [
-                          AppColors.primary.withValues(alpha: 0.85),
-                          AppColors.primary2,
-                        ],
+                        colors: [AppColors.primary, AppColors.primary2],
                       ),
-                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Center(
                       child: Text(
@@ -78,45 +83,39 @@ class QuranSurahTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                surahNameEn,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: HomePageTheme.inkPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                surahNameAr,
-                                textAlign: TextAlign.right,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary2,
-                                  fontFamily: 'Amiri',
-                                ),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          surahNameAr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkPrimary,
+                            fontFamily: 'Amiri',
+                            height: 1.2,
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        Row(
+                        const SizedBox(height: 2),
+                        Text(
+                          surahNameEn,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             _MetaChip(
                               icon: Icons.place_outlined,
                               label: place,
                             ),
-                            const SizedBox(width: 6),
                             _MetaChip(
                               icon: Icons.format_list_numbered_rounded,
                               label: AppTexts.surahVersesShort(versesCount),
@@ -127,50 +126,63 @@ class QuranSurahTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  BlocBuilder<FavBloc, FavState>(
-                    builder: (context, state) {
-                      final isFav = state.favListUUIDS.contains(episode.uuid);
-                      return IconButton(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 36,
-                          minHeight: 36,
-                        ),
-                        onPressed: () {
-                          context.read<FavBloc>().add(
-                            ToggleFavEvent(
-                              episode: episode,
-                              podcastSerisec: const [],
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BlocBuilder<FavBloc, FavState>(
+                        builder: (context, state) {
+                          final isFav =
+                              state.favListUUIDS.contains(episode.uuid);
+                          return IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            onPressed: () {
+                              context.read<FavBloc>().add(
+                                ToggleFavEvent(
+                                  episode: episode,
+                                  podcastSerisec: const [],
+                                ),
+                              );
+                            },
+                            icon: Icon(
+                              isFav
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: isFav
+                                  ? const Color(0xFFE53935)
+                                  : HomePageTheme.inkMuted,
+                              size: 20,
                             ),
                           );
                         },
-                        icon: Icon(
-                          isFav
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: isFav
-                              ? const Color(0xFFE53935)
-                              : HomePageTheme.inkPrimary.withValues(alpha: 0.35),
-                          size: 20,
-                        ),
-                      );
-                    },
-                  ),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [AppColors.primary, AppColors.primary2],
                       ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(
+                            colors: [AppColors.primary, AppColors.primary2],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -195,22 +207,21 @@ class _MetaChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: HomePageTheme.canvas,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: AppColors.primary2.withValues(alpha: 0.12),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 12,
-            color: HomePageTheme.inkPrimary.withValues(alpha: 0.45),
-          ),
+          Icon(icon, size: 12, color: AppColors.primary2),
           const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w600,
-              color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
+              color: HomePageTheme.inkMuted,
             ),
           ),
         ],

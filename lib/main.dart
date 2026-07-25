@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,7 +30,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
-import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:upgrader/upgrader.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'core/global/audio_handler.dart';
@@ -38,9 +38,45 @@ import 'firebase_options.dart';
 
 late final PodcastAudioHandler audioHandler;
 
+/// Caps Firestore disk cache. Unlimited cache grows until startup stalls and
+/// users must clear app data to open the app again.
+const int _firestoreCacheBytes = 40 * 1024 * 1024; // 40 MB
+
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+}
+
+Future<void> _initAudioService() async {
+  audioHandler = await AudioService.init(
+    builder: () => PodcastAudioHandler(),
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.yasmen.liste.channel.audio',
+      androidNotificationChannelName: 'Rawi Podcast',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
+      androidNotificationIcon: 'mipmap/logo',
+    ),
+  );
+}
+
+Future<void> _initDeferredServices() async {
+  try {
+    await FirebaseMessaging.instance
+        .setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  } catch (e) {
+    if (kDebugMode) debugPrint('FCM presentation options failed: $e');
+  }
+
+  try {
+    await NotificationService().init();
+  } catch (e) {
+    if (kDebugMode) debugPrint('NotificationService.init failed: $e');
+  }
 }
 
 void main() async {
@@ -54,36 +90,23 @@ void main() async {
 
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
+    cacheSizeBytes: _firestoreCacheBytes,
   );
-
-  await NotificationService().init();
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-  await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-    alert: true,
-    badge: true,
-    sound: true,
-  );
-
-  await EasyLocalization.ensureInitialized();
-  await ServiceLocator().init();
-
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
+  // Critical path only — run independent work in parallel so first frame is faster.
+  await Future.wait<void>([
+    EasyLocalization.ensureInitialized(),
+    ServiceLocator().init(),
+    _initAudioService(),
   ]);
 
-  audioHandler = await AudioService.init(
-    builder: () => PodcastAudioHandler(),
-    config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.yasmen.liste.channel.audio',
-      androidNotificationChannelName: 'Rawi Podcast',
-      androidNotificationOngoing: true,
-      androidStopForegroundOnPause: true,
-      androidNotificationIcon: 'mipmap/logo',
-    ),
+  unawaited(
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]),
   );
 
   runApp(
@@ -121,16 +144,15 @@ void main() async {
           BlocProvider(
             create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()),
           ),
+          // Do not prefetch talker episodes on every cold start (listeners included).
           BlocProvider(
-            create: (context) =>
-                PodcastBloc(sl(), sl(), sl())
-                  ..add(GetPublishEpisodeTalkerEvent()),
+            create: (context) => PodcastBloc(sl(), sl(), sl()),
           ),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
           BlocProvider(create: (context) => AudiobookBloc(sl())),
           BlocProvider(
             create: (context) => HomeBloc(
-              getPodcastPopularByCat: sl(),
+              getPodcastByGenres: sl(),
               getUserProfileUseCase: sl(),
               getLastListenUseCase: sl(),
               saveLastListenUseCase: sl(),
@@ -149,6 +171,9 @@ void main() async {
       ),
     ),
   );
+
+  // Permissions / FCM topic / local notifications — after first frame.
+  unawaited(_initDeferredServices());
 }
 
 class MainApp extends StatefulWidget {

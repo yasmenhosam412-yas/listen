@@ -90,8 +90,9 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
     podcastSeries {
       uuid
       name
+      description
       imageUrl
-      episodes(limitPerPage: 1) {
+      episodes(limitPerPage: 5) {
         uuid
         name
         description

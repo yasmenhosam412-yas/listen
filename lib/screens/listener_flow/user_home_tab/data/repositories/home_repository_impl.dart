@@ -65,7 +65,7 @@ class HomeRepositoryImpl extends HomeRepository {
     } catch (e) {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
       if (cachedData != null) return Right(cachedData);
-      
+
       return Left(failureFromException(e));
     }
   }

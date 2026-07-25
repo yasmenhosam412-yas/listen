@@ -6,21 +6,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/session/app_session_reset.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
-
-import '../../../../../core/errors/errors_handle.dart';
-import '../../../../../core/routes/routes.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/toasts.dart';
-import '../../../../../core/widgets/custom_elevated_button.dart';
-import '../../../../../core/widgets/custom_text_field.dart';
-import '../controllers/profile_state.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UserModel userModel;
@@ -49,12 +50,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _confirmPassController = TextEditingController();
   }
 
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _oldPassController.dispose();
+    _newPassController.dispose();
+    _confirmPassController.dispose();
+    super.dispose();
+  }
+
   Future<void> _pickImage() async {
     final pickedFile = await _picker.pickImage(source: ImageSource.gallery);
     if (pickedFile != null) {
-      setState(() {
-        _imageFile = File(pickedFile.path);
-      });
+      setState(() => _imageFile = File(pickedFile.path));
     }
   }
 
@@ -64,390 +72,90 @@ class _SettingsScreenState extends State<SettingsScreen> {
         EditUserProfileEvent(
           uid: FirebaseAuth.instance.currentUser!.uid,
           username: _usernameController.text,
-          image: _imageFile?.path ?? "",
+          image: _imageFile?.path ?? '',
         ),
       );
     } else {
       Toasts.displayToast(AppTexts.pleaseEnterUsername);
-      return;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Scaffold(
-      appBar: AppBar(
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          AppTexts.settings,
-          style: theme.appBarTheme.titleTextStyle?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : Colors.black,
-            size: 20,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSectionTitle(context, AppTexts.appearance),
-              const SizedBox(height: 12),
-              Container(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: theme.dividerColor),
-                ),
-                child: ListTile(
-                  leading: Icon(
-                    isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-                    color: AppColors.primary2,
-                  ),
-                  title: Text(
-                    AppTexts.darkMode,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing: Switch(
-                    value: isDark,
-                    activeThumbColor: AppColors.primary2,
-                    onChanged: (value) {
-                      context.read<ThemeCubit>().toggleTheme(value);
-                    },
+    return Theme(
+      data: HomePageTheme.pageTheme(context),
+      child: Scaffold(
+        backgroundColor: HomePageTheme.canvas,
+        body: Stack(
+          children: [
+            Positioned(
+              top: -80,
+              right: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 200,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AppColors.primary.withValues(
+                          alpha: HomePageTheme.isDark ? 0.2 : 0.14,
+                        ),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
-              _buildSectionTitle(context, AppTexts.changeProfileInfo),
-              const SizedBox(height: 20),
-              Center(
-                child: Stack(
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.1),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+            ),
+            SafeArea(
+              child: Column(
+                children: [
+                  _SettingsAppBar(title: AppTexts.settings),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      physics: const BouncingScrollPhysics(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          HomeSectionHeader(title: AppTexts.appearance),
+                          const SizedBox(height: 12),
+                          const _AppearanceCard(),
+                          const SizedBox(height: 28),
+                          HomeSectionHeader(title: AppTexts.changeProfileInfo),
+                          const SizedBox(height: 18),
+                          _ProfileCard(
+                            imageFile: _imageFile,
+                            networkImage: widget.userModel.image,
+                            usernameController: _usernameController,
+                            onPickImage: _pickImage,
+                            onSave: _saveChanges,
+                          ),
+                          const SizedBox(height: 28),
+                          HomeSectionHeader(title: AppTexts.changePassword),
+                          const SizedBox(height: 18),
+                          _PasswordCard(
+                            oldPassController: _oldPassController,
+                            newPassController: _newPassController,
+                            confirmPassController: _confirmPassController,
+                          ),
+                          const SizedBox(height: 28),
+                          HomeSectionHeader(title: AppTexts.account),
+                          const SizedBox(height: 12),
+                          _AccountActionsCard(
+                            onLogout: _handleLogout,
+                            onDelete: _handleDeleteAccount,
                           ),
                         ],
                       ),
-                      child: CircleAvatar(
-                        radius: 65,
-                        backgroundColor:
-                            isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                        child: ClipOval(
-                          child: _imageFile != null
-                              ? Image.file(
-                                  _imageFile!,
-                                  height: 130,
-                                  width: 130,
-                                  fit: BoxFit.cover,
-                                )
-                              : CachedNetworkImage(
-                                  imageUrl: widget.userModel.image,
-                                  height: 130,
-                                  width: 130,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => Container(
-                                    color: isDark
-                                        ? Colors.grey.shade800
-                                        : Colors.grey.shade100,
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      const Icon(
-                                        Icons.person,
-                                        size: 60,
-                                        color: AppColors.primary2,
-                                      ),
-                                ),
-                        ),
-                      ),
                     ),
-                    Positioned(
-                      bottom: 0,
-                      right: 4,
-                      child: GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary2,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 32),
-              _buildInputLabel(context, AppTexts.username),
-              const SizedBox(height: 8),
-              _buildTextFieldContainer(
-                context,
-                CustomTextField(
-                  controller: _usernameController,
-                  hintText: AppTexts.username,
-                ),
-              ),
-              const SizedBox(height: 24),
-              BlocConsumer<ProfileBloc, ProfileState>(
-                listenWhen: (previous, current) =>
-                    previous.profileEditState != current.profileEditState,
-                listener: (context, state) {
-                  if (state.profileEditState == RequestState.loaded) {
-                    Toasts.displayToast(AppTexts.profileChangedSuccessfully);
-                  } else if (state.profileEditState == RequestState.error &&
-                      state.error != null &&
-                      state.error!.isNotEmpty) {
-                    Toasts.displayToast(state.error.toString());
-                  }
-                },
-                builder: (context, state) {
-                  final isLoading =
-                      state.profileEditState == RequestState.loading;
-                  return SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: CustomElevatedButton(
-                      text: isLoading ? AppTexts.saving : AppTexts.saveChanges,
-                      onPressed: isLoading ? null : _saveChanges,
-                      backgroundColor: AppColors.primary2,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 48),
-              _buildSectionTitle(context, AppTexts.changePassword),
-              const SizedBox(height: 24),
-              _buildInputLabel(context, AppTexts.oldPassword),
-              const SizedBox(height: 8),
-              _buildTextFieldContainer(
-                context,
-                CustomTextField(
-                  controller: _oldPassController,
-                  hintText: "••••••••",
-                  obscureText: true,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildInputLabel(context, AppTexts.newPassword),
-              const SizedBox(height: 8),
-              _buildTextFieldContainer(
-                context,
-                CustomTextField(
-                  controller: _newPassController,
-                  hintText: "••••••••",
-                  obscureText: true,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _buildInputLabel(context, AppTexts.confirmNewPassword),
-              const SizedBox(height: 8),
-              _buildTextFieldContainer(
-                context,
-                CustomTextField(
-                  controller: _confirmPassController,
-                  hintText: "••••••••",
-                  obscureText: true,
-                ),
-              ),
-              const SizedBox(height: 24),
-              BlocConsumer<ProfileBloc, ProfileState>(
-                listenWhen: (previous, current) =>
-                    previous.profileEditPassState !=
-                    current.profileEditPassState,
-                listener: (context, state) {
-                  if (state.profileEditPassState == RequestState.loaded) {
-                    Toasts.displayToast(AppTexts.passwordChangedSuccessfully);
-                    _oldPassController.clear();
-                    _newPassController.clear();
-                    _confirmPassController.clear();
-                  } else if (state.profileEditPassState == RequestState.error &&
-                      state.error != null &&
-                      state.error!.isNotEmpty) {
-                    Toasts.displayToast(
-                      ErrorsHandle.getErrorMessage(
-                        context,
-                        state.error.toString(),
-                      ),
-                    );
-                  }
-                },
-                builder: (context, state) {
-                  final isLoading =
-                      state.profileEditPassState == RequestState.loading;
-
-                  return SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: CustomElevatedButton(
-                      text: isLoading
-                          ? AppTexts.pleaseWait
-                          : AppTexts.updatePassword,
-                      onPressed: (isLoading)
-                          ? null
-                          : () {
-                              if (_newPassController.text.isNotEmpty &&
-                                  _oldPassController.text.isNotEmpty &&
-                                  _confirmPassController.text.isNotEmpty) {
-                                if (_newPassController.text ==
-                                    _confirmPassController.text) {
-                                  context.read<ProfileBloc>().add(
-                                    ChangePassEvent(
-                                      oldpass: _oldPassController.text,
-                                      newpass: _newPassController.text,
-                                    ),
-                                  );
-                                } else {
-                                  Toasts.displayToast(
-                                    AppTexts.passwordsDoNotMatch,
-                                  );
-                                }
-                              } else {
-                                Toasts.displayToast(
-                                  AppTexts.pleaseEnterAllFields,
-                                );
-                                return;
-                              }
-                            },
-                      backgroundColor: AppColors.primary2,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 60),
-              const Divider(),
-              const SizedBox(height: 24),
-              _buildDangerZone(context),
-              const SizedBox(height: 40),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(BuildContext context, String title) {
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-    );
-  }
-
-  Widget _buildInputLabel(BuildContext context, String label) {
-    return Text(
-      label,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.white70
-                : Colors.black54,
-          ),
-    );
-  }
-
-  Widget _buildTextFieldContainer(BuildContext context, Widget child) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _buildDangerZone(BuildContext context) {
-    return Column(
-      children: [
-        _buildListTile(
-          context: context,
-          title: AppTexts.logout,
-          icon: Icons.logout_rounded,
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.white
-              : Colors.black87,
-          onTap: _handleLogout,
-        ),
-        const SizedBox(height: 12),
-        _buildListTile(
-          context: context,
-          title: AppTexts.deleteAccount,
-          icon: Icons.delete_forever_rounded,
-          color: Colors.redAccent,
-          onTap: _handleDeleteAccount,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildListTile({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: color, size: 20),
-        ),
-        title: Text(
-          title,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-        ),
-        trailing: const Icon(
-          Icons.arrow_forward_ios_rounded,
-          size: 14,
-          color: Colors.grey,
+            ),
+          ],
         ),
       ),
     );
@@ -456,24 +164,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _handleLogout() async {
     final shouldLogout = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          AppTexts.confirmLogout,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: Text(AppTexts.confirmLogoutMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.grey)),
-          ),
-          CustomElevatedButton(
-            text: AppTexts.logout,
-            onPressed: () => Navigator.of(context).pop(true),
-            backgroundColor: AppColors.primary2,
-          ),
-        ],
+      builder: (context) => _SettingsDialog(
+        title: AppTexts.confirmLogout,
+        message: AppTexts.confirmLogoutMessage,
+        confirmLabel: AppTexts.logout,
+        confirmColor: AppColors.primary2,
       ),
     );
     if (shouldLogout != true) return;
@@ -488,24 +183,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _handleDeleteAccount() async {
     final shouldDelete = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          AppTexts.confirmDeletion,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        content: Text(AppTexts.confirmDeletionMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppTexts.cancel, style: const TextStyle(color: Colors.grey)),
-          ),
-          CustomElevatedButton(
-            text: AppTexts.delete,
-            onPressed: () => Navigator.of(context).pop(true),
-            backgroundColor: Colors.redAccent,
-          ),
-        ],
+      builder: (context) => _SettingsDialog(
+        title: AppTexts.confirmDeletion,
+        message: AppTexts.confirmDeletionMessage,
+        confirmLabel: AppTexts.delete,
+        confirmColor: Colors.redAccent,
       ),
     );
 
@@ -530,26 +212,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
             final emailController = TextEditingController(text: user.email);
             final passwordController = TextEditingController();
             return AlertDialog(
+              backgroundColor: HomePageTheme.surface,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              title: Text(AppTexts.reLoginRequired),
+              title: Text(
+                AppTexts.reLoginRequired,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.inkPrimary,
+                ),
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(AppTexts.reLoginRequiredMessage),
-                  const SizedBox(height: 16),
-                  _buildTextFieldContainer(
-                    context,
-                    CustomTextField(controller: emailController),
+                  Text(
+                    AppTexts.reLoginRequiredMessage,
+                    style: TextStyle(color: HomePageTheme.inkMuted),
                   ),
+                  const SizedBox(height: 16),
+                  CustomTextField(controller: emailController),
                   const SizedBox(height: 12),
-                  _buildTextFieldContainer(
-                    context,
-                    CustomTextField(
-                      controller: passwordController,
-                      obscureText: true,
-                    ),
+                  CustomTextField(
+                    controller: passwordController,
+                    obscureText: true,
                   ),
                 ],
               ),
@@ -558,16 +244,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onPressed: () => Navigator.of(context).pop(null),
                   child: Text(
                     AppTexts.cancel,
-                    style: const TextStyle(color: Colors.grey),
+                    style: TextStyle(color: HomePageTheme.inkMuted),
                   ),
                 ),
-                CustomElevatedButton(
+                TextButton(
                   onPressed: () => Navigator.of(context).pop({
                     'email': emailController.text,
                     'password': passwordController.text,
                   }),
-                  text: AppTexts.login,
-                  backgroundColor: AppColors.primary2,
+                  child: Text(
+                    AppTexts.login,
+                    style: const TextStyle(
+                      color: AppColors.primary2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             );
@@ -587,15 +278,529 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await AppSessionReset.clearLocalCaches();
           if (!mounted) return;
           context.go(Routes.login);
-        } catch (e) {
+        } catch (err) {
           if (!mounted) return;
           Toasts.displayToast(
-            ErrorsHandle.getErrorMessage(context, e.toString()),
+            ErrorsHandle.getErrorMessage(context, err.toString()),
           );
         }
       }
     } catch (e) {
       debugPrint('Error: $e');
     }
+  }
+}
+
+class _SettingsAppBar extends StatelessWidget {
+  const _SettingsAppBar({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => context.pop(),
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: HomePageTheme.isDark ? 0.22 : 0.04,
+            ),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return _SettingsCard(
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.primary.withValues(alpha: 0.18),
+                  AppColors.primary2.withValues(alpha: 0.12),
+                ],
+              ),
+            ),
+            child: Icon(
+              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
+              color: AppColors.primary2,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              AppTexts.darkMode,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            value: isDark,
+            activeThumbColor: AppColors.primary2,
+            onChanged: (value) {
+              context.read<ThemeCubit>().toggleTheme(value);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.imageFile,
+    required this.networkImage,
+    required this.usernameController,
+    required this.onPickImage,
+    required this.onSave,
+  });
+
+  final File? imageFile;
+  final String networkImage;
+  final TextEditingController usernameController;
+  final VoidCallback onPickImage;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                      width: 3,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.18),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: CircleAvatar(
+                    radius: 54,
+                    backgroundColor: HomePageTheme.canvas,
+                    child: ClipOval(
+                      child: imageFile != null
+                          ? Image.file(
+                              imageFile!,
+                              height: 108,
+                              width: 108,
+                              fit: BoxFit.cover,
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: networkImage,
+                              height: 108,
+                              width: 108,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) => Container(
+                                color: HomePageTheme.canvas,
+                              ),
+                              errorWidget: (context, url, error) => const Icon(
+                                Icons.person_rounded,
+                                size: 48,
+                                color: AppColors.primary2,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 2,
+                  right: 2,
+                  child: GestureDetector(
+                    onTap: onPickImage,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [AppColors.primary, AppColors.primary2],
+                        ),
+                        border: Border.all(
+                          color: HomePageTheme.surface,
+                          width: 3,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            AppTexts.username,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          CustomTextField(
+            controller: usernameController,
+            hintText: AppTexts.username,
+            prefixIcon: const Icon(Icons.person_outline_rounded),
+          ),
+          const SizedBox(height: 16),
+          BlocConsumer<ProfileBloc, ProfileState>(
+            listenWhen: (previous, current) =>
+                previous.profileEditState != current.profileEditState,
+            listener: (context, state) {
+              if (state.profileEditState == RequestState.loaded) {
+                Toasts.displayToast(AppTexts.profileChangedSuccessfully);
+              } else if (state.profileEditState == RequestState.error &&
+                  state.error != null &&
+                  state.error!.isNotEmpty) {
+                Toasts.displayToast(state.error.toString());
+              }
+            },
+            builder: (context, state) {
+              final isLoading =
+                  state.profileEditState == RequestState.loading;
+              return AuthGradientButton(
+                label: isLoading ? AppTexts.saving : AppTexts.saveChanges,
+                onPressed: isLoading ? null : onSave,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PasswordCard extends StatelessWidget {
+  const _PasswordCard({
+    required this.oldPassController,
+    required this.newPassController,
+    required this.confirmPassController,
+  });
+
+  final TextEditingController oldPassController;
+  final TextEditingController newPassController;
+  final TextEditingController confirmPassController;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FieldLabel(AppTexts.oldPassword),
+          const SizedBox(height: 8),
+          CustomTextField(
+            controller: oldPassController,
+            hintText: '••••••••',
+            obscureText: true,
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+          ),
+          const SizedBox(height: 14),
+          _FieldLabel(AppTexts.newPassword),
+          const SizedBox(height: 8),
+          CustomTextField(
+            controller: newPassController,
+            hintText: '••••••••',
+            obscureText: true,
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+          ),
+          const SizedBox(height: 14),
+          _FieldLabel(AppTexts.confirmNewPassword),
+          const SizedBox(height: 8),
+          CustomTextField(
+            controller: confirmPassController,
+            hintText: '••••••••',
+            obscureText: true,
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+          ),
+          const SizedBox(height: 16),
+          BlocConsumer<ProfileBloc, ProfileState>(
+            listenWhen: (previous, current) =>
+                previous.profileEditPassState != current.profileEditPassState,
+            listener: (context, state) {
+              if (state.profileEditPassState == RequestState.loaded) {
+                Toasts.displayToast(AppTexts.passwordChangedSuccessfully);
+                oldPassController.clear();
+                newPassController.clear();
+                confirmPassController.clear();
+              } else if (state.profileEditPassState == RequestState.error &&
+                  state.error != null &&
+                  state.error!.isNotEmpty) {
+                Toasts.displayToast(
+                  ErrorsHandle.getErrorMessage(
+                    context,
+                    state.error.toString(),
+                  ),
+                );
+              }
+            },
+            builder: (context, state) {
+              final isLoading =
+                  state.profileEditPassState == RequestState.loading;
+
+              return AuthGradientButton(
+                label: isLoading
+                    ? AppTexts.pleaseWait
+                    : AppTexts.updatePassword,
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        if (newPassController.text.isNotEmpty &&
+                            oldPassController.text.isNotEmpty &&
+                            confirmPassController.text.isNotEmpty) {
+                          if (newPassController.text ==
+                              confirmPassController.text) {
+                            context.read<ProfileBloc>().add(
+                              ChangePassEvent(
+                                oldpass: oldPassController.text,
+                                newpass: newPassController.text,
+                              ),
+                            );
+                          } else {
+                            Toasts.displayToast(AppTexts.passwordsDoNotMatch);
+                          }
+                        } else {
+                          Toasts.displayToast(AppTexts.pleaseEnterAllFields);
+                        }
+                      },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: 13,
+        color: HomePageTheme.inkMuted,
+      ),
+    );
+  }
+}
+
+class _AccountActionsCard extends StatelessWidget {
+  const _AccountActionsCard({
+    required this.onLogout,
+    required this.onDelete,
+  });
+
+  final VoidCallback onLogout;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      child: Column(
+        children: [
+          _ActionRow(
+            icon: Icons.logout_rounded,
+            title: AppTexts.logout,
+            color: HomePageTheme.inkPrimary,
+            onTap: onLogout,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Divider(color: HomePageTheme.hairline, height: 1),
+          ),
+          _ActionRow(
+            icon: Icons.delete_forever_rounded,
+            title: AppTexts.deleteAccount,
+            color: Colors.redAccent,
+            onTap: onDelete,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.title,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  color: color,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: HomePageTheme.inkMuted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsDialog extends StatelessWidget {
+  const _SettingsDialog({
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    required this.confirmColor,
+  });
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final Color confirmColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: HomePageTheme.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: HomePageTheme.inkPrimary,
+        ),
+      ),
+      content: Text(
+        message,
+        style: TextStyle(color: HomePageTheme.inkMuted),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(
+            AppTexts.cancel,
+            style: TextStyle(color: HomePageTheme.inkMuted),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(
+            confirmLabel,
+            style: TextStyle(
+              color: confirmColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

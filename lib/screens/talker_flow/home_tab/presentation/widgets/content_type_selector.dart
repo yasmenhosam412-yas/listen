@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class ContentTypeSelector extends StatelessWidget {
   final ContentType selectedType;
@@ -18,14 +18,15 @@ class ContentTypeSelector extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: HomePageTheme.hairline),
       ),
       child: Row(
         children: [
           Expanded(
             child: _buildTypeButton(
-              title: "Audio",
+              title: 'Audio',
               icon: Icons.mic_none_rounded,
               isSelected: selectedType == ContentType.audio,
               onTap: () => onTypeChanged(ContentType.audio),
@@ -33,7 +34,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: "Video",
+              title: 'Video',
               icon: Icons.videocam_outlined,
               isSelected: selectedType == ContentType.video,
               onTap: () => onTypeChanged(ContentType.video),
@@ -41,7 +42,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: "YouTube",
+              title: 'YouTube',
               icon: Icons.play_circle_outline,
               isSelected: selectedType == ContentType.youtube,
               onTap: () => onTypeChanged(ContentType.youtube),
@@ -49,7 +50,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: "RSS",
+              title: 'RSS',
               icon: Icons.rss_feed_rounded,
               isSelected: selectedType == ContentType.rss,
               onTap: () => onTypeChanged(ContentType.rss),
@@ -68,20 +69,16 @@ class ContentTypeSelector extends StatelessWidget {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
+          gradient: isSelected
+              ? const LinearGradient(
+                  colors: [AppColors.primary, AppColors.primary2],
+                )
               : null,
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -90,16 +87,16 @@ class ContentTypeSelector extends StatelessWidget {
             Icon(
               icon,
               size: 20,
-              color: isSelected ? AppColors.primary2 : Colors.grey,
+              color: isSelected ? Colors.white : HomePageTheme.inkMuted,
             ),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
                 title,
-                style: AppTextStyles.font14Black.copyWith(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? AppColors.primary2 : Colors.grey,
+                style: TextStyle(
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? Colors.white : HomePageTheme.inkMuted,
                   fontSize: 11,
                 ),
               ),

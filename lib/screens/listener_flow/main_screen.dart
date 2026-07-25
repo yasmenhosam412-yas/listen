@@ -90,6 +90,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
 
+      // Restore episode state if audio is already active (e.g. after rebuild).
+      // Only auto-reveal the mini player when something is actually playing.
+      _syncFromAudioHandler(
+        revealMiniPlayer: audioHandler.playbackState.value.playing,
+      );
+
       final uid = FirebaseAuth.instance.currentUser?.uid;
       if (uid != null) {
         context.read<HomeBloc>().add(GetLastListenEvent(uid: uid));
@@ -191,20 +197,70 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _listenToActiveEpisodeChanges() {
     _mediaItemSub = audioHandler.mediaItem.listen((item) {
       if (!mounted || item == null) return;
-      final uuid = item.extras?['uuid'] as String?;
-      if (uuid == null || uuid.isEmpty) return;
-
-      final resolved = _findEpisodeByUuid(uuid);
-      if (resolved == null || resolved.uuid == currentPodcast?.uuid) return;
-
-      setState(() => currentPodcast = resolved);
-      if (audioHandler.playbackState.value.playing) {
-        _startProgressSaving(resolved.uuid);
-      }
+      _syncFromAudioHandler(item: item);
     });
   }
 
+  /// Keep local UI state aligned with the background [audioHandler] session.
+  /// MainScreen can be recreated while audio keeps playing, which used to leave
+  /// [currentPodcast] null and show a false "select something first" toast.
+  void _syncFromAudioHandler({
+    MediaItem? item,
+    bool revealMiniPlayer = false,
+  }) {
+    final active = item ?? audioHandler.mediaItem.value;
+    if (active == null) return;
+
+    final mediaUrl = active.id.trim();
+    if (mediaUrl.isEmpty) return;
+
+    final uuid = (active.extras?['uuid'] as String?)?.trim() ?? '';
+    final resolved = (uuid.isNotEmpty ? _findEpisodeByUuid(uuid) : null) ??
+        _episodeFromMediaItem(active);
+
+    if (!resolved.hasPlayableMedia && mediaUrl.isEmpty) return;
+
+    final episode = resolved.hasPlayableMedia
+        ? resolved
+        : resolved.copyWith(mediaUrl: mediaUrl);
+
+    final playing = audioHandler.playbackState.value.playing;
+    final shouldReveal = revealMiniPlayer || playing;
+    final unchanged = currentPodcast?.uuid == episode.uuid &&
+        currentPodcast?.mediaUrl == episode.mediaUrl &&
+        (!shouldReveal || showMiniPlayer);
+
+    if (unchanged) {
+      if (playing && episode.uuid.isNotEmpty) {
+        _startProgressSaving(episode.uuid);
+      }
+      return;
+    }
+
+    setState(() {
+      currentPodcast = episode;
+      if (shouldReveal) showMiniPlayer = true;
+    });
+
+    if (playing && episode.uuid.isNotEmpty) {
+      _startProgressSaving(episode.uuid);
+    }
+  }
+
+  EpisodeModel? _activeHandlerEpisode() {
+    final item = audioHandler.mediaItem.value;
+    if (item == null || item.id.trim().isEmpty) return null;
+    final uuid = (item.extras?['uuid'] as String?)?.trim() ?? '';
+    final resolved =
+        (uuid.isNotEmpty ? _findEpisodeByUuid(uuid) : null) ??
+        _episodeFromMediaItem(item);
+    if (resolved.hasPlayableMedia) return resolved;
+    if (item.id.trim().isEmpty) return null;
+    return resolved.copyWith(mediaUrl: item.id);
+  }
+
   EpisodeModel? _findEpisodeByUuid(String uuid) {
+    if (uuid.isEmpty) return null;
     if (currentPodcast?.uuid == uuid) return currentPodcast;
     for (final ep in currentPodcastEpisodes) {
       if (ep.uuid == uuid) return ep;
@@ -439,8 +495,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
         return;
       }
       await audioHandler.play();
-      if (currentPodcast != null) {
-        _startProgressSaving(currentPodcast!.uuid);
+      final episode = currentPodcast ?? _activeHandlerEpisode();
+      if (episode != null && episode.uuid.isNotEmpty) {
+        if (currentPodcast == null) {
+          setState(() => currentPodcast = episode);
+        }
+        _startProgressSaving(episode.uuid);
       }
     }
   }
@@ -527,6 +587,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
               if (state.lastListenState == RequestState.loaded &&
                   state.lastListenEntity != null) {
                 if (currentPodcast == null) {
+                  // Prefer a live audio session over a stale/empty last-listen stub.
+                  final live = _activeHandlerEpisode();
+                  if (live != null) {
+                    _syncFromAudioHandler(revealMiniPlayer: true);
+                    return;
+                  }
+
                   final lastEpisode = state.lastListenEntity!.episodeModel;
                   final position = state.lastListenEntity!.position;
 
@@ -590,7 +657,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
         return Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).size.height * 0.1,
+            bottom: ListenerBottomNavBar.clearance(
+              MediaQuery.of(context).padding.bottom,
+            ),
           ),
           child: FloatingActionButton.extended(
             shape: const CircleBorder(
@@ -616,10 +685,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
             onPressed: isLoadingPodcast
                 ? null
                 : () async {
-                    if (currentPodcast != null) {
+                    // 1) Re-open current session if UI already has an episode.
+                    if (currentPodcast != null &&
+                        currentPodcast!.hasPlayableMedia) {
                       setState(() => showMiniPlayer = true);
-                      if (audioHandler.mediaItem.value?.extras?['uuid'] !=
-                          currentPodcast!.uuid) {
+                      final activeUuid =
+                          audioHandler.mediaItem.value?.extras?['uuid'];
+                      if (activeUuid != currentPodcast!.uuid) {
                         final savedProgress = await _progressStore.getProgress(
                           currentPodcast!.uuid,
                         );
@@ -628,6 +700,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
                           progress: savedProgress?.inSeconds ?? 0,
                         );
                       }
+                      return;
+                    }
+
+                    // 2) Audio may still be loaded/playing after a UI rebuild.
+                    final live = _activeHandlerEpisode();
+                    if (live != null) {
+                      setState(() {
+                        currentPodcast = live;
+                        showMiniPlayer = true;
+                      });
                       return;
                     }
 
@@ -675,54 +757,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   Widget _buildBottomNavigation(BuildContext context, double bottomPadding) {
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SizedBox(
-        height: 80 + bottomPadding,
-        child: Stack(
-          children: [
-            CustomPaint(
-              size: const Size(double.infinity, 80),
-              painter: SmallBNBPainter(
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xff1e1e1e)
-                    : AppColors.primary2,
-              ),
-            ),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildNavItem(Icons.home_outlined, Icons.home, 0),
-                    _buildNavItem(Icons.group_outlined, Icons.group, 1),
-                    _buildNavItem(Icons.menu_book_outlined, Icons.menu_book, 2),
-                    _buildNavItem(Icons.favorite_border, Icons.favorite, 3),
-                    _buildNavItem(Icons.person_outline, Icons.person, 4),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem(IconData icon, IconData activeIcon, int index) {
-    final isSelected = currentIndex == index;
-    return GestureDetector(
-      onTap: () => changeTap(index),
-      child: AnimatedScale(
-        duration: const Duration(milliseconds: 300),
-        scale: isSelected ? 1.2 : 1.0,
-        child: Icon(
-          isSelected ? activeIcon : icon,
-          color: Colors.white,
-          size: isSelected ? 30 : 26,
-        ),
-      ),
+    return ListenerBottomNavBar(
+      currentIndex: currentIndex,
+      onChanged: changeTap,
+      bottomPadding: bottomPadding,
     );
   }
 }

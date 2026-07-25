@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -169,25 +170,18 @@ class NotificationService {
 
   Future<void> init() async {
     await syncUnreadCountFromStorage();
-    NotificationSettings settings = await _fcm.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
 
-    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
-        settings.authorizationStatus == AuthorizationStatus.provisional) {
-      if (kDebugMode) print('User granted permission');
-      await subscribeToAllUsersBroadcast();
-    }
+    // Avoid blocking cold start on the system permission dialog.
+    // Request in the background; listeners still work once granted.
+    unawaited(_requestPermissionAndSubscribe());
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/logo');
     const DarwinInitializationSettings initializationSettingsDarwin =
         DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     await _localNotifications.initialize(
@@ -231,9 +225,6 @@ class NotificationService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(_channel);
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      await androidPlugin?.requestNotificationsPermission();
-    }
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
       final tb = extractTitleBodyFromRemoteMessage(message);
@@ -433,6 +424,31 @@ class NotificationService {
     final count = prefs.getInt(_notificationUnreadCountKey) ?? 0;
     unreadCountNotifier.value = count;
     return count;
+  }
+
+  Future<void> _requestPermissionAndSubscribe() async {
+    try {
+      final settings = await _fcm.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
+        if (kDebugMode) print('User granted permission');
+        await subscribeToAllUsersBroadcast();
+      }
+
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final androidPlugin = _localNotifications
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>();
+        await androidPlugin?.requestNotificationsPermission();
+      }
+    } catch (e) {
+      if (kDebugMode) print('Notification permission flow failed: $e');
+    }
   }
 
   Future<void> subscribeToAllUsersBroadcast() async {

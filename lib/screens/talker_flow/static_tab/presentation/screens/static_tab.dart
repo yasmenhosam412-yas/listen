@@ -8,9 +8,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
@@ -198,193 +199,131 @@ class _StaticsTabState extends State<StaticsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final dockClearance = TalkerBottomNavBar.clearance(bottomPad);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          AppTexts.statics,
-          style:
-              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                  .copyWith(fontWeight: FontWeight.w900, fontSize: 20),
-        ),
-        centerTitle: false,
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: BlocBuilder<ProfileBloc, ProfileState>(
-          builder: (context, state) {
-            if (state.userModel != null) {
-              return IconButton(
-                tooltip: AppTexts.switchListener,
-                onPressed: () {
-                  context.push(
-                    Routes.listenerHome,
-                    extra: state.userModel?.listeningCategories ?? [],
+      backgroundColor: HomePageTheme.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _StatsTopBar(),
+            Expanded(
+              child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
+                listener: (context, state) {
+                  final currentUuids =
+                      state.published.map((e) => e.uuid).join(',');
+                  if (_lastPublishedUuids != currentUuids) {
+                    _lastPublishedUuids = currentUuids;
+                    _expandRssItems(state.published);
+                  }
+                },
+                buildWhen: (prev, curr) =>
+                    prev.requestState != curr.requestState ||
+                    prev.published != curr.published,
+                builder: (context, state) {
+                  final isInitialLoading =
+                      state.requestState == RequestState.loading;
+                  final listToDisplay = isInitialLoading
+                      ? _getMockList()
+                      : (_expandedItems.isNotEmpty ||
+                              _lastPublishedUuids != null
+                          ? _expandedItems
+                          : state.published);
+
+                  if (listToDisplay.isEmpty &&
+                      !isInitialLoading &&
+                      !_isLoadingRss) {
+                    return _buildEmptyState();
+                  }
+
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      context.read<PodcastBloc>().add(
+                        const GetPublishEpisodeTalkerEvent(),
+                      );
+                    },
+                    color: AppColors.primary2,
+                    backgroundColor: HomePageTheme.surface,
+                    child: Skeletonizer(
+                      enabled: isInitialLoading,
+                      child: CustomScrollView(
+                        controller: _scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                            sliver: SliverList(
+                              delegate: SliverChildListDelegate([
+                                _buildFlowChart(listToDisplay),
+                                const SizedBox(height: 28),
+                                _buildSectionHeader(
+                                  AppTexts.episodePerformance,
+                                  null,
+                                ),
+                                const SizedBox(height: 14),
+                              ]),
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            sliver: SliverList(
+                              delegate: SliverChildBuilderDelegate(
+                                (context, index) {
+                                  if (index >= listToDisplay.length) {
+                                    return const Skeletonizer(
+                                      child: Card(child: ListTile()),
+                                    );
+                                  }
+                                  final podcast = listToDisplay[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: _PodcastStatItem(
+                                      podcast: podcast,
+                                      isInitialLoading: isInitialLoading,
+                                    ),
+                                  );
+                                },
+                                childCount: listToDisplay.length +
+                                    (_isLoadingRss ? 2 : 0),
+                              ),
+                            ),
+                          ),
+                          if (!_hasMoreRss && listToDisplay.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 24),
+                                child: Center(
+                                  child: Text(
+                                    AppTexts.allEpisodesLoaded,
+                                    style: TextStyle(
+                                      color: HomePageTheme.inkMuted,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          SliverToBoxAdapter(
+                            child: SizedBox(height: dockClearance),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 },
-                icon: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary2.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.swap_horiz_rounded,
-                    color: AppColors.primary2,
-                    size: 20,
-                  ),
-                ),
-              );
-            }
-            return const SizedBox.shrink();
-          },
-        ),
-        actions: [
-          _buildActionIcon(
-            icon: Icons.translate_rounded,
-            onPressed: () => context.setLocale(
-              context.locale.languageCode == "ar"
-                  ? const Locale("en")
-                  : const Locale("ar"),
-            ),
-          ),
-          BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, state) {
-              if (state.userModel != null) {
-                return _buildActionIcon(
-                  icon: Icons.settings_outlined,
-                  onPressed: () async {
-                    await context.pushNamed(
-                      Routes.settings,
-                      extra: state.userModel,
-                    );
-                    if (context.mounted) {
-                      context.read<ProfileBloc>().add(
-                        GetUserProfileEvent(
-                          uid: FirebaseAuth.instance.currentUser!.uid,
-                        ),
-                      );
-                    }
-                  },
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-          _buildActionIcon(
-            icon: Icons.logout_rounded,
-            color: Colors.redAccent,
-            onPressed: () {
-              context.go(Routes.login);
-              FirebaseAuth.instance.signOut();
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: BlocConsumer<PodcastBloc, PodcastTalkerState>(
-        listener: (context, state) {
-          final currentUuids = state.published.map((e) => e.uuid).join(',');
-          if (_lastPublishedUuids != currentUuids) {
-            _lastPublishedUuids = currentUuids;
-            _expandRssItems(state.published);
-          }
-        },
-        buildWhen: (prev, curr) =>
-            prev.requestState != curr.requestState ||
-            prev.published != curr.published,
-        builder: (context, state) {
-          final isInitialLoading = state.requestState == RequestState.loading;
-          final listToDisplay = isInitialLoading
-              ? _getMockList()
-              : (_expandedItems.isNotEmpty || _lastPublishedUuids != null
-                    ? _expandedItems
-                    : state.published);
-
-          if (listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss) {
-            return _buildEmptyState();
-          }
-
-          return RefreshIndicator(
-            onRefresh: () async {
-              context.read<PodcastBloc>().add(
-                const GetPublishEpisodeTalkerEvent(),
-              );
-            },
-            color: AppColors.primary2,
-            backgroundColor: theme.colorScheme.surface,
-            child: Skeletonizer(
-              enabled: isInitialLoading,
-              child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 24,
-                    ),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                        _buildFlowChart(listToDisplay),
-                        const SizedBox(height: 32),
-                        _buildSectionHeader(AppTexts.episodePerformance, ""),
-                        const SizedBox(height: 16),
-                      ]),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          if (index >= listToDisplay.length) {
-                            return const Skeletonizer(
-                              child: Card(child: ListTile()),
-                            );
-                          }
-                          final podcast = listToDisplay[index];
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: _PodcastStatItem(
-                              podcast: podcast,
-                              isDark: isDark,
-                              isInitialLoading: isInitialLoading,
-                            ),
-                          );
-                        },
-                        childCount:
-                            listToDisplay.length + (_isLoadingRss ? 2 : 0),
-                      ),
-                    ),
-                  ),
-                  if (!_hasMoreRss && listToDisplay.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 32),
-                        child: Center(
-                          child: Text(
-                            AppTexts.allEpisodesLoaded,
-                            style: TextStyle(color: Colors.grey, fontSize: 12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 100)),
-                ],
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildFlowChart(List<PodcastEpisodePublishModel> episodes) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final dataPoints = episodes.take(7).toList();
     if (dataPoints.isEmpty) return const SizedBox.shrink();
 
@@ -404,27 +343,12 @@ class _StaticsTabState extends State<StaticsTab> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [Colors.grey.shade900, Colors.black]
-              : [Colors.white, Colors.grey.shade50],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: isDark ? Colors.white10 : Colors.grey.shade200,
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,38 +356,42 @@ class _StaticsTabState extends State<StaticsTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppTexts.performanceFlow,
-                    style: AppTextStyles.font16Black.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: isDark ? Colors.white : Colors.black,
-                      fontSize: 20,
-                      letterSpacing: -0.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppTexts.performanceFlow,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: HomePageTheme.inkPrimary,
+                        fontSize: 18,
+                        letterSpacing: -0.3,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded,
-                        size: 12,
-                        color: Colors.grey.shade500,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        AppTexts.last7EpisodesActivity,
-                        style: AppTextStyles.font14Grey.copyWith(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey.shade500,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 12,
+                          color: HomePageTheme.inkMuted,
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            AppTexts.last7EpisodesActivity,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: HomePageTheme.inkMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -471,10 +399,9 @@ class _StaticsTabState extends State<StaticsTab> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: (isPositive ? Colors.green : Colors.red).withValues(
-                    alpha: 0.1,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
+                  color: (isPositive ? const Color(0xFF2A9D8F) : Colors.red)
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -483,15 +410,19 @@ class _StaticsTabState extends State<StaticsTab> {
                       isPositive
                           ? Icons.trending_up_rounded
                           : Icons.trending_down_rounded,
-                      color: isPositive ? Colors.green : Colors.red,
+                      color: isPositive
+                          ? const Color(0xFF2A9D8F)
+                          : Colors.redAccent,
                       size: 16,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       growthText,
                       style: TextStyle(
-                        color: isPositive ? Colors.green : Colors.red,
-                        fontWeight: FontWeight.w900,
+                        color: isPositive
+                            ? const Color(0xFF2A9D8F)
+                            : Colors.redAccent,
+                        fontWeight: FontWeight.w800,
                         fontSize: 13,
                       ),
                     ),
@@ -500,7 +431,7 @@ class _StaticsTabState extends State<StaticsTab> {
               ),
             ],
           ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 32),
           SizedBox(
             height: 160,
             child: Stack(
@@ -512,9 +443,7 @@ class _StaticsTabState extends State<StaticsTab> {
                     (index) => Container(
                       height: 1,
                       width: double.infinity,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.03),
+                      color: HomePageTheme.hairline,
                     ),
                   ),
                 ),
@@ -545,7 +474,12 @@ class _StaticsTabState extends State<StaticsTab> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.primary2,
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    AppColors.primary,
+                                    AppColors.primary2,
+                                  ],
+                                ),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -553,7 +487,7 @@ class _StaticsTabState extends State<StaticsTab> {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 9,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
@@ -570,15 +504,15 @@ class _StaticsTabState extends State<StaticsTab> {
                                 gradient: LinearGradient(
                                   colors: isPeak
                                       ? [
+                                          AppColors.primary,
                                           AppColors.primary2,
-                                          const Color(0xFF6A11CB),
                                         ]
                                       : [
                                           AppColors.primary2.withValues(
-                                            alpha: 0.7,
+                                            alpha: 0.65,
                                           ),
-                                          AppColors.primary2.withValues(
-                                            alpha: 0.3,
+                                          AppColors.primary.withValues(
+                                            alpha: 0.25,
                                           ),
                                         ],
                                   begin: Alignment.topCenter,
@@ -592,7 +526,7 @@ class _StaticsTabState extends State<StaticsTab> {
                                     ? [
                                         BoxShadow(
                                           color: AppColors.primary2.withValues(
-                                            alpha: 0.4,
+                                            alpha: 0.35,
                                           ),
                                           blurRadius: 12,
                                           offset: const Offset(0, 4),
@@ -610,7 +544,7 @@ class _StaticsTabState extends State<StaticsTab> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: dataPoints.reversed.toList().asMap().entries.map((entry) {
@@ -621,10 +555,10 @@ class _StaticsTabState extends State<StaticsTab> {
                     AppTexts.episodeNumberShort(
                       '${dataPoints.length - entry.key}',
                     ),
-                    style: AppTextStyles.font14Grey.copyWith(
+                    style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: isDark ? Colors.white38 : Colors.grey.shade400,
+                      fontWeight: FontWeight.w700,
+                      color: HomePageTheme.inkMuted,
                     ),
                   ),
                 ),
@@ -655,68 +589,206 @@ class _StaticsTabState extends State<StaticsTab> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.bar_chart_rounded, size: 80, color: Colors.grey.shade300),
-          const SizedBox(height: 24),
-          Text(
-            AppTexts.noStatsYet,
-            style: AppTextStyles.font16Black.copyWith(
-              color: Colors.grey.shade600,
-              fontWeight: FontWeight.w900,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.18),
+                    AppColors.primary2.withValues(alpha: 0.12),
+                  ],
+                ),
+              ),
+              child: const Icon(
+                Icons.bar_chart_rounded,
+                size: 40,
+                color: AppColors.primary2,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            Text(
+              AppTexts.noStatsYet,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: HomePageTheme.inkPrimary,
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildSectionHeader(String title, String? subtitle) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Text(
           title,
-          style:
-              (isDark ? AppTextStyles.font16White : AppTextStyles.font16Black)
-                  .copyWith(fontSize: 22, fontWeight: FontWeight.w900),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+            color: HomePageTheme.inkPrimary,
+          ),
         ),
-        if (subtitle != null) ...[
+        if (subtitle != null && subtitle.isNotEmpty) ...[
           const SizedBox(width: 8),
           Text(
             subtitle,
-            style: AppTextStyles.font14Grey.copyWith(
-              fontWeight: FontWeight.bold,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
               color: AppColors.primary2,
+              fontSize: 13,
             ),
           ),
         ],
       ],
     );
   }
+}
 
-  Widget _buildActionIcon({
-    required IconData icon,
-    required VoidCallback onPressed,
-    Color color = AppColors.primary2,
-  }) {
-    return IconButton(
-      onPressed: onPressed,
-      icon: Icon(icon, color: color, size: 22),
+class _StatsTopBar extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+      child: Row(
+        children: [
+          BlocBuilder<ProfileBloc, ProfileState>(
+            builder: (context, state) {
+              if (state.userModel == null) return const SizedBox(width: 8);
+              return _StatsIconButton(
+                icon: Icons.swap_horiz_rounded,
+                tooltip: AppTexts.switchListener,
+                onTap: () {
+                  context.push(
+                    Routes.listenerHome,
+                    extra: state.userModel?.listeningCategories ?? [],
+                  );
+                },
+              );
+            },
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppTexts.statics,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: HomePageTheme.inkPrimary,
+                  ),
+                ),
+                Text(
+                  'Rawi Studio',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: HomePageTheme.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _StatsIconButton(
+            icon: Icons.translate_rounded,
+            onTap: () => context.setLocale(
+              context.locale.languageCode == 'ar'
+                  ? const Locale('en')
+                  : const Locale('ar'),
+            ),
+          ),
+          BlocBuilder<ProfileBloc, ProfileState>(
+            builder: (context, state) {
+              if (state.userModel == null) return const SizedBox.shrink();
+              return _StatsIconButton(
+                icon: Icons.settings_outlined,
+                onTap: () async {
+                  await context.pushNamed(
+                    Routes.settings,
+                    extra: state.userModel,
+                  );
+                  if (context.mounted) {
+                    context.read<ProfileBloc>().add(
+                      GetUserProfileEvent(
+                        uid: FirebaseAuth.instance.currentUser!.uid,
+                      ),
+                    );
+                  }
+                },
+              );
+            },
+          ),
+          _StatsIconButton(
+            icon: Icons.logout_rounded,
+            color: Colors.redAccent,
+            onTap: () {
+              context.go(Routes.login);
+              FirebaseAuth.instance.signOut();
+            },
+          ),
+        ],
+      ),
     );
+  }
+}
+
+class _StatsIconButton extends StatelessWidget {
+  const _StatsIconButton({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+    this.color = AppColors.primary2,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final button = Padding(
+      padding: const EdgeInsetsDirectional.only(start: 4),
+      child: Material(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(icon, color: color, size: 20),
+          ),
+        ),
+      ),
+    );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }
 
 class _PodcastStatItem extends StatelessWidget {
   final PodcastEpisodePublishModel podcast;
-  final bool isDark;
   final bool isInitialLoading;
 
   const _PodcastStatItem({
     required this.podcast,
-    required this.isDark,
     required this.isInitialLoading,
   });
 
@@ -726,21 +798,19 @@ class _PodcastStatItem extends StatelessWidget {
       onTap: isInitialLoading
           ? null
           : () => context.push(Routes.podcastDetails, extra: podcast),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isDark ? Colors.grey.shade900 : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-            width: 2,
-          ),
+          color: HomePageTheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: HomePageTheme.hairline),
+          boxShadow: HomePageTheme.cardShadow,
         ),
         child: Row(
           children: [
-            _PodcastImage(imageUrl: podcast.imageUrl, isDark: isDark),
-            const SizedBox(width: 16),
+            _PodcastImage(imageUrl: podcast.imageUrl),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -749,11 +819,11 @@ class _PodcastStatItem extends StatelessWidget {
                     podcast.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style:
-                        (isDark
-                                ? AppTextStyles.font14White
-                                : AppTextStyles.font14Black)
-                            .copyWith(fontWeight: FontWeight.w900),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: HomePageTheme.inkPrimary,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -782,7 +852,10 @@ class _PodcastStatItem extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: HomePageTheme.inkMuted,
+            ),
           ],
         ),
       ),
@@ -792,9 +865,8 @@ class _PodcastStatItem extends StatelessWidget {
 
 class _PodcastImage extends StatelessWidget {
   final String imageUrl;
-  final bool isDark;
 
-  const _PodcastImage({required this.imageUrl, required this.isDark});
+  const _PodcastImage({required this.imageUrl});
 
   @override
   Widget build(BuildContext context) {
@@ -807,18 +879,29 @@ class _PodcastImage extends StatelessWidget {
               height: 60,
               fit: BoxFit.cover,
               placeholder: (context, url) => Container(
-                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
+                width: 60,
+                height: 60,
+                color: HomePageTheme.canvas,
               ),
               errorWidget: (context, url, error) => Container(
-                color: isDark ? Colors.grey.shade800 : Colors.grey.shade100,
-                child: const Icon(Icons.music_note_rounded, color: Colors.grey),
+                width: 60,
+                height: 60,
+                color: HomePageTheme.canvas,
+                child: Icon(
+                  Icons.music_note_rounded,
+                  color: HomePageTheme.inkMuted,
+                ),
               ),
             )
           : (imageUrl.isEmpty
                 ? Container(
                     width: 60,
                     height: 60,
-                    color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+                    color: HomePageTheme.canvas,
+                    child: Icon(
+                      Icons.podcasts_rounded,
+                      color: HomePageTheme.inkMuted,
+                    ),
                   )
                 : Image.file(
                     File(imageUrl),
@@ -840,11 +923,15 @@ class _MiniStat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 14, color: Colors.grey),
+        Icon(icon, size: 14, color: HomePageTheme.inkMuted),
         const SizedBox(width: 4),
         Text(
           val,
-          style: AppTextStyles.font14Grey.copyWith(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
+            color: HomePageTheme.inkMuted,
+          ),
         ),
       ],
     );

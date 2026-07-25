@@ -2,36 +2,40 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
+import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/completed_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/challenges_section.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/daily_listening_goal_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_motivation_card.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_loading_skeleton.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/user_plan_list.dart';
-import '../../../../../core/utils/bloc_enum.dart';
-import '../../../user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
 
 class ListenerProfilePage extends StatefulWidget {
   final Function(
     EpisodeModel episode,
     Duration duration,
     List<EpisodeModel> episodes,
-  )
-  onSelectNew;
+  ) onSelectNew;
 
   final VoidCallback? onOpenFavourites;
 
@@ -47,6 +51,8 @@ class ListenerProfilePage extends StatefulWidget {
 
 class _ListenerProfilePageState extends State<ListenerProfilePage> {
   int _streakRefreshKey = 0;
+  int _currentStreak = 0;
+  final GlobalKey _planSectionKey = GlobalKey();
 
   @override
   void initState() {
@@ -54,7 +60,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     refresh();
   }
 
-  void refresh() {
+  Future<void> refresh() async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
       context.read<ProfileBloc>().add(GetUserProfileEvent(uid: uid));
@@ -62,7 +68,48 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       context.read<ProfileBloc>().add(GetUserProgressEvent());
       context.read<ProfileBloc>().add(GetUserCompletedEvent());
     }
-    setState(() => _streakRefreshKey++);
+    final streak = await ListeningStreakStore().getInfo();
+    if (!mounted) return;
+    setState(() {
+      _streakRefreshKey++;
+      _currentStreak = streak.currentStreak;
+    });
+  }
+
+  int _weekCompletedCount(ProfileState state) {
+    final list = state.userCompltedModel;
+    if (list == null || list.isEmpty) return 0;
+    final now = DateTime.now();
+    final weekStart = now.subtract(Duration(days: now.weekday - 1));
+    final start = DateTime(weekStart.year, weekStart.month, weekStart.day);
+    return list.where((e) {
+      final at = e.updatedAt;
+      if (at == null) return false;
+      return !at.isBefore(start);
+    }).length;
+  }
+
+  void _scrollToPlan() {
+    final ctx = _planSectionKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+      alignment: 0.1,
+    );
+  }
+
+  void _openInProgress(ProfileState state) {
+    _showBottomSheet(
+      InProgressScreen(
+        onSelectNew: (e, d) => _onEpisodeSelected(
+          e,
+          Duration(milliseconds: d),
+          state.episodes ?? [],
+        ),
+      ),
+    );
   }
 
   @override
@@ -95,6 +142,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   return _buildErrorState(state);
                 }
 
+                final completedCount = state.userCompltedModel?.length ?? 0;
+                final inProgressCount = state.userProgressModel?.length ?? 0;
+                final planCount = state.userPlan?.length ?? 0;
+
                 return CustomScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
@@ -102,15 +153,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       state: state,
                       onRefresh: refresh,
                       onFavouritesTap: widget.onOpenFavourites ?? () {},
-                      onInProgressTap: () => _showBottomSheet(
-                        InProgressScreen(
-                          onSelectNew: (e, d) => _onEpisodeSelected(
-                            e,
-                            Duration(milliseconds: d),
-                            state.episodes ?? [],
-                          ),
-                        ),
-                      ),
+                      onInProgressTap: () => _openInProgress(state),
                       onCompletedTap: () => _showBottomSheet(
                         CompletedScreen(
                           onSelectNew: (e, d) => _onEpisodeSelected(
@@ -122,28 +165,50 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       ),
                     ),
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        ListenerBottomNavBar.clearance(
+                              MediaQuery.paddingOf(context).bottom,
+                            ) +
+                            72,
+                      ),
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           LevelBadge(state: state),
                           const SizedBox(height: 16),
+                          ListeningMotivationCard(
+                            completedCount: completedCount,
+                            planCount: planCount,
+                            inProgressCount: inProgressCount,
+                            onContinue: inProgressCount > 0
+                                ? () => _openInProgress(state)
+                                : null,
+                            onOpenPlan: planCount > 0 ? _scrollToPlan : null,
+                          ),
+                          const SizedBox(height: 16),
                           ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
+                          const SizedBox(height: 16),
+                          DailyListeningGoalCard(
+                            completedEpisodes: state.userCompltedModel,
+                            inProgressCount: inProgressCount,
+                            onContinue: inProgressCount > 0
+                                ? () => _openInProgress(state)
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+                          ChallengesSection(
+                            completedEpisodes: completedCount,
+                            weekCompleted: _weekCompletedCount(state),
+                            currentStreak: _currentStreak,
+                          ),
                           const SizedBox(height: 16),
                           WeeklyInsightsCard(
                             completedEpisodes: state.userCompltedModel,
-                            inProgressCount:
-                                state.userProgressModel?.length ?? 0,
-                            onContinueListening:
-                                (state.userProgressModel?.isNotEmpty ?? false)
-                                ? () => _showBottomSheet(
-                                    InProgressScreen(
-                                      onSelectNew: (e, d) => _onEpisodeSelected(
-                                        e,
-                                        Duration(milliseconds: d),
-                                        state.episodes ?? [],
-                                      ),
-                                    ),
-                                  )
+                            inProgressCount: inProgressCount,
+                            onContinueListening: inProgressCount > 0
+                                ? () => _openInProgress(state)
                                 : null,
                           ),
                           const SizedBox(height: 16),
@@ -157,25 +222,28 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                 state.userModel?.listeningCategories ?? [],
                           ),
                           const SizedBox(height: 20),
-                          SectionHeader(
-                            title: AppTexts.listeningPlan,
-                            trailing: state.userPlan?.isNotEmpty == true
-                                ? "${state.userPlan!.length} ${AppTexts.items}"
-                                : null,
-                            trailingIcon: state.userPlan?.isNotEmpty == true
-                                ? Icons.play_circle_fill_rounded
-                                : null,
-                            onTrailingTap: state.userPlan?.isNotEmpty == true
-                                ? () {
-                                    if (state.userPlan!.isNotEmpty) {
-                                      _onEpisodeSelected(
-                                        state.userPlan!.first,
-                                        Duration.zero,
-                                        state.userPlan!,
-                                      );
+                          KeyedSubtree(
+                            key: _planSectionKey,
+                            child: SectionHeader(
+                              title: AppTexts.listeningPlan,
+                              trailing: state.userPlan?.isNotEmpty == true
+                                  ? '${state.userPlan!.length} ${AppTexts.items}'
+                                  : null,
+                              trailingIcon: state.userPlan?.isNotEmpty == true
+                                  ? Icons.play_circle_fill_rounded
+                                  : null,
+                              onTrailingTap: state.userPlan?.isNotEmpty == true
+                                  ? () {
+                                      if (state.userPlan!.isNotEmpty) {
+                                        _onEpisodeSelected(
+                                          state.userPlan!.first,
+                                          Duration.zero,
+                                          state.userPlan!,
+                                        );
+                                      }
                                     }
-                                  }
-                                : null,
+                                  : null,
+                            ),
                           ),
                           const SizedBox(height: 12),
                           (state.userPlan == null || state.userPlan!.isEmpty)
@@ -184,7 +252,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                   state: state,
                                   onEpisodeSelected: _onEpisodeSelected,
                                   onDeleteTap: (episode) =>
-                                      _showDeleteConfirmDialog(context, episode),
+                                      _showDeleteConfirmDialog(
+                                        context,
+                                        episode,
+                                      ),
                                 ),
                         ]),
                       ),
@@ -281,10 +352,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     final cache = PodcastProgressStore();
     final lastProgress = await cache.getProgress(episode.uuid);
 
-    final planEpisodes = episodes
-        .map((e) => e.copyWith(source: "Plan"))
-        .toList();
-    final planEpisode = episode.copyWith(source: "Plan");
+    final planEpisodes =
+        episodes.map((e) => e.copyWith(source: 'Plan')).toList();
+    final planEpisode = episode.copyWith(source: 'Plan');
 
     widget.onSelectNew(planEpisode, lastProgress ?? duration, planEpisodes);
   }
@@ -318,7 +388,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
             onPressed: () {
               context.read<ProfileBloc>().add(
                 DeleteEvent(
-                  episode?.uuid ?? "",
+                  episode?.uuid ?? '',
                   FirebaseAuth.instance.currentUser!.uid,
                 ),
               );

@@ -10,9 +10,9 @@ abstract final class HomePageTheme {
   static bool isDark = false;
 
   static Color get canvas =>
-      isDark ? const Color(0xFF121212) : const Color(0xFFF6F9FC);
+      isDark ? const Color(0xFF0B1220) : const Color(0xFFF3F7FC);
   static Color get surface =>
-      isDark ? const Color(0xFF1E1E1E) : Colors.white;
+      isDark ? const Color(0xFF151D2E) : Colors.white;
   static Color get inkPrimary =>
       isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F1419);
   static Color get inkMuted =>

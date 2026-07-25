@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_genres.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
@@ -22,7 +22,7 @@ import '../../domain/usecases/save_lastlisten_usecase.dart';
 
 class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final GetUserProfileCategoriesUseCase getUserProfileUseCase;
-  final GetPodcastByCategory getPodcastPopularByCat;
+  final GetPodcastByGenres getPodcastByGenres;
   final GetLastListenUseCase getLastListenUseCase;
   final SaveLastListenUseCase saveLastListenUseCase;
   final GetPodcastSearch getPodcastSearch;
@@ -35,9 +35,10 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final RemoveSearchQueryUseCase removeSearchQueryUseCase;
 
   bool _isLoadingPopular = false;
+  int _popularRequestId = 0;
 
   HomeBloc({
-    required this.getPodcastPopularByCat,
+    required this.getPodcastByGenres,
     required this.getUserProfileUseCase,
     required this.getLastListenUseCase,
     required this.saveLastListenUseCase,
@@ -69,6 +70,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   void _onResetHome(ResetHomeEvent event, Emitter<HomeState> emit) {
     _isLoadingPopular = false;
+    _popularRequestId++;
     emit(const HomeState());
   }
 
@@ -90,29 +92,41 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     final page = event.page ?? 1;
     final isFirstPage = page == 1;
 
-    // تحسين: لا تقم بطلب البيانات إذا كانت الصفحة الحالية محملة بالفعل وليست طلب تحديث
-    if (!isFirstPage && page <= state.currentPage && state.popularContentModel != null) {
-       return;
+    if (!isFirstPage) {
+      if (_isLoadingPopular) return;
+      if (page <= state.currentPage && state.popularContentModel != null) {
+        return;
+      }
+      if (state.hasReachedMax) return;
     }
 
-    if (_isLoadingPopular) return;
-    if (!isFirstPage && state.hasReachedMax) return;
-
+    final requestId = ++_popularRequestId;
     _isLoadingPopular = true;
 
     try {
-      if (isFirstPage && state.popularContentModel == null) {
-        emit(state.copyWith(popularRequestState: RequestState.loading));
-      } else if (!isFirstPage) {
-        emit(state.copyWith(popularRequestState: RequestState.loading));
-      }
+      emit(
+        state.copyWith(
+          popularRequestState: RequestState.loading,
+          hasReachedMax: isFirstPage ? false : state.hasReachedMax,
+          currentPage: isFirstPage ? 1 : state.currentPage,
+          popularContentModel: isFirstPage
+              ? const PopularContentModel(
+                  popularityRankId: '',
+                  podcastSeries: [],
+                )
+              : state.popularContentModel,
+        ),
+      );
 
-      final response = await getPodcastPopularByCat.call(
+      final response = await getPodcastByGenres.call(
         event.category,
         event.lang,
         limitPerPage: event.limit ?? 20,
         page: page,
       );
+
+      // A newer genre/page request superseded this one.
+      if (requestId != _popularRequestId) return;
 
       response.fold(
         (failure) {
@@ -130,7 +144,6 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           if (isFirstPage) {
             merged.addAll(data.podcastSeries);
           } else {
-            // استخدام Set لمنع التكرار بكفاءة عالية
             final ids = oldList.map((e) => e.uuid).toSet();
             merged.addAll(oldList);
             for (final item in data.podcastSeries) {
@@ -144,8 +157,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           final limit = event.limit ?? 20;
           final pageChunk = data.podcastSeries;
           final shortPage = pageChunk.isEmpty || pageChunk.length < limit;
-          final noNewUnique =
-              !isFirstPage && merged.length == oldList.length && pageChunk.isNotEmpty;
+          final noNewUnique = !isFirstPage &&
+              merged.length == oldList.length &&
+              pageChunk.isNotEmpty;
 
           emit(
             state.copyWith(
@@ -158,7 +172,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         },
       );
     } finally {
-      _isLoadingPopular = false;
+      if (requestId == _popularRequestId) {
+        _isLoadingPopular = false;
+      }
     }
   }
 

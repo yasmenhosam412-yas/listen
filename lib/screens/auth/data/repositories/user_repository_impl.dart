@@ -1,5 +1,5 @@
 import 'package:dartz/dartz.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:liste/core/errors/failure.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
@@ -47,9 +47,9 @@ class UserRepositoryImpl extends UserRepository {
     try {
       final user = await remoteDataSource.signup(signupData);
       return Right(user);
-    } on FirebaseAuthException catch (e) {
-      // Use auth error codes so ErrorsHandle can map user-facing strings in release.
-      return Left(ServerFailure(e.code));
+    } on FirebaseException catch (e) {
+      // Auth + Firestore codes (network-request-failed, unavailable, …).
+      return Left(ServerFailure(e.code.isNotEmpty ? e.code : e.toString()));
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

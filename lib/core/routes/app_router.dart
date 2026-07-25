@@ -111,13 +111,17 @@ class AppRouter {
                 BlocProvider<HomeBloc>(
                   create: (context) => HomeBloc(
                     getUserProfileUseCase: sl(),
-                    getPodcastPopularByCat: sl(),
+                    getPodcastByGenres: sl(),
                     getLastListenUseCase: sl(),
                     saveLastListenUseCase: sl(),
                     getPodcastSearch: sl(),
                     getPodcastEpisodesUseCase: sl(),
                     getPodcastEpisodeUseCase: sl(),
-                    getPodcastDeepUsecase: sl(), saveSearchHistoryUseCase: sl(), getSearchHistoryUseCase: sl(), clearSearchHistoryUseCase: sl(), removeSearchQueryUseCase: sl(),
+                    getPodcastDeepUsecase: sl(),
+                    saveSearchHistoryUseCase: sl(),
+                    getSearchHistoryUseCase: sl(),
+                    clearSearchHistoryUseCase: sl(),
+                    removeSearchQueryUseCase: sl(),
                   ),
                 ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
@@ -229,14 +233,18 @@ class AppRouter {
             state,
             child: BlocProvider(
               create: (context) => HomeBloc(
-                getPodcastPopularByCat: sl(),
+                getPodcastByGenres: sl(),
                 getUserProfileUseCase: sl(),
                 getLastListenUseCase: sl(),
                 saveLastListenUseCase: sl(),
                 getPodcastSearch: sl(),
                 getPodcastEpisodesUseCase: sl(),
                 getPodcastEpisodeUseCase: sl(),
-                getPodcastDeepUsecase: sl(), saveSearchHistoryUseCase: sl(), getSearchHistoryUseCase: sl(), clearSearchHistoryUseCase: sl(), removeSearchQueryUseCase: sl(),
+                getPodcastDeepUsecase: sl(),
+                saveSearchHistoryUseCase: sl(),
+                getSearchHistoryUseCase: sl(),
+                clearSearchHistoryUseCase: sl(),
+                removeSearchQueryUseCase: sl(),
               ),
               child: SearchScreen(
                 onSelectNew:

@@ -78,11 +78,18 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
         throw Exception("Maximum 5 categories allowed");
       }
 
+      // Profile photo must not block account creation — upload often fails on
+      // older/slow Android devices (cache paths, timeouts, weak networks).
       String imageUrl = "";
       if (signupData.userImage != null && signupData.userImage!.isNotEmpty) {
-        final uploadedUrl =
-            await CloudinaryService.uploadImage(signupData.userImage!);
-        imageUrl = uploadedUrl;
+        try {
+          imageUrl =
+              await CloudinaryService.uploadImage(signupData.userImage!);
+        } catch (e) {
+          if (kDebugMode) {
+            print("Signup profile image upload failed (continuing): $e");
+          }
+        }
       }
 
       final userData = UserEntity(
@@ -101,9 +108,15 @@ class AuthRemoteDataSourceImpl extends AuthRemoteDataSource {
         // Account + Firestore are valid; sign-out failure should not undo signup.
       }
       return userModel;
-    } on FirebaseAuthException {
+    } on FirebaseAuthException catch (e) {
+      if (kDebugMode) {
+        print("Signup FirebaseAuthException: ${e.code} — ${e.message}");
+      }
       rethrow;
     } catch (e) {
+      if (kDebugMode) {
+        print("Signup error: $e");
+      }
       final created = credential?.user;
       if (created != null) {
         try {

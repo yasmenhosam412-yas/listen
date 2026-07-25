@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -20,11 +21,12 @@ class FavFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: SizedBox(
-        height: 44,
+        height: 40,
         child: ListView(
           scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
           children: [
             _Chip(
               label: AppTexts.favoritesAll,
@@ -41,20 +43,12 @@ class FavFilterChips extends StatelessWidget {
             ),
             if (hasActiveFilters) ...[
               const SizedBox(width: 8),
-              ActionChip(
-                label: Text(AppTexts.clearFilters),
-                onPressed: onClearFilters,
-                labelStyle: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary2,
-                ),
-                backgroundColor: HomePageTheme.surface,
-                side: BorderSide(color: AppColors.primary2.withValues(alpha: 0.35)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+              _Chip(
+                label: AppTexts.clearFilters,
+                icon: Icons.filter_alt_off_rounded,
+                selected: false,
+                outlined: true,
+                onTap: onClearFilters,
               ),
             ],
           ],
@@ -70,37 +64,86 @@ class _Chip extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.outlined = false,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
-    return FilterChip(
-      label: Text(label),
-      avatar: Icon(
-        icon,
-        size: 16,
-        color: selected ? Colors.white : HomePageTheme.inkPrimary,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primary2],
+                  )
+                : null,
+            color: selected
+                ? null
+                : (outlined ? Colors.transparent : HomePageTheme.surface),
+            border: Border.all(
+              color: selected
+                  ? Colors.transparent
+                  : (outlined
+                      ? AppColors.primary2.withValues(alpha: 0.45)
+                      : AppColors.primary2.withValues(alpha: 0.22)),
+            ),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: selected
+                    ? Colors.white
+                    : (outlined
+                        ? AppColors.primary2
+                        : AppColors.primary2.withValues(alpha: 0.9)),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? Colors.white
+                      : (outlined
+                          ? AppColors.primary2
+                          : HomePageTheme.inkPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      labelStyle: TextStyle(
-        fontSize: 13,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        color: selected ? Colors.white : HomePageTheme.inkPrimary,
-      ),
-      selectedColor: AppColors.primary2,
-      backgroundColor: HomePageTheme.surface,
-      side: BorderSide(
-        color: selected ? AppColors.primary2 : HomePageTheme.hairline,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
     );
   }
 }

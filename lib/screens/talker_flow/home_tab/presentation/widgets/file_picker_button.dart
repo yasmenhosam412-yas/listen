@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 
@@ -21,48 +21,49 @@ class FilePickerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasFile = selectedFile != null;
     return GestureDetector(
       onTap: isPublishing ? null : onTap,
       child: Container(
-        height: 65,
+        height: 64,
         decoration: BoxDecoration(
-          color: selectedFile == null
-              ? Colors.white
-              : AppColors.primary2.withValues(alpha: 0.05),
+          color: hasFile
+              ? AppColors.primary2.withValues(alpha: 0.08)
+              : HomePageTheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selectedFile == null
-                ? Colors.grey.shade300
-                : AppColors.primary2,
-            width: 1.5,
+            color: hasFile ? AppColors.primary2 : HomePageTheme.hairline,
+            width: 1.2,
           ),
+          boxShadow: HomePageTheme.cardShadow,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              selectedFile == null
-                  ? (contentType == ContentType.audio
-                        ? Icons.audio_file_outlined
-                        : Icons.video_file_outlined)
-                  : Icons.check_circle_rounded,
+              hasFile
+                  ? Icons.check_circle_rounded
+                  : (contentType == ContentType.audio
+                      ? Icons.audio_file_outlined
+                      : Icons.video_file_outlined),
               color: AppColors.primary2,
-              size: 28,
+              size: 26,
             ),
             const SizedBox(width: 12),
             Text(
-              selectedFile == null
+              hasFile
                   ? (contentType == ContentType.audio
-                        ? AppTexts.selectAudioFile
-                        : "Select Video File")
+                      ? AppTexts.audioSelected
+                      : 'Video Selected')
                   : (contentType == ContentType.audio
-                        ? AppTexts.audioSelected
-                        : "Video Selected"),
-              style: AppTextStyles.font14Black.copyWith(
-                fontWeight: FontWeight.w600,
-                color: selectedFile == null
-                    ? Colors.black87
-                    : AppColors.primary2,
+                      ? AppTexts.selectAudioFile
+                      : 'Select Video File'),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                color: hasFile
+                    ? AppColors.primary2
+                    : HomePageTheme.inkPrimary,
               ),
             ),
           ],

@@ -23,6 +23,7 @@ import 'home_page_utils.dart';
 import 'widgets/player_speed_presets.dart';
 import 'widgets/player_theme.dart';
 import 'widgets/bubble_pop_activity.dart';
+import 'widgets/driver_mode_view.dart';
 import 'widgets/playing_next_list.dart';
 
 class ExpandedPlayer extends StatefulWidget {
@@ -55,6 +56,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   StreamSubscription<PlaybackState>? _playbackSub;
   bool _showConfetti = false;
   String? _confettiEpisodeUuid;
+  bool _driverMode = false;
 
   String _seriesCacheKey(HomeState homeState) {
     final id = widget.podcast.uuid.trim();
@@ -318,6 +320,51 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   );
                 }
 
+                void playInitial() {
+                  audioHandler.updateMediaItem(
+                    MediaItem(
+                      id: displayEpisode.mediaUrl,
+                      title: cleanedTitle,
+                      artUri: displayEpisode.imageUrl.isNotEmpty
+                          ? Uri.tryParse(displayEpisode.imageUrl)
+                          : null,
+                      displayDescription: displayEpisode.description,
+                      extras: {
+                        'uuid': displayEpisode.uuid,
+                        'userId': displayEpisode.userId,
+                        'contentType': displayEpisode.contentType.name,
+                        'source': resolvedSource,
+                      },
+                    ),
+                  );
+                  audioHandler.play();
+                }
+
+                if (_driverMode) {
+                  return StreamBuilder<PlaybackState>(
+                    stream: audioHandler.playbackState,
+                    initialData: audioHandler.playbackState.value,
+                    builder: (context, snapshot) {
+                      final state = snapshot.data;
+                      final isLoading =
+                          state?.processingState ==
+                              AudioProcessingState.loading ||
+                          state?.processingState ==
+                              AudioProcessingState.buffering;
+                      return DriverModeView(
+                        title: cleanedTitle,
+                        imageUrl: displayEpisode.imageUrl,
+                        playing: state?.playing ?? false,
+                        isLoading: isLoading,
+                        isMediaLoaded: currentItem != null,
+                        onTogglePlayback: widget.togglePlayback,
+                        onPlayInitial: playInitial,
+                        onExit: () => setState(() => _driverMode = false),
+                      );
+                    },
+                  );
+                }
+
                 return DraggableScrollableSheet(
                   initialChildSize: 0.95,
                   minChildSize: 0.7,
@@ -435,25 +482,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       isMediaLoaded: currentItem != null,
                                       isLoading: isLoading,
                                       onTogglePlayback: widget.togglePlayback,
-                                      onPlayInitial: () {
-                                        audioHandler.updateMediaItem(
-                                          MediaItem(
-                                            id: displayEpisode.mediaUrl,
-                                            title: cleanedTitle,
-                                            artUri: displayEpisode.imageUrl.isNotEmpty ? Uri.tryParse(displayEpisode.imageUrl) : null,
-                                            displayDescription: displayEpisode.description,
-                                            extras: {
-                                              'uuid': displayEpisode.uuid,
-                                              'userId': displayEpisode.userId,
-                                              'contentType': displayEpisode.contentType.name,
-                                              'source': resolvedSource,
-                                            },
-                                          ),
-                                        );
-                                        audioHandler.play();
-                                      },
+                                      onPlayInitial: playInitial,
                                     );
                                   },
+                                ),
+                                const SizedBox(height: 16),
+                                DriverModeEntryChip(
+                                  onTap: () =>
+                                      setState(() => _driverMode = true),
                                 ),
                                 const SizedBox(height: 20),
                                 const PlayerSpeedPresets(),

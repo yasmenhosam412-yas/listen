@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class StudioMixer extends StatelessWidget {
   final List<String> selectedEffects;
   final Function(String) onToggleEffect;
-  final VoidCallback onMagicMontage;
 
   const StudioMixer({
     super.key,
     required this.selectedEffects,
     required this.onToggleEffect,
-    required this.onMagicMontage,
   });
 
   @override
@@ -22,37 +21,33 @@ class StudioMixer extends StatelessWidget {
       crossAxisCount: 2,
       mainAxisSpacing: 12,
       crossAxisSpacing: 12,
-      childAspectRatio: 1.3,
+      childAspectRatio: 1.35,
       children: [
         MixerCard(
-          icon: Icons.graphic_eq,
+          icon: Icons.graphic_eq_rounded,
           title: AppTexts.clarityBoost,
-          fx: "e_volume:max,e_volume:10",
-          color: Colors.blue,
+          color: AppColors.primary2,
           isActive: selectedEffects.contains("e_volume:max,e_volume:10"),
           onTap: () => onToggleEffect("e_volume:max,e_volume:10"),
         ),
         MixerCard(
-          icon: Icons.record_voice_over,
+          icon: Icons.record_voice_over_rounded,
           title: AppTexts.radioDeep,
-          fx: "e_pitch:-8,e_volume:30",
-          color: Colors.deepOrange,
+          color: const Color(0xFFE67E22),
           isActive: selectedEffects.contains("e_pitch:-8,e_volume:30"),
           onTap: () => onToggleEffect("e_pitch:-8,e_volume:30"),
         ),
         MixerCard(
-          icon: Icons.bolt,
+          icon: Icons.bolt_rounded,
           title: AppTexts.dynamicPace,
-          fx: "e_accelerate:5",
-          color: Colors.amber[700]!,
+          color: const Color(0xFFD4A017),
           isActive: selectedEffects.contains("e_accelerate:5"),
           onTap: () => onToggleEffect("e_accelerate:5"),
         ),
         MixerCard(
-          icon: Icons.waves,
+          icon: Icons.waves_rounded,
           title: AppTexts.proStudioReverb,
-          fx: "e_echo:20",
-          color: Colors.purple,
+          color: const Color(0xFF2A9D8F),
           isActive: selectedEffects.contains("e_echo:20"),
           onTap: () => onToggleEffect("e_echo:20"),
         ),
@@ -64,7 +59,6 @@ class StudioMixer extends StatelessWidget {
 class MixerCard extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String fx;
   final Color color;
   final bool isActive;
   final VoidCallback onTap;
@@ -73,7 +67,6 @@ class MixerCard extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.fx,
     required this.color,
     required this.isActive,
     required this.onTap,
@@ -87,26 +80,21 @@ class MixerCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isActive ? color : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          color: isActive ? color : HomePageTheme.surface,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive ? color : Colors.grey[200]!,
-            width: 1.5,
+            color: isActive ? color : HomePageTheme.hairline,
+            width: 1.2,
           ),
-          boxShadow: [
-            if (isActive)
-              BoxShadow(
-                color: color.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
-              )
-            else
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-          ],
+          boxShadow: isActive
+              ? [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.28),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : HomePageTheme.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,7 +105,7 @@ class MixerCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isActive
                     ? Colors.white.withValues(alpha: 0.2)
-                    : color.withValues(alpha: 0.1),
+                    : color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -133,15 +121,21 @@ class MixerCard extends StatelessWidget {
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      color: isActive ? Colors.white : AppColors.primary2,
+                      fontWeight: FontWeight.w800,
+                      color: isActive
+                          ? Colors.white
+                          : HomePageTheme.inkPrimary,
                       fontSize: 12,
                     ),
                   ),
                 ),
                 Icon(
-                  isActive ? Icons.check_circle : Icons.add_circle_outline,
-                  color: isActive ? Colors.white : Colors.grey[300],
+                  isActive
+                      ? Icons.check_circle_rounded
+                      : Icons.add_circle_outline_rounded,
+                  color: isActive
+                      ? Colors.white
+                      : HomePageTheme.inkMuted.withValues(alpha: 0.5),
                   size: 16,
                 ),
               ],

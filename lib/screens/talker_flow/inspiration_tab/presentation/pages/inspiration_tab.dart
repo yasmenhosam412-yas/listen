@@ -1,28 +1,21 @@
 import 'dart:async';
-import 'dart:io';
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/api_consts.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/talker_nav.dart';
+import 'package:liste/screens/talker_flow/inspiration_tab/presentation/widgets/studio_mixer.dart';
+import 'package:liste/screens/talker_flow/inspiration_tab/presentation/widgets/studio_processing_overlay.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
-
-import '../../../../../core/helpers/save_image_cloudinary.dart';
-import '../widgets/full_script_card.dart';
-import '../widgets/mixer_header.dart';
-import '../widgets/studio_assistant_chat.dart';
-import '../widgets/studio_hero_card.dart';
-import '../widgets/studio_mixer.dart';
-import '../widgets/studio_processing_overlay.dart';
-import '../widgets/suggestions_list.dart';
 
 class InspirationTab extends StatefulWidget {
   final Function(String url, String topic)? onUploadSuccess;
@@ -33,12 +26,10 @@ class InspirationTab extends StatefulWidget {
   State<InspirationTab> createState() => _InspirationTabState();
 }
 
-class _InspirationTabState extends State<InspirationTab> {
-  late String _currentObject;
+class _InspirationTabState extends State<InspirationTab>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController _titleController = TextEditingController();
   final List<String> _selectedEffects = [];
-  String _aiTranscript = "";
-  bool _isGeneratingAI = false;
-  final TextEditingController _topicController = TextEditingController();
 
   bool _isRecording = false;
   int _recordDuration = 0;
@@ -55,32 +46,15 @@ class _InspirationTabState extends State<InspirationTab> {
 
   final _recorder = AudioRecorder();
   final _previewPlayer = AudioPlayer();
-
-  final List<String> _objects = [
-    "topic_ai",
-    "topic_oceans",
-    "topic_self_improvement",
-    "topic_history",
-    "topic_space",
-    "topic_minimalism",
-    "topic_mental_health",
-    "topic_gaming",
-  ];
-
-  final List<String> _suggestions = [
-    "suggest_ai",
-    "suggest_oceans",
-    "suggest_mental_health",
-    "suggest_space",
-    "suggest_gaming",
-    "suggest_minimalism",
-  ];
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
-    _currentObject = _objects[Random().nextInt(_objects.length)].tr();
-    _topicController.text = _currentObject;
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
     _previewStateSub = _previewPlayer.playerStateStream.listen((state) {
       if (!mounted) return;
       setState(() => _isPreviewPlaying = state.playing);
@@ -107,8 +81,9 @@ class _InspirationTabState extends State<InspirationTab> {
     _previewDurationSub?.cancel();
     _previewPlayer.dispose();
     _recorder.dispose();
-    _topicController.dispose();
+    _titleController.dispose();
     _cancelToken?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -150,75 +125,15 @@ class _InspirationTabState extends State<InspirationTab> {
     );
   }
 
-  void _generateNewObject() {
-    setState(() {
-      _currentObject = _objects[Random().nextInt(_objects.length)].tr();
-      _topicController.text = _currentObject;
-    });
-  }
-
-  Future<void> _generateAITranscript() async {
-    if (_isGeneratingAI) return;
-
-    setState(() => _isGeneratingAI = true);
-
-    try {
-      final dio = Dio();
-
-      final prompt = "ai_script_prompt".tr(
-        namedArgs: {
-          'topic': _topicController.text,
-          'lang': context.locale.languageCode == 'ar'
-              ? "العربية الفصحى الحديثة"
-              : "Modern Standard English",
-        },
-      );
-
-      final response = await dio.post(
-        'https://generativelanguage.googleapis.com/v1/models/gemini-2.0-flash:generateContent?key=${ApiConsts.geminiApiKey}',
-        data: {
-          "contents": [
-            {
-              "role": "user",
-              "parts": [
-                {"text": prompt},
-              ],
-            },
-          ],
-        },
-      );
-
-      final text =
-          response.data['candidates']?[0]?['content']?['parts']?[0]?['text'];
-
-      setState(() {
-        _aiTranscript = text ?? AppTexts.noDataReceived;
-      });
-    } on DioException catch (e) {
-      if (e.response?.statusCode == 429 ||
-          e.message?.contains("429") == true ||
-          e.response?.data.toString().contains("RATE_LIMIT_EXCEEDED") == true) {
-        Toasts.displayToast(AppTexts.rateLimitExceeded);
-      } else {
-        Toasts.displayToast("${AppTexts.error}: ${e.message}");
-      }
-    } catch (e) {
-      Toasts.displayToast("${AppTexts.error}: $e");
-    } finally {
-      setState(() => _isGeneratingAI = false);
-    }
-  }
-
   Future<void> _startRecording() async {
     final status = await Permission.microphone.request();
-
     if (!status.isGranted) {
-      Toasts.displayToast("mic_perm_denied".tr());
+      Toasts.displayToast('mic_perm_denied'.tr());
       return;
     }
 
-    Directory dir = await getTemporaryDirectory();
-    String path =
+    final dir = await getTemporaryDirectory();
+    final path =
         '${dir.path}/record_${DateTime.now().millisecondsSinceEpoch}.m4a';
 
     try {
@@ -231,57 +146,47 @@ class _InspirationTabState extends State<InspirationTab> {
         _lastRecordPath = null;
         _selectedEffects.clear();
       });
+      _pulseController.repeat(reverse: true);
 
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
         setState(() => _recordDuration++);
       });
     } catch (e) {
-      Toasts.displayToast("${AppTexts.error}: $e");
+      Toasts.displayToast('${AppTexts.error}: $e');
     }
-  }
-
-  void _startModalTicker(StateSetter setModalState) {
-    Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!_isRecording) {
-        timer.cancel();
-        return;
-      }
-
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-
-      setModalState(() {});
-    });
   }
 
   Future<void> _stopRecording() async {
     try {
       final path = await _recorder.stop();
+      _recordTimer?.cancel();
+      _pulseController
+        ..stop()
+        ..reset();
 
       if (path != null) {
-        _recordTimer?.cancel();
-
         setState(() {
           _isRecording = false;
           _lastRecordPath = path;
         });
-
         await _loadPreview(path);
         Toasts.displayToast(AppTexts.recordingSaved);
+      } else {
+        setState(() => _isRecording = false);
       }
     } catch (e) {
-      Toasts.displayToast("${AppTexts.error}: $e");
+      setState(() => _isRecording = false);
+      Toasts.displayToast('${AppTexts.error}: $e');
     }
   }
 
   void _cancelUpload() {
     if (_cancelToken != null && !_cancelToken!.isCancelled) {
-      _cancelToken!.cancel("User cancelled upload");
+      _cancelToken!.cancel('User cancelled upload');
       setState(() => _isUploading = false);
-      Toasts.displayToast("upload_cancelled".tr());
+      Toasts.displayToast('upload_cancelled'.tr());
     }
   }
 
@@ -296,7 +201,7 @@ class _InspirationTabState extends State<InspirationTab> {
     });
 
     try {
-      String url = await CloudinaryService.uploadAudio(
+      var url = await CloudinaryService.uploadAudio(
         _lastRecordPath!,
         cancelToken: _cancelToken,
       );
@@ -308,32 +213,17 @@ class _InspirationTabState extends State<InspirationTab> {
         );
       }
 
-      Toasts.displayToast("upload_success".tr());
-      if (widget.onUploadSuccess != null) {
-        widget.onUploadSuccess!(url, _topicController.text);
-      }
+      Toasts.displayToast('upload_success'.tr());
+      final title = _titleController.text.trim().isEmpty
+          ? AppTexts.podcastStudio
+          : _titleController.text.trim();
+      widget.onUploadSuccess?.call(url, title);
     } catch (e) {
       if (e is DioException && CancelToken.isCancel(e)) return;
-      Toasts.displayToast("${AppTexts.error}: $e");
+      Toasts.displayToast('${AppTexts.error}: $e');
     } finally {
       if (mounted) setState(() => _isUploading = false);
     }
-  }
-
-  void _applyMagicMontage() {
-    if (_lastRecordPath == null) {
-      Toasts.displayToast(AppTexts.recordFirst);
-      return;
-    }
-    setState(() {
-      _selectedEffects.clear();
-      _selectedEffects.addAll([
-        "e_volume:max,e_volume:10",
-        "e_pitch:-8,e_volume:30",
-        "e_accelerate:5",
-      ]);
-    });
-    Toasts.displayToast(AppTexts.magicMontageApplied);
   }
 
   void _toggleEffect(String cloudinaryEffect) {
@@ -352,225 +242,139 @@ class _InspirationTabState extends State<InspirationTab> {
   }
 
   String _formatDuration(int seconds) {
-    int minutes = seconds ~/ 60;
-    int remainingSeconds = seconds % 60;
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
     return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
-  void _openChatAssistant() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.6,
-        maxChildSize: 0.95,
-        builder: (_, controller) => StudioAssistantChat(
-          initialTopic: _topicController.text,
-          onApplyScript: (script) {
-            setState(() {
-              _aiTranscript = script;
-            });
-            Navigator.pop(context);
-          },
-        ),
-      ),
-    );
-  }
-
-  void _showFullScriptModal() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) {
-          return DraggableScrollableSheet(
-            initialChildSize: 0.8,
-            minChildSize: 0.5,
-            maxChildSize: 0.95,
-            builder: (_, controller) => Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-              ),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  Row(
-                    children: [
-                      Text(
-                        AppTexts.fullEpisodeScript,
-                        style: AppTextStyles.font16Black.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-
-                  const Divider(),
-
-                  Expanded(
-                    child: ListView(
-                      controller: controller,
-                      children: [
-                        Text(
-                          _aiTranscript,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            height: 1.8,
-                            color: Colors.black87,
-                          ),
-                          textAlign: context.locale.languageCode == 'ar'
-                              ? TextAlign.right
-                              : TextAlign.left,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _buildMainRecordButton(
-                    onToggleRecord: () async {
-                      if (_isRecording) {
-                        await _stopRecording();
-                      } else {
-                        await _startRecording();
-                        _startModalTicker(setModalState);
-                      }
-
-                      setModalState(() {});
-                      setState(() {});
-                    },
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+  Future<void> _onToggleRecord() async {
+    if (_isRecording) {
+      await _stopRecording();
+    } else {
+      await _startRecording();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final dockClearance = TalkerBottomNavBar.clearance(bottomPad);
+
     return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: theme.scaffoldBackgroundColor,
-        centerTitle: false,
-        title: Text(
-          AppTexts.podcastStudio,
-          style:
-              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                  .copyWith(fontWeight: FontWeight.w900, fontSize: 22),
-        ),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16,left: 16),
-            decoration: BoxDecoration(
-              color: AppColors.primary2.withValues(alpha: 0.1),
-              shape: BoxShape.circle,
-            ),
-            child: IconButton(
-              onPressed: _openChatAssistant,
-              icon: const Icon(Icons.auto_awesome, color: AppColors.primary2),
-            ),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 150),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: HomePageTheme.canvas,
+      body: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Column(
               children: [
-                StudioHeroCard(
-                  currentObject: _currentObject,
-                  onRefresh: _generateNewObject,
-                  topicController: _topicController,
-                  onOpenAssistant: _openChatAssistant,
-                  onChanged: (val) => setState(() => _currentObject = val),
+                const _StudioTopBar(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      8,
+                      20,
+                      dockClearance + 150,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _RecordStage(
+                          isRecording: _isRecording,
+                          durationLabel: _formatDuration(_recordDuration),
+                          pulse: _pulseController,
+                          hasTake: _lastRecordPath != null,
+                        ),
+                        const SizedBox(height: 24),
+                        TextField(
+                          controller: _titleController,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkPrimary,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: AppTexts.title,
+                            hintStyle: TextStyle(color: HomePageTheme.inkMuted),
+                            filled: true,
+                            fillColor: HomePageTheme.surface,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: HomePageTheme.hairline,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: HomePageTheme.hairline,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: const BorderSide(
+                                color: AppColors.primary2,
+                                width: 1.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Text(
+                          AppTexts.montageEnhancements,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: HomePageTheme.inkPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          AppTexts.polishAudioOneTap,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        StudioMixer(
+                          selectedEffects: _selectedEffects,
+                          onToggleEffect: _toggleEffect,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 32),
-                SuggestionsList(
-                  suggestions: _suggestions,
-                  selectedTopic: _currentObject,
-                  onTopicSelected: (val) {
-                    setState(() {
-                      _topicController.text = val;
-                      _currentObject = val;
-                    });
-                  },
-                ),
-                const SizedBox(height: 32),
-                MixerHeader(
-                  isGenerating: _isGeneratingAI,
-                  onGenerate: _generateAITranscript,
-                  onApplyMagicMontage: _applyMagicMontage,
-                ),
-                const SizedBox(height: 16),
-                FullScriptCard(
-                  aiTranscript: _aiTranscript,
-                  isGeneratingAI: _isGeneratingAI,
-                  onGenerate: _generateAITranscript,
-                  onReadFull: _showFullScriptModal,
-                ),
-                const SizedBox(height: 32),
-                StudioMixer(
-                  selectedEffects: _selectedEffects,
-                  onToggleEffect: _toggleEffect,
-                  onMagicMontage: _applyMagicMontage,
-                ),
-                const SizedBox(height: 40),
               ],
             ),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: _buildBottomActions(),
-          ),
-          if (_isUploading) StudioProcessingOverlay(onCancel: _cancelUpload),
-        ],
+            Positioned(
+              bottom: dockClearance - 8,
+              left: 0,
+              right: 0,
+              child: _buildBottomActions(),
+            ),
+            if (_isUploading) StudioProcessingOverlay(onCancel: _cancelUpload),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildBottomActions() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = Theme.of(context).scaffoldBackgroundColor;
+    final baseColor = HomePageTheme.canvas;
     return Container(
-      padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
             baseColor.withValues(alpha: 0),
-            baseColor.withValues(alpha: isDark ? 0.75 : 0.9),
+            baseColor.withValues(alpha: HomePageTheme.isDark ? 0.75 : 0.92),
             baseColor,
           ],
         ),
@@ -580,18 +384,15 @@ class _InspirationTabState extends State<InspirationTab> {
         children: [
           if (_lastRecordPath != null && !_isRecording) ...[
             _buildPreviewBar(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
           ],
           Row(
             children: [
               Expanded(
-                child: _buildMainRecordButton(
-                  onToggleRecord:
-                      _isRecording ? _stopRecording : _startRecording,
-                ),
+                child: _buildMainRecordButton(onToggleRecord: _onToggleRecord),
               ),
               if (_lastRecordPath != null && !_isRecording) ...[
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
                 _buildPublishButton(),
               ],
             ],
@@ -602,85 +403,88 @@ class _InspirationTabState extends State<InspirationTab> {
   }
 
   Widget _buildMainRecordButton({required VoidCallback onToggleRecord}) {
-    return InkWell(
-      onTap: onToggleRecord,
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        decoration: BoxDecoration(
-          color: _isRecording ? Colors.redAccent : AppColors.primary2,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: (_isRecording ? Colors.redAccent : AppColors.primary2)
-                  .withValues(alpha: 0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 12),
-            Text(
-              _isRecording
-                  ? "${AppTexts.recording} (${_formatDuration(_recordDuration)})"
-                  : _lastRecordPath != null
-                      ? AppTexts.recordAnotherTake
-                      : AppTexts.startStudioRecording,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 16,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onToggleRecord,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 280),
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: BoxDecoration(
+            gradient: _isRecording
+                ? null
+                : const LinearGradient(
+                    colors: [AppColors.primary, AppColors.primary2],
+                  ),
+            color: _isRecording ? Colors.redAccent : null,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: (_isRecording ? Colors.redAccent : AppColors.primary2)
+                    .withValues(alpha: 0.32),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
               ),
-            ),
-          ],
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
+                color: Colors.white,
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  _isRecording
+                      ? '${AppTexts.recording} (${_formatDuration(_recordDuration)})'
+                      : _lastRecordPath != null
+                          ? AppTexts.recordAnotherTake
+                          : AppTexts.startStudioRecording,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildPreviewBar() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
     final totalMs = _previewDuration?.inMilliseconds ?? 0;
     final progress = totalMs > 0
         ? (_previewPosition.inMilliseconds / totalMs).clamp(0.0, 1.0)
         : 0.0;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.primary2.withValues(alpha: 0.25),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             AppTexts.previewRecording,
-            style: AppTextStyles.font14Black.copyWith(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : Colors.black87,
+              fontSize: 13,
+              color: HomePageTheme.inkPrimary,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Material(
@@ -708,10 +512,12 @@ class _InspirationTabState extends State<InspirationTab> {
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
                         trackHeight: 4,
-                        thumbShape:
-                            const RoundSliderThumbShape(enabledThumbRadius: 6),
-                        overlayShape:
-                            const RoundSliderOverlayShape(overlayRadius: 14),
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 6,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 14,
+                        ),
                       ),
                       child: Slider(
                         value: progress,
@@ -726,17 +532,20 @@ class _InspirationTabState extends State<InspirationTab> {
                       children: [
                         Text(
                           _formatDuration(_previewPosition.inSeconds),
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
+                            fontSize: 11,
+                            color: HomePageTheme.inkMuted,
                           ),
                         ),
                         Text(
                           _formatDuration(
-                            (_previewDuration?.inSeconds ?? _recordDuration),
+                            _previewDuration?.inSeconds ?? _recordDuration,
                           ),
-                          style: theme.textTheme.bodySmall?.copyWith(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: theme.hintColor,
+                            fontSize: 11,
+                            color: HomePageTheme.inkMuted,
                           ),
                         ),
                       ],
@@ -752,17 +561,232 @@ class _InspirationTabState extends State<InspirationTab> {
   }
 
   Widget _buildPublishButton() {
-    return InkWell(
-      onTap: _uploadAndRedirect,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(20),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _uploadAndRedirect,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.primary, AppColors.primary2],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary2.withValues(alpha: 0.35),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: const Icon(Icons.check_rounded, color: Colors.white),
         ),
-        child: const Icon(Icons.rocket_launch_rounded, color: Colors.white),
       ),
+    );
+  }
+}
+
+class _StudioTopBar extends StatelessWidget {
+  const _StudioTopBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [AppColors.primary, AppColors.primary2],
+              ),
+            ),
+            child: const Icon(Icons.mic_rounded, color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AppTexts.podcastStudio,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: HomePageTheme.inkPrimary,
+                  ),
+                ),
+                Text(
+                  AppTexts.startStudioRecording,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: HomePageTheme.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordStage extends StatelessWidget {
+  const _RecordStage({
+    required this.isRecording,
+    required this.durationLabel,
+    required this.pulse,
+    required this.hasTake,
+  });
+
+  final bool isRecording;
+  final String durationLabel;
+  final AnimationController pulse;
+  final bool hasTake;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
+      ),
+      child: Column(
+        children: [
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (context, child) {
+              final scale = isRecording ? 1 + (pulse.value * 0.08) : 1.0;
+              return Transform.scale(
+                scale: scale,
+                child: child,
+              );
+            },
+            child: Container(
+              width: 120,
+              height: 120,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: isRecording
+                      ? [Colors.redAccent, const Color(0xFFE53935)]
+                      : const [AppColors.primary, AppColors.primary2],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (isRecording ? Colors.redAccent : AppColors.primary2)
+                        .withValues(alpha: 0.35),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: Icon(
+                isRecording
+                    ? Icons.graphic_eq_rounded
+                    : hasTake
+                        ? Icons.check_rounded
+                        : Icons.mic_none_rounded,
+                color: Colors.white,
+                size: 48,
+              ),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            durationLabel,
+            style: TextStyle(
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5,
+              color: HomePageTheme.inkPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isRecording
+                ? AppTexts.recording
+                : hasTake
+                    ? AppTexts.recordingSaved
+                    : AppTexts.startStudioRecording,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          if (isRecording) ...[
+            const SizedBox(height: 20),
+            const _WaveBars(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WaveBars extends StatefulWidget {
+  const _WaveBars();
+
+  @override
+  State<_WaveBars> createState() => _WaveBarsState();
+}
+
+class _WaveBarsState extends State<_WaveBars>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(9, (i) {
+            final phase = (math.sin((_controller.value * math.pi) + i) + 1) / 2;
+            final height = 8.0 + phase * 28;
+            return Container(
+              width: 4,
+              height: height,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                color: AppColors.primary2.withValues(alpha: 0.55 + phase * 0.35),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

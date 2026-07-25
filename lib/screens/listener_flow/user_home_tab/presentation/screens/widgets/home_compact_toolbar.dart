@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
 import '../../../data/models/popular_content_model.dart';
@@ -22,14 +23,30 @@ class HomeCompactToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: HomePageTheme.surface,
+        color: HomePageTheme.surface.withValues(alpha: 0.94),
         border: Border(bottom: BorderSide(color: HomePageTheme.hairline)),
       ),
       child: Row(
         children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [AppColors.primary, AppColors.primary2],
+              ),
+            ),
+            child: const Icon(
+              Icons.headphones_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 10),
           Text(
             AppTexts.podcasts,
             style: TextStyle(
@@ -40,6 +57,7 @@ class HomeCompactToolbar extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          _LangToggle(isEnglish: isEnglish, onTap: onToggleLanguage),
           _ToolbarIconButton(
             icon: Icons.search_rounded,
             tooltip: AppTexts.search,
@@ -65,6 +83,42 @@ class HomeCompactToolbar extends StatelessWidget {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LangToggle extends StatelessWidget {
+  const _LangToggle({required this.isEnglish, required this.onTap});
+
+  final bool isEnglish;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: Material(
+        color: HomePageTheme.canvas,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            child: Text(
+              isEnglish ? 'EN' : 'AR',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: AppColors.primary2,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

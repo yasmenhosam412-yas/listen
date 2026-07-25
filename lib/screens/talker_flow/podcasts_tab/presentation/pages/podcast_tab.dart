@@ -4,9 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
@@ -197,11 +198,11 @@ class _PodcastTabState extends State<PodcastTab> {
   @override
   Widget build(BuildContext context) {
     context.locale;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
+      backgroundColor: HomePageTheme.canvas,
       body: SafeArea(
+        bottom: false,
         child: BlocConsumer<PodcastBloc, PodcastTalkerState>(
           listenWhen: (prev, curr) => prev.published != curr.published || prev.requestState != curr.requestState,
           listener: (context, state) {
@@ -264,13 +265,12 @@ class _PodcastTabState extends State<PodcastTab> {
                 _PodcastSearchField(
                   controller: _searchController,
                   onChanged: (value) => setState(() => _searchQuery = value),
-                  isDark: isDark,
                   searchQuery: _searchQuery,
                 ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: _refreshPublishedList,
-                    backgroundColor: theme.colorScheme.surface,
+                    backgroundColor: HomePageTheme.surface,
                     color: AppColors.primary2,
                     child: Skeletonizer(
                       enabled: isInitialLoading,
@@ -291,12 +291,19 @@ class _PodcastTabState extends State<PodcastTab> {
                           : GridView.builder(
                               controller: _scrollController,
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+                              padding: EdgeInsets.fromLTRB(
+                                16,
+                                0,
+                                16,
+                                TalkerBottomNavBar.clearance(
+                                  MediaQuery.paddingOf(context).bottom,
+                                ),
+                              ),
                               itemCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
                               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 2,
-                                mainAxisSpacing: 16,
-                                crossAxisSpacing: 16,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
                                 childAspectRatio: 0.72,
                               ),
                               itemBuilder: (context, index) {
@@ -341,45 +348,105 @@ class _PodcastTabState extends State<PodcastTab> {
 class _PodcastSearchField extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
-  final bool isDark;
   final String searchQuery;
 
   const _PodcastSearchField({
     required this.controller,
     required this.onChanged,
-    required this.isDark,
     required this.searchQuery,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: isDark ? AppTextStyles.font14White : AppTextStyles.font14Black,
-        decoration: InputDecoration(
-          hintText: AppTexts.searchPodcasts,
-          hintStyle: AppTextStyles.font14Grey,
-          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primary2),
-          suffixIcon: searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppTexts.podcastsE,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: HomePageTheme.inkPrimary,
+            ),
           ),
-        ),
+          const SizedBox(height: 4),
+          Text(
+            AppTexts.yourPodcastsAppearHere,
+            style: TextStyle(
+              fontSize: 12,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 12),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: HomePageTheme.isDark ? 0.22 : 0.04,
+                  ),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: HomePageTheme.inkPrimary,
+              ),
+              decoration: InputDecoration(
+                hintText: AppTexts.searchPodcasts,
+                hintStyle: TextStyle(color: HomePageTheme.inkMuted),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  color: AppColors.primary2.withValues(alpha: 0.85),
+                ),
+                suffixIcon: searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 20,
+                          color: HomePageTheme.inkMuted,
+                        ),
+                        onPressed: () {
+                          controller.clear();
+                          onChanged('');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: HomePageTheme.surface,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: HomePageTheme.hairline),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: HomePageTheme.hairline),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(
+                    color: AppColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -442,16 +509,41 @@ class _EmptyPodcastsState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.podcasts_rounded, size: 80, color: Colors.grey.shade300),
-          const SizedBox(height: 24),
-          Text(
-            AppTexts.noPodcastsFound,
-            style: AppTextStyles.font16Black.copyWith(color: Colors.grey.shade600),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.18),
+                    AppColors.primary2.withValues(alpha: 0.12),
+                  ],
+                ),
+              ),
+              child: const Icon(
+                Icons.podcasts_rounded,
+                size: 36,
+                color: AppColors.primary2,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              AppTexts.noPodcastsFound,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

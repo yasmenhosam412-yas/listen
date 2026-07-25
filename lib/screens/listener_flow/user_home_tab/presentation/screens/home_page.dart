@@ -1,30 +1,29 @@
 import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
-import 'package:liste/screens/listener_flow/widgets/listener_joy_banner.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_category_keywords.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_compact_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_genre_filters.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_grid.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/popular_content_model.dart';
@@ -53,6 +52,9 @@ class _PodcastHomePageAllCategoriesState
     with AutomaticKeepAliveClientMixin {
   bool isEnglish = false;
   final ScrollController _scrollController = ScrollController();
+
+  ListeningCategory? _selectedCategory;
+  bool _switchingGenre = false;
 
   int _lastRequestedPage = 0;
   bool _isCurrentlyFetching = false;
@@ -111,6 +113,11 @@ class _PodcastHomePageAllCategoriesState
     _fetchPodcasts(page: 1, isRefresh: true);
   }
 
+  List<Genre> _activeGenres() => homeFeedGenres(
+    selectedCategory: _selectedCategory,
+    favedCats: widget.favedCats,
+  );
+
   void _fetchPodcasts({
     int page = 1,
     bool isRefresh = false,
@@ -141,12 +148,24 @@ class _PodcastHomePageAllCategoriesState
 
     context.read<HomeBloc>().add(
       GetPodcastPopular(
-        category: selectedGenresFromFavorites(widget.favedCats),
+        category: _activeGenres(),
         lang: _getLangCode(),
         page: page,
         limit: homePopularPageSize,
       ),
     );
+  }
+
+  void _onGenreSelected(ListeningCategory? category) {
+    if (_selectedCategory == category) return;
+    setState(() {
+      _selectedCategory = category;
+      _switchingGenre = true;
+      _lastRequestedPage = 0;
+      _isLoadingMore = false;
+      _isCurrentlyFetching = false;
+    });
+    _fetchPodcasts(page: 1, isRefresh: true, bypassFetchGuards: true);
   }
 
   void _loadMore(int currentPage) {
@@ -184,38 +203,71 @@ class _PodcastHomePageAllCategoriesState
 
   String _getLangCode() => isEnglish ? 'ENGLISH' : 'ARABIC';
 
-  void _openSearchForCategory(ListeningCategory category) {
-    context.pushNamed(
-      Routes.search,
-      extra: {
-        'new': widget.onSelectNew,
-        'lang': 'ARABIC',
-        'initialQuery': category.arabicName,
-      },
-    );
+  String get _feedSectionTitle {
+    final cat = _selectedCategory;
+    if (cat == null) return AppTexts.popularNow;
+    return cat.displayName;
   }
 
   Future<void> _changeLanguage() async {
     setState(() {
       isEnglish = !isEnglish;
       _lastRequestedPage = 0;
+      _switchingGenre = true;
     });
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('isEnglish', isEnglish);
     _fetchPodcasts(page: 1, isRefresh: true);
   }
 
-  void _onPodcastSelected(EpisodeModel episode, List<EpisodeModel> episodes) {
+  Future<void> _onPodcastSelected(
+    EpisodeModel episode,
+    List<EpisodeModel> episodes,
+  ) async {
     if (_playTransitionInFlight) return;
 
-    final queueSource = episodes.any((e) => e.uuid == episode.uuid)
-        ? episodes
+    var queueSource = episodes.any((e) => e.uuid == episode.uuid)
+        ? List<EpisodeModel>.from(episodes)
         : <EpisodeModel>[episode, ...episodes];
 
-    final resolved = resolvePlayableEpisode(episode, queueSource);
+    var resolved = resolvePlayableEpisode(episode, queueSource);
+
     if (resolved == null) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-      return;
+      final seriesUuid = (episode.userId ?? '').trim().isNotEmpty
+          ? episode.userId!.trim()
+          : episode.uuid.trim();
+      if (seriesUuid.isEmpty) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
+
+      _playTransitionInFlight = true;
+      final result = await sl<GetPodcastEpisodesUseCase>().call(
+        seriesUuid,
+        forceRefresh: true,
+      );
+      if (!mounted) {
+        _playTransitionInFlight = false;
+        return;
+      }
+
+      final fetched = result.fold((_) => <EpisodeModel>[], (eps) => eps);
+      _playTransitionInFlight = false;
+
+      if (fetched.isEmpty) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
+
+      queueSource = fetched;
+      final preferred = fetched.any((e) => e.uuid == episode.uuid)
+          ? episode
+          : fetched.first;
+      resolved = resolvePlayableEpisode(preferred, fetched);
+      if (resolved == null) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
     }
 
     final queue = orderedPlayableQueue(resolved, queueSource);
@@ -299,6 +351,9 @@ class _PodcastHomePageAllCategoriesState
       listener: (context, state) {
         if (state.popularRequestState != RequestState.loading) {
           _isCurrentlyFetching = false;
+          if (_switchingGenre) {
+            setState(() => _switchingGenre = false);
+          }
           if (state.popularRequestState == RequestState.error) {
             _lastRequestedPage = state.currentPage;
           }
@@ -318,8 +373,14 @@ class _PodcastHomePageAllCategoriesState
           previous.lastListenState != current.lastListenState ||
           previous.error != current.error,
       builder: (context, state) {
-        final seriesList = state.popularContentModel?.podcastSeries ?? [];
+        final seriesList = _switchingGenre
+            ? <PodcastSeriesModel>[]
+            : (state.popularContentModel?.podcastSeries ?? []);
         final continueTarget = _continueListeningTarget(state);
+        final showInitialLoading =
+            _switchingGenre ||
+            (state.popularRequestState == RequestState.loading &&
+                seriesList.isEmpty);
 
         return RefreshIndicator(
           color: AppColors.primary2,
@@ -328,85 +389,143 @@ class _PodcastHomePageAllCategoriesState
             buildWhen: (previous, current) =>
                 previous.favListUUIDS != current.favListUUIDS,
             builder: (context, favState) {
-              if (state.popularRequestState == RequestState.loading &&
-                  seriesList.isEmpty) {
-                return _HomeLoadingShell(
-                  isEnglish: isEnglish,
-                  onToggleLanguage: _changeLanguage,
-                  onSelectNew: widget.onSelectNew,
-                );
-              }
-
               return Theme(
                 data: HomePageTheme.pageTheme(context),
                 child: ColoredBox(
-                  color: HomePageTheme.surface,
-                  child: SafeArea(
-                    bottom: false,
-                    child: CustomScrollView(
-                      controller: _scrollController,
-                      cacheExtent: HomePageTheme.scrollCacheExtent,
-                      physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics(),
-                      ),
-                      slivers: [
-                        SliverPersistentHeader(
-                          pinned: true,
-                          delegate: HomePinnedToolbarDelegate(
-                            isEnglish: isEnglish,
-                            isDark:
-                                Theme.of(context).brightness == Brightness.dark,
-                            onToggleLanguage: _changeLanguage,
-                            onSelectNew: widget.onSelectNew,
-                          ),
-                        ),
-                        if (continueTarget != null)
-                          SliverToBoxAdapter(
-                            child: HomeContinueStrip(
-                              lastListen: continueTarget,
-                              onResume: () =>
-                                  _onContinueListeningResume(continueTarget),
+                  color: HomePageTheme.canvas,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        top: -80,
+                        right: -60,
+                        child: IgnorePointer(
+                          child: Container(
+                            width: 220,
+                            height: 220,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  AppColors.primary.withValues(
+                                    alpha: HomePageTheme.isDark ? 0.18 : 0.14,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
                             ),
                           ),
-                        SliverToBoxAdapter(
-                          child: HomeCategoryKeywords(
-                            onKeywordTap: _openSearchForCategory,
-                          ),
                         ),
-                        const ListenerJoyBannerSliver(),
-                        if (seriesList.isEmpty &&
-                            state.popularRequestState != RequestState.loading)
-                          state.popularRequestState == RequestState.error
-                              ? HomePopularLoadErrorSliver(
-                                  state: state,
-                                  onRetry: () =>
-                                      _fetchPodcasts(page: 1, isRefresh: true),
-                                )
-                              : HomePopularEmptySliver(
-                                  onReload: _loadSelectedLang,
-                                )
-                        else
-                          HomePopularGridSliver(
-                            seriesList: seriesList,
-                            favUuids: favState.favListUUIDS,
-                            onSelected: _onPodcastSelected,
+                      ),
+                      SafeArea(
+                        bottom: false,
+                        child: CustomScrollView(
+                          controller: _scrollController,
+                          cacheExtent: HomePageTheme.scrollCacheExtent,
+                          physics: const BouncingScrollPhysics(
+                            parent: AlwaysScrollableScrollPhysics(),
                           ),
-                        if (state.popularRequestState == RequestState.loading &&
-                            seriesList.isNotEmpty)
-                          const HomePopularLoadingMoreSliver(),
-                        if (state.popularRequestState == RequestState.error &&
-                            seriesList.isNotEmpty)
-                          HomePopularPaginationErrorSliver(
-                            state: state,
-                            onRetry: () => _retryPopularLoadMore(state),
-                          ),
-                        SliverToBoxAdapter(
-                          child: SizedBox(
-                            height: 100 + MediaQuery.paddingOf(context).bottom,
-                          ),
+                          slivers: [
+                            SliverPersistentHeader(
+                              pinned: true,
+                              delegate: HomePinnedToolbarDelegate(
+                                isEnglish: isEnglish,
+                                isDark:
+                                    Theme.of(context).brightness ==
+                                    Brightness.dark,
+                                onToggleLanguage: _changeLanguage,
+                                onSelectNew: widget.onSelectNew,
+                              ),
+                            ),
+                            const SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                child: HomeGreetingHeader(),
+                              ),
+                            ),
+                            if (continueTarget != null)
+                              SliverToBoxAdapter(
+                                child: HomeContinueStrip(
+                                  lastListen: continueTarget,
+                                  onResume: () => _onContinueListeningResume(
+                                    continueTarget,
+                                  ),
+                                ),
+                              ),
+                            SliverToBoxAdapter(
+                              child: HomeGenreFilters(
+                                selected: _selectedCategory,
+                                onSelected: _onGenreSelected,
+                              ),
+                            ),
+                            // const ListenerJoyBannerSliver(),
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  8,
+                                  16,
+                                  8,
+                                ),
+                                child: HomeSectionHeader(
+                                  title: _feedSectionTitle,
+                                ),
+                              ),
+                            ),
+                            if (showInitialLoading)
+                              const SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height: 420,
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    child: GridShimmer(),
+                                  ),
+                                ),
+                              )
+                            else if (seriesList.isEmpty &&
+                                state.popularRequestState !=
+                                    RequestState.loading)
+                              state.popularRequestState == RequestState.error
+                                  ? HomePopularLoadErrorSliver(
+                                      state: state,
+                                      onRetry: () => _fetchPodcasts(
+                                        page: 1,
+                                        isRefresh: true,
+                                      ),
+                                    )
+                                  : HomePopularEmptySliver(
+                                      onReload: _loadSelectedLang,
+                                    )
+                            else
+                              HomePopularGridSliver(
+                                seriesList: seriesList,
+                                favUuids: favState.favListUUIDS,
+                                onSelected: _onPodcastSelected,
+                              ),
+                            if (!showInitialLoading &&
+                                state.popularRequestState ==
+                                    RequestState.loading &&
+                                seriesList.isNotEmpty)
+                              const HomePopularLoadingMoreSliver(),
+                            if (!showInitialLoading &&
+                                state.popularRequestState ==
+                                    RequestState.error &&
+                                seriesList.isNotEmpty)
+                              HomePopularPaginationErrorSliver(
+                                state: state,
+                                onRetry: () => _retryPopularLoadMore(state),
+                              ),
+                            SliverToBoxAdapter(
+                              child: SizedBox(
+                                height:
+                                    100 + MediaQuery.paddingOf(context).bottom,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               );
@@ -414,47 +533,6 @@ class _PodcastHomePageAllCategoriesState
           ),
         );
       },
-    );
-  }
-}
-
-class _HomeLoadingShell extends StatelessWidget {
-  const _HomeLoadingShell({
-    required this.isEnglish,
-    required this.onToggleLanguage,
-    required this.onSelectNew,
-  });
-
-  final bool isEnglish;
-  final VoidCallback onToggleLanguage;
-  final void Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: HomePageTheme.pageTheme(context),
-      child: ColoredBox(
-        color: HomePageTheme.surface,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              HomeCompactToolbar(
-                isEnglish: isEnglish,
-                onToggleLanguage: onToggleLanguage,
-                onSelectNew: onSelectNew,
-              ),
-              const Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: GridShimmer(),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

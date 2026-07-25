@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -8,32 +9,30 @@ class QuranEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 24),
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
-        decoration: BoxDecoration(
-          color: HomePageTheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: HomePageTheme.hairline),
-          boxShadow: HomePageTheme.cardShadow,
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 64,
-              height: 64,
+              width: 72,
+              height: 72,
               decoration: BoxDecoration(
-                color: HomePageTheme.canvas,
-                borderRadius: BorderRadius.circular(18),
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.18),
+                    AppColors.primary2.withValues(alpha: 0.12),
+                  ],
+                ),
               ),
               child: Icon(
                 Icons.search_off_rounded,
-                size: 32,
-                color: HomePageTheme.inkPrimary.withValues(alpha: 0.35),
+                size: 34,
+                color: AppColors.primary2.withValues(alpha: 0.9),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Text(
               AppTexts.noSurahFound,
               textAlign: TextAlign.center,
@@ -41,6 +40,16 @@ class QuranEmptyState extends StatelessWidget {
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: HomePageTheme.inkPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              AppTexts.searchSurahHint,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: HomePageTheme.inkMuted,
               ),
             ),
           ],

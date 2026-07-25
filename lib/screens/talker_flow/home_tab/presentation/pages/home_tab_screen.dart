@@ -8,6 +8,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
@@ -274,8 +275,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
         final showLoader = isInitialLoading || isActionLoading;
 
         return Scaffold(
+          backgroundColor: HomePageTheme.canvas,
           appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(kToolbarHeight),
+            preferredSize: const Size.fromHeight(64),
             child: PodcastHeader(
               hasPodcast: hasPodcast && !_isEditingChannel,
               onEdit: () {

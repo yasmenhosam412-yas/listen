@@ -41,6 +41,8 @@ class AppTexts {
 
   static String get getStarted => 'getStarted'.tr();
 
+  static String get skip => 'skip'.tr();
+
   static String get welcomeSignup => 'welcome_signup'.tr();
 
   static String get enterYourUserName => 'enterYourUserName'.tr();
@@ -137,6 +139,12 @@ class AppTexts {
   static String get startPlan => 'start_plan'.tr();
 
   static String get favourites => 'favourites'.tr();
+
+  static String get navHome => 'nav_home'.tr();
+
+  static String get navCommunity => 'nav_community'.tr();
+
+  static String get navProfile => 'nav_profile'.tr();
 
   static String get inProgress => 'in_progress'.tr();
 
@@ -742,6 +750,8 @@ class AppTexts {
 
   static String get appearance => "appearance".tr();
 
+  static String get account => "account".tr();
+
   static String get deleteEpisodeTitle => "delete_episode_title".tr();
 
   static String get deleteEpisodeConfirm => "delete_episode_confirm".tr();
@@ -902,6 +912,18 @@ class AppTexts {
 
   static String get bubblePopPausedHint => "bubble_pop_paused_hint".tr();
 
+  static String get driverMode => "driver_mode".tr();
+
+  static String get driverModeSubtitle => "driver_mode_subtitle".tr();
+
+  static String get driverModeHint => "driver_mode_hint".tr();
+
+  static String get driverModeExit => "driver_mode_exit".tr();
+
+  static String get driverModeBack15 => "driver_mode_back_15".tr();
+
+  static String get driverModeForward30 => "driver_mode_forward_30".tr();
+
   static String get sleepTimerTitle => "sleep_timer_title".tr();
 
   static String get sleepTimerSubtitle => "sleep_timer_subtitle".tr();
@@ -938,4 +960,50 @@ class AppTexts {
   static String get insightsAllTime => "insights_all_time".tr();
 
   static String get activeChallenges => "active_challenges".tr();
+
+  static String get profileDailyGoalTitle => "profile_daily_goal_title".tr();
+
+  static String profileDailyGoalProgress(String current, String target) =>
+      "profile_daily_goal_progress".tr(
+        namedArgs: {'current': current, 'target': target},
+      );
+
+  static String get profileDailyGoalDone => "profile_daily_goal_done".tr();
+
+  static String get profileWeeklyGoalTitle => "profile_weekly_goal_title".tr();
+
+  static String profileWeeklyGoalProgress(String current, String target) =>
+      "profile_weekly_goal_progress".tr(
+        namedArgs: {'current': current, 'target': target},
+      );
+
+  static String get profileWeeklyGoalDone => "profile_weekly_goal_done".tr();
+
+  static String get profileFinishAnEpisode => "profile_finish_an_episode".tr();
+
+  static String get profileNextMilestone => "profile_next_milestone".tr();
+
+  static String profileMilestoneEpisodes(String n) =>
+      "profile_milestone_episodes".tr(namedArgs: {'n': n});
+
+  static String profileEpisodesLeft(String n) =>
+      "profile_episodes_left".tr(namedArgs: {'n': n});
+
+  static String get profileMotivationContinue =>
+      "profile_motivation_continue".tr();
+
+  static String get profileMotivationPlan => "profile_motivation_plan".tr();
+
+  static String get profileMotivationDiscover =>
+      "profile_motivation_discover".tr();
+
+  static String get challengeWeeklyWarrior => "challenge_weekly_warrior".tr();
+
+  static String get challengeWeeklyWarriorDesc =>
+      "challenge_weekly_warrior_desc".tr();
+
+  static String get challengeStreakStarter => "challenge_streak_starter".tr();
+
+  static String get challengeStreakStarterDesc =>
+      "challenge_streak_starter_desc".tr();
 }

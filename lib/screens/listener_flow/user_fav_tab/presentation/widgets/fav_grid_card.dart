@@ -30,20 +30,28 @@ class FavGridCard extends StatelessWidget {
     final typeLabel = isQuran
         ? AppTexts.quran
         : isYoutube
-        ? AppTexts.youtube
-        : AppTexts.podcast;
+            ? AppTexts.youtube
+            : AppTexts.podcast;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Ink(
           decoration: BoxDecoration(
             color: HomePageTheme.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: HomePageTheme.hairline),
-            boxShadow: HomePageTheme.cardShadow,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(
+                  alpha: HomePageTheme.isDark ? 0.25 : 0.05,
+                ),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -51,7 +59,7 @@ class FavGridCard extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(17),
+                    top: Radius.circular(19),
                   ),
                   child: Stack(
                     fit: StackFit.expand,
@@ -73,7 +81,7 @@ class FavGridCard extends StatelessWidget {
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: 56,
+                        height: 64,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -81,7 +89,7 @@ class FavGridCard extends StatelessWidget {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                Colors.black.withValues(alpha: 0.55),
+                                Colors.black.withValues(alpha: 0.6),
                               ],
                             ),
                           ),
@@ -115,7 +123,7 @@ class FavGridCard extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: HomePageTheme.inkPrimary,
-                          height: 1.2,
+                          height: 1.25,
                         ),
                       ),
                     ),
@@ -156,18 +164,15 @@ class _QuranCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    return const DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppColors.primary.withValues(alpha: 0.85),
-            AppColors.primary2,
-          ],
+          colors: [AppColors.primary, AppColors.primary2],
         ),
       ),
-      child: const Center(
+      child: Center(
         child: Icon(
           Icons.auto_stories_rounded,
           size: 48,
@@ -183,9 +188,9 @@ class _CoverFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: Color(0xFFE8F0F8),
-      child: Center(
+    return ColoredBox(
+      color: HomePageTheme.canvas,
+      child: const Center(
         child: Icon(
           Icons.podcasts_rounded,
           size: 40,
@@ -206,8 +211,9 @@ class _TypeBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.5),
+        color: Colors.black.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
       ),
       child: Text(
         label.toUpperCase(),
@@ -230,23 +236,25 @@ class _PlayBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 32,
-      height: 32,
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
         shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primary2],
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: AppColors.primary.withValues(alpha: 0.35),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Icon(
         isYoutube ? Icons.play_circle_fill_rounded : Icons.play_arrow_rounded,
-        color: AppColors.primary2,
-        size: isYoutube ? 20 : 18,
+        color: Colors.white,
+        size: isYoutube ? 20 : 20,
       ),
     );
   }
