@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/core/widgets/scroll_to_top_button.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_empty_state.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_header.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_juz_filters.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_playlist_bar.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_search_bar.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_surah_tile.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -21,18 +25,47 @@ class QuranTab extends StatefulWidget {
   const QuranTab({super.key, required this.onSelectNew});
 
   @override
-  State<QuranTab> createState() => _QuranTabState();
+  State<QuranTab> createState() => QuranTabState();
 }
 
-class _QuranTabState extends State<QuranTab> {
+class QuranTabState extends State<QuranTab> {
   final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   int? _selectedJuz;
   List<int> filteredSurahIndices = List.generate(114, (index) => index + 1);
+  bool _selectionMode = false;
+  final Set<int> _selectedSurahs = {};
+  bool _showScrollToTop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final shouldShow = _scrollController.position.pixels > 420;
+    if (shouldShow != _showScrollToTop && mounted) {
+      setState(() => _showScrollToTop = shouldShow);
+    }
+  }
+
+  void scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _applyFilters() {
@@ -88,8 +121,77 @@ class _QuranTabState extends State<QuranTab> {
     );
   }
 
+  void _enterSelectionMode([int? initialSurah]) {
+    setState(() {
+      _selectionMode = true;
+      if (initialSurah != null) {
+        _selectedSurahs.add(initialSurah);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _selectionMode = false;
+      _selectedSurahs.clear();
+    });
+  }
+
+  void _toggleSurahSelection(int surahNumber) {
+    setState(() {
+      if (_selectedSurahs.contains(surahNumber)) {
+        _selectedSurahs.remove(surahNumber);
+      } else {
+        _selectedSurahs.add(surahNumber);
+      }
+    });
+  }
+
+  bool get _allVisibleSelected =>
+      filteredSurahIndices.isNotEmpty &&
+      filteredSurahIndices.every(_selectedSurahs.contains);
+
+  void _toggleSelectAllVisible() {
+    setState(() {
+      if (_allVisibleSelected) {
+        _selectedSurahs.removeAll(filteredSurahIndices);
+      } else {
+        _selectedSurahs.addAll(filteredSurahIndices);
+      }
+    });
+  }
+
+  void _playSingle(int surahNumber) {
+    final episode = _episodeForSurah(surahNumber);
+    widget.onSelectNew(episode, Duration.zero, [episode]);
+  }
+
+  void _playPlaylist() {
+    if (_selectedSurahs.isEmpty) return;
+
+    final sorted = _selectedSurahs.toList()..sort();
+    final episodes = sorted.map(_episodeForSurah).toList();
+    widget.onSelectNew(episodes.first, Duration.zero, episodes);
+    _exitSelectionMode();
+  }
+
+  void _onSurahTap(int surahNumber) {
+    if (_selectionMode) {
+      _toggleSurahSelection(surahNumber);
+      return;
+    }
+    _playSingle(surahNumber);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final navClearance = ListenerBottomNavBar.clearance(bottomInset);
+    // Playlist bar content (~120) + gap above the floating nav.
+    const playlistBarHeight = 128.0;
+    final listBottomPadding =
+        _selectionMode ? navClearance + playlistBarHeight + 16 : navClearance + 24;
+
     return Theme(
       data: HomePageTheme.pageTheme(context),
       child: Scaffold(
@@ -120,6 +222,7 @@ class _QuranTabState extends State<QuranTab> {
             SafeArea(
               bottom: false,
               child: CustomScrollView(
+                controller: _scrollController,
                 physics: const BouncingScrollPhysics(
                   parent: AlwaysScrollableScrollPhysics(),
                 ),
@@ -146,10 +249,42 @@ class _QuranTabState extends State<QuranTab> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                      child: HomeSectionHeader(
-                        title: _selectedJuz == null
-                            ? AppTexts.quran
-                            : AppTexts.quranJuzN(_selectedJuz!),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: HomeSectionHeader(
+                              title: _selectedJuz == null
+                                  ? AppTexts.quran
+                                  : AppTexts.quranJuzN(_selectedJuz!),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              if (_selectionMode) {
+                                _exitSelectionMode();
+                              } else {
+                                _enterSelectionMode();
+                              }
+                            },
+                            icon: Icon(
+                              _selectionMode
+                                  ? Icons.close_rounded
+                                  : Icons.playlist_add_check_rounded,
+                              size: 18,
+                              color: AppColors.primary2,
+                            ),
+                            label: Text(
+                              _selectionMode
+                                  ? AppTexts.cancel
+                                  : AppTexts.quranSelectSurahs,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -157,7 +292,7 @@ class _QuranTabState extends State<QuranTab> {
                     const SliverFillRemaining(child: QuranEmptyState())
                   else
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, listBottomPadding),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
@@ -172,11 +307,13 @@ class _QuranTabState extends State<QuranTab> {
                               versesCount: quran.getVerseCount(surahNumber),
                               place: quran.getPlaceOfRevelation(surahNumber),
                               episode: episode,
-                              onTap: () => widget.onSelectNew(
-                                episode,
-                                Duration.zero,
-                                [],
-                              ),
+                              selectionMode: _selectionMode,
+                              isSelected:
+                                  _selectedSurahs.contains(surahNumber),
+                              onTap: () => _onSurahTap(surahNumber),
+                              onLongPress: _selectionMode
+                                  ? null
+                                  : () => _enterSelectionMode(surahNumber),
                             );
                           },
                           childCount: filteredSurahIndices.length,
@@ -186,6 +323,25 @@ class _QuranTabState extends State<QuranTab> {
                 ],
               ),
             ),
+            if (_selectionMode)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: navClearance,
+                child: QuranPlaylistBar(
+                  selectedCount: _selectedSurahs.length,
+                  allVisibleSelected: _allVisibleSelected,
+                  onPlay: _playPlaylist,
+                  onToggleSelectAll: _toggleSelectAllVisible,
+                  onCancel: _exitSelectionMode,
+                ),
+              ),
+            if (!_selectionMode)
+              ScrollToTopButton(
+                visible: _showScrollToTop,
+                onPressed: scrollToTop,
+                bottom: navClearance,
+              ),
           ],
         ),
       ),

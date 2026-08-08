@@ -51,6 +51,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     required this.clearSearchHistoryUseCase,
     required this.removeSearchQueryUseCase,
   }) : super(const HomeState()) {
+    on<GetProfileCategoriesEvent>(_onGetProfileCategories);
     on<GetPodcastPopular>(_onGetPodcastPopular);
     on<GetPodcastSearchEvent>(_onGetPodcastSearch);
 
@@ -66,6 +67,46 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<ClearSearchHistoryEvent>(_onClearSearchHistory);
     on<RemoveSearchQueryEvent>(_onRemoveSearchQuery);
     on<ResetHomeEvent>(_onResetHome);
+  }
+
+  Future<void> _onGetProfileCategories(
+    GetProfileCategoriesEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (event.seed.isNotEmpty && state.favedCategories.isEmpty) {
+      emit(
+        state.copyWith(
+          favedCategories: event.seed,
+          categoriesRequestState: RequestState.loading,
+        ),
+      );
+    } else {
+      emit(state.copyWith(categoriesRequestState: RequestState.loading));
+    }
+
+    final response = await getUserProfileUseCase.call(event.uid);
+    response.fold(
+      (failure) {
+        emit(
+          state.copyWith(
+            categoriesRequestState: RequestState.error,
+            error: failure.message,
+            favedCategories: state.favedCategories.isNotEmpty
+                ? state.favedCategories
+                : event.seed,
+          ),
+        );
+      },
+      (entity) {
+        final cats = entity.categories;
+        emit(
+          state.copyWith(
+            categoriesRequestState: RequestState.loaded,
+            favedCategories: cats.isNotEmpty ? cats : event.seed,
+          ),
+        );
+      },
+    );
   }
 
   void _onResetHome(ResetHomeEvent event, Emitter<HomeState> emit) {

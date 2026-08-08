@@ -30,8 +30,25 @@ class SignupEvent extends AuthEvent {
 class LoginEvent extends AuthEvent {
   final String email;
   final String pass;
+  final String selectedType;
 
-  const LoginEvent({required this.email, required this.pass});
+  const LoginEvent({
+    required this.email,
+    required this.pass,
+    required this.selectedType,
+  });
+
+  @override
+  List<Object?> get props => [email, pass, selectedType];
+}
+
+class LoginWithGoogleEvent extends AuthEvent {
+  final String type;
+
+  const LoginWithGoogleEvent({required this.type});
+
+  @override
+  List<Object?> get props => [type];
 }
 
 class ForgetPassEvent extends AuthEvent {

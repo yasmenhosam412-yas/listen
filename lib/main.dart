@@ -34,12 +34,11 @@ import 'package:upgrader/upgrader.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'core/global/audio_handler.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/supabase_bootstrap.dart';
 import 'firebase_options.dart';
 
 late final PodcastAudioHandler audioHandler;
 
-/// Caps Firestore disk cache. Unlimited cache grows until startup stalls and
-/// users must clear app data to open the app again.
 const int _firestoreCacheBytes = 40 * 1024 * 1024; // 40 MB
 
 @pragma('vm:entry-point')
@@ -64,10 +63,10 @@ Future<void> _initDeferredServices() async {
   try {
     await FirebaseMessaging.instance
         .setForegroundNotificationPresentationOptions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+          alert: true,
+          badge: true,
+          sound: true,
+        );
   } catch (e) {
     if (kDebugMode) debugPrint('FCM presentation options failed: $e');
   }
@@ -88,6 +87,8 @@ void main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  await initSupabaseIfConfigured();
+
   FirebaseFirestore.instance.settings = const Settings(
     persistenceEnabled: true,
     cacheSizeBytes: _firestoreCacheBytes,
@@ -95,7 +96,6 @@ void main() async {
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-  // Critical path only — run independent work in parallel so first frame is faster.
   await Future.wait<void>([
     EasyLocalization.ensureInitialized(),
     ServiceLocator().init(),
@@ -139,15 +139,13 @@ void main() async {
               sl(),
               sl(),
               sl(),
+              sl(),
             )..add(GetUserCompletedEvent()),
           ),
           BlocProvider(
             create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()),
           ),
-          // Do not prefetch talker episodes on every cold start (listeners included).
-          BlocProvider(
-            create: (context) => PodcastBloc(sl(), sl(), sl()),
-          ),
+          BlocProvider(create: (context) => PodcastBloc(sl(), sl(), sl())),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
           BlocProvider(create: (context) => AudiobookBloc(sl())),
           BlocProvider(
@@ -172,7 +170,6 @@ void main() async {
     ),
   );
 
-  // Permissions / FCM topic / local notifications — after first frame.
   unawaited(_initDeferredServices());
 }
 

@@ -10,6 +10,8 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/core/widgets/scroll_to_top_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
@@ -19,11 +21,13 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_genre_filters.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_lucky_wheel.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_grid.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/popular_content_model.dart';
@@ -44,14 +48,15 @@ class PodcastHomePageAllCategories extends StatefulWidget {
 
   @override
   State<PodcastHomePageAllCategories> createState() =>
-      _PodcastHomePageAllCategoriesState();
+      PodcastHomePageAllCategoriesState();
 }
 
-class _PodcastHomePageAllCategoriesState
+class PodcastHomePageAllCategoriesState
     extends State<PodcastHomePageAllCategories>
     with AutomaticKeepAliveClientMixin {
   bool isEnglish = false;
   final ScrollController _scrollController = ScrollController();
+  bool _showScrollToTop = false;
 
   ListeningCategory? _selectedCategory;
   bool _switchingGenre = false;
@@ -89,6 +94,11 @@ class _PodcastHomePageAllCategoriesState
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
+    final shouldShow = position.pixels > 420;
+    if (shouldShow != _showScrollToTop && mounted) {
+      setState(() => _showScrollToTop = shouldShow);
+    }
+
     if (position.pixels < position.maxScrollExtent - 200) return;
 
     _scrollLoadDebounce?.cancel();
@@ -104,6 +114,20 @@ class _PodcastHomePageAllCategoriesState
 
       _loadMore(state.currentPage);
     });
+  }
+
+  void scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 420),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  List<String> _resolvedFavedCats(HomeState state) {
+    if (state.favedCategories.isNotEmpty) return state.favedCategories;
+    return widget.favedCats;
   }
 
   Future<void> _loadSelectedLang() async {
@@ -371,8 +395,10 @@ class _PodcastHomePageAllCategoriesState
           previous.currentPage != current.currentPage ||
           previous.lastListenEntity != current.lastListenEntity ||
           previous.lastListenState != current.lastListenState ||
-          previous.error != current.error,
+          previous.error != current.error ||
+          previous.favedCategories != current.favedCategories,
       builder: (context, state) {
+        final favedCats = _resolvedFavedCats(state);
         final seriesList = _switchingGenre
             ? <PodcastSeriesModel>[]
             : (state.popularContentModel?.podcastSeries ?? []);
@@ -452,12 +478,41 @@ class _PodcastHomePageAllCategoriesState
                                 ),
                               ),
                             SliverToBoxAdapter(
+                              child: HomeLuckyWheel(
+                                key: ValueKey(
+                                  'lucky_wheel_${favedCats.join('|')}',
+                                ),
+                                favedCats: favedCats,
+                                seriesList: seriesList.isNotEmpty
+                                    ? seriesList
+                                    : (state
+                                              .popularContentModel
+                                              ?.podcastSeries ??
+                                          const []),
+                                lang: _getLangCode(),
+                                onPlay: _onPodcastSelected,
+                              ),
+                            ),
+                            SliverToBoxAdapter(
                               child: HomeGenreFilters(
                                 selected: _selectedCategory,
                                 onSelected: _onGenreSelected,
                               ),
                             ),
                             // const ListenerJoyBannerSliver(),
+                            SliverToBoxAdapter(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  4,
+                                ),
+                                child: BecomeTalkerBanner(
+                                  categories: favedCats,
+                                ),
+                              ),
+                            ),
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(
@@ -523,6 +578,13 @@ class _PodcastHomePageAllCategoriesState
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      ScrollToTopButton(
+                        visible: _showScrollToTop,
+                        onPressed: scrollToTop,
+                        bottom: ListenerBottomNavBar.clearance(
+                          MediaQuery.paddingOf(context).bottom,
                         ),
                       ),
                     ],

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
+import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
@@ -736,9 +737,11 @@ class _StatsTopBar extends StatelessWidget {
           _StatsIconButton(
             icon: Icons.logout_rounded,
             color: Colors.redAccent,
-            onTap: () {
-              context.go(Routes.login);
-              FirebaseAuth.instance.signOut();
+            onTap: () async {
+              AppSessionReset.dispatchBlocResets(context);
+              await AppSessionReset.clearLocalCaches();
+              await AppSessionReset.signOutAuthProviders();
+              if (context.mounted) context.go(Routes.login);
             },
           ),
         ],

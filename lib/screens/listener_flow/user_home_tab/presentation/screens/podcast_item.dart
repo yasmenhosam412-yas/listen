@@ -747,6 +747,8 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                   ep.contentType == ContentType.youtube;
 
                               return _EpisodeSheetTile(
+                                episode: ep,
+                                series: episodes,
                                 title: cleanHtml(ep.title),
                                 index: index,
                                 imageUrl: rawArt,
@@ -839,6 +841,8 @@ class _EpisodesErrorBody extends StatelessWidget {
 
 class _EpisodeSheetTile extends StatelessWidget {
   const _EpisodeSheetTile({
+    required this.episode,
+    required this.series,
     required this.title,
     required this.index,
     required this.imageUrl,
@@ -847,6 +851,8 @@ class _EpisodeSheetTile extends StatelessWidget {
     required this.onTap,
   });
 
+  final EpisodeModel episode;
+  final List<EpisodeModel> series;
   final String title;
   final int index;
   final String imageUrl;
@@ -859,6 +865,9 @@ class _EpisodeSheetTile extends StatelessWidget {
     final showImage = !isQuran &&
         imageUrl.trim().isNotEmpty &&
         PodcastGridItem._isValidUrl(imageUrl);
+    final isFav = context.select<FavBloc, bool>(
+      (bloc) => bloc.state.favListUUIDS.contains(episode.uuid),
+    );
 
     return Material(
       color: HomePageTheme.surface,
@@ -936,6 +945,33 @@ class _EpisodeSheetTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  tooltip: isFav ? AppTexts.removeFromFav : AppTexts.addToFav,
+                  onPressed: () {
+                    context.read<FavBloc>().add(
+                      ToggleFavEvent(
+                        episode: episode,
+                        podcastSerisec: series,
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    isFav
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: isFav
+                        ? AppColors.redBlood
+                        : HomePageTheme.inkPrimary.withValues(alpha: 0.45),
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 Container(
                   width: 36,
                   height: 36,

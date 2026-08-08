@@ -1,8 +1,12 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import '../../../../../core/routes/routes.dart';
 import '../controllers/profile_state.dart';
@@ -79,7 +83,14 @@ class ProfileAppBar extends StatelessWidget {
                       Routes.settings,
                       extra: state.userModel,
                     );
+                    if (!context.mounted) return;
                     onRefresh();
+                    final uid = FirebaseAuth.instance.currentUser?.uid;
+                    if (uid != null) {
+                      context.read<HomeBloc>().add(
+                        GetProfileCategoriesEvent(uid: uid),
+                      );
+                    }
                   },
                 ),
               ],

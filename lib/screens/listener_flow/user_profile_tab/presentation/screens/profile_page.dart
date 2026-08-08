@@ -335,12 +335,21 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: HomePageTheme.canvas,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) =>
-          BlocProvider.value(value: context.read<ProfileBloc>(), child: screen),
+      builder: (sheetContext) {
+        final height = MediaQuery.sizeOf(sheetContext).height;
+        return SizedBox(
+          height: height,
+          child: BlocProvider.value(
+            value: context.read<ProfileBloc>(),
+            child: screen,
+          ),
+        );
+      },
     );
   }
 

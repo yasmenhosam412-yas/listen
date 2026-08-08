@@ -98,7 +98,7 @@ class AccountActions extends StatelessWidget {
               onPressed: () async {
                 AppSessionReset.dispatchBlocResets(context);
                 await AppSessionReset.clearLocalCaches();
-                await FirebaseAuth.instance.signOut();
+                await AppSessionReset.signOutAuthProviders();
                 if (context.mounted) {
                   Navigator.pop(dialogContext);
                   context.go(Routes.login);

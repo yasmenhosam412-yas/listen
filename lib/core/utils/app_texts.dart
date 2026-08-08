@@ -5,6 +5,10 @@ class AppTexts {
 
   static String get login => "login".tr();
 
+  static String get loginWithGoogle => "login_with_google".tr();
+
+  static String get orContinueWith => "or_continue_with".tr();
+
   static String get enterCredentials => "enterCredentials".tr();
 
   static String get enterYourEmail => 'enterYourEmail'.tr();
@@ -78,6 +82,10 @@ class AppTexts {
 
   static String get selectRole => 'select_role'.tr();
 
+  static String get roleMismatchListener => 'role_mismatch_listener'.tr();
+
+  static String get roleMismatchTalker => 'role_mismatch_talker'.tr();
+
   static String get selectCat => 'select_cat'.tr();
 
   static String get resetPasswordMessage => 'reset_password_message'.tr();
@@ -95,6 +103,10 @@ class AppTexts {
   static String get emailAlreadyInUse => 'email_already_in_use'.tr();
 
   static String get operationNotAllowed => 'operation_not_allowed'.tr();
+
+  static String get googleSignInConfigError => 'google_sign_in_config_error'.tr();
+
+  static String get googleSignInCanceled => 'google_sign_in_canceled'.tr();
 
   static String get weakPassword => 'weak_password'.tr();
 
@@ -125,6 +137,20 @@ class AppTexts {
 
   static String get homePlayNow => 'home_play_now'.tr();
 
+  static String get homeLuckyWheel => 'home_lucky_wheel'.tr();
+
+  static String get homeLuckyWheelHint => 'home_lucky_wheel_hint'.tr();
+
+  static String get homeLuckyWheelSpin => 'home_lucky_wheel_spin'.tr();
+
+  static String get homeLuckyWheelSpinning => 'home_lucky_wheel_spinning'.tr();
+
+  static String get homeLuckyWheelResult => 'home_lucky_wheel_result'.tr();
+
+  static String get homeLuckyWheelEmpty => 'home_lucky_wheel_empty'.tr();
+
+  static String get homeLuckyWheelAgain => 'home_lucky_wheel_again'.tr();
+
   static String homeSavedChip(int count) =>
       'home_saved_chip'.tr(namedArgs: {'count': '$count'});
 
@@ -141,6 +167,8 @@ class AppTexts {
   static String get favourites => 'favourites'.tr();
 
   static String get navHome => 'nav_home'.tr();
+
+  static String get scrollToTop => 'scroll_to_top'.tr();
 
   static String get navCommunity => 'nav_community'.tr();
 
@@ -585,6 +613,10 @@ class AppTexts {
 
   static String get interests => "interests".tr();
 
+  static String get editInterestsHint => "edit_interests_hint".tr();
+
+  static String get interestsUpdated => "interests_updated".tr();
+
   static String get editorsChoice => "editors_choice".tr();
 
   static String get featured => "featured".tr();
@@ -807,6 +839,71 @@ class AppTexts {
 
   static String get disableNotifications => "disable_notifications".tr();
 
+  static String get announceNewEpisode => "announce_new_episode".tr();
+
+  static String announceNewEpisodeHint(int remaining, int max) =>
+      "announce_new_episode_hint".tr(
+        namedArgs: {'remaining': '$remaining', 'max': '$max'},
+      );
+
+  static String announceNewEpisodeNoneLeft(int max) =>
+      "announce_new_episode_none_left".tr(namedArgs: {'max': '$max'});
+
+  static String episodeBroadcastWeeklyLimit(int max) =>
+      "episode_broadcast_weekly_limit".tr(namedArgs: {'max': '$max'});
+
+  static String episodeBroadcastRemaining(int remaining, int max) =>
+      "episode_broadcast_remaining".tr(
+        namedArgs: {'remaining': '$remaining', 'max': '$max'},
+      );
+
+  static String get announceEpisodeTitle => "announce_episode_title".tr();
+
+  static String get announceEpisodeEncourage =>
+      "announce_episode_encourage".tr();
+
+  static String get announceSuggestionsTitle =>
+      "announce_suggestions_title".tr();
+
+  static String get announceSuggestNewest => "announce_suggest_newest".tr();
+
+  static String get announceSuggestNewestHint =>
+      "announce_suggest_newest_hint".tr();
+
+  static String get announceSuggestPopular => "announce_suggest_popular".tr();
+
+  static String get announceSuggestPopularHint =>
+      "announce_suggest_popular_hint".tr();
+
+  static String get announceSuggestTrending => "announce_suggest_trending".tr();
+
+  static String get announceSuggestTrendingHint =>
+      "announce_suggest_trending_hint".tr();
+
+  static String get announcePickEpisode => "announce_pick_episode".tr();
+
+  static String get announceSendButton => "announce_send_button".tr();
+
+  static String get announceLimitReachedShort =>
+      "announce_limit_reached_short".tr();
+
+  static String get announceNoEpisodes => "announce_no_episodes".tr();
+
+  static String get announceBannerTitle => "announce_banner_title".tr();
+
+  static String get announceBannerSubtitle => "announce_banner_subtitle".tr();
+
+  static String get announceBannerCta => "announce_banner_cta".tr();
+
+  static String get episodeAnnounceSuccess => "episode_announce_success".tr();
+
+  static String get episodeAnnounceAlreadySent =>
+      "episode_announce_already_sent".tr();
+
+  static String get episodeAnnounceFailed => "episode_announce_failed".tr();
+
+  static String get announceEpisodeTooltip => "announce_episode_tooltip".tr();
+
   static String get continueListening => "continue_listening".tr();
 
   static String get polishAudioOneTap => "polish_audio_one_tap".tr();
@@ -873,6 +970,18 @@ class AppTexts {
 
   static String surahVersesShort(int n) =>
       "surah_verses_short".tr(namedArgs: {'n': '$n'});
+
+  static String get quranSelectSurahs => "quran_select_surahs".tr();
+
+  static String quranSelectedCount(int n) =>
+      "quran_selected_count".tr(namedArgs: {'n': '$n'});
+
+  static String quranPlayPlaylist(int n) =>
+      "quran_play_playlist".tr(namedArgs: {'n': '$n'});
+
+  static String get quranSelectAll => "quran_select_all".tr();
+
+  static String get quranDeselectAll => "quran_deselect_all".tr();
 
   static String get newReviewCommentNotification =>
       "new_review_comment_notification".tr();

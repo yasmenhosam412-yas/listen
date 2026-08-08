@@ -68,7 +68,6 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     context.read<PodcastBloc>().add(GetPublishEpisodeTalkerEvent());
   }
 
-
   Future<void> _pickImage() async {
     if (_isPickingImage) return;
 

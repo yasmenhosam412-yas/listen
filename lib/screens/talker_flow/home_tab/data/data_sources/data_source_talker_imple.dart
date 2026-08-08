@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/screens/talker_flow/core/notify_new_episode.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
@@ -62,13 +61,6 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .collection("episodes_published")
           .doc(updatedPodcastData.uuid)
           .set(updatedPodcastData.toJson());
-
-      await notifyAllUsersOnNewEpisodeIfNeeded(
-        firestore: firebaseFirestore,
-        publisherUserId: userId,
-        episode: updatedPodcastData,
-        isNewDoc: true,
-      );
 
       final querySnapshot = await firebaseFirestore
           .collection("podcasts")

@@ -6,6 +6,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/cle
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/delete_use_case.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/update_favourite_categories_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_by_categories.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_episodes.dart';
@@ -30,6 +31,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final GetCompletedUseCase getCompletedUseCase;
   final EditPlanUseCase editPlanUseCase;
   final EditUserProfileUseCase editUserProfileUseCase;
+  final UpdateFavouriteCategoriesUseCase updateFavouriteCategoriesUseCase;
   final ChangeUserPasswordUseCase changeUserPasswordUseCase;
   final GetPodcastEpisodes getPodcastEpisodes;
   final ClearUserProgresses clearUserProgresses;
@@ -45,6 +47,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.getCompletedUseCase,
     this.editPlanUseCase,
     this.editUserProfileUseCase,
+    this.updateFavouriteCategoriesUseCase,
     this.changeUserPasswordUseCase,
     this.getPodcastEpisodes,
     this.clearUserProgresses,
@@ -211,6 +214,30 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         (user) => emit(
           state.copyWith(
             profileEditState: RequestState.loaded,
+            userModel: user,
+          ),
+        ),
+      );
+    });
+
+    on<UpdateFavouriteCategoriesEvent>((event, emit) async {
+      emit(state.copyWith(categoriesEditState: RequestState.loading));
+
+      final result = await updateFavouriteCategoriesUseCase(
+        event.uid,
+        event.categories,
+      );
+
+      result.fold(
+        (failure) => emit(
+          state.copyWith(
+            categoriesEditState: RequestState.error,
+            error: failure.message,
+          ),
+        ),
+        (user) => emit(
+          state.copyWith(
+            categoriesEditState: RequestState.loaded,
             userModel: user,
           ),
         ),

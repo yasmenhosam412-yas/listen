@@ -11,6 +11,7 @@ import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/widgets/announce_episode_sheet.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/widgets/podcast_card.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../../core/routes/routes.dart';
@@ -267,6 +268,12 @@ class _PodcastTabState extends State<PodcastTab> {
                   onChanged: (value) => setState(() => _searchQuery = value),
                   searchQuery: _searchQuery,
                 ),
+                if (!isInitialLoading && state.published.isNotEmpty)
+                  _AnnounceBanner(
+                    episodes: _expandedItems.isNotEmpty
+                        ? _expandedItems
+                        : state.published,
+                  ),
                 Expanded(
                   child: RefreshIndicator(
                     onRefresh: _refreshPublishedList,
@@ -314,6 +321,7 @@ class _PodcastTabState extends State<PodcastTab> {
                                 return _WrappedPodcastCard(
                                   item: item,
                                   published: state.published,
+                                  allEpisodes: listToDisplay,
                                 );
                               },
                             ),
@@ -452,13 +460,109 @@ class _PodcastSearchField extends StatelessWidget {
   }
 }
 
+class _AnnounceBanner extends StatelessWidget {
+  const _AnnounceBanner({required this.episodes});
+
+  final List<PodcastEpisodePublishModel> episodes;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => AnnounceEpisodeSheet.show(
+            context,
+            episodes: episodes,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [AppColors.primary, AppColors.primary2],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.28),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.campaign_rounded,
+                  color: Colors.white,
+                  size: 26,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppTexts.announceBannerTitle,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        AppTexts.announceBannerSubtitle,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          fontSize: 12,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    AppTexts.announceBannerCta,
+                    style: const TextStyle(
+                      color: AppColors.primary2,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _WrappedPodcastCard extends StatelessWidget {
   final PodcastEpisodePublishModel item;
   final List<PodcastEpisodePublishModel> published;
+  final List<PodcastEpisodePublishModel> allEpisodes;
 
   const _WrappedPodcastCard({
     required this.item,
     required this.published,
+    required this.allEpisodes,
   });
 
   @override
@@ -475,6 +579,13 @@ class _WrappedPodcastCard extends StatelessWidget {
         onTap: () {
           context.push(Routes.podcastDetails, extra: item);
         },
+        onAnnounce: isUserOwned
+            ? () => AnnounceEpisodeSheet.show(
+                  context,
+                  episodes: allEpisodes.isNotEmpty ? allEpisodes : published,
+                  initialEpisode: item,
+                )
+            : null,
       ),
     );
   }
@@ -492,10 +603,15 @@ class _WrappedPodcastCard extends StatelessWidget {
           ),
           TextButton(
             onPressed: () {
-              context.read<PodcastBloc>().add(DeletePublishEpisodeTalkerEvent(item.uuid));
+              context
+                  .read<PodcastBloc>()
+                  .add(DeletePublishEpisodeTalkerEvent(item.uuid));
               Navigator.pop(context);
             },
-            child: Text(AppTexts.delete, style: const TextStyle(color: Colors.red)),
+            child: Text(
+              AppTexts.delete,
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),

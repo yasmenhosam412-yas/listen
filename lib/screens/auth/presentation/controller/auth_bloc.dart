@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/forget_pass_entity.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/entities/login_entity.dart';
@@ -9,28 +11,31 @@ import 'package:liste/screens/auth/domain/usecases/forget_pass_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/get_user_type_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
+import 'package:liste/screens/auth/domain/usecases/user_login_with_google_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_state.dart';
 
-
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final UserSignupUseCase userSignupUseCase;
   final UserLoginUseCase userLoginUseCase;
+  final UserLoginWithGoogleUseCase userLoginWithGoogleUseCase;
   final UserForgetPassUseCase userForgetPassUseCase;
   final AutoLoginUseCase autoLoginUseCase;
   final SaveUserDatalocalUseCase saveUserDatalocalUseCase;
   final GetUserTypeUseCase getUserTypeUseCase;
 
-  AuthBloc(
-    this.userSignupUseCase,
-    this.userLoginUseCase,
-    this.userForgetPassUseCase,
-    this.autoLoginUseCase,
-    this.saveUserDatalocalUseCase,
-    this.getUserTypeUseCase,
-  ) : super(AuthState()) {
+  AuthBloc({
+    required this.userSignupUseCase,
+    required this.userLoginUseCase,
+    required this.userLoginWithGoogleUseCase,
+    required this.userForgetPassUseCase,
+    required this.autoLoginUseCase,
+    required this.saveUserDatalocalUseCase,
+    required this.getUserTypeUseCase,
+  }) : super(AuthState()) {
     on<ResetAuthEvent>((event, emit) => emit(AuthState()));
+
     on<SignupEvent>((event, emit) async {
       emit(AuthState(requestState: RequestState.loading));
       final result = await userSignupUseCase.call(
@@ -49,21 +54,49 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           emit(AuthState(requestState: RequestState.error, error: l.message));
         },
         (r) {
-          emit(AuthState(requestState: RequestState.loaded, userModel: r, userType: r.type));
+          emit(
+            AuthState(
+              requestState: RequestState.loaded,
+              userModel: r,
+              userType: r.type,
+            ),
+          );
         },
       );
     });
+
     on<LoginEvent>((event, emit) async {
       emit(AuthState(requestState: RequestState.loading));
       final result = await userLoginUseCase.call(
         LoginEntity(email: event.email, password: event.pass),
       );
-      result.fold(
-        (l) {
+      await result.fold(
+        (l) async {
           emit(AuthState(requestState: RequestState.error, error: l.message));
         },
-        (r) {
-          emit(AuthState(requestState: RequestState.loaded, userModel: r, userType: r.type));
+        (r) async {
+          await _emitLoginSuccess(
+            emit,
+            user: r,
+            selectedType: event.selectedType,
+          );
+        },
+      );
+    });
+
+    on<LoginWithGoogleEvent>((event, emit) async {
+      emit(AuthState(requestState: RequestState.loading));
+      final result = await userLoginWithGoogleUseCase.call(type: event.type);
+      await result.fold(
+        (l) async {
+          emit(AuthState(requestState: RequestState.error, error: l.message));
+        },
+        (r) async {
+          await _emitLoginSuccess(
+            emit,
+            user: r,
+            selectedType: event.type,
+          );
         },
       );
     });
@@ -82,6 +115,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         },
       );
     });
+
     on<UserAutoLoginEvent>((event, emit) async {
       emit(AuthState(requestState: RequestState.loading));
       final result = await autoLoginUseCase.call();
@@ -90,7 +124,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           emit(AuthState(requestState: RequestState.error, error: l.message));
         },
         (r) {
-          emit(AuthState(requestState: RequestState.loaded, userType: r.type, categories: r.categories));
+          emit(
+            AuthState(
+              requestState: RequestState.loaded,
+              userType: r.type,
+              categories: r.categories,
+            ),
+          );
         },
       );
     });
@@ -99,24 +139,76 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthState(requestState: RequestState.loading));
       final result = await getUserTypeUseCase.call(event.uid);
       result.fold(
-        (l) => emit(AuthState(requestState: RequestState.error, error: l.message)),
-        (r) => emit(AuthState(requestState: RequestState.loaded, userType: r)),
+        (l) =>
+            emit(AuthState(requestState: RequestState.error, error: l.message)),
+        (session) => emit(
+          AuthState(
+            requestState: RequestState.loaded,
+            userType: session.type,
+            categories: session.categories,
+          ),
+        ),
       );
     });
 
     on<SaveUserForAutoLoginEvent>((event, emit) async {
-      emit(AuthState(requestState: RequestState.loading));
-      final result = await saveUserDatalocalUseCase.call(
-        LocalUserDataEntity(uid: event.uid, type: event.type, categories: event.cats),
-      );
-      result.fold(
-        (l) {
-          emit(AuthState(requestState: RequestState.error, error: l.message));
-        },
-        (r) {
-          emit(AuthState(requestState: RequestState.loaded));
-        },
+      await saveUserDatalocalUseCase.call(
+        LocalUserDataEntity(
+          uid: event.uid,
+          type: event.type,
+          categories: event.cats,
+        ),
       );
     });
+  }
+
+  Future<void> _emitLoginSuccess(
+    Emitter<AuthState> emit, {
+    required UserModel user,
+    required String selectedType,
+  }) async {
+    final accountType = user.type;
+
+    if (accountType.isNotEmpty && accountType != selectedType) {
+      try {
+        await AppSessionReset.signOutAuthProviders();
+      } catch (_) {}
+      emit(
+        AuthState(
+          requestState: RequestState.error,
+          error: accountType == 'listener'
+              ? 'role_mismatch_listener'
+              : 'role_mismatch_talker',
+        ),
+      );
+      return;
+    }
+
+    final type = accountType.isNotEmpty ? accountType : selectedType;
+    final resolvedUser = UserModel(
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      image: user.image,
+      type: type,
+      listeningCategories: user.listeningCategories,
+    );
+
+    await saveUserDatalocalUseCase.call(
+      LocalUserDataEntity(
+        uid: resolvedUser.id,
+        type: type,
+        categories: resolvedUser.listeningCategories,
+      ),
+    );
+
+    emit(
+      AuthState(
+        requestState: RequestState.loaded,
+        userModel: resolvedUser,
+        userType: type,
+        categories: resolvedUser.listeningCategories,
+      ),
+    );
   }
 }

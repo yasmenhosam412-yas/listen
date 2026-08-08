@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get_it/get_it.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasource_impl.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
@@ -18,6 +19,7 @@ import 'package:liste/screens/auth/domain/usecases/forget_pass_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/get_user_type_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
+import 'package:liste/screens/auth/domain/usecases/user_login_with_google_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource.dart';
@@ -60,6 +62,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/cle
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/delete_use_case.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_plan_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/edit_user_profile_usecase.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/update_favourite_categories_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_completed_usecase.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_by_categories.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/usecases/get_podcast_episodes.dart';
@@ -115,7 +118,15 @@ class ServiceLocator {
 
     sl.registerLazySingleton(() => FirebaseAuth.instance);
     sl.registerLazySingleton(() => FirebaseFirestore.instance);
-    
+
+    // Web client ID (client_type: 3) is required so authenticate() returns an
+    // idToken that Firebase Auth can accept.
+    const googleServerClientId =
+        '844840467225-9hvaodmf1smno18ufcho8sctob3s7ok2.apps.googleusercontent.com';
+    final googleSignIn = GoogleSignIn.instance;
+    await googleSignIn.initialize(serverClientId: googleServerClientId);
+    sl.registerLazySingleton<GoogleSignIn>(() => googleSignIn);
+
     // 🔵 Performance: Configure Dio with timeouts and Smart Retry
     final dio = Dio(
       BaseOptions(
@@ -143,7 +154,11 @@ class ServiceLocator {
 
     sl.registerLazySingleton(() => FlutterSecureStorage());
     sl.registerLazySingleton<AuthRemoteDataSource>(
-      () => AuthRemoteDataSourceImpl(auth: sl(), firestore: sl()),
+      () => AuthRemoteDataSourceImpl(
+        auth: sl(),
+        firestore: sl(),
+        googleSignIn: sl(),
+      ),
     );
 
     sl.registerLazySingleton<AuthLocalDataSource>(
@@ -199,6 +214,9 @@ class ServiceLocator {
     sl.registerLazySingleton(() => ToggleFavUseCase(favRepo: sl()));
     sl.registerLazySingleton(() => UserSignupUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => UserLoginUseCase(userRepository: sl()));
+    sl.registerLazySingleton(
+      () => UserLoginWithGoogleUseCase(userRepository: sl()),
+    );
     sl.registerLazySingleton(() => UserForgetPassUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => AutoLoginUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => GetUserTypeUseCase(userRepository: sl()));
@@ -237,6 +255,9 @@ class ServiceLocator {
     );
     sl.registerLazySingleton(
       () => EditUserProfileUseCase(profileRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => UpdateFavouriteCategoriesUseCase(profileRepository: sl()),
     );
     sl.registerLazySingleton(
       () => ChangeUserPasswordUseCase(profileRepository: sl()),
@@ -278,7 +299,17 @@ class ServiceLocator {
       () => RemoveSearchQueryUseCase(homeRepository: sl()),
     );
 
-    sl.registerFactory(() => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()));
+    sl.registerFactory(
+      () => AuthBloc(
+        userSignupUseCase: sl(),
+        userLoginUseCase: sl(),
+        userLoginWithGoogleUseCase: sl(),
+        userForgetPassUseCase: sl(),
+        autoLoginUseCase: sl(),
+        saveUserDatalocalUseCase: sl(),
+        getUserTypeUseCase: sl(),
+      ),
+    );
     sl.registerFactory(
       () => HomeBloc(
         getPodcastByGenres: sl(),
@@ -298,6 +329,7 @@ class ServiceLocator {
 
     sl.registerFactory(
       () => ProfileBloc(
+        sl(),
         sl(),
         sl(),
         sl(),

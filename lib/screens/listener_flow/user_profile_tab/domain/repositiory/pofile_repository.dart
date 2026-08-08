@@ -43,6 +43,12 @@ abstract class ProfileRepository {
     String uid,
     String? image,
   );
+
+  Future<Either<Failure, UserModel>> updateFavouriteCategories(
+    String uid,
+    List<String> categories,
+  );
+
   Future<Either<Failure, void>> editPassword(
     String oldPass,
     String newPass,

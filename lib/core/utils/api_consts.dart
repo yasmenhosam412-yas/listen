@@ -6,6 +6,23 @@ class ApiConsts {
     defaultValue: 'https://api.taddy.org/graphql',
   );
 
+  /// Supabase project URL for Edge Functions (episode broadcast delivery).
+  /// Override: `--dart-define=SUPABASE_URL=https://xxxx.supabase.co`
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://mgvsneoaiwwytwzpjjba.supabase.co',
+  );
+
+  /// Supabase anon / publishable key (safe for client apps).
+  /// Override: `--dart-define=SUPABASE_ANON_KEY=...`
+  static const String supabaseAnonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable_PkdM1hTy3hFrGOFNY306qQ_2bRS32X7',
+  );
+
+  static bool get hasSupabase =>
+      supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
+
   static const String geminiApiKey = "AIzaSyAEsd4GHYLcAIBdtIgEn5Ev27I-t0Dtg7g";
 
   static final keys = [

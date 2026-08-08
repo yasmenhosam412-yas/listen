@@ -2,13 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' hide Priority;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/services/episode_broadcast_quota.dart';
+import 'package:liste/core/services/supabase_bootstrap.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -293,48 +298,85 @@ class NotificationService {
 
   /// Parses `data` stored on each inbox row by [saveNotificationToInbox].
   static Map<String, dynamic> payloadFromInboxRow(Map<String, dynamic> row) {
+    final out = <String, dynamic>{};
     final raw = row['data'];
     if (raw is Map) {
-      return Map<String, dynamic>.from(
+      out.addAll(
         raw.map((k, v) => MapEntry(k.toString(), v)),
       );
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          out.addAll(
+            decoded.map((k, v) => MapEntry(k.toString(), v)),
+          );
+        }
+      } catch (_) {}
     }
-    return {};
+    // Fall back to top-level keys if nested `data` was missing.
+    for (final key in const [
+      'episodeId',
+      'uuid',
+      'channelId',
+      'podcastId',
+      'type',
+    ]) {
+      final v = row[key];
+      if (v != null && v.toString().isNotEmpty && !out.containsKey(key)) {
+        out[key] = v;
+      }
+    }
+    return out;
   }
 
   /// Same routing as opening an FCM payload (episode deep link, podcast, or home).
   static void navigateFromNotificationPayload(Map<String, dynamic> data) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (data.isEmpty) {
-        AppRouter.instance.router.go(Routes.listenerHome);
-        return;
-      }
+    void go() {
       final episodeId = data['episodeId'] ?? data['uuid'];
+      final channelRaw = data['channelId'] ?? data['podcastId'];
+      final channelId = channelRaw?.toString() ?? '';
+      final type = data['type']?.toString() ?? '';
+      // Bust GoRouter page reuse when reopening the same episode from inbox.
+      final nav = DateTime.now().millisecondsSinceEpoch.toString();
+
       if (episodeId != null && episodeId.toString().isNotEmpty) {
-        final type = data['type']?.toString() ?? '';
-        final channelRaw = data['channelId'] ?? data['podcastId'];
-        final channelId = channelRaw?.toString() ?? '';
-        final loc = Uri(
-          path: Routes.listenerHome,
-          queryParameters: {
-            'episodeId': episodeId.toString(),
-            'type': type,
-            'channelId': channelId,
-          },
-        ).toString();
-        AppRouter.instance.router.go(loc);
-      } else if (data['podcastId'] != null &&
-          data['podcastId'].toString().isNotEmpty) {
         AppRouter.instance.router.go(
           Uri(
             path: Routes.listenerHome,
-            queryParameters: {'podcastId': data['podcastId'].toString()},
+            queryParameters: {
+              'episodeId': episodeId.toString(),
+              'type': type,
+              'channelId': channelId,
+              'podcastId': channelId,
+              'nav': nav,
+            },
           ).toString(),
         );
-      } else {
-        AppRouter.instance.router.go(Routes.listenerHome);
+        return;
       }
-    });
+      if (channelId.isNotEmpty) {
+        AppRouter.instance.router.go(
+          Uri(
+            path: Routes.listenerHome,
+            queryParameters: {
+              'podcastId': channelId,
+              'channelId': channelId,
+              'nav': nav,
+            },
+          ).toString(),
+        );
+        return;
+      }
+      AppRouter.instance.router.go(Routes.listenerHome);
+    }
+
+    final binding = WidgetsBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.idle) {
+      go();
+    } else {
+      binding.addPostFrameCallback((_) => go());
+    }
   }
 
   /// Runs after the first frame so [GoRouter] is attached (cold start / tap).
@@ -466,18 +508,48 @@ class NotificationService {
     if (kDebugMode) print("Unsubscribed from topic: talker_$userId");
   }
 
-  /// Writes a broadcast request to Firestore; Cloud Function delivers FCM to [allAppUsersTopic].
-  Future<bool> queueAllUsersNewEpisode({
+  /// How many all-users new-episode broadcasts this talker can still send this week.
+  Future<int> remainingWeeklyNewEpisodeBroadcasts(String publisherUserId) async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('podcasts')
+          .doc(publisherUserId)
+          .get();
+      final quota = snap.data()?[EpisodeBroadcastQuota.podcastField];
+      final map = quota is Map
+          ? Map<String, dynamic>.from(quota)
+          : null;
+      return EpisodeBroadcastQuota.remainingFromQuota(map);
+    } catch (e) {
+      if (kDebugMode) {
+        print('remainingWeeklyNewEpisodeBroadcasts error: $e');
+      }
+      return EpisodeBroadcastQuota.maxPerWeek;
+    }
+  }
+
+  /// transaction on `podcasts/{publisherUserId}`.
+  Future<NewEpisodeNotifyResult> queueAllUsersNewEpisode({
     required String publisherUserId,
     required String episodeUuid,
     required String episodeTitle,
     String? podcastDisplayName,
+    String? notificationTitle,
+    String? notificationBody,
   }) async {
     final name = podcastDisplayName?.trim();
-    final label = (name != null && name.isNotEmpty) ? name : 'Podcast';
-    final title = 'New Episode from $label';
-    final body = episodeTitle.trim();
-    if (body.isEmpty) return false;
+    final label = (name != null && name.isNotEmpty) ? name : 'بودكاست';
+    final episode = episodeTitle.trim();
+    if (episode.isEmpty) return NewEpisodeNotifyResult.failed;
+
+    final customTitle = notificationTitle?.trim();
+    final customBody = notificationBody?.trim();
+    final title = (customTitle != null && customTitle.isNotEmpty)
+        ? customTitle
+        : 'حلقة جديدة من $label';
+    final body = (customBody != null && customBody.isNotEmpty)
+        ? customBody
+        : episode;
 
     final data = <String, dynamic>{
       'podcastId': publisherUserId,
@@ -487,30 +559,123 @@ class NotificationService {
     };
 
     try {
-      final docId = '${publisherUserId}_$episodeUuid';
-      final ref = FirebaseFirestore.instance
-          .collection(_broadcastCollection)
-          .doc(docId);
-      final existing = await ref.get();
-      if (existing.exists) {
-        final status = existing.data()?['status']?.toString();
-        if (status == 'sent' || status == 'pending') return true;
+      final weekKey = EpisodeBroadcastQuota.weekKey();
+      // One announcement per episode per week; weekly cap still applies across episodes.
+      final docId = '${publisherUserId}_${episodeUuid}_$weekKey';
+      final firestore = FirebaseFirestore.instance;
+      final broadcastRef =
+          firestore.collection(_broadcastCollection).doc(docId);
+      final podcastRef = firestore.collection('podcasts').doc(publisherUserId);
+
+      final result = await firestore.runTransaction((tx) async {
+        final existing = await tx.get(broadcastRef);
+        if (existing.exists) {
+          final status = existing.data()?['status']?.toString();
+          if (status == 'sent' || status == 'pending') {
+            return NewEpisodeNotifyResult.alreadyQueued;
+          }
+        }
+
+        final podcastSnap = await tx.get(podcastRef);
+        final rawQuota =
+            podcastSnap.data()?[EpisodeBroadcastQuota.podcastField];
+        final quotaMap = rawQuota is Map
+            ? Map<String, dynamic>.from(rawQuota)
+            : <String, dynamic>{};
+        final used = EpisodeBroadcastQuota.countForWeek(quotaMap);
+        if (used >= EpisodeBroadcastQuota.maxPerWeek) {
+          return NewEpisodeNotifyResult.quotaExceeded;
+        }
+
+        tx.set(broadcastRef, {
+          'topic': allAppUsersTopic,
+          'title': title,
+          'body': body,
+          'data': data,
+          'publisherUserId': publisherUserId,
+          'episodeUuid': episodeUuid,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+          'weekKey': weekKey,
+        });
+
+        tx.set(
+          podcastRef,
+          {
+            EpisodeBroadcastQuota.podcastField: {
+              'weekKey': weekKey,
+              'count': used + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+          },
+          SetOptions(merge: true),
+        );
+
+        return NewEpisodeNotifyResult.queued;
+      });
+
+      if (result == NewEpisodeNotifyResult.queued) {
+        final delivered = await _deliverBroadcastViaSupabase(docId);
+        if (!delivered) {
+          // Keep Firestore row as pending so it can be retried; still treat as queued
+          // for UX (quota already consumed).
+          if (kDebugMode) {
+            print(
+              'Supabase deliver-episode-broadcast failed for $docId '
+              '(doc left pending for retry).',
+            );
+          }
+        }
+      } else if (result == NewEpisodeNotifyResult.alreadyQueued) {
+        // Previous attempt may still be pending — try delivery again.
+        await _deliverBroadcastViaSupabase(docId);
       }
 
-      await ref.set({
-        'topic': allAppUsersTopic,
-        'title': title,
-        'body': body,
-        'data': data,
-        'publisherUserId': publisherUserId,
-        'episodeUuid': episodeUuid,
-        'createdAt': FieldValue.serverTimestamp(),
-        'status': 'pending',
-      });
-      return true;
+      return result;
     } catch (e, st) {
       if (kDebugMode) {
         print('queueAllUsersNewEpisode error: $e\n$st');
+      }
+      return NewEpisodeNotifyResult.failed;
+    }
+  }
+
+  /// Calls Supabase Edge Function to send FCM for a pending broadcast doc.
+  Future<bool> _deliverBroadcastViaSupabase(String broadcastId) async {
+    if (!isSupabaseReady) {
+      if (kDebugMode) {
+        print(
+          'Supabase not configured — cannot deliver broadcast $broadcastId. '
+          'Set SUPABASE_URL and SUPABASE_ANON_KEY.',
+        );
+      }
+      return false;
+    }
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return false;
+      final idToken = await user.getIdToken();
+      if (idToken == null || idToken.isEmpty) return false;
+
+      final response = await Supabase.instance.client.functions.invoke(
+        'deliver-episode-broadcast',
+        body: {'broadcastId': broadcastId},
+        headers: {'Authorization': 'Bearer $idToken'},
+      );
+
+      if (response.status >= 200 && response.status < 300) {
+        return true;
+      }
+      if (kDebugMode) {
+        print(
+          'deliver-episode-broadcast status=${response.status} data=${response.data}',
+        );
+      }
+      return false;
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('deliver-episode-broadcast error: $e\n$st');
       }
       return false;
     }

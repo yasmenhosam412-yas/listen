@@ -12,6 +12,7 @@ class ProfileState extends Equatable {
   final RequestState completedState;
   final RequestState profileEditPassState;
   final RequestState profileEditState;
+  final RequestState categoriesEditState;
   final RequestState episodesState;
   final RequestState clearState;
   final String? error;
@@ -34,6 +35,7 @@ class ProfileState extends Equatable {
     this.planState = RequestState.loading,
     this.profileEditState = RequestState.idle,
     this.profileEditPassState = RequestState.idle,
+    this.categoriesEditState = RequestState.idle,
     this.progressState = RequestState.loading,
     this.completedState = RequestState.loading,
     this.userProgressModelCount,
@@ -53,6 +55,7 @@ class ProfileState extends Equatable {
     RequestState? profileState,
     RequestState? profileEditState,
     RequestState? profileEditPassState,
+    RequestState? categoriesEditState,
     RequestState? planState,
     RequestState? progressState,
     RequestState? completedState,
@@ -72,6 +75,7 @@ class ProfileState extends Equatable {
       progressState: progressState ?? this.progressState,
       profileEditPassState: profileEditPassState ?? this.profileEditPassState,
       profileEditState: profileEditState ?? this.profileEditState,
+      categoriesEditState: categoriesEditState ?? this.categoriesEditState,
       completedState: completedState ?? this.completedState,
       userProgressModelCount:
           userProgressModelCount ?? this.userProgressModelCount,
@@ -96,6 +100,7 @@ class ProfileState extends Equatable {
     userProgressModelCount,
     userCompltedModel,
     profileEditState,
+    categoriesEditState,
     episodes,
     profileEditPassState,
     episodesState,

@@ -6,12 +6,9 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
-import 'package:liste/core/utils/enums.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/category_browse_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_bar_field.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_category_suggestions.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_empty_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_header.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_history_section.dart';
@@ -197,17 +194,17 @@ class _SearchScreenState extends State<SearchScreen> {
     Navigator.pop(context);
   }
 
-  void _openCategoryBrowse(ListeningCategory category) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CategoryBrowseScreen(
-          initialCategory: category,
-          lang: widget.lang,
-          onSelectNew: widget.onSelectNew,
-        ),
-      ),
-    );
-  }
+  // void _openCategoryBrowse(ListeningCategory category) {
+  //   Navigator.of(context).push(
+  //     MaterialPageRoute(
+  //       builder: (_) => CategoryBrowseScreen(
+  //         initialCategory: category,
+  //         lang: widget.lang,
+  //         onSelectNew: widget.onSelectNew,
+  //       ),
+  //     ),
+  //   );
+  // }
 
   Future<void> _loadLocalSearchData() async {
     final prefs = await SharedPreferences.getInstance();
@@ -220,7 +217,10 @@ class _SearchScreenState extends State<SearchScreen> {
         final decoded = jsonDecode(cacheString) as Map<String, dynamic>;
         decoded.forEach((query, rawList) {
           final entries = (rawList as List<dynamic>)
-              .map((e) => PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)))
+              .map(
+                (e) =>
+                    PodcastSeriesModel.fromJson(Map<String, dynamic>.from(e)),
+              )
               .toList();
           parsedCache[query] = entries;
         });
@@ -257,10 +257,15 @@ class _SearchScreenState extends State<SearchScreen> {
     await _persistRecentSearches(next);
   }
 
-  Future<void> _cacheQueryResults(String query, List<PodcastSeriesModel> results) async {
+  Future<void> _cacheQueryResults(
+    String query,
+    List<PodcastSeriesModel> results,
+  ) async {
     final normalized = query.trim().toLowerCase();
     if (normalized.isEmpty || results.isEmpty) return;
-    final updated = Map<String, List<PodcastSeriesModel>>.from(_cachedSearchResults);
+    final updated = Map<String, List<PodcastSeriesModel>>.from(
+      _cachedSearchResults,
+    );
     updated.remove(normalized);
     updated[normalized] = results;
     if (updated.length > _maxCachedQueries) {
@@ -268,7 +273,8 @@ class _SearchScreenState extends State<SearchScreen> {
       updated.remove(oldestKey);
     }
     final serializable = <String, dynamic>{
-      for (final e in updated.entries) e.key: e.value.map((p) => p.toJson()).toList(),
+      for (final e in updated.entries)
+        e.key: e.value.map((p) => p.toJson()).toList(),
     };
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_searchResultsCacheKey, jsonEncode(serializable));
@@ -365,17 +371,13 @@ class _SearchScreenState extends State<SearchScreen> {
                     if (_controller.text.isEmpty) {
                       final history = <String>[
                         ..._localRecentSearches,
-                        ...state.searchHistory
-                            .where((e) => !_localRecentSearches.contains(e)),
+                        ...state.searchHistory.where(
+                          (e) => !_localRecentSearches.contains(e),
+                        ),
                       ];
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 4),
-                          SearchCategorySuggestions(
-                            onCategoryTap: _openCategoryBrowse,
-                          ),
-                          const SizedBox(height: 12),
                           Expanded(
                             child: history.isNotEmpty
                                 ? SearchHistorySection(
@@ -452,7 +454,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                       uuid: '',
                                       name: AppTexts.loadingPodcastName,
                                       description: '',
-                                      popularityRank: AppTexts.loadingPodcastRank,
+                                      popularityRank:
+                                          AppTexts.loadingPodcastRank,
                                       imageUrl: '',
                                       episodes: [],
                                       genres: [],

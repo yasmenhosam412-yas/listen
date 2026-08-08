@@ -24,7 +24,7 @@ class HomeGenreFilters extends StatelessWidget {
     final categories = ListeningCategory.values;
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 0, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 0, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -148,8 +148,8 @@ class _GenreChip extends StatelessWidget {
             color: selected
                 ? null
                 : (HomePageTheme.isDark
-                    ? Colors.white10
-                    : HomePageTheme.surface),
+                      ? Colors.white10
+                      : HomePageTheme.surface),
             border: Border.all(
               color: selected
                   ? Colors.transparent

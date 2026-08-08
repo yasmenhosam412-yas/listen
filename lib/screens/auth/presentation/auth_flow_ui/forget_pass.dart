@@ -38,7 +38,7 @@ class _ForgetPassState extends State<ForgetPass> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
+      create: (context) => sl<AuthBloc>(),
       child: AuthShell(
         title: AppTexts.forgetTitle,
         subtitle: AppTexts.forgetPassFriendly,

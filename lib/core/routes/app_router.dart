@@ -52,7 +52,7 @@ class AppRouter {
         pageBuilder: (context, state) => CustomTransitionPage(
           key: state.pageKey,
           child: BlocProvider(
-            create: (context) => AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
+            create: (context) => sl<AuthBloc>(),
             child: const SplashScreen(),
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) =>
@@ -81,8 +81,7 @@ class AppRouter {
         pageBuilder: (context, state) => _slideTransition(
           state,
           child: BlocProvider(
-            create: (BuildContext context) =>
-                AuthBloc(sl(), sl(), sl(), sl(), sl(), sl()),
+            create: (BuildContext context) => sl<AuthBloc>(),
             child: Signup(),
           ),
         ),
@@ -102,10 +101,20 @@ class AppRouter {
               : <String>[];
           final episodeId = state.queryParameters['episodeId'];
           final type = state.queryParameters['type'];
-          final channelId = state.queryParameters['channelId'];
+          final channelId = state.queryParameters['channelId'] ??
+              state.queryParameters['podcastId'];
+          // Include deep-link ids in the page key so tapping an inbox item
+          // always rebuilds MainScreen (path-only keys reuse the old widget).
+          final deepKey = [
+            episodeId ?? '',
+            type ?? '',
+            channelId ?? '',
+            state.queryParameters['nav'] ?? '',
+          ].join('|');
 
           return _slideTransition(
             state,
+            pageKey: ValueKey('listenerHome|$deepKey'),
             child: MultiBlocProvider(
               providers: [
                 BlocProvider<HomeBloc>(
@@ -328,9 +337,10 @@ class AppRouter {
   static CustomTransitionPage _slideTransition(
     GoRouterState state, {
     required Widget child,
+    LocalKey? pageKey,
   }) {
     return CustomTransitionPage(
-      key: state.pageKey,
+      key: pageKey ?? state.pageKey,
       child: child,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(

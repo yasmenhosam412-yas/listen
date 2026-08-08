@@ -9,14 +9,20 @@ import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
+import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -33,6 +39,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  static const int _maxCategories = 5;
+
   final _usernameController = TextEditingController();
   late TextEditingController _oldPassController;
   late TextEditingController _newPassController;
@@ -40,6 +48,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   File? _imageFile;
   final _picker = ImagePicker();
+  late final Set<String> _selectedCategories;
 
   @override
   void initState() {
@@ -48,6 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _oldPassController = TextEditingController();
     _newPassController = TextEditingController();
     _confirmPassController = TextEditingController();
+    _selectedCategories = widget.userModel.listeningCategories.toSet();
   }
 
   @override
@@ -78,6 +88,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       Toasts.displayToast(AppTexts.pleaseEnterUsername);
     }
+  }
+
+  void _toggleCategory(String name, bool selected) {
+    setState(() {
+      if (selected) {
+        if (_selectedCategories.length >= _maxCategories) {
+          Toasts.displayToast(AppTexts.totalSelectionLimit);
+          return;
+        }
+        _selectedCategories.add(name);
+      } else {
+        _selectedCategories.remove(name);
+      }
+    });
+  }
+
+  void _saveCategories() {
+    if (_selectedCategories.isEmpty) {
+      Toasts.displayToast(AppTexts.selectCatOne);
+      return;
+    }
+    if (_selectedCategories.length > _maxCategories) {
+      Toasts.displayToast(AppTexts.totalSelectionLimit);
+      return;
+    }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    context.read<ProfileBloc>().add(
+      UpdateFavouriteCategoriesEvent(
+        uid: uid,
+        categories: _selectedCategories.toList(),
+      ),
+    );
+  }
+
+  Future<void> _onCategoriesSaved(UserModel user) async {
+    await sl<SaveUserDatalocalUseCase>().call(
+      LocalUserDataEntity(
+        uid: user.id.isNotEmpty
+            ? user.id
+            : (FirebaseAuth.instance.currentUser?.uid ?? ''),
+        type: user.type.isNotEmpty ? user.type : UserType.listener.name,
+        categories: user.listeningCategories,
+      ),
+    );
+    if (!mounted) return;
+    context.read<HomeBloc>().add(
+      GetProfileCategoriesEvent(
+        uid: FirebaseAuth.instance.currentUser!.uid,
+        seed: user.listeningCategories,
+      ),
+    );
   }
 
   @override
@@ -134,6 +198,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onSave: _saveChanges,
                           ),
                           const SizedBox(height: 28),
+                          HomeSectionHeader(title: AppTexts.interests),
+                          const SizedBox(height: 18),
+                          _InterestsCard(
+                            selected: _selectedCategories,
+                            onToggle: _toggleCategory,
+                            onSave: _saveCategories,
+                            onSaved: _onCategoriesSaved,
+                          ),
+                          const SizedBox(height: 28),
                           HomeSectionHeader(title: AppTexts.changePassword),
                           const SizedBox(height: 18),
                           _PasswordCard(
@@ -175,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     AppSessionReset.dispatchBlocResets(context);
     await AppSessionReset.clearLocalCaches();
-    await FirebaseAuth.instance.signOut();
+    await AppSessionReset.signOutAuthProviders();
     if (!mounted) return;
     context.go(Routes.login);
   }
@@ -405,6 +478,105 @@ class _AppearanceCard extends StatelessWidget {
   }
 }
 
+class _InterestsCard extends StatelessWidget {
+  const _InterestsCard({
+    required this.selected,
+    required this.onToggle,
+    required this.onSave,
+    required this.onSaved,
+  });
+
+  final Set<String> selected;
+  final void Function(String name, bool selected) onToggle;
+  final VoidCallback onSave;
+  final Future<void> Function(UserModel user) onSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            AppTexts.editInterestsHint,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.3,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: ListeningCategory.values.map((cat) {
+              final isSelected = selected.contains(cat.name);
+              return FilterChip(
+                label: Text(cat.displayName),
+                selected: isSelected,
+                showCheckmark: false,
+                onSelected: (value) => onToggle(cat.name, value),
+                labelStyle: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected ? Colors.white : HomePageTheme.inkPrimary,
+                ),
+                selectedColor: AppColors.primary,
+                backgroundColor: HomePageTheme.canvas,
+                side: BorderSide(
+                  color: isSelected ? AppColors.primary : HomePageTheme.hairline,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Text(
+              '${selected.length}/5',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: HomePageTheme.inkMuted,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          BlocConsumer<ProfileBloc, ProfileState>(
+            listenWhen: (previous, current) =>
+                previous.categoriesEditState != current.categoriesEditState,
+            listener: (context, state) async {
+              if (state.categoriesEditState == RequestState.loaded &&
+                  state.userModel != null) {
+                await onSaved(state.userModel!);
+                if (!context.mounted) return;
+                Toasts.displayToast(AppTexts.interestsUpdated);
+              } else if (state.categoriesEditState == RequestState.error &&
+                  state.error != null &&
+                  state.error!.isNotEmpty) {
+                Toasts.displayToast(
+                  ErrorsHandle.getErrorMessage(context, state.error.toString()),
+                );
+              }
+            },
+            builder: (context, state) {
+              final isLoading =
+                  state.categoriesEditState == RequestState.loading;
+              return AuthGradientButton(
+                label: isLoading ? AppTexts.saving : AppTexts.saveChanges,
+                onPressed: isLoading ? null : onSave,
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.imageFile,
@@ -460,9 +632,8 @@ class _ProfileCard extends StatelessWidget {
                               height: 108,
                               width: 108,
                               fit: BoxFit.cover,
-                              placeholder: (context, url) => Container(
-                                color: HomePageTheme.canvas,
-                              ),
+                              placeholder: (context, url) =>
+                                  Container(color: HomePageTheme.canvas),
                               errorWidget: (context, url, error) => const Icon(
                                 Icons.person_rounded,
                                 size: 48,

@@ -1,6 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive/hive.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/services/notification_service.dart';
@@ -34,6 +36,17 @@ class AppSessionReset {
     tryAdd(() => context.read<HomeTalkerBloc>().add(ResetHomeTalkerEvent()));
     tryAdd(() => context.read<PodcastBloc>().add(ResetPodcastTalkerEvent()));
     tryAdd(() => context.read<PublishBloc>().add(ResetPublishEvent()));
+  }
+
+  /// Clears Firebase + Google sessions. Skipping Google sign-out leaves a stale
+  /// Credential Manager relationship that surfaces as `[16] Account reauth failed`.
+  static Future<void> signOutAuthProviders() async {
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      await sl<GoogleSignIn>().signOut();
+    } catch (_) {}
   }
 
   static Future<void> clearLocalCaches() async {

@@ -99,7 +99,6 @@ class ListenerBottomNavBar extends StatelessWidget {
                         selected: currentIndex == i,
                         mutedColor: muted,
                         onTap: () {
-                          if (currentIndex == i) return;
                           HapticFeedback.selectionClick();
                           onChanged(i);
                         },

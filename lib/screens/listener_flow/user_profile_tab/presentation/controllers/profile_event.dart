@@ -97,6 +97,19 @@ class EditUserProfileEvent extends ProfileEvent {
   });
 }
 
+class UpdateFavouriteCategoriesEvent extends ProfileEvent {
+  final String uid;
+  final List<String> categories;
+
+  const UpdateFavouriteCategoriesEvent({
+    required this.uid,
+    required this.categories,
+  });
+
+  @override
+  List<Object?> get props => [uid, categories];
+}
+
 class ChangePassEvent extends ProfileEvent {
   final String oldpass;
   final String? newpass;

@@ -402,6 +402,25 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
   }
 
   @override
+  Future<UserModel> updateFavouriteCategories(
+    String uid,
+    List<String> categories,
+  ) async {
+    if (categories.isEmpty) {
+      throw Exception("Select at least one category");
+    }
+    if (categories.length > 5) {
+      throw Exception("Maximum 5 categories allowed");
+    }
+
+    await firebaseFirestore.collection('users').doc(uid).update({
+      'categories': categories,
+    });
+
+    return getAllUserProfile(uid);
+  }
+
+  @override
   Future<void> editPassword(String oldPassword, String newPassword) async {
     final user = FirebaseAuth.instance.currentUser;
 

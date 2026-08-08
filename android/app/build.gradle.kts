@@ -43,6 +43,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            // Must match an Android OAuth SHA-1 registered in Firebase, otherwise
+            // Google Sign-In fails with CredMan [16] Account reauth failed.
+            signingConfig = signingConfigs.getByName("release")
+        }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false

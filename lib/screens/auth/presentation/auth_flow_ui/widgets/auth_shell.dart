@@ -207,6 +207,99 @@ class AuthGradientButton extends StatelessWidget {
   }
 }
 
+class AuthGoogleButton extends StatelessWidget {
+  const AuthGoogleButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null;
+
+    return SizedBox(
+      height: 54,
+      width: double.infinity,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(16),
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: isDark
+                  ? Colors.white.withValues(alpha: enabled ? 0.08 : 0.04)
+                  : Colors.white.withValues(alpha: enabled ? 0.95 : 0.55),
+              border: Border.all(
+                color: isDark ? Colors.white24 : Colors.black12,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'G',
+                  style: AppTextStyles.font16White.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF4285F4),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  label,
+                  style: AppTextStyles.font14White.copyWith(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AuthOrDivider extends StatelessWidget {
+  const AuthOrDivider({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final line = isDark ? Colors.white24 : Colors.black12;
+    final textColor = isDark ? Colors.white54 : Colors.black45;
+
+    return Row(
+      children: [
+        Expanded(child: Divider(color: line)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            label,
+            style: AppTextStyles.font14White.copyWith(
+              fontSize: 12,
+              color: textColor,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+        Expanded(child: Divider(color: line)),
+      ],
+    );
+  }
+}
+
 class AuthLinkRow extends StatelessWidget {
   const AuthLinkRow({
     super.key,

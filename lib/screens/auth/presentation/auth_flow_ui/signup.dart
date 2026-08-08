@@ -16,6 +16,7 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_role_selector.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
@@ -291,7 +292,7 @@ class _SignupState extends State<Signup> {
                     .copyWith(fontWeight: FontWeight.w600, fontSize: 13),
               ),
               const SizedBox(height: 10),
-              _RoleSelector(
+              AuthRoleSelector(
                 isTalker: isTalker,
                 onChanged: (talker) => setState(() => isTalker = talker),
               ),
@@ -371,101 +372,6 @@ class _SignupState extends State<Signup> {
                 },
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RoleSelector extends StatelessWidget {
-  const _RoleSelector({
-    required this.isTalker,
-    required this.onChanged,
-  });
-
-  final bool isTalker;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white10 : Colors.white.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? Colors.white12 : Colors.black12,
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _RoleTab(
-              label: UserType.listener.name,
-              selected: !isTalker,
-              onTap: () => onChanged(false),
-            ),
-          ),
-          Expanded(
-            child: _RoleTab(
-              label: UserType.talker.name,
-              selected: isTalker,
-              onTap: () => onChanged(true),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RoleTab extends StatelessWidget {
-  const _RoleTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(11),
-        gradient: selected
-            ? const LinearGradient(
-                colors: [AppColors.primary, AppColors.primary2],
-              )
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.font14White.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? Colors.white
-                    : (Theme.of(context).brightness == Brightness.dark
-                        ? Colors.white70
-                        : Colors.black54),
-              ),
-            ),
           ),
         ),
       ),

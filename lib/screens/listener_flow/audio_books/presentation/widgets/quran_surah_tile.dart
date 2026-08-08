@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -18,6 +19,9 @@ class QuranSurahTile extends StatelessWidget {
     required this.place,
     required this.episode,
     required this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.isSelected = false,
   });
 
   final int surahNumber;
@@ -27,6 +31,9 @@ class QuranSurahTile extends StatelessWidget {
   final String place;
   final EpisodeModel episode;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -35,13 +42,31 @@ class QuranSurahTile extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            if (selectionMode) HapticFeedback.selectionClick();
+            onTap();
+          },
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  HapticFeedback.mediumImpact();
+                  onLongPress!();
+                },
           borderRadius: BorderRadius.circular(18),
           child: Ink(
             decoration: BoxDecoration(
-              color: HomePageTheme.surface,
+              color: isSelected
+                  ? AppColors.primary.withValues(
+                      alpha: HomePageTheme.isDark ? 0.22 : 0.08,
+                    )
+                  : HomePageTheme.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: HomePageTheme.hairline),
+              border: Border.all(
+                color: isSelected
+                    ? AppColors.primary.withValues(alpha: 0.55)
+                    : HomePageTheme.hairline,
+                width: isSelected ? 1.5 : 1,
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(
@@ -56,6 +81,39 @@ class QuranSurahTile extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: Row(
                 children: [
+                  if (selectionMode) ...[
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: isSelected
+                            ? const LinearGradient(
+                                colors: [
+                                  AppColors.primary,
+                                  AppColors.primary2,
+                                ],
+                              )
+                            : null,
+                        color: isSelected ? null : HomePageTheme.canvas,
+                        border: Border.all(
+                          color: isSelected
+                              ? Colors.transparent
+                              : HomePageTheme.inkMuted.withValues(alpha: 0.4),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: isSelected
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Container(
                     width: 48,
                     height: 48,
@@ -126,64 +184,65 @@ class QuranSurahTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      BlocBuilder<FavBloc, FavState>(
-                        builder: (context, state) {
-                          final isFav =
-                              state.favListUUIDS.contains(episode.uuid);
-                          return IconButton(
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 36,
-                              minHeight: 36,
+                  if (!selectionMode)
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        BlocBuilder<FavBloc, FavState>(
+                          builder: (context, state) {
+                            final isFav =
+                                state.favListUUIDS.contains(episode.uuid);
+                            return IconButton(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              onPressed: () {
+                                context.read<FavBloc>().add(
+                                  ToggleFavEvent(
+                                    episode: episode,
+                                    podcastSerisec: const [],
+                                  ),
+                                );
+                              },
+                              icon: Icon(
+                                isFav
+                                    ? Icons.favorite_rounded
+                                    : Icons.favorite_border_rounded,
+                                color: isFav
+                                    ? const Color(0xFFE53935)
+                                    : HomePageTheme.inkMuted,
+                                size: 20,
+                              ),
+                            );
+                          },
+                        ),
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [AppColors.primary, AppColors.primary2],
                             ),
-                            onPressed: () {
-                              context.read<FavBloc>().add(
-                                ToggleFavEvent(
-                                  episode: episode,
-                                  podcastSerisec: const [],
-                                ),
-                              );
-                            },
-                            icon: Icon(
-                              isFav
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
-                              color: isFav
-                                  ? const Color(0xFFE53935)
-                                  : HomePageTheme.inkMuted,
-                              size: 20,
-                            ),
-                          );
-                        },
-                      ),
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [AppColors.primary, AppColors.primary2],
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.3),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
+                          child: const Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),

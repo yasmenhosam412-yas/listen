@@ -16,6 +16,11 @@ abstract class RemoteProfileDataSourse {
 
   Future<UserModel> editUserProfile(String username, String uid, String? image);
 
+  Future<UserModel> updateFavouriteCategories(
+    String uid,
+    List<String> categories,
+  );
+
   Future<List<EpisodeModel>?> getUserPlan(String uid);
 
   Future<List<UserProgressModel>> getUserProgresses();

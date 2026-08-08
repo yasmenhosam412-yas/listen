@@ -11,8 +11,15 @@ abstract class HomeEvent extends Equatable {
 
 class GetProfileCategoriesEvent extends HomeEvent {
   final String uid;
+  final List<String> seed;
 
-  const GetProfileCategoriesEvent({required this.uid});
+  const GetProfileCategoriesEvent({
+    required this.uid,
+    this.seed = const [],
+  });
+
+  @override
+  List<Object?> get props => [uid, seed];
 }
 
 class GetPodcastPopular extends HomeEvent {

@@ -1,0 +1,8 @@
+# Linked Supabase project
+project_id = "mgvsneoaiwwytwzpjjba"
+
+[api]
+enabled = true
+
+[functions.deliver-episode-broadcast]
+verify_jwt = false

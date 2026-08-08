@@ -37,9 +37,39 @@ class UserRepositoryImpl extends UserRepository {
     try {
       final user = await remoteDataSource.login(loginData);
       return Right(user);
+    } on FirebaseException catch (e) {
+      return Left(ServerFailure(_firebaseFailureCode(e)));
     } catch (e) {
-      return Left(ServerFailure("sssssssssss :${e.toString()}"));
+      return Left(ServerFailure(_extractFailureCode(e)));
     }
+  }
+
+  @override
+  Future<Either<Failure, UserModel>> userLoginWithGoogle({
+    String type = '',
+  }) async {
+    try {
+      final user = await remoteDataSource.loginWithGoogle(type: type);
+      return Right(user);
+    } on FirebaseException catch (e) {
+      return Left(ServerFailure(_firebaseFailureCode(e)));
+    } catch (e) {
+      return Left(ServerFailure(_extractFailureCode(e)));
+    }
+  }
+
+  String _firebaseFailureCode(FirebaseException e) =>
+      e.code.isNotEmpty ? e.code : e.toString();
+
+  /// Pulls Firebase-style codes out of wrapped/platform exceptions when possible.
+  String _extractFailureCode(Object e) {
+    final raw = e.toString();
+    final match = RegExp(
+      r'\[(?:firebase_auth|cloud_firestore|google_sign_in)/([^\]]+)\]',
+      caseSensitive: false,
+    ).firstMatch(raw);
+    if (match != null) return match.group(1)!;
+    return raw;
   }
 
   @override
@@ -78,10 +108,10 @@ class UserRepositoryImpl extends UserRepository {
   }
 
   @override
-  Future<Either<Failure, String>> getUserType(String uid) async {
+  Future<Either<Failure, LocalUserDataEntity>> getUserType(String uid) async {
     try {
-      final type = await remoteDataSource.getUserType(uid);
-      return Right(type);
+      final session = await remoteDataSource.getUserType(uid);
+      return Right(session);
     } catch (e) {
       return Left(ServerFailure(e.toString()));
     }

@@ -15,6 +15,20 @@ class ErrorsHandle {
       return AppTexts.userNotFound;
     } else if (errorCode.contains("email-already-in-use")) {
       return AppTexts.emailAlreadyInUse;
+    } else if (errorCode.contains("google_reauth_failed") ||
+        errorCode.contains("account reauth failed") ||
+        errorCode.contains("clientconfigurationerror") ||
+        errorCode.contains("providerconfigurationerror")) {
+      return AppTexts.googleSignInConfigError;
+    } else if (errorCode.contains("sign_in_canceled") ||
+        errorCode.contains("sign_in_cancelled") ||
+        errorCode == "canceled" ||
+        errorCode == "cancelled" ||
+        errorCode.contains("cancelled by user") ||
+        errorCode.contains("canceled by user") ||
+        errorCode.contains("googlesigninexceptioncode.canceled") ||
+        errorCode.contains("googlesigninexceptioncode.interrupted")) {
+      return AppTexts.googleSignInCanceled;
     } else if (errorCode.contains("operation-not-allowed")) {
       return AppTexts.operationNotAllowed;
     } else if (errorCode.contains("weak-password")) {
@@ -33,6 +47,10 @@ class ErrorsHandle {
         errorCode.contains("software caused connection") ||
         (errorCode.contains("network") && !errorCode.contains("malformed"))) {
       return AppTexts.noInternet;
+    } else if (errorCode.contains("role_mismatch_listener")) {
+      return AppTexts.roleMismatchListener;
+    } else if (errorCode.contains("role_mismatch_talker")) {
+      return AppTexts.roleMismatchTalker;
     } else if (errorCode.contains("malformed")) {
       return AppTexts.invalidData;
     } else {

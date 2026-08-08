@@ -158,6 +158,22 @@ class ProfileRepoImpl extends ProfileRepository {
   }
 
   @override
+  Future<Either<Failure, UserModel>> updateFavouriteCategories(
+    String uid,
+    List<String> categories,
+  ) async {
+    try {
+      final user = await remoteProfileDataSourse.updateFavouriteCategories(
+        uid,
+        categories,
+      );
+      return Right(user);
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> editPassword(
     String oldPass,
     String newPass,

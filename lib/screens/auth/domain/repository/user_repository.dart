@@ -10,6 +10,8 @@ import '../../../../core/errors/failure.dart';
 abstract class UserRepository {
   Future<Either<Failure, UserModel>> userLogin(LoginEntity loginData);
 
+  Future<Either<Failure, UserModel>> userLoginWithGoogle({String type = ''});
+
   Future<Either<Failure, UserModel>> userSignup(SignupEntity signupData);
 
   Future<Either<Failure, String>> userForgetPass(
@@ -20,5 +22,5 @@ abstract class UserRepository {
 
   Future<Either<Failure, LocalUserDataEntity>> getUserData();
 
-  Future<Either<Failure, String>> getUserType(String uid);
+  Future<Either<Failure, LocalUserDataEntity>> getUserType(String uid);
 }

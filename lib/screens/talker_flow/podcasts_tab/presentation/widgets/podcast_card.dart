@@ -1,21 +1,20 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
-import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
-import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 
 class PodcastCard extends StatelessWidget {
   final PodcastEpisodePublishModel episode;
   final VoidCallback onTap;
+  final VoidCallback? onAnnounce;
 
   const PodcastCard({
     super.key,
     required this.episode,
     required this.onTap,
+    this.onAnnounce,
   });
 
   @override
@@ -95,40 +94,26 @@ class PodcastCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            constraints: const BoxConstraints(),
-                            padding: const EdgeInsets.all(6),
-                            icon: Icon(
-                              episode.notificationsDisabled
-                                  ? Icons.notifications_off_rounded
-                                  : Icons.notifications_active_rounded,
-                              color: episode.notificationsDisabled
-                                  ? Colors.white70
-                                  : Colors.white,
-                              size: 18,
+                      if (onAnnounce != null)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Material(
+                            color: Colors.black.withValues(alpha: 0.4),
+                            shape: const CircleBorder(),
+                            child: IconButton(
+                              constraints: const BoxConstraints(),
+                              padding: const EdgeInsets.all(6),
+                              icon: const Icon(
+                                Icons.campaign_rounded,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              onPressed: onAnnounce,
+                              tooltip: AppTexts.announceEpisodeTooltip,
                             ),
-                            onPressed: () {
-                              context.read<PodcastBloc>().add(
-                                UpdatePublishEpisodeTalkerEvent(
-                                  episode.copyWith(
-                                    notificationsDisabled:
-                                        !episode.notificationsDisabled,
-                                  ),
-                                ),
-                              );
-                            },
-                            tooltip: episode.notificationsDisabled
-                                ? AppTexts.enableNotifications
-                                : AppTexts.disableNotifications,
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
