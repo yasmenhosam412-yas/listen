@@ -311,11 +311,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   Never _throwMappedGoogleSignInException(GoogleSignInException e) {
-    if (kDebugMode) {
-      print(
-        "Google login GoogleSignInException: ${e.code} — ${e.description}",
-      );
-    }
+    // Keep visible in release/appbundle logs (logcat) for SHA / OAuth misconfig.
+    debugPrint(
+      "Google login GoogleSignInException: ${e.code} — ${e.description}",
+    );
     if (_isUserCanceled(e)) {
       throw FirebaseAuthException(
         code: 'sign_in_canceled',

@@ -50,7 +50,7 @@
   "user_not_found": "لا يوجد مستخدم بهذا البريد الإلكتروني.",
   "email_already_in_use": "هذا البريد الإلكتروني مسجل بالفعل.",
   "operation_not_allowed": "طريقة تسجيل الدخول هذه غير مفعلة.",
-  "google_sign_in_config_error": "فشل تسجيل الدخول بجوجل. أضف بصمة SHA-1 للتطبيق في إعدادات مشروع Firebase ثم نزّل google-services.json من جديد.",
+  "google_sign_in_config_error": "فشل تسجيل الدخول بجوجل. أضف بصمة SHA-1 في Firebase (بما فيها بصمة مفتاح توقيع Play من App signing)، ثم نزّل google-services.json من جديد.",
   "google_sign_in_canceled": "تم إلغاء تسجيل الدخول بجوجل.",
   "weak_password": "كلمة المرور ضعيفة جدًا. حاول استخدام كلمة أقوى.",
   "unexpected_error": "حدث خطأ غير متوقع. حاول مرة أخرى.",

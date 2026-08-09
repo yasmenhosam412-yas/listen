@@ -50,7 +50,7 @@
   "user_not_found": "User not found",
   "email_already_in_use": "Email already in use",
   "operation_not_allowed": "This sign-in method is not enabled. Enable Email/Password or Google in Firebase Authentication.",
-  "google_sign_in_config_error": "Google Sign-In failed. Add this app's SHA-1 fingerprint in Firebase Project Settings, then download a fresh google-services.json.",
+  "google_sign_in_config_error": "Google Sign-In failed. Add this app's SHA-1 in Firebase (including Play Console → App signing key SHA-1 for store builds), then download a fresh google-services.json.",
   "google_sign_in_canceled": "Google sign-in was cancelled.",
   "weak_password": "Password is too weak",
   "unexpected_error": "An unexpected error occurred",
