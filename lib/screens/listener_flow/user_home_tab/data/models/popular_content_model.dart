@@ -70,6 +70,18 @@ class EpisodeStats extends Equatable {
     );
   }
 
+  /// Keeps the larger counter on each field so optimistic UI is not overwritten
+  /// by a stale snapshot.
+  EpisodeStats mergePreferHigher(EpisodeStats other) {
+    return EpisodeStats(
+      likesCount: max(likesCount, other.likesCount),
+      commentsCount: max(commentsCount, other.commentsCount),
+      reviewsCount: max(reviewsCount, other.reviewsCount),
+      sharesCount: max(sharesCount, other.sharesCount),
+      listenersCount: max(listenersCount, other.listenersCount),
+    );
+  }
+
   @override
   List<Object?> get props => [
     likesCount,

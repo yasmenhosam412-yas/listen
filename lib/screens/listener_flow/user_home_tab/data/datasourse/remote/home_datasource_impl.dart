@@ -243,6 +243,65 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
     int page = 1,
     int limitPerPage = 25,
   }) async {
+    List<EpisodeModel> best = const [];
+    try {
+      best = await _fetchTaddySeriesEpisodes(
+        uuid,
+        page: page,
+        limitPerPage: limitPerPage,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        print('Taddy series episodes failed for $uuid: $e');
+      }
+    }
+
+    // Episode UUIDs can look like a 1-episode series. Resolve the real series.
+    if (best.length <= 1) {
+      final seriesId = await _resolveSeriesUuid(uuid);
+      if (seriesId != null && seriesId.isNotEmpty && seriesId != uuid) {
+        try {
+          final fromSeries = await _fetchTaddySeriesEpisodes(
+            seriesId,
+            page: page,
+            limitPerPage: limitPerPage,
+          );
+          if (fromSeries.length > best.length) {
+            return [
+              for (final episode in fromSeries)
+                episode.copyWith(
+                  userId: (episode.userId?.trim().isNotEmpty ?? false)
+                      ? episode.userId
+                      : seriesId,
+                ),
+            ];
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            print('Taddy series episodes failed for $seriesId: $e');
+          }
+        }
+      }
+
+      final channelId = (seriesId != null && seriesId.isNotEmpty)
+          ? seriesId
+          : uuid;
+      final published = await _fetchPublishedChannelEpisodes(
+        channelId,
+        page: page,
+        limitPerPage: limitPerPage,
+      );
+      if (published.length > best.length) return published;
+    }
+
+    return best;
+  }
+
+  Future<List<EpisodeModel>> _fetchTaddySeriesEpisodes(
+    String uuid, {
+    required int page,
+    required int limitPerPage,
+  }) async {
     const String query = """
 query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
   getPodcastSeries(uuid: \$uuid) {
@@ -260,23 +319,77 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
 }
 """;
 
-    final variables = {
+    final data = await _postGraphQL(query, {
       "uuid": uuid,
       "page": page,
-      "limitPerPage": limitPerPage,
-    };
-
-    final data = await _postGraphQL(query, variables);
+      "limitPerPage": limitPerPage > 25 ? 25 : limitPerPage,
+    });
     final series = data["getPodcastSeries"] as Map<String, dynamic>?;
-
     if (series == null || series["episodes"] == null) {
       return [];
     }
 
+    final seriesUuid = series["uuid"]?.toString();
     final List<dynamic> episodesJson = series["episodes"];
-    return episodesJson
-        .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
+    return episodesJson.map((raw) {
+      final json = Map<String, dynamic>.from(raw as Map);
+      if (seriesUuid != null && seriesUuid.isNotEmpty) {
+        json['userId'] ??= seriesUuid;
+      }
+      return EpisodeModel.fromJson(json);
+    }).toList();
+  }
+
+  Future<String?> _resolveSeriesUuid(String uuid) async {
+    if (uuid.trim().isEmpty) return null;
+    try {
+      final taddy = await getPodcastEpisode(uuid);
+      final seriesId = taddy?.userId?.trim();
+      if (seriesId != null && seriesId.isNotEmpty) return seriesId;
+    } catch (_) {}
+    try {
+      final published = await _searchFirebase(uuid, '');
+      final seriesId = published?.userId?.trim();
+      if (seriesId != null && seriesId.isNotEmpty) return seriesId;
+    } catch (_) {}
+    return null;
+  }
+
+  Future<List<EpisodeModel>> _fetchPublishedChannelEpisodes(
+    String channelId, {
+    required int page,
+    required int limitPerPage,
+  }) async {
+    if (channelId.trim().isEmpty) return [];
+
+    Future<List<EpisodeModel>> fromChannel(String id) async {
+      var query = firestore
+          .collection('podcasts')
+          .doc(id)
+          .collection('episodes_published')
+          .limit(page * limitPerPage);
+      final snap = await query.get();
+      if (snap.docs.isEmpty) return [];
+      final start = (page - 1) * limitPerPage;
+      if (start >= snap.docs.length) return [];
+      return snap.docs
+          .skip(start)
+          .take(limitPerPage)
+          .map((doc) => EpisodeModel.fromJson(_prepareFirebaseData(doc, id)))
+          .toList();
+    }
+
+    final direct = await fromChannel(channelId);
+    if (direct.isNotEmpty) return direct;
+
+    final found = await _searchFirebase(channelId, '');
+    final publisherId = found?.userId?.trim();
+    if (publisherId != null &&
+        publisherId.isNotEmpty &&
+        publisherId != channelId) {
+      return fromChannel(publisherId);
+    }
+    return const [];
   }
 
   @override

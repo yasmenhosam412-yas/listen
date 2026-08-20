@@ -65,7 +65,11 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         imageUrl: event.episode.imageUrl,
         subtitle: event.episode.title,
         podcastSeries: event.podcastSerisec,
-        description: event.episode.description, source: event.episode.source ?? "",
+        description: event.episode.description,
+        source: event.episode.source ?? '',
+        seriesId: (event.episode.userId ?? '').trim().isNotEmpty
+            ? event.episode.userId
+            : event.episode.uuid,
       );
 
       final newEpisodes = List<FavModel>.from(state.favListEoisodes)
@@ -77,7 +81,10 @@ class FavBloc extends Bloc<FavEvent, FavState> {
       );
     }
 
-    final toggleResponse = await toggleFavUseCase.call(event.episode, event.podcastSerisec);
+    final toggleResponse = await toggleFavUseCase.call(
+      event.episode,
+      event.podcastSerisec,
+    );
 
     toggleResponse.fold(
       (failure) {

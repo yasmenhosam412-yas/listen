@@ -12,10 +12,12 @@ import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/pages/audio_books_tab.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
+import 'package:liste/screens/listener_flow/offline_library/offline_playback.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
@@ -27,6 +29,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/controlle
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/profile_page.dart';
@@ -75,7 +78,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
   int _lastSavedSeconds = -1;
   bool _streakRecordedThisSession = false;
 
-  /// Top-left of the play FAB; `null` keeps the default bottom-end spot.
   Offset? _fabOffset;
   Offset? _fabPointerStart;
   Offset? _fabOffsetAtPointerDown;
@@ -197,16 +199,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
         return PublishedTab(
           onSelectNew: _onSelectNewPodcast,
           onComplete: (episode, _) => _onEpisodeFinished(
-                episode,
-                audioHandler.playbackState.value,
-                stopPlayback: true,
-              ),
+            episode,
+            audioHandler.playbackState.value,
+            stopPlayback: true,
+          ),
         );
       case 2:
-        return QuranTab(
-          key: _quranTabKey,
-          onSelectNew: _onSelectNewPodcast,
-        );
+        return QuranTab(key: _quranTabKey, onSelectNew: _onSelectNewPodcast);
       case 3:
         return FavScreen(onSelectNew: _onSelectNewPodcast);
       case 4:
@@ -238,10 +237,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   /// Keep local UI state aligned with the background [audioHandler] session.
   /// MainScreen can be recreated while audio keeps playing, which used to leave
   /// [currentPodcast] null and show a false "select something first" toast.
-  void _syncFromAudioHandler({
-    MediaItem? item,
-    bool revealMiniPlayer = false,
-  }) {
+  void _syncFromAudioHandler({MediaItem? item, bool revealMiniPlayer = false}) {
     final active = item ?? audioHandler.mediaItem.value;
     if (active == null) return;
 
@@ -249,7 +245,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
     if (mediaUrl.isEmpty) return;
 
     final uuid = (active.extras?['uuid'] as String?)?.trim() ?? '';
-    final resolved = (uuid.isNotEmpty ? _findEpisodeByUuid(uuid) : null) ??
+    final resolved =
+        (uuid.isNotEmpty ? _findEpisodeByUuid(uuid) : null) ??
         _episodeFromMediaItem(active);
 
     if (!resolved.hasPlayableMedia && mediaUrl.isEmpty) return;
@@ -260,7 +257,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final playing = audioHandler.playbackState.value.playing;
     final shouldReveal = revealMiniPlayer || playing;
-    final unchanged = currentPodcast?.uuid == episode.uuid &&
+    final unchanged =
+        currentPodcast?.uuid == episode.uuid &&
         currentPodcast?.mediaUrl == episode.mediaUrl &&
         (!shouldReveal || showMiniPlayer);
 
@@ -332,7 +330,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       uuid: item.extras?['uuid'] as String? ?? '',
       title: item.title,
       description: item.displayDescription ?? '',
-      mediaUrl: item.id,
+      mediaUrl: OfflinePlayback.remoteUrlOf(item),
       imageUrl: item.artUri?.toString() ?? '',
       source: item.extras?['source'] as String?,
       userId: item.extras?['userId'] as String?,
@@ -359,8 +357,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final duration = audioHandler.mediaItem.value?.duration;
     final totalSeconds = duration?.inSeconds ?? 0;
-    final isLastInQueue =
-        stopPlayback || !_hasNextEpisodeInQueue(state);
+    final isLastInQueue = stopPlayback || !_hasNextEpisodeInQueue(state);
 
     await _progressStore.saveProgress(
       episode.uuid,
@@ -447,6 +444,88 @@ class _MainScreenListenerState extends State<MainScreenListener>
     });
 
     _handleAudioTransition(podcast, progress.inSeconds);
+    _requestSeriesEpisodes(podcast);
+  }
+
+  List<EpisodeModel> _seriesEpisodesFor(EpisodeModel episode, HomeState state) {
+    List<EpisodeModel> best = [];
+    final keys = <String>{
+      (episode.userId ?? '').trim(),
+      episode.uuid.trim(),
+    };
+    for (final key in keys) {
+      if (key.isEmpty) continue;
+      final list = state.podcastEpisodes[key] ?? const <EpisodeModel>[];
+      if (list.length > best.length) best = list;
+    }
+    for (final list in state.podcastEpisodes.values) {
+      if (list.any((e) => e.uuid == episode.uuid) && list.length > best.length) {
+        best = list;
+      }
+    }
+    return best;
+  }
+
+  void _requestSeriesEpisodes(EpisodeModel episode) {
+    if (isQuranEpisode(episode)) {
+      _hydrateQuranQueue(episode);
+      return;
+    }
+    if (currentPodcastEpisodes.where((e) => e.hasPlayableMedia).length > 1) {
+      return;
+    }
+    final key = (episode.userId ?? '').trim().isNotEmpty
+        ? episode.userId!.trim()
+        : episode.uuid.trim();
+    if (key.isEmpty) return;
+    context.read<HomeBloc>().add(
+      GetPodcastEpisodesEvent(uuid: key, page: 1, limit: 25),
+    );
+  }
+
+  void _hydrateQuranQueue(EpisodeModel episode) {
+    if (currentPodcastEpisodes.length >= 114 &&
+        currentPodcastEpisodes.any((e) => e.uuid == episode.uuid)) {
+      return;
+    }
+    final all = allQuranSurahEpisodes();
+    setState(() => currentPodcastEpisodes = all);
+    _growPlaybackQueue(all, episode);
+  }
+
+  void _syncEpisodesFromHomeState(HomeState state) {
+    final current = currentPodcast;
+    if (current == null || isQuranEpisode(current)) return;
+    final list = _seriesEpisodesFor(current, state);
+    if (list.length <= 1) return;
+    if (list.length <= currentPodcastEpisodes.length &&
+        currentPodcastEpisodes.any((e) => e.uuid == current.uuid)) {
+      return;
+    }
+    setState(() => currentPodcastEpisodes = list);
+    _growPlaybackQueue(list, current);
+  }
+
+  void _growPlaybackQueue(
+    List<EpisodeModel> episodes,
+    EpisodeModel current,
+  ) {
+    final playlist = episodes
+        .where((e) => e.mediaUrl.trim().isNotEmpty)
+        .toList();
+    if (playlist.length <= 1) return;
+    if (!playlist.any((e) => e.uuid == current.uuid)) return;
+
+    final startIndex = playlist.indexWhere((e) => e.uuid == current.uuid);
+    final keepCanonicalOrder = isQuranEpisode(current);
+    final ordered = keepCanonicalOrder || startIndex <= 0
+        ? playlist
+        : [
+            ...playlist.sublist(startIndex),
+            ...playlist.sublist(0, startIndex),
+          ];
+    final mediaItems = ordered.map(_mediaItemForEpisode).toList();
+    audioHandler.updateQueue(mediaItems);
   }
 
   Future<void> _handleAudioTransition(
@@ -469,27 +548,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   MediaItem _mediaItemForEpisode(EpisodeModel episode, {int progress = 0}) {
-    return MediaItem(
-      id: episode.mediaUrl,
-      album: "Listen",
-      title: episode.title,
-      artUri: () {
-        final raw = episode.imageUrl.trim();
-        if (raw.isEmpty) return null;
-        final optimized = NetworkImageUrlOptimizer.optimize(
-          raw,
-          NetworkImagePreset.thumb,
-        );
-        return Uri.tryParse(optimized);
-      }(),
-      displayDescription: episode.description,
-      extras: {
-        'uuid': episode.uuid,
-        'progress': progress,
-        'contentType': episode.contentType.name,
-        'userId': episode.userId,
-        'source': episode.source,
-      },
+    return OfflinePlayback.mediaItemFor(
+      episode,
+      context.read<OfflineLibraryCubit>(),
+      progress: progress,
     );
   }
 
@@ -502,12 +564,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
       final playlist = currentPodcastEpisodes
           .where((e) => e.mediaUrl.trim().isNotEmpty)
           .toList();
-      final usePlaylist = playlist.length > 1 &&
-          playlist.any((e) => e.uuid == podcast.uuid);
+      final usePlaylist =
+          playlist.length > 1 && playlist.any((e) => e.uuid == podcast.uuid);
 
       if (usePlaylist) {
         final startIndex = playlist.indexWhere((e) => e.uuid == podcast.uuid);
-        final ordered = startIndex <= 0
+        final keepCanonicalOrder = isQuranEpisode(podcast);
+        final ordered = keepCanonicalOrder || startIndex <= 0
             ? playlist
             : [
                 ...playlist.sublist(startIndex),
@@ -524,11 +587,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
         final vol = autoPlay ? await SystemVolume.getVolume() : 1.0;
         final canAutoPlay = autoPlay && vol > 0.0;
+        final playIndex = keepCanonicalOrder
+            ? (startIndex < 0 ? 0 : startIndex)
+            : 0;
 
         await audioHandler.updateQueue(mediaItems);
         await audioHandler.player.seek(
           Duration(seconds: progress),
-          index: 0,
+          index: playIndex,
         );
 
         if (canAutoPlay) {
@@ -663,6 +729,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 }
               }
 
+              if (currentPodcast != null) {
+                _syncEpisodesFromHomeState(state);
+              }
+
               if (state.lastListenState == RequestState.loaded &&
                   state.lastListenEntity != null) {
                 if (currentPodcast == null) {
@@ -690,6 +760,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                     position.inSeconds,
                     autoPlay: false,
                   );
+                  _requestSeriesEpisodes(lastEpisode);
                 }
               }
             },
@@ -842,10 +913,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         final savedProgress = await _progressStore.getProgress(
           currentPodcast!.uuid,
         );
-        _loadAudio(
-          currentPodcast!,
-          progress: savedProgress?.inSeconds ?? 0,
-        );
+        _loadAudio(currentPodcast!, progress: savedProgress?.inSeconds ?? 0);
       }
       return;
     }
@@ -889,6 +957,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       );
 
       _loadAudio(lastEpisode, progress: finalProgressSeconds);
+      _requestSeriesEpisodes(lastEpisode);
     } else {
       Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
     }

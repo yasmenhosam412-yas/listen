@@ -27,6 +27,7 @@ import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_d
 import 'package:liste/screens/listener_flow/audio_books/data/repos/books_repo_impl.dart';
 import 'package:liste/screens/listener_flow/audio_books/domain/usecase/get_audio_books_usecase.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
+import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasource_published_impl.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/repositories/published_repo_impl.dart';
@@ -115,6 +116,7 @@ class ServiceLocator {
     await _prunePodcastCacheIfNeeded(podcastBox);
 
     sl.registerLazySingleton<Box>(() => podcastBox);
+    sl.registerLazySingleton<OfflineLibraryStore>(OfflineLibraryStore.new);
 
     sl.registerLazySingleton(() => FirebaseAuth.instance);
     sl.registerLazySingleton(() => FirebaseFirestore.instance);
@@ -136,16 +138,15 @@ class ServiceLocator {
       ),
     );
 
-    dio.interceptors.add(RetryInterceptor(
-      dio: dio,
-      logPrint: print,
-      retries: 2,
-      retryDelays: const [
-        Duration(seconds: 2),
-        Duration(seconds: 5),
-      ],
-      retryableExtraStatuses: {429}, // Taddy API Rate Limit
-    ));
+    dio.interceptors.add(
+      RetryInterceptor(
+        dio: dio,
+        logPrint: print,
+        retries: 2,
+        retryDelays: const [Duration(seconds: 2), Duration(seconds: 5)],
+        retryableExtraStatuses: {429}, // Taddy API Rate Limit
+      ),
+    );
     if (kDebugMode && _enableNetworkUsageLogs) {
       dio.interceptors.add(_NetworkUsageInterceptor());
     }
@@ -402,8 +403,9 @@ class _NetworkUsageInterceptor extends Interceptor {
   }
 
   int _estimateResponseBytes(Response<dynamic> response) {
-    final headerLength =
-        int.tryParse(response.headers.value(Headers.contentLengthHeader) ?? '');
+    final headerLength = int.tryParse(
+      response.headers.value(Headers.contentLengthHeader) ?? '',
+    );
     if (headerLength != null && headerLength >= 0) return headerLength;
 
     final data = response.data;

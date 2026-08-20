@@ -12,5 +12,6 @@ class AppImages{
   static const String doubleTab = 'assets/icons/double_tab.gif';
   static const String podcast = 'assets/images/podcast.svg';
   static const String noImage = 'assets/icons/logo.png';
+  static const String reminderyAppIcon = 'assets/icons/remindery.png';
 
 }

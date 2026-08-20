@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
@@ -15,6 +17,9 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/widgets/fa
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/widgets/fav_header.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/widgets/fav_search_bar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/grid_shimmer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -25,7 +30,8 @@ class FavScreen extends StatefulWidget {
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  ) onSelectNew;
+  )
+  onSelectNew;
 
   const FavScreen({super.key, required this.onSelectNew});
 
@@ -37,6 +43,7 @@ class _FavScreenState extends State<FavScreen> {
   EpisodeModel? selectedPodcast;
   String _searchQuery = '';
   bool _quranOnly = false;
+  bool _openingEpisode = false;
 
   @override
   void initState() {
@@ -80,9 +87,9 @@ class _FavScreenState extends State<FavScreen> {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(0xFFE53935).withValues(
-                          alpha: HomePageTheme.isDark ? 0.18 : 0.12,
-                        ),
+                        const Color(
+                          0xFFE53935,
+                        ).withValues(alpha: HomePageTheme.isDark ? 0.18 : 0.12),
                         Colors.transparent,
                       ],
                     ),
@@ -122,7 +129,8 @@ class _FavScreenState extends State<FavScreen> {
 
                   final allFavs = state.favListEoisodes;
                   final visibleItems = _filterFavs(allFavs);
-                  final isEmptyLibrary = allFavs.isEmpty &&
+                  final isEmptyLibrary =
+                      allFavs.isEmpty &&
                       state.requestState == RequestState.loaded;
 
                   return Column(
@@ -162,13 +170,13 @@ class _FavScreenState extends State<FavScreen> {
                         child: isEmptyLibrary
                             ? const FavEmptyState()
                             : visibleItems.isEmpty
-                                ? FavEmptyState(filtered: _hasActiveFilters)
-                                : _FavoritesGrid(
-                                    items: visibleItems,
-                                    onPodcastSelected: _onPodcastSelected,
-                                    mapToSeries: _mapToSeries,
-                                    mapToEpisode: _mapToEpisode,
-                                  ),
+                            ? FavEmptyState(filtered: _hasActiveFilters)
+                            : _FavoritesGrid(
+                                items: visibleItems,
+                                onPodcastSelected: _onPodcastSelected,
+                                mapToSeries: _mapToSeries,
+                                mapToEpisode: _mapToEpisode,
+                              ),
                       ),
                     ],
                   );
@@ -199,20 +207,26 @@ class _FavScreenState extends State<FavScreen> {
       orElse: () => null,
     );
 
-    return foundEpisode ??
-        EpisodeModel(
-          uuid: favItem.uuid ?? '',
-          title: favItem.subtitle ?? '',
-          description: favItem.description ?? '',
-          mediaUrl: favItem.audioUrl ?? '',
-          imageUrl: favItem.imageUrl ?? '',
-          rating: 0,
-          source: favItem.source,
-          contentType:
-              (favItem.audioUrl?.contains('youtube') == true ||
-                  favItem.audioUrl?.contains('youtu.be') == true)
-              ? ContentType.youtube
-              : ContentType.audio,
+    final seriesId = (foundEpisode?.userId ?? favItem.seriesId ?? '').trim();
+
+    return (foundEpisode ??
+            EpisodeModel(
+              uuid: favItem.uuid ?? '',
+              title: favItem.subtitle ?? '',
+              description: favItem.description ?? '',
+              mediaUrl: favItem.audioUrl ?? '',
+              imageUrl: favItem.imageUrl ?? '',
+              rating: 0,
+              source: favItem.source,
+              contentType:
+                  (favItem.audioUrl?.contains('youtube') == true ||
+                      favItem.audioUrl?.contains('youtu.be') == true)
+                  ? ContentType.youtube
+                  : ContentType.audio,
+            ))
+        .copyWith(
+          userId: seriesId.isNotEmpty ? seriesId : foundEpisode?.userId,
+          source: (foundEpisode?.source ?? favItem.source),
         );
   }
 
@@ -223,16 +237,142 @@ class _FavScreenState extends State<FavScreen> {
     );
   }
 
-  void _onPodcastSelected(EpisodeModel podcast, List<EpisodeModel> episodes) {
+  Future<void> _onPodcastSelected(
+    EpisodeModel podcast,
+    List<EpisodeModel> episodes,
+  ) async {
     if (podcast.contentType == ContentType.youtube) {
       _showVideoOverlay(podcast);
       return;
     }
 
-    if (selectedPodcast?.uuid == podcast.uuid) return;
+    if (_openingEpisode) return;
+
+    var seriesId = (podcast.userId ?? '').trim().isNotEmpty
+        ? podcast.userId!.trim()
+        : podcast.uuid.trim();
+
+    var queue = _longestQueue(podcast, episodes);
+
+    if (isQuranEpisode(podcast)) {
+      queue = allQuranSurahEpisodes();
+    } else {
+      final cached = _queueFromHomeBloc(podcast);
+      if (cached.length > queue.length) queue = cached;
+    }
+
+    if (!isQuranEpisode(podcast) && queue.where((e) => e.hasPlayableMedia).length <= 1) {
+      _openingEpisode = true;
+      try {
+        final fetched = await _fetchSeriesQueue(podcast, seriesId);
+        if (fetched.length > queue.length) queue = fetched;
+        final resolvedSeries = queue
+            .map((e) => (e.userId ?? '').trim())
+            .firstWhere((id) => id.isNotEmpty, orElse: () => seriesId);
+        if (resolvedSeries.isNotEmpty) seriesId = resolvedSeries;
+      } finally {
+        _openingEpisode = false;
+      }
+      if (!mounted) return;
+    }
+
+    queue = [
+      for (final episode in queue)
+        episode.copyWith(
+          userId: (episode.userId ?? '').trim().isNotEmpty
+              ? episode.userId
+              : seriesId,
+        ),
+    ];
+    if (!queue.any((e) => e.uuid == podcast.uuid)) {
+      queue = [
+        podcast.copyWith(
+          userId: seriesId.isNotEmpty ? seriesId : podcast.userId,
+        ),
+        ...queue,
+      ];
+    }
+
+    if (queue.length > 1 && mounted) {
+      context.read<HomeBloc>().add(
+        SeedPodcastEpisodesEvent(
+          keys: [
+            if (seriesId.isNotEmpty) seriesId,
+            podcast.uuid,
+          ],
+          episodes: queue,
+          page: 1,
+          reachedMax: queue.length < 25,
+        ),
+      );
+    }
 
     setState(() => selectedPodcast = podcast);
-    widget.onSelectNew(podcast, Duration.zero, episodes);
+    final selected = queue.firstWhere(
+      (e) => e.uuid == podcast.uuid,
+      orElse: () => podcast,
+    );
+    widget.onSelectNew(
+      selected.copyWith(
+        userId: seriesId.isNotEmpty ? seriesId : selected.userId,
+        source: selected.source ?? podcast.source,
+      ),
+      Duration.zero,
+      queue,
+    );
+  }
+
+  List<EpisodeModel> _longestQueue(
+    EpisodeModel podcast,
+    List<EpisodeModel> episodes,
+  ) {
+    final queue = episodes.any((e) => e.uuid == podcast.uuid)
+        ? List<EpisodeModel>.from(episodes)
+        : <EpisodeModel>[podcast, ...episodes];
+    return queue;
+  }
+
+  List<EpisodeModel> _queueFromHomeBloc(EpisodeModel podcast) {
+    final state = context.read<HomeBloc>().state;
+    List<EpisodeModel> best = [];
+    final keys = <String>{
+      (podcast.userId ?? '').trim(),
+      podcast.uuid.trim(),
+    };
+    for (final key in keys) {
+      if (key.isEmpty) continue;
+      final list = state.podcastEpisodes[key] ?? const <EpisodeModel>[];
+      if (list.length > best.length) best = list;
+    }
+    for (final list in state.podcastEpisodes.values) {
+      if (list.any((e) => e.uuid == podcast.uuid) && list.length > best.length) {
+        best = list;
+      }
+    }
+    return best;
+  }
+
+  Future<List<EpisodeModel>> _fetchSeriesQueue(
+    EpisodeModel podcast,
+    String seriesId,
+  ) async {
+    List<EpisodeModel> best = [];
+    final ids = <String>{
+      if (seriesId.trim().isNotEmpty) seriesId.trim(),
+      if (podcast.uuid.trim().isNotEmpty) podcast.uuid.trim(),
+    };
+    for (final id in ids) {
+      final result = await sl<GetPodcastEpisodesUseCase>().call(
+        id,
+        page: 1,
+        limitPerPage: 25,
+        forceRefresh: true,
+      );
+      final fetched = result.fold((_) => <EpisodeModel>[], (eps) => eps);
+      if (fetched.length > best.length) best = fetched;
+      if (best.length > 1) break;
+    }
+    return best;
   }
 }
 

@@ -87,15 +87,34 @@ class GetPodcastEpisodesEvent extends HomeEvent {
   final String uuid;
   final int page;
   final int limit;
+  final bool forceRefresh;
 
   const GetPodcastEpisodesEvent({
     required this.uuid,
     this.page = 1,
     this.limit = 25,
+    this.forceRefresh = false,
   });
 
   @override
-  List<Object?> get props => [uuid, page, limit];
+  List<Object?> get props => [uuid, page, limit, forceRefresh];
+}
+
+class SeedPodcastEpisodesEvent extends HomeEvent {
+  final List<String> keys;
+  final List<EpisodeModel> episodes;
+  final int page;
+  final bool reachedMax;
+
+  const SeedPodcastEpisodesEvent({
+    required this.keys,
+    required this.episodes,
+    this.page = 1,
+    this.reachedMax = false,
+  });
+
+  @override
+  List<Object?> get props => [keys, episodes, page, reachedMax];
 }
 
 class GetPodcastEpisodeEvent extends HomeEvent {

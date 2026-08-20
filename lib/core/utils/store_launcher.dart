@@ -4,19 +4,30 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const String joyPlayStorePackageId = 'com.yasmen.joy';
+const String reminderyPlayStorePackageId = 'com.yasmen.remindery';
 
 const String joyPlayStoreWebUrl =
     'https://play.google.com/store/apps/details?id=$joyPlayStorePackageId';
 
+const String reminderyPlayStoreWebUrl =
+    'https://play.google.com/store/apps/details?id=$reminderyPlayStorePackageId';
+
 const MethodChannel _playStoreChannel = MethodChannel('com.yasmen.liste/play_store');
 
 /// Opens the Joy app install page in Google Play (Play Store app on Android).
-Future<bool> openJoyOnPlayStore() async {
+Future<bool> openJoyOnPlayStore() =>
+    openAppOnPlayStore(joyPlayStorePackageId);
+
+/// Opens the Remindery app install page in Google Play.
+Future<bool> openReminderyOnPlayStore() =>
+    openAppOnPlayStore(reminderyPlayStorePackageId);
+
+Future<bool> openAppOnPlayStore(String packageId) async {
   if (Platform.isAndroid) {
     try {
       final opened = await _playStoreChannel.invokeMethod<bool>(
         'openAppListing',
-        <String, String>{'packageId': joyPlayStorePackageId},
+        <String, String>{'packageId': packageId},
       );
       if (opened == true) return true;
     } on PlatformException {
@@ -24,17 +35,19 @@ Future<bool> openJoyOnPlayStore() async {
     }
   }
 
-  return _openWithUrlLauncher();
+  return _openWithUrlLauncher(packageId);
 }
 
-Future<bool> _openWithUrlLauncher() async {
-  final marketUri = Uri.parse('market://details?id=$joyPlayStorePackageId');
+Future<bool> _openWithUrlLauncher(String packageId) async {
+  final marketUri = Uri.parse('market://details?id=$packageId');
   try {
     if (await launchUrl(marketUri, mode: LaunchMode.externalApplication)) {
       return true;
     }
   } catch (_) {}
 
-  final webUri = Uri.parse(joyPlayStoreWebUrl);
+  final webUri = Uri.parse(
+    'https://play.google.com/store/apps/details?id=$packageId',
+  );
   return launchUrl(webUri, mode: LaunchMode.externalApplication);
 }

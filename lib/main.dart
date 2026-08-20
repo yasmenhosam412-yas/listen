@@ -21,6 +21,8 @@ import 'package:liste/core/theme/app_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
+import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/get_user_favourites_usecases.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/domian/usecases/toggle_fav_usecase.dart';
@@ -39,7 +41,7 @@ import 'firebase_options.dart';
 
 late final PodcastAudioHandler audioHandler;
 
-const int _firestoreCacheBytes = 40 * 1024 * 1024; // 40 MB
+const int _firestoreCacheBytes = 40 * 1024 * 1024;
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -122,6 +124,9 @@ void main() async {
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),
+          ),
+          BlocProvider(
+            create: (context) => OfflineLibraryCubit(sl<OfflineLibraryStore>()),
           ),
           BlocProvider(
             create: (context) => ProfileBloc(

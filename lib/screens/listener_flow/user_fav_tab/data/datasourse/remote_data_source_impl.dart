@@ -17,7 +17,6 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
     required this.firestore,
   });
 
-
   @override
   Future<List<FavModel>> getUserFav() async {
     try {
@@ -39,7 +38,8 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
           imageUrl: '',
           subtitle: '',
           description: '',
-          podcastSeries: [], source: '',
+          podcastSeries: [],
+          source: '',
         );
       }).toList();
     } catch (e) {
@@ -60,13 +60,15 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
 
     final doc = await docRef.get();
 
+    final seriesId = (episode.userId ?? '').trim();
     final favData = {
       "uuid": episode.uuid,
       "audioUrl": episode.mediaUrl,
       "imageUrl": episode.imageUrl,
       "subtitle": episode.title,
       "description": episode.description,
-      "seriesId": episode.uuid,
+      "seriesId": seriesId.isNotEmpty ? seriesId : episode.uuid,
+      "userId": seriesId.isNotEmpty ? seriesId : null,
       "contentType": episode.contentType.name,
       "source": episode.source,
     };

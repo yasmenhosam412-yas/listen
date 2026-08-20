@@ -25,6 +25,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_grid.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
@@ -499,7 +500,7 @@ class PodcastHomePageAllCategoriesState
                                 onSelected: _onGenreSelected,
                               ),
                             ),
-                            // const ListenerJoyBannerSliver(),
+                            const SliverToBoxAdapter(child: HomeReminderyAd()),
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(

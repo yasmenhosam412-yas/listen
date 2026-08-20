@@ -9,6 +9,10 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_state.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/pages/offline_library_screen.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_library_entry_card.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -35,7 +39,8 @@ class ListenerProfilePage extends StatefulWidget {
     EpisodeModel episode,
     Duration duration,
     List<EpisodeModel> episodes,
-  ) onSelectNew;
+  )
+  onSelectNew;
 
   final VoidCallback? onOpenFavourites;
 
@@ -186,6 +191,23 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                 ? () => _openInProgress(state)
                                 : null,
                             onOpenPlan: planCount > 0 ? _scrollToPlan : null,
+                          ),
+                          const SizedBox(height: 16),
+                          BlocBuilder<OfflineLibraryCubit, OfflineLibraryState>(
+                            builder: (context, offline) {
+                              return OfflineLibraryEntryCard(
+                                count: offline.count,
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => OfflineLibraryScreen(
+                                        onSelectNew: widget.onSelectNew,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
                           ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
@@ -361,8 +383,9 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     final cache = PodcastProgressStore();
     final lastProgress = await cache.getProgress(episode.uuid);
 
-    final planEpisodes =
-        episodes.map((e) => e.copyWith(source: 'Plan')).toList();
+    final planEpisodes = episodes
+        .map((e) => e.copyWith(source: 'Plan'))
+        .toList();
     final planEpisode = episode.copyWith(source: 'Plan');
 
     widget.onSelectNew(planEpisode, lastProgress ?? duration, planEpisodes);

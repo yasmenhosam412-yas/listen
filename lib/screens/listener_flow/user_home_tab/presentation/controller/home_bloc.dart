@@ -60,6 +60,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<ClearSearchEvent>(_onClearSearch);
 
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
+    on<SeedPodcastEpisodesEvent>(_onSeedPodcastEpisodes);
     on<GetPodcastEpisodeEvent>(_onGetPodcastEpisode);
     on<GetPodcastDeepEvent>(_onGetDeepEpisode);
 
@@ -323,9 +324,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
        return;
     }
 
-    if (isFirstPage) {
-      final cached = state.podcastEpisodes[event.uuid];
-      if (cached != null && cached.isNotEmpty) {
+    if (isFirstPage && !event.forceRefresh) {
+      final cached = _cachedSeriesEpisodes(event.uuid);
+      if (cached != null && cached.length > 1) {
+        emit(
+          _withEpisodesForKeys(
+            keys: _episodeCacheKeys(event.uuid, cached),
+            episodes: cached,
+            page: state.podcastEpisodesPage[event.uuid] ?? 1,
+            reachedMax: state.podcastEpisodesHasReachedMax[event.uuid] ?? false,
+            requestState: RequestState.loaded,
+          ),
+        );
         return;
       }
     }
@@ -336,6 +346,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       event.uuid,
       page: event.page,
       limitPerPage: event.limit,
+      forceRefresh: event.forceRefresh,
     );
 
     response.fold(
@@ -349,33 +360,91 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       },
       (episodes) {
         final currentEpisodes = state.podcastEpisodes[event.uuid] ?? [];
-        final mergedEpisodes = isFirstPage
-            ? episodes
-            : [...currentEpisodes, ...episodes];
-
-        final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
-          state.podcastEpisodes,
-        );
-        updatedEpisodes[event.uuid] = mergedEpisodes;
-
-        final updatedPages = Map<String, int>.from(state.podcastEpisodesPage);
-        updatedPages[event.uuid] = event.page;
-
-        final updatedReachedMax = Map<String, bool>.from(
-          state.podcastEpisodesHasReachedMax,
-        );
-        updatedReachedMax[event.uuid] =
-            episodes.isEmpty || episodes.length < event.limit;
-
         emit(
-          state.copyWith(
-            podcastEpisodes: updatedEpisodes,
-            podcastEpisodesPage: updatedPages,
-            podcastEpisodesHasReachedMax: updatedReachedMax,
-            podcastEpisodesRequestState: RequestState.loaded,
+          _withEpisodesForKeys(
+            keys: _episodeCacheKeys(event.uuid, episodes),
+            episodes: isFirstPage
+                ? episodes
+                : [...currentEpisodes, ...episodes],
+            page: event.page,
+            reachedMax: episodes.isEmpty || episodes.length < event.limit,
+            requestState: RequestState.loaded,
           ),
         );
       },
+    );
+  }
+
+  List<EpisodeModel>? _cachedSeriesEpisodes(String requestedId) {
+    final direct = state.podcastEpisodes[requestedId.trim()];
+    if (direct != null && direct.length > 1) return direct;
+    List<EpisodeModel>? best = (direct != null && direct.isNotEmpty) ? direct : null;
+    for (final list in state.podcastEpisodes.values) {
+      if (list.any((e) => e.uuid == requestedId) &&
+          list.length > (best?.length ?? 0)) {
+        best = list;
+      }
+    }
+    return best;
+  }
+
+  List<String> _episodeCacheKeys(String requestedId, List<EpisodeModel> episodes) {
+    final keys = <String>{};
+    if (requestedId.trim().isNotEmpty) keys.add(requestedId.trim());
+    for (final episode in episodes) {
+      final seriesId = (episode.userId ?? '').trim();
+      if (seriesId.isNotEmpty) keys.add(seriesId);
+    }
+    return keys.toList();
+  }
+
+  HomeState _withEpisodesForKeys({
+    required List<String> keys,
+    required List<EpisodeModel> episodes,
+    required int page,
+    required bool reachedMax,
+    required RequestState requestState,
+  }) {
+    final updatedEpisodes = Map<String, List<EpisodeModel>>.from(
+      state.podcastEpisodes,
+    );
+    final updatedPages = Map<String, int>.from(state.podcastEpisodesPage);
+    final updatedReachedMax = Map<String, bool>.from(
+      state.podcastEpisodesHasReachedMax,
+    );
+    for (final key in keys) {
+      if (key.isEmpty) continue;
+      updatedEpisodes[key] = episodes;
+      updatedPages[key] = page;
+      updatedReachedMax[key] = reachedMax;
+    }
+    return state.copyWith(
+      podcastEpisodes: updatedEpisodes,
+      podcastEpisodesPage: updatedPages,
+      podcastEpisodesHasReachedMax: updatedReachedMax,
+      podcastEpisodesRequestState: requestState,
+    );
+  }
+
+  void _onSeedPodcastEpisodes(
+    SeedPodcastEpisodesEvent event,
+    Emitter<HomeState> emit,
+  ) {
+    if (event.episodes.isEmpty) return;
+    emit(
+      _withEpisodesForKeys(
+        keys: {
+          ..._episodeCacheKeys(
+            event.keys.isNotEmpty ? event.keys.first : '',
+            event.episodes,
+          ),
+          ...event.keys.map((k) => k.trim()).where((k) => k.isNotEmpty),
+        }.toList(),
+        episodes: event.episodes,
+        page: event.page,
+        reachedMax: event.reachedMax,
+        requestState: RequestState.loaded,
+      ),
     );
   }
 

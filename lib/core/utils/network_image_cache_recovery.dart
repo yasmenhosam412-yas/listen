@@ -13,8 +13,26 @@ class NetworkImageCacheRecovery {
         message.contains('cannot retrieve length of file');
   }
 
-  static bool isTransientNetworkError(Object? error) {
+  static bool isPermanentImageError(Object? error) {
     if (error == null) return false;
+    final message = error.toString().toLowerCase();
+    return message.contains('invalid image') ||
+        message.contains('could not instantiate') ||
+        message.contains('could not load') ||
+        message.contains('failed to decode') ||
+        message.contains('decodeexception') ||
+        message.contains('unimplemented') ||
+        message.contains('invalid statuscode') ||
+        message.contains('statuscode: 4') ||
+        message.contains('status code 4') ||
+        message.contains('404') ||
+        message.contains('403') ||
+        message.contains('401') ||
+        message.contains('410');
+  }
+
+  static bool isTransientNetworkError(Object? error) {
+    if (error == null || isPermanentImageError(error)) return false;
     final message = error.toString().toLowerCase();
     return message.contains('connection closed') ||
         message.contains('connection reset') ||
@@ -25,13 +43,13 @@ class NetworkImageCacheRecovery {
         message.contains('socketexception') ||
         message.contains('failed host lookup') ||
         message.contains('handshake') ||
-        message.contains('network is unreachable') ||
-        message.contains('clientexception') ||
-        message.contains('httpexception');
+        message.contains('network is unreachable');
   }
 
-  static bool isRecoverableError(Object? error) =>
-      isStaleDiskCacheError(error) || isTransientNetworkError(error);
+  static bool isRecoverableError(Object? error) {
+    if (isPermanentImageError(error)) return false;
+    return isStaleDiskCacheError(error) || isTransientNetworkError(error);
+  }
 
   static bool canRetry(int completedRetries) => completedRetries < maxRetries;
 

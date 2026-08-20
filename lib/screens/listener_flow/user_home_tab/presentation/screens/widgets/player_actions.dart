@@ -5,7 +5,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../../../../core/widgets/download_button.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
 import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -92,11 +92,7 @@ class PlayerActions extends StatelessWidget {
             onTap: () => showSleepTimerSheet(context),
           ),
           const SizedBox(width: 10),
-          DownloadButton(
-            compact: true,
-            fileUrl: displayEpisode.mediaUrl,
-            fileName: '$cleanedTitle.mp3',
-          ),
+          OfflineDownloadButton(chip: true, episode: displayEpisode),
         ],
       ),
     );

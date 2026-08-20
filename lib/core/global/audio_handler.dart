@@ -242,9 +242,7 @@ class PodcastAudioHandler extends BaseAudioHandler
     if (newIds.length > oldIds.length &&
         listEquals(oldIds, newIds.sublist(0, oldIds.length))) {
       final itemsToAppend = queue.sublist(oldIds.length);
-      final newSources = itemsToAppend.map((item) {
-        return AudioSource.uri(Uri.parse(item.id), tag: item);
-      }).toList();
+      final newSources = itemsToAppend.map(_sourceFor).toList();
 
       if (_player.audioSource == _playlist) {
         await _playlist.addAll(newSources);
@@ -255,9 +253,7 @@ class PodcastAudioHandler extends BaseAudioHandler
 
     this.queue.add(queue);
 
-    final sources = queue.map((item) {
-      return AudioSource.uri(Uri.parse(item.id), tag: item);
-    }).toList();
+    final sources = queue.map(_sourceFor).toList();
 
     int nextIndex = -1;
     if (currentId != null) {
@@ -283,6 +279,18 @@ class PodcastAudioHandler extends BaseAudioHandler
         debugPrint("Error updating audio source: $e");
       }
     }
+  }
+
+  AudioSource _sourceFor(MediaItem item) {
+    final localPath = item.extras?['localPath'] as String?;
+    if (localPath != null && localPath.isNotEmpty) {
+      return AudioSource.file(localPath, tag: item);
+    }
+    final uri = Uri.tryParse(item.id);
+    if (uri != null && uri.scheme == 'file') {
+      return AudioSource.file(uri.toFilePath(), tag: item);
+    }
+    return AudioSource.uri(Uri.parse(item.id), tag: item);
   }
 
   @override

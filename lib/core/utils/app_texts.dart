@@ -104,7 +104,8 @@ class AppTexts {
 
   static String get operationNotAllowed => 'operation_not_allowed'.tr();
 
-  static String get googleSignInConfigError => 'google_sign_in_config_error'.tr();
+  static String get googleSignInConfigError =>
+      'google_sign_in_config_error'.tr();
 
   static String get googleSignInCanceled => 'google_sign_in_canceled'.tr();
 
@@ -476,6 +477,14 @@ class AppTexts {
 
   static String get joyBannerOpenFailed => "joy_banner_open_failed".tr();
 
+  static String get reminderyBannerTitle => "remindery_banner_title".tr();
+
+  static String get reminderyBannerSubtitle => "remindery_banner_subtitle".tr();
+
+  static String get reminderyBannerCta => "remindery_banner_cta".tr();
+
+  static String get reminderyBannerAd => "remindery_banner_ad".tr();
+
   static String get switchToCreator => "switch_to_creator".tr();
 
   static String get items => "items".tr();
@@ -597,7 +606,8 @@ class AppTexts {
 
   static String get seriesPackageHint => "series_package_hint".tr();
 
-  static String get seriesPickCategoryFirst => "series_pick_category_first".tr();
+  static String get seriesPickCategoryFirst =>
+      "series_pick_category_first".tr();
 
   static String get createSeries => "create_series".tr();
 
@@ -729,6 +739,40 @@ class AppTexts {
   static String get plan => "plan".tr();
   static String get share => "share".tr();
   static String get download => "download".tr();
+
+  static String get offlineLibrary => "offline_library".tr();
+
+  static String get offlineLibraryEmptySubtitle =>
+      "offline_library_empty_subtitle".tr();
+
+  static String offlineLibraryCount(int count, String size) =>
+      "offline_library_count".tr(namedArgs: {'count': '$count', 'size': size});
+
+  static String offlineEpisodesSaved(int count) =>
+      "offline_episodes_saved".tr(namedArgs: {'count': '$count'});
+
+  static String get downloadedEmpty => "downloaded_empty".tr();
+
+  static String get downloadedEmptyHint => "downloaded_empty_hint".tr();
+
+  static String get downloadStarted => "download_started".tr();
+
+  static String get downloadComplete => "download_complete".tr();
+
+  static String get downloadRemoved => "download_removed".tr();
+
+  static String get cannotDownloadEpisode => "cannot_download_episode".tr();
+
+  static String get deleteDownload => "delete_download".tr();
+
+  static String get deleteDownloadConfirm => "delete_download_confirm".tr();
+
+  static String get savedOffline => "saved_offline".tr();
+
+  static String downloadingPercent(int percent) =>
+      "downloading_percent".tr(namedArgs: {'percent': '$percent'});
+
+  static String get downloadFailedGeneric => "download_failed_generic".tr();
   static String get maxVolume => "maxVolume".tr();
   static String get selectSomethingToOpenFirst =>
       "select_something_to_open_first".tr();
@@ -819,8 +863,7 @@ class AppTexts {
   static String magicChoice(String name) =>
       "magic_choice".tr(namedArgs: {'name': name});
 
-  static String get failedLoadMorePodcasts =>
-      "failed_load_more_podcasts".tr();
+  static String get failedLoadMorePodcasts => "failed_load_more_podcasts".tr();
 
   static String get rateChannel => "rate_channel".tr();
 
@@ -943,8 +986,7 @@ class AppTexts {
 
   static String get challengeEnthusiast => "challenge_enthusiast".tr();
 
-  static String get challengeEnthusiastDesc =>
-      "challenge_enthusiast_desc".tr();
+  static String get challengeEnthusiastDesc => "challenge_enthusiast_desc".tr();
 
   static String get challengeKnowledgeSeeker =>
       "challenge_knowledge_seeker".tr();
@@ -965,8 +1007,7 @@ class AppTexts {
 
   static String get quranJuzAll => "quran_juz_all".tr();
 
-  static String quranJuzN(int n) =>
-      "quran_juz_n".tr(namedArgs: {'n': '$n'});
+  static String quranJuzN(int n) => "quran_juz_n".tr(namedArgs: {'n': '$n'});
 
   static String surahVersesShort(int n) =>
       "surah_verses_short".tr(namedArgs: {'n': '$n'});

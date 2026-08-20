@@ -4,6 +4,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -33,7 +34,8 @@ class EpisodeItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isVideo = ep.contentType == ContentType.video ||
+    final isVideo =
+        ep.contentType == ContentType.video ||
         ep.contentType == ContentType.youtube;
     final cleanDesc = ep.description.replaceAll(_htmlExp, '').trim();
 
@@ -261,7 +263,9 @@ class _EpisodeInteractions extends StatelessWidget {
     return Row(
       children: [
         _InteractionChip(
-          icon: ep.isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          icon: ep.isLiked
+              ? Icons.favorite_rounded
+              : Icons.favorite_border_rounded,
           label: '${stats.likesCount}',
           color: ep.isLiked ? AppColors.redBlood : null,
           onTap: () => onLike(ep),
@@ -292,6 +296,7 @@ class _EpisodeInteractions extends StatelessWidget {
           onTap: onTap,
         ),
         const Spacer(),
+        OfflineDownloadButton(episode: ep),
         _BookmarkButton(episodeId: ep.uuid, ep: ep),
       ],
     );

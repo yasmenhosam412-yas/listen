@@ -146,7 +146,8 @@ class HomeRepositoryImpl extends HomeRepository {
 
     if (!forceRefresh) {
       final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
-      if (cachedData != null && cachedData.isNotEmpty) {
+      // A 1-item cache is usually an episode-uuid stub, not the full series.
+      if (cachedData != null && cachedData.length > 1) {
         return Right(cachedData);
       }
     }
@@ -159,6 +160,15 @@ class HomeRepositoryImpl extends HomeRepository {
       );
 
       await localDataSourceHome.cacheEpisodes(cacheKey, result);
+      final seriesId = result
+          .map((e) => (e.userId ?? '').trim())
+          .firstWhere((id) => id.isNotEmpty, orElse: () => '');
+      if (seriesId.isNotEmpty && seriesId != uuid && result.length > 1) {
+        await localDataSourceHome.cacheEpisodes(
+          'episodes_${seriesId}_$page',
+          result,
+        );
+      }
 
       return Right(result);
     } on ServerFailure catch (failure) {

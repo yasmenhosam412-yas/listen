@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
@@ -11,6 +12,8 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
+import 'package:liste/screens/listener_flow/offline_library/offline_playback.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../../../main.dart';
@@ -49,7 +52,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   bool _dragging = false;
   bool _isYoutubeOverlayVisible = false;
 
-  bool _queueInitialized = false;
   int _lastRequestedPage = -1; // تحسين: تتبع آخر صفحة تم طلبها
   Timer? _loadMoreDebounce;
   String? _lastQueueSyncSig;
@@ -61,21 +63,67 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   String _seriesCacheKey(HomeState homeState) {
     final id = widget.podcast.uuid.trim();
     final uid = (widget.podcast.userId ?? '').trim();
-    if (id.isNotEmpty && (homeState.podcastEpisodes[id]?.isNotEmpty ?? false)) {
-      return id;
+    List<EpisodeModel>? cached(String key) =>
+        key.isEmpty ? null : homeState.podcastEpisodes[key];
+
+    if ((cached(uid)?.length ?? 0) > 1) return uid;
+    if ((cached(id)?.length ?? 0) > 1) return id;
+
+    String? bestKey;
+    var bestLen = 0;
+    for (final entry in homeState.podcastEpisodes.entries) {
+      if (entry.value.any((e) => e.uuid == id) &&
+          entry.value.length > bestLen) {
+        bestKey = entry.key;
+        bestLen = entry.value.length;
+      }
     }
-    if (uid.isNotEmpty &&
-        uid != id &&
-        (homeState.podcastEpisodes[uid]?.isNotEmpty ?? false)) {
-      return uid;
-    }
-    if (id.isNotEmpty) return id;
+    if (bestKey != null && bestLen > 1) return bestKey;
     if (uid.isNotEmpty) return uid;
     return id;
   }
 
-  List<EpisodeModel> _orderEpisodesLikeCurrentQueue(List<EpisodeModel> episodes) {
+  List<EpisodeModel> _collectEpisodes(HomeState homeState) {
+    final episodes = <EpisodeModel>[];
+    final seen = <String>{};
+
+    void addAll(List<EpisodeModel>? list) {
+      if (list == null) return;
+      for (final episode in list) {
+        if (episode.uuid.isEmpty || !seen.add(episode.uuid)) continue;
+        episodes.add(episode);
+      }
+    }
+
+    addAll(widget.podcastEpisodes);
+    final seriesKey = _seriesCacheKey(homeState);
+    addAll(homeState.podcastEpisodes[seriesKey]);
+    addAll(homeState.podcastEpisodes[widget.podcast.uuid]);
+    addAll(homeState.podcastEpisodes[(widget.podcast.userId ?? '').trim()]);
+    for (final list in homeState.podcastEpisodes.values) {
+      if (list.any((e) => e.uuid == widget.podcast.uuid)) {
+        addAll(list);
+      }
+    }
+    if (seen.add(widget.podcast.uuid)) {
+      episodes.insert(0, widget.podcast);
+    }
+    return episodes;
+  }
+
+  List<EpisodeModel> _orderEpisodesLikeCurrentQueue(
+    List<EpisodeModel> episodes,
+  ) {
     final current = audioHandler.queue.value;
+    if (episodes.isNotEmpty && isQuranEpisode(episodes.first)) {
+      final sorted = List<EpisodeModel>.from(episodes)
+        ..sort((a, b) {
+          final left = quranSurahNumber(a) ?? 0;
+          final right = quranSurahNumber(b) ?? 0;
+          return left.compareTo(right);
+        });
+      return sorted;
+    }
     if (current.isEmpty || episodes.isEmpty) return episodes;
 
     final byUuid = <String, EpisodeModel>{};
@@ -124,22 +172,23 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
     final isUserPlan = widget.source == "Plan";
 
-    if (!isUserPlan) {
+    if (!isUserPlan && !isQuranEpisode(widget.podcast)) {
       final homeState = context.read<HomeBloc>().state;
       final seriesKey = _seriesCacheKey(homeState);
+      final cached = homeState.podcastEpisodes[seriesKey];
 
-      if (seriesKey.isNotEmpty) {
-        final hasEpisodes =
-            homeState.podcastEpisodes[seriesKey]?.isNotEmpty ?? false;
-
-        if (!hasEpisodes) {
-          _lastRequestedPage = 1;
-          context.read<HomeBloc>().add(
-            GetPodcastEpisodesEvent(uuid: seriesKey, page: 1),
-          );
-        } else {
-          _lastRequestedPage = homeState.podcastEpisodesPage[seriesKey] ?? 1;
-        }
+      if (seriesKey.isNotEmpty && (cached == null || cached.length <= 1)) {
+        _lastRequestedPage = 1;
+        context.read<HomeBloc>().add(
+            GetPodcastEpisodesEvent(
+              uuid: seriesKey,
+              page: 1,
+              limit: 25,
+              forceRefresh: cached != null && cached.length <= 1,
+            ),
+        );
+      } else if (seriesKey.isNotEmpty) {
+        _lastRequestedPage = homeState.podcastEpisodesPage[seriesKey] ?? 1;
       }
     }
 
@@ -168,35 +217,27 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
     final ordered = _orderEpisodesLikeCurrentQueue(episodes);
     final currentQueue = audioHandler.queue.value;
-    final newIds = ordered.map((e) => e.mediaUrl).toList();
+    final cubit = context.read<OfflineLibraryCubit>();
+    final newIds = ordered.map(cubit.playbackUriFor).toList();
     final oldIds = currentQueue.map((e) => e.id).toList();
     if (oldIds.isNotEmpty &&
         newIds.length == oldIds.length &&
         _listEqualsIds(oldIds, newIds)) {
-      _queueInitialized = true;
       return;
     }
 
-    if (_queueInitialized && currentQueue.length == ordered.length) return;
-
     final newQueue = ordered
         .map(
-          (e) => MediaItem(
-            id: e.mediaUrl,
-            title: e.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
-            artUri: e.imageUrl.isNotEmpty ? Uri.tryParse(e.imageUrl) : null,
-            displayDescription: e.description,
-            extras: {
-              'uuid': e.uuid,
-              'userId': e.userId,
-              'contentType': e.contentType.name,
-              'source': _normalizeSource(_resolveEpisodeSource(e)),
-            },
-          ),
+          (e) =>
+              OfflinePlayback.mediaItemFor(
+                e.copyWith(source: _normalizeSource(_resolveEpisodeSource(e))),
+                cubit,
+              ).copyWith(
+                title: e.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
+              ),
         )
         .toList();
 
-    _queueInitialized = true;
     audioHandler.updateQueue(newQueue);
   }
 
@@ -239,31 +280,26 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
               initialData: audioHandler.mediaItem.value,
               builder: (context, mediaSnapshot) {
                 final currentItem = mediaSnapshot.data;
-                final activeUuid = currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
+                final activeUuid =
+                    currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
                 final isFromPlan = widget.source == "Plan";
 
                 final seriesKey = _seriesCacheKey(homeState);
-
-                final List<EpisodeModel> episodes = [];
-                final Set<String> seen = {};
-
-                void addEpisodes(List<EpisodeModel> list) {
-                  for (final e in list) {
-                    if (seen.add(e.uuid)) episodes.add(e);
-                  }
-                }
-
-                if (isFromPlan) {
-                  if (profileState.userPlan != null) addEpisodes(profileState.userPlan!);
-                } else {
-                  if (widget.podcastEpisodes.isNotEmpty) addEpisodes(widget.podcastEpisodes);
-                  final paginated = homeState.podcastEpisodes[seriesKey];
-                  if (paginated != null) addEpisodes(paginated);
-                }
-
-                if (seen.add(widget.podcast.uuid)) {
-                  episodes.insert(0, widget.podcast);
-                }
+                final List<EpisodeModel> episodes = isFromPlan
+                    ? () {
+                        final list = <EpisodeModel>[];
+                        final seen = <String>{};
+                        for (final e in profileState.userPlan ?? const <EpisodeModel>[]) {
+                          if (seen.add(e.uuid)) list.add(e);
+                        }
+                        if (seen.add(widget.podcast.uuid)) {
+                          list.insert(0, widget.podcast);
+                        }
+                        return list;
+                      }()
+                    : isQuranEpisode(widget.podcast)
+                    ? allQuranSurahEpisodes()
+                    : _collectEpisodes(homeState);
 
                 final displayEpisode = episodes.firstWhere(
                   (e) => e.uuid == activeUuid,
@@ -279,9 +315,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     if (!mounted) return;
                     await showDialog<void>(
                       context: context,
-                      builder:
-                          (context) =>
-                              VideoOverlay(activeVideoEpisode: displayEpisode),
+                      builder: (context) =>
+                          VideoOverlay(activeVideoEpisode: displayEpisode),
                     );
                     if (!context.mounted) return;
                     Navigator.of(context).pop();
@@ -296,47 +331,35 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                   ' ',
                 );
                 final resolvedSource = _normalizeSource(
-                  _resolveEpisodeSource(displayEpisode, currentItem: currentItem),
+                  _resolveEpisodeSource(
+                    displayEpisode,
+                    currentItem: currentItem,
+                  ),
                 );
 
-                _scheduleQueueSyncIfNeeded(episodes);
+                final isLoadingSeries =
+                    !isFromPlan &&
+                    !isQuranEpisode(widget.podcast) &&
+                    homeState.podcastEpisodesRequestState ==
+                        RequestState.loading;
+                if (!(isLoadingSeries && episodes.length <= 1)) {
+                  _scheduleQueueSyncIfNeeded(episodes);
+                }
 
-                final isSameMedia = currentItem?.id == displayEpisode.mediaUrl;
+                final isSameMedia =
+                    currentItem?.extras?['uuid'] == displayEpisode.uuid;
+
+                MediaItem playerItem() => OfflinePlayback.mediaItemFor(
+                  displayEpisode.copyWith(source: resolvedSource),
+                  context.read<OfflineLibraryCubit>(),
+                ).copyWith(title: cleanedTitle);
 
                 if (!isSameMedia && currentItem == null) {
-                  audioHandler.updateMediaItem(
-                    MediaItem(
-                      id: displayEpisode.mediaUrl,
-                      title: cleanedTitle,
-                      artUri: displayEpisode.imageUrl.isNotEmpty ? Uri.tryParse(displayEpisode.imageUrl) : null,
-                      displayDescription: displayEpisode.description,
-                      extras: {
-                        'uuid': displayEpisode.uuid,
-                        'userId': displayEpisode.userId,
-                        'contentType': displayEpisode.contentType.name,
-                        'source': resolvedSource,
-                      },
-                    ),
-                  );
+                  audioHandler.updateMediaItem(playerItem());
                 }
 
                 void playInitial() {
-                  audioHandler.updateMediaItem(
-                    MediaItem(
-                      id: displayEpisode.mediaUrl,
-                      title: cleanedTitle,
-                      artUri: displayEpisode.imageUrl.isNotEmpty
-                          ? Uri.tryParse(displayEpisode.imageUrl)
-                          : null,
-                      displayDescription: displayEpisode.description,
-                      extras: {
-                        'uuid': displayEpisode.uuid,
-                        'userId': displayEpisode.userId,
-                        'contentType': displayEpisode.contentType.name,
-                        'source': resolvedSource,
-                      },
-                    ),
-                  );
+                  audioHandler.updateMediaItem(playerItem());
                   audioHandler.play();
                 }
 
@@ -381,7 +404,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         children: [
                           NotificationListener<ScrollNotification>(
                             onNotification: (ScrollNotification scrollInfo) {
-                              if (isFromPlan) return false;
+                              if (isFromPlan || isQuranEpisode(widget.podcast)) {
+                                return false;
+                              }
                               if (homeState.podcastEpisodesRequestState ==
                                   RequestState.loading) {
                                 return false;
@@ -391,18 +416,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   scrollInfo.metrics.maxScrollExtent;
                               if (maxExtent < 500) return false;
 
-                              final nearBottom = scrollInfo.metrics.pixels >=
-                                  maxExtent - 220;
+                              final nearBottom =
+                                  scrollInfo.metrics.pixels >= maxExtent - 220;
                               if (!nearBottom) return false;
 
-                              final hasMore = homeState
-                                      .podcastEpisodesHasReachedMax[
-                                  seriesKey] ==
+                              final hasMore =
+                                  homeState
+                                      .podcastEpisodesHasReachedMax[seriesKey] ==
                                   false;
                               final nextPage =
                                   (homeState.podcastEpisodesPage[seriesKey] ??
-                                          1) +
-                                      1;
+                                      1) +
+                                  1;
 
                               if (hasMore && nextPage > _lastRequestedPage) {
                                 _loadMoreDebounce?.cancel();
@@ -410,7 +435,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   const Duration(milliseconds: 300),
                                   () {
                                     if (!mounted) return;
-                                    final state = context.read<HomeBloc>().state;
+                                    final state = context
+                                        .read<HomeBloc>()
+                                        .state;
                                     if (state.podcastEpisodesRequestState ==
                                         RequestState.loading) {
                                       return;
@@ -429,7 +456,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             },
                             child: ListView(
                               controller: scrollController,
-                              padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                16,
+                                20,
+                                40,
+                              ),
                               children: [
                                 PlayerHeader(
                                   imageUrl: displayEpisode.imageUrl,
@@ -445,23 +477,32 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   stream: audioHandler.player.positionStream,
                                   initialData: audioHandler.player.position,
                                   builder: (context, snapshot) {
-                                    final position = snapshot.data ?? audioHandler.player.position;
-                                    final total = currentItem?.duration ?? Duration.zero;
+                                    final position =
+                                        snapshot.data ??
+                                        audioHandler.player.position;
+                                    final total =
+                                        currentItem?.duration ?? Duration.zero;
 
-                                    if (!_dragging && total.inMilliseconds > 0) {
-                                      _sliderValue = position.inMilliseconds / total.inMilliseconds;
+                                    if (!_dragging &&
+                                        total.inMilliseconds > 0) {
+                                      _sliderValue =
+                                          position.inMilliseconds /
+                                          total.inMilliseconds;
                                     }
 
                                     return PlayerProgressBar(
                                       sliderValue: _sliderValue,
                                       position: position,
                                       total: total,
-                                      onChanged: (v) => setState(() => _sliderValue = v),
+                                      onChanged: (v) =>
+                                          setState(() => _sliderValue = v),
                                       onChangeStart: () => _dragging = true,
                                       onChangeEnd: (v) async {
                                         _dragging = false;
                                         final newPos = Duration(
-                                          milliseconds: (v * total.inMilliseconds).toInt(),
+                                          milliseconds:
+                                              (v * total.inMilliseconds)
+                                                  .toInt(),
                                         );
                                         await audioHandler.seek(newPos);
                                       },
@@ -474,8 +515,11 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   initialData: audioHandler.playbackState.value,
                                   builder: (context, snapshot) {
                                     final state = snapshot.data;
-                                    final isLoading = state?.processingState == AudioProcessingState.loading ||
-                                        state?.processingState == AudioProcessingState.buffering;
+                                    final isLoading =
+                                        state?.processingState ==
+                                            AudioProcessingState.loading ||
+                                        state?.processingState ==
+                                            AudioProcessingState.buffering;
 
                                     return PlayerControls(
                                       playing: state?.playing ?? false,
@@ -506,11 +550,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   episodes: episodes,
                                   activeUuid: activeUuid,
                                 ),
-                                if (homeState.podcastEpisodesRequestState == RequestState.loading)
+                                if (homeState.podcastEpisodesRequestState ==
+                                    RequestState.loading)
                                   const Padding(
                                     padding: EdgeInsets.symmetric(vertical: 20),
                                     child: Center(
-                                      child: CircularProgressIndicator(color: AppColors.primary2),
+                                      child: CircularProgressIndicator(
+                                        color: AppColors.primary2,
+                                      ),
                                     ),
                                   ),
                                 const SizedBox(height: 60),

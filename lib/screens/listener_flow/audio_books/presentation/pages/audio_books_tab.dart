@@ -13,6 +13,7 @@ import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/qur
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:quran/quran.dart' as quran;
 
 class QuranTab extends StatefulWidget {
@@ -106,19 +107,11 @@ class QuranTabState extends State<QuranTab> {
     _applyFilters();
   }
 
-  EpisodeModel _episodeForSurah(int surahNumber) {
-    final surahNameAr = quran.getSurahNameArabic(surahNumber);
-    final surahNameEn = quran.getSurahName(surahNumber);
-    final versesCount = quran.getVerseCount(surahNumber);
+  EpisodeModel _episodeForSurah(int surahNumber) => episodeForSurah(surahNumber);
 
-    return EpisodeModel(
-      uuid: 'quran_$surahNumber',
-      title: surahNameAr,
-      description: AppTexts.surahDescription(surahNameEn, '$versesCount'),
-      mediaUrl: quran.getAudioURLBySurah(surahNumber),
-      imageUrl: '',
-      source: 'Quran',
-    );
+  void _playSingle(int surahNumber) {
+    final episode = episodeForSurah(surahNumber);
+    widget.onSelectNew(episode, Duration.zero, allQuranSurahEpisodes());
   }
 
   void _enterSelectionMode([int? initialSurah]) {
@@ -159,11 +152,6 @@ class QuranTabState extends State<QuranTab> {
         _selectedSurahs.addAll(filteredSurahIndices);
       }
     });
-  }
-
-  void _playSingle(int surahNumber) {
-    final episode = _episodeForSurah(surahNumber);
-    widget.onSelectNew(episode, Duration.zero, [episode]);
   }
 
   void _playPlaylist() {

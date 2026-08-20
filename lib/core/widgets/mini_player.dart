@@ -19,6 +19,7 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/v
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/main.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/expanded_player.dart';
 
 class MiniPlayer extends StatefulWidget {
@@ -164,6 +165,26 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   void _expandPlayer(BuildContext context) {
+    final homeState = context.read<HomeBloc>().state;
+    final merged = <EpisodeModel>[];
+    final seen = <String>{};
+    void addAll(List<EpisodeModel>? list) {
+      if (list == null) return;
+      for (final episode in list) {
+        if (episode.uuid.isEmpty || !seen.add(episode.uuid)) continue;
+        merged.add(episode);
+      }
+    }
+
+    addAll(widget.episodes);
+    addAll(homeState.podcastEpisodes[(widget.podcast.userId ?? '').trim()]);
+    addAll(homeState.podcastEpisodes[widget.podcast.uuid]);
+    for (final list in homeState.podcastEpisodes.values) {
+      if (list.any((e) => e.uuid == widget.podcast.uuid)) {
+        addAll(list);
+      }
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -171,7 +192,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
       builder: (context) => ExpandedPlayer(
         podcast: widget.podcast,
         togglePlayback: widget.togglePlayback,
-        podcastEpisodes: widget.episodes,
+        podcastEpisodes: merged.isNotEmpty ? merged : widget.episodes,
         source: widget.source,
       ),
     );

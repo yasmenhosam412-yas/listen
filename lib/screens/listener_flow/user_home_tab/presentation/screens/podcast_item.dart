@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/deferred_grid_cover_image.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -23,8 +22,6 @@ class PodcastGridItem extends StatelessWidget {
   final List<EpisodeModel> allEpisodes;
   final String? podcastSeriesUuid;
 
-  /// [queueEpisodes] should be every episode in playback order for this pick
-  /// (use the merged dialog list when opening from the episodes sheet).
   final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
   onSelected;
   final EpisodeModel? podcastSelected;
@@ -59,7 +56,30 @@ class PodcastGridItem extends StatelessWidget {
 
     final scheme = uri.scheme.toLowerCase();
     // Allow http and https; hosts like Buzzsprout/Pippa are normal podcast CDNs.
-    return scheme == 'http' || scheme == 'https';
+    if (scheme != 'http' && scheme != 'https') return false;
+
+    final path = uri.path.toLowerCase();
+    const notImages = [
+      '.mp3',
+      '.m4a',
+      '.wav',
+      '.aac',
+      '.ogg',
+      '.opus',
+      '.mp4',
+      '.mov',
+      '.webm',
+      '.xml',
+      '.rss',
+      '.json',
+      '.html',
+      '.htm',
+      '.pdf',
+    ];
+    for (final ext in notImages) {
+      if (path.endsWith(ext)) return false;
+    }
+    return true;
   }
 
   static String _cleanTitle(String raw) {
@@ -132,6 +152,8 @@ class PodcastGridItem extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (!_isValidUrl(podcast.imageUrl))
+                  const Center(child: _MissingCoverIcon()),
                 if (avgRating != null && avgRating! > 0)
                   Positioned(
                     top: 8,
@@ -252,15 +274,6 @@ class PodcastGridItem extends StatelessWidget {
     );
   }
 
-  static Widget _buildNoImage(bool isDark) {
-    return Container(
-      color: isDark ? Colors.grey.shade900 : Colors.grey.shade100,
-      width: double.infinity,
-      height: double.infinity,
-      child: Center(child: Image.asset(AppImages.noImage, width: 40)),
-    );
-  }
-
   void showEpisodesDialog(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
@@ -302,6 +315,7 @@ class _PodcastCardCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fallback = _PodcastNoImageCover(isDark: isDark);
     if (hasValidUrl) {
       return DeferredGridCoverImage(
         key: ValueKey('cover_$itemKey'),
@@ -309,9 +323,10 @@ class _PodcastCardCover extends StatelessWidget {
         imageUrl: imageUrl,
         isDark: isDark,
         skipDeferral: skipDeferral,
+        errorFallback: fallback,
       );
     }
-    return PodcastGridItem._buildNoImage(isDark);
+    return fallback;
   }
 }
 
@@ -1005,14 +1020,53 @@ class _EpisodeThumbFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: Color(0xFFE8F0F8),
+    return _PodcastNoImageCover(
+      isDark: HomePageTheme.isDark,
+      compact: true,
+    );
+  }
+}
+
+class _PodcastNoImageCover extends StatelessWidget {
+  const _PodcastNoImageCover({
+    required this.isDark,
+    this.compact = false,
+  });
+
+  final bool isDark;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: isDark ? const Color(0xFF1B2433) : const Color(0xFFEEF3F8),
       child: Center(
-        child: Icon(
-          Icons.podcasts_rounded,
-          color: AppColors.primary2,
-          size: 24,
-        ),
+        child: _MissingCoverIcon(compact: compact),
+      ),
+    );
+  }
+}
+
+class _MissingCoverIcon extends StatelessWidget {
+  const _MissingCoverIcon({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 36.0 : 58.0;
+    final iconSize = compact ? 20.0 : 32.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: const BoxDecoration(
+        color: AppColors.primary2,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.headphones,
+        color: Colors.white,
+        size: iconSize,
       ),
     );
   }
