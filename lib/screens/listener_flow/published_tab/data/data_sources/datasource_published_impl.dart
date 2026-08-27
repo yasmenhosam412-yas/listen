@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
+import 'package:liste/screens/listener_flow/published_tab/data/data_sources/published_flags_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
 class DataSourcePublishImpl extends DataSourcePublished {
@@ -19,60 +24,56 @@ class DataSourcePublishImpl extends DataSourcePublished {
     String? currentUserId,
   }) async {
     try {
-      final episodesSnapshot = await firebaseFirestore
-          .collectionGroup("episodes_published")
-          .limit(40)
-          .get();
-
-      if (episodesSnapshot.docs.isEmpty) return [];
-
-      final Map<String, List<EpisodeModel>> episodesByPodcast = {};
-      final Set<String> podcastIds = {};
-
-      for (final doc in episodesSnapshot.docs) {
-        final data = Map<String, dynamic>.from(doc.data());
-        final String ownerId =
-            doc.reference.parent.parent?.id ?? data['userId'] ?? '';
-        if (ownerId.isEmpty) continue;
-
-        data['userId'] = ownerId;
-        data['uuid'] = doc.id;
-        final episode = EpisodeModel.fromJson(data);
-
-        episodesByPodcast.putIfAbsent(ownerId, () => []).add(episode);
-        podcastIds.add(ownerId);
-      }
-
-      final List<PodcastSeriesModel> result = [];
-      final List<String> podcastIdsList = podcastIds.toList();
-
-      for (var i = 0; i < podcastIdsList.length; i += 30) {
-        final chunk = podcastIdsList.sublist(
-          i,
-          i + 30 > podcastIdsList.length ? podcastIdsList.length : i + 30,
-        );
-
-        final podcastsSnapshot = await firebaseFirestore
+      QuerySnapshot<Map<String, dynamic>> podcastsSnapshot;
+      try {
+        podcastsSnapshot = await firebaseFirestore
             .collection("podcasts")
-            .where(FieldPath.documentId, whereIn: chunk)
-            .get(const GetOptions(source: Source.serverAndCache));
-
-        for (final podcastDoc in podcastsSnapshot.docs) {
-          final podcastData = Map<String, dynamic>.from(podcastDoc.data());
-          final ownerId = podcastDoc.id;
-          final episodes = episodesByPodcast[ownerId] ?? [];
-
-          final seriesJson = {
-            ...podcastData,
-            'uuid': ownerId,
-            'userId': ownerId,
-            'episodes': episodes.map((e) => e.toJson()).toList(),
-          };
-          result.add(PodcastSeriesModel.fromJson(seriesJson));
-        }
+            .get(const GetOptions(source: Source.server));
+      } catch (_) {
+        podcastsSnapshot = await firebaseFirestore.collection("podcasts").get();
       }
 
-      return result;
+      if (podcastsSnapshot.docs.isEmpty) return [];
+
+      final series = await Future.wait(
+        podcastsSnapshot.docs.map((podcastDoc) async {
+          try {
+            QuerySnapshot<Map<String, dynamic>> episodesSnap;
+            try {
+              episodesSnap = await podcastDoc.reference
+                  .collection("episodes_published")
+                  .get(const GetOptions(source: Source.server));
+            } catch (_) {
+              episodesSnap = await podcastDoc.reference
+                  .collection("episodes_published")
+                  .get();
+            }
+            if (episodesSnap.docs.isEmpty) return null;
+
+            final episodes = <Map<String, dynamic>>[];
+            for (final doc in episodesSnap.docs) {
+              try {
+                final data = Map<String, dynamic>.from(doc.data());
+                data['userId'] = podcastDoc.id;
+                data['uuid'] = doc.id;
+                episodes.add(EpisodeModel.fromJson(data).toJson());
+              } catch (_) {}
+            }
+            if (episodes.isEmpty) return null;
+
+            return PodcastSeriesModel.fromJson({
+              ...podcastDoc.data(),
+              'uuid': podcastDoc.id,
+              'userId': podcastDoc.id,
+              'episodes': episodes,
+            });
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+
+      return series.whereType<PodcastSeriesModel>().toList();
     } catch (e) {
       if (kDebugMode) print("Forensic Error [Firestore]: $e");
       return [];
@@ -110,13 +111,26 @@ class DataSourcePublishImpl extends DataSourcePublished {
           await _commitView(episodeRef, statsRef, viewerId);
           return;
         case 'like':
-          await _commitLike(episodeRef, statsRef, viewerId);
+          final likeResult = await _commitLike(episodeRef, statsRef, viewerId);
+          if (likeResult == _likeCommitNotifyTalker) {
+            unawaited(
+              _notifyOwner(
+                kind: 'like',
+                publisherId: userId,
+                episodeId: uuid,
+                title: AppTexts.notificationNewLikeTitle,
+                body: AppTexts.notificationNewLikeBody(
+                  (username ?? '').trim().isEmpty ? 'User' : username!.trim(),
+                ),
+              ),
+            );
+          }
           return;
         case 'unlike':
           await _commitUnlike(episodeRef, statsRef, viewerId);
           return;
         case 'review':
-          await _commitReview(
+          final isNewReview = await _commitReview(
             episodeRef,
             statsRef,
             viewerId,
@@ -124,6 +138,19 @@ class DataSourcePublishImpl extends DataSourcePublished {
             comment: comment,
             rating: rating,
           );
+          if (isNewReview) {
+            unawaited(
+              _notifyOwner(
+                kind: 'comment',
+                publisherId: userId,
+                episodeId: uuid,
+                title: AppTexts.newReviewCommentNotification,
+                body: AppTexts.notificationNewReviewBody(
+                  (username ?? '').trim().isEmpty ? 'User' : username!.trim(),
+                ),
+              ),
+            );
+          }
           return;
         case 'completions':
           await _commitCompletions(episodeRef, statsRef);
@@ -148,10 +175,10 @@ class DataSourcePublishImpl extends DataSourcePublished {
   ) async {
     if (viewerId == null || viewerId.isEmpty) return;
 
-    await firebaseFirestore.runTransaction((tx) async {
+    final applied = await firebaseFirestore.runTransaction<bool>((tx) async {
       final intRef = episodeRef.collection("interactions").doc(viewerId);
       final intSnap = await tx.get(intRef);
-      if (intSnap.data()?["viewed"] == true) return;
+      if (intSnap.data()?["viewed"] == true) return false;
 
       tx.set(
         intRef,
@@ -179,7 +206,15 @@ class DataSourcePublishImpl extends DataSourcePublished {
         },
         SetOptions(merge: true),
       );
+      return true;
     });
+    if (applied) {
+      await _writeFlags(
+        episodeRef: episodeRef,
+        viewerId: viewerId,
+        viewed: true,
+      );
+    }
   }
 
   /// New like applied: returns [_likeCommitNotifyTalker] the first time we should
@@ -192,7 +227,7 @@ class DataSourcePublishImpl extends DataSourcePublished {
   ) async {
     if (viewerId == null || viewerId.isEmpty) return _likeCommitNoop;
 
-    return firebaseFirestore.runTransaction<int>((tx) async {
+    final result = await firebaseFirestore.runTransaction<int>((tx) async {
       final intRef = episodeRef.collection("interactions").doc(viewerId);
       final intSnap = await tx.get(intRef);
       final data = intSnap.data();
@@ -231,6 +266,14 @@ class DataSourcePublishImpl extends DataSourcePublished {
           ? _likeCommitAppliedSilent
           : _likeCommitNotifyTalker;
     });
+    if (result != _likeCommitNoop) {
+      await _writeFlags(
+        episodeRef: episodeRef,
+        viewerId: viewerId,
+        liked: true,
+      );
+    }
+    return result;
   }
 
   /// Clears `liked` and decrements counts; no talker notification.
@@ -241,10 +284,10 @@ class DataSourcePublishImpl extends DataSourcePublished {
   ) async {
     if (viewerId == null || viewerId.isEmpty) return;
 
-    await firebaseFirestore.runTransaction((tx) async {
+    final applied = await firebaseFirestore.runTransaction<bool>((tx) async {
       final intRef = episodeRef.collection("interactions").doc(viewerId);
       final intSnap = await tx.get(intRef);
-      if (intSnap.data()?["liked"] != true) return;
+      if (intSnap.data()?["liked"] != true) return false;
 
       tx.set(
         intRef,
@@ -274,10 +317,18 @@ class DataSourcePublishImpl extends DataSourcePublished {
         },
         SetOptions(merge: true),
       );
+      return true;
     });
+    if (applied) {
+      await _writeFlags(
+        episodeRef: episodeRef,
+        viewerId: viewerId,
+        liked: false,
+      );
+    }
   }
 
-  Future<void> _commitReview(
+  Future<bool> _commitReview(
     DocumentReference<Map<String, dynamic>> episodeRef,
     DocumentReference<Map<String, dynamic>> statsRef,
     String? viewerId, {
@@ -285,20 +336,23 @@ class DataSourcePublishImpl extends DataSourcePublished {
     String? comment,
     double? rating,
   }) async {
-    if (viewerId == null || viewerId.isEmpty) return;
+    if (viewerId == null || viewerId.isEmpty) return false;
     final text = comment?.trim() ?? "";
-    if (text.isEmpty) return;
+    if (text.isEmpty) return false;
 
-    await firebaseFirestore.runTransaction((tx) async {
+    final shouldNotify = await firebaseFirestore.runTransaction<bool>((tx) async {
       final intRef = episodeRef.collection("interactions").doc(viewerId);
       final intSnap = await tx.get(intRef);
-      final hadReview = intSnap.data()?["reviewed"] == true;
+      final data = intSnap.data();
+      final hadReview = data?["reviewed"] == true;
+      final alreadyNotified = data?["comment_notification_sent"] == true;
 
       tx.set(
         intRef,
         {
           "reviewed": true,
           "commented": true,
+          "comment_notification_sent": true,
           "userId": viewerId,
           "username": username ?? "",
           "updatedAt": FieldValue.serverTimestamp(),
@@ -340,7 +394,15 @@ class DataSourcePublishImpl extends DataSourcePublished {
           SetOptions(merge: true),
         );
       }
+      return !hadReview && !alreadyNotified;
     });
+    await _writeFlags(
+      episodeRef: episodeRef,
+      viewerId: viewerId,
+      reviewed: true,
+      commented: true,
+    );
+    return shouldNotify;
   }
 
   Future<void> _commitCompletions(
@@ -406,5 +468,52 @@ class DataSourcePublishImpl extends DataSourcePublished {
         SetOptions(merge: true),
       );
     });
+  }
+
+  Future<void> _writeFlags({
+    required DocumentReference<Map<String, dynamic>> episodeRef,
+    required String viewerId,
+    bool? liked,
+    bool? viewed,
+    bool? reviewed,
+    bool? commented,
+  }) async {
+    final publisherId = episodeRef.parent.parent?.id;
+    if (publisherId == null || publisherId.isEmpty) return;
+    try {
+      await PublishedFlagsStore.doc(
+        firebaseFirestore,
+        viewerId: viewerId,
+        publisherId: publisherId,
+      ).set(
+        PublishedFlagsStore.episodePatch(
+          episodeUuid: episodeRef.id,
+          liked: liked,
+          viewed: viewed,
+          reviewed: reviewed,
+          commented: commented,
+        ),
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      if (kDebugMode) print("published_flags write skipped: $e");
+    }
+  }
+
+  Future<void> _notifyOwner({
+    required String kind,
+    required String publisherId,
+    required String episodeId,
+    required String title,
+    required String body,
+  }) {
+    return NotificationService().notifyEpisodeInteraction(
+      kind: kind,
+      recipientId: publisherId,
+      publisherId: publisherId,
+      episodeId: episodeId,
+      title: title,
+      body: body,
+    );
   }
 }

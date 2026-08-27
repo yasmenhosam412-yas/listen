@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -80,7 +81,7 @@ class PodcastHomePageAllCategoriesState
   void initState() {
     super.initState();
     NotificationService.syncUnreadCountFromStorage();
-    _loadSelectedLang();
+    _loadSelectedContentLang();
     _scrollController.addListener(_onScroll);
   }
 
@@ -131,7 +132,7 @@ class PodcastHomePageAllCategoriesState
     return widget.favedCats;
   }
 
-  Future<void> _loadSelectedLang() async {
+  Future<void> _loadSelectedContentLang() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() => isEnglish = prefs.getBool('isEnglish') ?? false);
@@ -336,6 +337,27 @@ class PodcastHomePageAllCategoriesState
     _startPlayback(resolved, Duration(seconds: seconds), queue);
   }
 
+  void _onRemoveContinueItem(LastListenEntity item) {
+    final uid =
+        item.uid.isNotEmpty
+            ? item.uid
+            : FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    context.read<HomeBloc>().add(
+      RemoveLastListenEvent(uid: uid, episodeUuid: item.episodeModel.uuid),
+    );
+  }
+
+  void _onClearContinueListening() {
+    final uid =
+        context.read<HomeBloc>().state.lastListenEntity?.uid ??
+        (context.read<HomeBloc>().state.lastListens.isNotEmpty
+            ? context.read<HomeBloc>().state.lastListens.first.uid
+            : FirebaseAuth.instance.currentUser?.uid);
+    if (uid == null || uid.isEmpty) return;
+    context.read<HomeBloc>().add(ClearLastListenEvent(uid: uid));
+  }
+
   void _startPlayback(
     EpisodeModel episode,
     Duration position,
@@ -349,14 +371,21 @@ class PodcastHomePageAllCategoriesState
     });
   }
 
-  LastListenEntity? _continueListeningTarget(HomeState homeState) {
-    final last = homeState.lastListenEntity;
-    if (homeState.lastListenState != RequestState.loaded ||
-        last == null ||
-        !last.episodeModel.hasPlayableMedia) {
-      return null;
+  List<LastListenEntity> _continueListeningItems(HomeState homeState) {
+    final seen = <String>{};
+    final items = <LastListenEntity>[];
+
+    void addItem(LastListenEntity? item) {
+      if (item == null || !item.isPlayable) return;
+      if (!seen.add(item.episodeModel.uuid)) return;
+      items.add(item);
     }
-    return last;
+
+    addItem(homeState.lastListenEntity);
+    for (final item in homeState.lastListens) {
+      addItem(item);
+    }
+    return items;
   }
 
   @override
@@ -395,6 +424,7 @@ class PodcastHomePageAllCategoriesState
           previous.hasReachedMax != current.hasReachedMax ||
           previous.currentPage != current.currentPage ||
           previous.lastListenEntity != current.lastListenEntity ||
+          previous.lastListens != current.lastListens ||
           previous.lastListenState != current.lastListenState ||
           previous.error != current.error ||
           previous.favedCategories != current.favedCategories,
@@ -403,7 +433,7 @@ class PodcastHomePageAllCategoriesState
         final seriesList = _switchingGenre
             ? <PodcastSeriesModel>[]
             : (state.popularContentModel?.podcastSeries ?? []);
-        final continueTarget = _continueListeningTarget(state);
+        final continueItems = _continueListeningItems(state);
         final showInitialLoading =
             _switchingGenre ||
             (state.popularRequestState == RequestState.loading &&
@@ -463,19 +493,23 @@ class PodcastHomePageAllCategoriesState
                                 onSelectNew: widget.onSelectNew,
                               ),
                             ),
-                            const SliverToBoxAdapter(
+                            SliverToBoxAdapter(
                               child: Padding(
-                                padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                                child: HomeGreetingHeader(),
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                child: HomeGreetingHeader(
+                                  key: ValueKey(
+                                    'greeting_${context.locale.languageCode}',
+                                  ),
+                                ),
                               ),
                             ),
-                            if (continueTarget != null)
+                            if (continueItems.isNotEmpty)
                               SliverToBoxAdapter(
                                 child: HomeContinueStrip(
-                                  lastListen: continueTarget,
-                                  onResume: () => _onContinueListeningResume(
-                                    continueTarget,
-                                  ),
+                                  items: continueItems,
+                                  onResume: _onContinueListeningResume,
+                                  onRemove: _onRemoveContinueItem,
+                                  onClearAll: _onClearContinueListening,
                                 ),
                               ),
                             SliverToBoxAdapter(
@@ -551,7 +585,7 @@ class PodcastHomePageAllCategoriesState
                                       ),
                                     )
                                   : HomePopularEmptySliver(
-                                      onReload: _loadSelectedLang,
+                                      onReload: _loadSelectedContentLang,
                                     )
                             else
                               HomePopularGridSliver(

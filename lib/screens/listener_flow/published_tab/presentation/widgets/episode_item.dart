@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/suggest_episode.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -96,6 +98,34 @@ class EpisodeItem extends StatelessWidget {
                                   height: 1.3,
                                   color: HomePageTheme.inkPrimary.withValues(
                                     alpha: 0.55,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (ep.categoryName.trim().isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primary2.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    ep.categoryName.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary2,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -296,6 +326,16 @@ class _EpisodeInteractions extends StatelessWidget {
           onTap: onTap,
         ),
         const Spacer(),
+        IconButton(
+          tooltip: AppTexts.suggestToEveryone,
+          visualDensity: VisualDensity.compact,
+          onPressed: () => suggestEpisodeToEveryone(context, ep),
+          icon: const Icon(
+            Icons.campaign_outlined,
+            size: 20,
+            color: AppColors.primary2,
+          ),
+        ),
         OfflineDownloadButton(episode: ep),
         _BookmarkButton(episodeId: ep.uuid, ep: ep),
       ],

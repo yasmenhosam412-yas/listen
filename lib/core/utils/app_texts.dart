@@ -1,6 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 
 class AppTexts {
+  static String get appName => "app_name".tr();
+
+  static String get appNameShort => "app_name_short".tr();
+
+  static String get appNameStudio => "app_name_studio".tr();
+
   static String get welcomeMessage => "welcome_message".tr();
 
   static String get login => "login".tr();
@@ -469,6 +475,14 @@ class AppTexts {
 
   static String get bannerTalkerDesc => "banner_talker_desc".tr();
 
+  static String get rateAppTitle => "rate_app_title".tr();
+
+  static String get rateAppSubtitle => "rate_app_subtitle".tr();
+
+  static String get rateAppOnGooglePlay => "rate_app_on_google_play".tr();
+
+  static String get rateAppOpenFailed => "rate_app_open_failed".tr();
+
   static String get joyBannerTitle => "joy_banner_title".tr();
 
   static String get joyBannerSubtitle => "joy_banner_subtitle".tr();
@@ -603,6 +617,11 @@ class AppTexts {
   static String get seriesDescription => "series_description".tr();
 
   static String get seriesCategory => "series_category".tr();
+
+  static String get episodeCategoryHint => "episode_category_hint".tr();
+
+  static String get episodeCategoryExisting =>
+      "episode_category_existing".tr();
 
   static String get seriesPackageHint => "series_package_hint".tr();
 
@@ -947,7 +966,44 @@ class AppTexts {
 
   static String get announceEpisodeTooltip => "announce_episode_tooltip".tr();
 
+  static String get suggestToEveryone => "suggest_to_everyone".tr();
+
+  static String get suggestToEveryoneTitle => "suggest_to_everyone_title".tr();
+
+  static String suggestToEveryoneMessage(String title) =>
+      "suggest_to_everyone_message".tr(namedArgs: {'title': title});
+
+  static String listenerSuggestRemaining(int remaining, int max) =>
+      "listener_suggest_remaining".tr(
+        namedArgs: {'remaining': '$remaining', 'max': '$max'},
+      );
+
+  static String listenerSuggestDailyLimit(int max) =>
+      "listener_suggest_daily_limit".tr(namedArgs: {'max': '$max'});
+
+  static String get listenerSuggestSuccess => "listener_suggest_success".tr();
+
+  static String get listenerSuggestAlreadySent =>
+      "listener_suggest_already_sent".tr();
+
+  static String get listenerSuggestFailed => "listener_suggest_failed".tr();
+
+  static String get listenerSuggestSend => "listener_suggest_send".tr();
+
+  static String get listenerSuggestNotificationTitle =>
+      "listener_suggest_notification_title".tr();
+
   static String get continueListening => "continue_listening".tr();
+
+  static String get clearContinueListening => "clear_continue_listening".tr();
+
+  static String get clearContinueListeningConfirm =>
+      "clear_continue_listening_confirm".tr();
+
+  static String get removeContinueListening => "remove_continue_listening".tr();
+
+  static String get removeContinueListeningConfirm =>
+      "remove_continue_listening_confirm".tr();
 
   static String get polishAudioOneTap => "polish_audio_one_tap".tr();
 
@@ -1035,6 +1091,9 @@ class AppTexts {
 
   static String notificationNewReviewBody(String username) =>
       "notification_new_review_body".tr(namedArgs: {'username': username});
+
+  static String get notificationNewReplyTitle =>
+      "notification_new_reply_title".tr();
 
   static String reviewReplyNotificationBody(String episode) =>
       "review_reply_notification_body".tr(namedArgs: {'episode': episode});

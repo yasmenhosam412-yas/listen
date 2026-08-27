@@ -23,6 +23,7 @@ import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.d
 import '../services/service_locator.dart';
 import '../utils/app_images.dart';
 import '../utils/enums.dart';
+import '../widgets/home_upgrade_alert.dart';
 import '../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'routes.dart';
 
@@ -135,11 +136,13 @@ class AppRouter {
                 ),
                 BlocProvider(create: (context) => PublishBloc(sl(), sl())),
               ],
-              child: MainScreenListener(
-                categories: cat,
-                episodeId: episodeId,
-                type: type,
-                channelId: channelId,
+              child: HomeUpgradeAlert(
+                child: MainScreenListener(
+                  categories: cat,
+                  episodeId: episodeId,
+                  type: type,
+                  channelId: channelId,
+                ),
               ),
             ),
           );
@@ -189,7 +192,10 @@ class AppRouter {
         path: Routes.talkerHome,
         name: Routes.talkerHome,
         pageBuilder: (context, state) {
-          return _slideTransition(state, child: TalkerHome());
+          return _slideTransition(
+            state,
+            child: const HomeUpgradeAlert(child: TalkerHome()),
+          );
         },
       ),
       GoRoute(

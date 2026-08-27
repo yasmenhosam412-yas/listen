@@ -5,27 +5,43 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 
 class PodcastHeader extends StatelessWidget implements PreferredSizeWidget {
   final bool hasPodcast;
+  final bool isEditing;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  final VoidCallback? onCancelEdit;
 
   const PodcastHeader({
     super.key,
     required this.hasPodcast,
+    this.isEditing = false,
     required this.onEdit,
     required this.onDelete,
+    this.onCancelEdit,
   });
 
   @override
   Size get preferredSize => const Size.fromHeight(64);
+
+  String get _title {
+    if (isEditing) return AppTexts.updateChannel;
+    if (hasPodcast) return AppTexts.publishPodcastEpisode;
+    return AppTexts.createChannel;
+  }
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
         child: Row(
           children: [
+            if (isEditing)
+              _HeaderIconButton(
+                icon: Icons.arrow_back,
+                color: HomePageTheme.inkPrimary,
+                onTap: onCancelEdit ?? () {},
+              ),
             Container(
               width: 36,
               height: 36,
@@ -36,7 +52,9 @@ class PodcastHeader extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               child: Icon(
-                hasPodcast ? Icons.mic_rounded : Icons.podcasts_rounded,
+                hasPodcast || isEditing
+                    ? Icons.mic_rounded
+                    : Icons.podcasts_rounded,
                 color: Colors.white,
                 size: 18,
               ),
@@ -48,9 +66,7 @@ class PodcastHeader extends StatelessWidget implements PreferredSizeWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    hasPodcast
-                        ? AppTexts.publishPodcastEpisode
-                        : AppTexts.createChannel,
+                    _title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -61,7 +77,7 @@ class PodcastHeader extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
                   Text(
-                    'Rawi Studio',
+                    AppTexts.appNameStudio,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -71,7 +87,7 @@ class PodcastHeader extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
             ),
-            if (hasPodcast) ...[
+            if (hasPodcast && !isEditing) ...[
               _HeaderIconButton(
                 icon: Icons.edit_note_rounded,
                 color: AppColors.primary2,

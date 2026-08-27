@@ -28,6 +28,7 @@ import 'package:liste/screens/listener_flow/audio_books/data/repos/books_repo_im
 import 'package:liste/screens/listener_flow/audio_books/domain/usecase/get_audio_books_usecase.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasource_published_impl.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/repositories/published_repo_impl.dart';
@@ -114,6 +115,8 @@ class ServiceLocator {
 
     final podcastBox = await _openPodcastCacheBox();
     await _prunePodcastCacheIfNeeded(podcastBox);
+    final flagsBox = await _openNamedBox(EpisodeInteractionCache.boxName);
+    await EpisodeInteractionCache.instance.attachBox(flagsBox);
 
     sl.registerLazySingleton<Box>(() => podcastBox);
     sl.registerLazySingleton<OfflineLibraryStore>(OfflineLibraryStore.new);
@@ -355,17 +358,19 @@ class ServiceLocator {
   }
 
   /// Recovers from a corrupted Hive file (common reason users must clear app data).
-  Future<Box> _openPodcastCacheBox() async {
+  Future<Box> _openPodcastCacheBox() => _openNamedBox(_podcastCacheBox);
+
+  Future<Box> _openNamedBox(String name) async {
     try {
-      return await Hive.openBox(_podcastCacheBox);
+      return await Hive.openBox(name);
     } catch (e, st) {
       if (kDebugMode) {
-        debugPrint('Hive open failed, recreating box: $e\n$st');
+        debugPrint('Hive open failed ($name), recreating box: $e\n$st');
       }
       try {
-        await Hive.deleteBoxFromDisk(_podcastCacheBox);
+        await Hive.deleteBoxFromDisk(name);
       } catch (_) {}
-      return Hive.openBox(_podcastCacheBox);
+      return Hive.openBox(name);
     }
   }
 

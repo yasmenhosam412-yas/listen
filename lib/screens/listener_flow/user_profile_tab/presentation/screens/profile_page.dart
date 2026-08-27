@@ -30,6 +30,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_loading_skeleton.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/rate_app_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/user_plan_list.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
@@ -243,6 +244,8 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                             categories:
                                 state.userModel?.listeningCategories ?? [],
                           ),
+                          const SizedBox(height: 16),
+                          const RateAppCard(),
                           const SizedBox(height: 20),
                           KeyedSubtree(
                             key: _planSectionKey,

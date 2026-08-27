@@ -6,6 +6,8 @@ import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodCall
@@ -14,9 +16,23 @@ import com.ryanheise.audioservice.AudioServiceFragmentActivity
 class MainActivity : AudioServiceFragmentActivity() {
     private val CHANNEL = "com.yasmen.liste/volume"
     private val PLAY_STORE_CHANNEL = "com.yasmen.liste/play_store"
+    private val LOCALE_CHANNEL = "com.yasmen.liste/locale"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            LOCALE_CHANNEL
+        ).setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
+            if (call.method == "setLocale") {
+                val tag = (call.arguments as? String)?.lowercase().orEmpty()
+                setApplicationLocale(if (tag.startsWith("ar")) "ar" else "en")
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -92,6 +108,22 @@ class MainActivity : AudioServiceFragmentActivity() {
         } catch (_: ActivityNotFoundException) {
             false
         }
+    }
+
+    private fun setApplicationLocale(languageTag: String) {
+        val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        val alreadyApplied = current.split(",").any { tag ->
+            tag.equals(languageTag, ignoreCase = true) ||
+                tag.startsWith("$languageTag-", ignoreCase = true)
+        }
+        if (alreadyApplied) return
+        if (current.isBlank()) {
+            val systemLang = java.util.Locale.getDefault().language
+            if (systemLang.equals(languageTag, ignoreCase = true)) return
+        }
+        AppCompatDelegate.setApplicationLocales(
+            LocaleListCompat.forLanguageTags(languageTag)
+        )
     }
 
     private fun launchPlayStoreIntent(intent: Intent): Boolean {

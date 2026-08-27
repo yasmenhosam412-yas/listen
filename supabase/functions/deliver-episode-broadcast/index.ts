@@ -8,6 +8,7 @@ const corsHeaders = {
 }
 
 const MAX_WEEKLY_EPISODE_BROADCASTS = 3
+const MAX_DAILY_LISTENER_SUGGESTS = 1
 
 type ServiceAccount = {
   project_id: string
@@ -38,6 +39,13 @@ function utcWeekKey(date = new Date()) {
   const week =
     Math.floor((day.getTime() - jan1.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
+}
+
+function utcDayKey(date = new Date()) {
+  const y = date.getUTCFullYear()
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0')
+  const d = String(date.getUTCDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
 }
 
 function firestoreString(value: unknown): string {
@@ -237,10 +245,12 @@ Deno.serve(async (req) => {
 
     const fields = doc.fields
     const status = firestoreString(fields.status)
+    const kind = firestoreString(fields.kind)
     const publisherUserId = firestoreString(fields.publisherUserId)
     const topic = firestoreString(fields.topic)
     const title = firestoreString(fields.title) || 'Notification'
     const body = firestoreString(fields.body)
+    const isListenerSuggest = kind === 'listener_suggestion'
 
     if (publisherUserId !== user.uid) {
       return jsonResponse({ error: 'Forbidden' }, 403)
@@ -257,6 +267,32 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'missing topic' }, 400)
     }
 
+    if (isListenerSuggest) {
+      const userDoc = await getFirestoreDoc(
+        projectId,
+        accessToken,
+        'users',
+        publisherUserId,
+      )
+      const quotaFields = (userDoc?.fields?.listenerSuggestQuota as {
+        mapValue?: { fields?: Record<string, unknown> }
+      })?.mapValue?.fields
+      if (quotaFields) {
+        const dayKey = firestoreString(quotaFields.dayKey)
+        const countRaw = quotaFields.count as { integerValue?: string } | undefined
+        const count = Number(
+          countRaw?.integerValue ?? firestoreString(quotaFields.count) ?? 0,
+        ) || 0
+        if (dayKey === utcDayKey() && count > MAX_DAILY_LISTENER_SUGGESTS) {
+          await patchFirestoreFields(projectId, accessToken, 'notification_broadcasts', broadcastId, {
+            status: 'rejected_quota',
+            error: `daily listener suggest limit ${MAX_DAILY_LISTENER_SUGGESTS}`,
+            failedAt: { timestampValue: new Date().toISOString() },
+          })
+          return jsonResponse({ error: 'daily_quota_exceeded' }, 429)
+        }
+      }
+    } else {
     // Soft weekly quota check from podcasts/{uid}.episodeBroadcastQuota
     const podcastDoc = await getFirestoreDoc(
       projectId,
@@ -282,11 +318,18 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: 'weekly_quota_exceeded' }, 429)
       }
     }
+    }
 
     const dataField = fields.data as {
       mapValue?: { fields?: Record<string, unknown> }
     } | undefined
     const dataMap = firestoreMap(dataField?.mapValue?.fields)
+    dataMap.title = title
+    dataMap.body = body
+    if (isListenerSuggest) {
+      dataMap.type = dataMap.type || 'listener_suggestion'
+      dataMap.kind = 'listener_suggestion'
+    }
 
     const fcmRes = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,

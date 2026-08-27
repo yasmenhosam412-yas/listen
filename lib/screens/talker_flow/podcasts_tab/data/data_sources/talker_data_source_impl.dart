@@ -19,61 +19,37 @@ class TalkerDataSourceImpl extends TalkerDataSource {
       final userId = firebaseAuth.currentUser?.uid;
       if (userId == null) throw Exception("User not logged in");
 
-      final querySnapshot = await firebaseFirestore
-          .collection("podcasts")
-          .doc(userId)
-          .collection("episodes_published")
-          .get();
+      QuerySnapshot<Map<String, dynamic>> querySnapshot;
+      try {
+        querySnapshot = await firebaseFirestore
+            .collection("podcasts")
+            .doc(userId)
+            .collection("episodes_published")
+            .get(const GetOptions(source: Source.server));
+      } catch (_) {
+        querySnapshot = await firebaseFirestore
+            .collection("podcasts")
+            .doc(userId)
+            .collection("episodes_published")
+            .get();
+      }
 
       if (querySnapshot.docs.isEmpty) {
         return [];
       }
 
-      final List<PodcastEpisodePublishModel> episodes = await Future.wait(
-        querySnapshot.docs.map((doc) async {
-          final data = doc.data();
-          
-          final userIntDoc = await doc.reference
-              .collection("interactions")
-              .doc(userId)
-              .get();
-
-          if (userIntDoc.exists) {
-            final userData = userIntDoc.data() as Map<String, dynamic>;
-            data['isLiked'] = userData['liked'] ?? false;
-            data['isCommented'] = userData['commented'] ?? false;
-            data['isReviewed'] = userData['reviewed'] ?? false;
-            data['isViewed'] = userData['viewed'] ?? false;
-          }
-
-          // Prefer the aggregate statistics subcollection when available.
-          try {
-            final agg = await doc.reference
-                .collection("statistics")
-                .doc("aggregate")
-                .get();
-            if (agg.exists && agg.data() != null) {
-              final s = agg.data() as Map<String, dynamic>;
-              data['stats'] = {
-                'likes_count': s['likes_count'] ?? s['likesCount'],
-                'comments_count': s['comments_count'] ?? s['commentsCount'],
-                'reviews_count': s['reviews_count'] ?? s['reviewsCount'],
-                'shares_count': s['shares_count'] ?? s['sharesCount'],
-                'listeners_count': s['listeners_count'] ?? s['listenersCount'],
-              };
-              data['rating_sum'] = s['rating_sum'] ?? data['rating_sum'];
-              data['rating_count'] = s['rating_count'] ?? data['rating_count'];
-            }
-          } catch (_) {
-            // Best-effort only.
-          }
-
-          // Ensure uuid is present (doc id is uuid in most cases).
+      final List<PodcastEpisodePublishModel> episodes = [];
+      for (final doc in querySnapshot.docs) {
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
           data['uuid'] = (data['uuid'] ?? doc.id).toString();
-
-          return PodcastEpisodePublishModel.fromJson(data);
-        }),
-      );
+          episodes.add(PodcastEpisodePublishModel.fromJson(data));
+        } catch (e) {
+          if (kDebugMode) {
+            print("Skip unpublished episode ${doc.id}: $e");
+          }
+        }
+      }
 
       return episodes;
     } catch (e) {
@@ -117,7 +93,7 @@ class TalkerDataSourceImpl extends TalkerDataSource {
           .doc(episode.uuid);
 
       // Use doc(uuid).set(..., merge: true) to support RSS items that don't have a doc yet.
-      await docRef.set(episode.toJson(), SetOptions(merge: true));
+      await docRef.set(episode.toFirestoreDocument(), SetOptions(merge: true));
     } catch (e) {
       if (kDebugMode) {
         print("Error updating episode: $e");

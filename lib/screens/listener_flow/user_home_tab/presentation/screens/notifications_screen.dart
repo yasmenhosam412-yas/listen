@@ -24,6 +24,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _loadNotifications() async {
+    await NotificationService.syncSuggestionBroadcastsIntoInbox();
     final data = await NotificationService.getInboxNotifications();
     if (!mounted) return;
     setState(() {
@@ -93,6 +94,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ? AppTexts.genericNotification
                       : titleRaw;
                   final body = NotificationService.effectiveInboxBody(item);
+                  final kind = (item['kind'] ?? item['type'] ??
+                          (item['data'] is Map
+                              ? (item['data'] as Map)['kind'] ??
+                                  (item['data'] as Map)['type']
+                              : null))
+                      ?.toString();
+                  final isSuggestion = kind == 'listener_suggestion';
                   final timeLabel = _formatTimestamp(item['timestamp']);
 
                   return Material(
@@ -138,8 +146,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 ),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                Icons.notifications_active_rounded,
+                              child: Icon(
+                                isSuggestion
+                                    ? Icons.campaign_rounded
+                                    : Icons.notifications_active_rounded,
                                 size: 18,
                                 color: AppColors.primary2,
                               ),

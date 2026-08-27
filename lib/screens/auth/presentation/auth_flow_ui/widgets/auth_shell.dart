@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 
 /// Shared immersive chrome for login / signup / forgot-password.
@@ -379,7 +380,7 @@ class _BrandMark extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Text(
-          'Rawi',
+          AppTexts.appNameShort,
           style: AppTextStyles.font16White.copyWith(
             fontSize: 16,
             letterSpacing: 0.5,

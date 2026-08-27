@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../home_page_utils.dart';
@@ -8,8 +9,10 @@ class HomeGreetingHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = context.locale;
     return Text(
       timeBasedGreeting(),
+      key: ValueKey('home_greeting_${locale.languageCode}'),
       style: TextStyle(
         fontSize: 28,
         fontWeight: FontWeight.w800,

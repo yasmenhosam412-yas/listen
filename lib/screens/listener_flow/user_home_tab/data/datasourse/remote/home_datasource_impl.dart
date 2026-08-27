@@ -435,14 +435,18 @@ query GetPodcastEpisode(\$uuid: ID!) {
   Future<void> saveLastListen(
     String uid,
     EpisodeModel episode,
-    Duration progress,
-  ) async {
+    Duration progress, {
+    Duration? duration,
+  }) async {
     try {
+      if (!episode.hasPlayableMedia) return;
+      if (episode.title.trim().isEmpty) return;
       await firestore.collection("last_listen").doc(uid).set({
-        "episode": episode.toJson(),
+        "episode": episode.toLastListenJson(),
         "progress": progress.inMilliseconds,
+        "duration": duration?.inMilliseconds,
         "updatedAt": FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
     } catch (e) {
       if (kDebugMode) print("Error saving last listen: $e");
     }
@@ -457,6 +461,15 @@ query GetPodcastEpisode(\$uuid: ID!) {
     } catch (e) {
       if (kDebugMode) print("Error getting last listen: $e");
       return null;
+    }
+  }
+
+  @override
+  Future<void> clearLastListen(String uid) async {
+    try {
+      await firestore.collection("last_listen").doc(uid).delete();
+    } catch (e) {
+      if (kDebugMode) print("Error clearing last listen: $e");
     }
   }
 

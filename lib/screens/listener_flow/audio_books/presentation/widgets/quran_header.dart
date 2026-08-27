@@ -34,7 +34,7 @@ class QuranHeader extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'Rawi',
+                AppTexts.appNameShort,
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

@@ -36,6 +36,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   bool _isLoadingPopular = false;
   int _popularRequestId = 0;
+  int _lastListenEpoch = 0;
 
   HomeBloc({
     required this.getPodcastByGenres,
@@ -57,6 +58,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     on<SaveLastListenEvent>(_onSaveLastListen);
     on<GetLastListenEvent>(_onGetLastListen);
+    on<RemoveLastListenEvent>(_onRemoveLastListen);
+    on<ClearLastListenEvent>(_onClearLastListen);
     on<ClearSearchEvent>(_onClearSearch);
 
     on<GetPodcastEpisodesEvent>(_onGetPodcastEpisodes);
@@ -113,6 +116,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   void _onResetHome(ResetHomeEvent event, Emitter<HomeState> emit) {
     _isLoadingPopular = false;
     _popularRequestId++;
+    _lastListenEpoch++;
     emit(const HomeState());
   }
 
@@ -271,22 +275,34 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     SaveLastListenEvent event,
     Emitter<HomeState> emit,
   ) async {
+    if (!event.episodeModel.hasPlayableMedia ||
+        event.episodeModel.title.trim().isEmpty) {
+      return;
+    }
+
+    final item = LastListenEntity(
+      episodeModel: event.episodeModel,
+      uid: event.uid,
+      position: event.progress,
+      duration: event.duration,
+    );
+
     final response = await saveLastListenUseCase.call(
       event.uid,
       event.progress,
       event.episodeModel,
+      duration: event.duration,
     );
+    if (response.isLeft()) return;
 
-    response.fold(
-      (f) => emit(state.copyWith(error: f.message)),
-      (_) => emit(
-        state.copyWith(
-          lastListenEntity: LastListenEntity(
-            episodeModel: event.episodeModel,
-            uid: event.uid,
-            position: event.progress,
-          ),
-        ),
+    final next = _mergeLastListens(item, state.lastListens);
+    if (_lastListenUnchanged(item, next)) return;
+
+    emit(
+      state.copyWith(
+        lastListenEntity: next.isEmpty ? item : next.first,
+        lastListens: next,
+        lastListenState: RequestState.loaded,
       ),
     );
   }
@@ -295,22 +311,164 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     GetLastListenEvent event,
     Emitter<HomeState> emit,
   ) async {
-    // تحسين: إذا كانت البيانات موجودة، لا تظهر حالة التحميل المزعجة
-    if (state.lastListenEntity == null) {
+    if (state.lastListenEntity == null && state.lastListens.isEmpty) {
       emit(state.copyWith(lastListenState: RequestState.loading));
     }
 
+    final epoch = _lastListenEpoch;
     final response = await getLastListenUseCase.call(event.uid);
+    final history = await getLastListenUseCase.history(event.uid);
+    if (epoch != _lastListenEpoch) return;
+
+    final historyItems = history.fold(
+      (_) => state.lastListens,
+      (items) => items.where((e) => e.isPlayable).toList(),
+    );
 
     response.fold(
-      (f) => emit(state.copyWith(lastListenState: RequestState.error)),
-      (res) => emit(
+      (f) => emit(
         state.copyWith(
+          lastListenState: RequestState.error,
+          lastListens: historyItems,
+        ),
+      ),
+      (res) {
+        final latest = (res != null && res.isPlayable) ? res : null;
+        emit(
+          state.copyWith(
+            lastListenState: RequestState.loaded,
+            lastListenEntity: latest ?? state.lastListenEntity,
+            lastListens: latest == null
+                ? historyItems
+                : _mergeLastListens(latest, historyItems),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _onRemoveLastListen(
+    RemoveLastListenEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    final previousLatest = state.lastListenEntity;
+    final previousList = [
+      if (previousLatest != null) previousLatest,
+      ...state.lastListens.where(
+        (e) => e.episodeModel.uuid != previousLatest?.episodeModel.uuid,
+      ),
+    ];
+    final next = previousList
+        .where((e) => e.episodeModel.uuid != event.episodeUuid)
+        .toList();
+    final nextLatest = next.isEmpty ? null : next.first;
+    final epoch = ++_lastListenEpoch;
+
+    emit(
+      state.copyWith(
+        resetLastListenEntity: nextLatest == null,
+        lastListenEntity: nextLatest,
+        lastListens: next,
+        lastListenState: RequestState.loaded,
+      ),
+    );
+
+    final response = await getLastListenUseCase.remove(
+      event.uid,
+      event.episodeUuid,
+    );
+    if (epoch != _lastListenEpoch) return;
+    response.fold(
+      (_) => emit(
+        state.copyWith(
+          resetLastListenEntity: previousLatest == null,
+          lastListenEntity: previousLatest,
+          lastListens: previousList,
+        ),
+      ),
+      (stored) => emit(
+        state.copyWith(
+          resetLastListenEntity: stored.isEmpty,
+          lastListenEntity: stored.isEmpty ? null : stored.first,
+          lastListens: stored,
           lastListenState: RequestState.loaded,
-          lastListenEntity: res,
         ),
       ),
     );
+  }
+
+  Future<void> _onClearLastListen(
+    ClearLastListenEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    final previousLatest = state.lastListenEntity;
+    final previousList = state.lastListens;
+    final epoch = ++_lastListenEpoch;
+
+    emit(
+      state.copyWith(
+        resetLastListenEntity: true,
+        lastListens: const [],
+        lastListenState: RequestState.loaded,
+      ),
+    );
+
+    final response = await getLastListenUseCase.clear(event.uid);
+    if (epoch != _lastListenEpoch) return;
+    response.fold(
+      (_) => emit(
+        state.copyWith(
+          resetLastListenEntity: previousLatest == null,
+          lastListenEntity: previousLatest,
+          lastListens: previousList,
+        ),
+      ),
+      (_) {},
+    );
+  }
+
+  List<LastListenEntity> _mergeLastListens(
+    LastListenEntity latest,
+    List<LastListenEntity> existing,
+  ) {
+    if (!latest.isPlayable) return existing;
+    var item = latest;
+    for (final previous in existing) {
+      if (previous.episodeModel.uuid != latest.episodeModel.uuid) continue;
+      if (latest.duration == null && previous.duration != null) {
+        item = latest.copyWith(duration: previous.duration);
+      }
+      break;
+    }
+    final rest = existing
+        .where((e) => e.episodeModel.uuid != item.episodeModel.uuid)
+        .toList();
+    return [item, ...rest].take(8).toList();
+  }
+
+  bool _lastListenUnchanged(
+    LastListenEntity item,
+    List<LastListenEntity> next,
+  ) {
+    final merged = next.isNotEmpty &&
+            next.first.episodeModel.uuid == item.episodeModel.uuid
+        ? next.first
+        : item;
+    final current = state.lastListenEntity;
+    if (current?.episodeModel.uuid != merged.episodeModel.uuid ||
+        current?.position.inSeconds != merged.position.inSeconds ||
+        current?.duration?.inSeconds != merged.duration?.inSeconds) {
+      return false;
+    }
+    if (state.lastListens.length != next.length) return false;
+    for (var i = 0; i < next.length; i++) {
+      final a = state.lastListens[i];
+      final b = next[i];
+      if (a.episodeModel.uuid != b.episodeModel.uuid) return false;
+      if (a.position.inSeconds != b.position.inSeconds) return false;
+      if (a.duration?.inSeconds != b.duration?.inSeconds) return false;
+    }
+    return true;
   }
 
   Future<void> _onGetPodcastEpisodes(

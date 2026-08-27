@@ -276,6 +276,7 @@ Iterable<EpisodeModel> _parseRssItemsRegex(
       mediaUrl: mediaUrl,
       imageUrl: imageUrl,
       userId: userId,
+      source: 'RSS',
       contentType: ContentType.audio,
     );
   }
@@ -410,6 +411,7 @@ class RssParser {
             mediaUrl: mediaUrl,
             imageUrl: currentItem['imageUrl'] ?? channelImageUrl,
             userId: userId,
+            source: 'RSS',
             contentType: ContentType.audio,
           );
         }

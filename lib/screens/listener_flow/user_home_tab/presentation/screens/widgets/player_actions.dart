@@ -6,6 +6,7 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/suggest_episode.dart';
 import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -71,6 +72,12 @@ class PlayerActions extends StatelessWidget {
                 Share.share(link);
               }
             },
+          ),
+          const SizedBox(width: 10),
+          _ActionChip(
+            icon: Icons.campaign_outlined,
+            label: AppTexts.suggestToEveryone,
+            onTap: () => suggestEpisodeToEveryone(context, displayEpisode),
           ),
           const SizedBox(width: 10),
           _ActionChip(

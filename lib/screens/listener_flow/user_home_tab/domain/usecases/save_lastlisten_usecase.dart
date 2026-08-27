@@ -12,8 +12,14 @@ class SaveLastListenUseCase {
   Future<Either<Failure, void>> call(
     String uid,
     Duration progress,
-    EpisodeModel episodeModel,
-  ) {
-    return homeRepository.saveLastListen(uid, episodeModel, progress);
+    EpisodeModel episodeModel, {
+    Duration? duration,
+  }) {
+    return homeRepository.saveLastListen(
+      uid,
+      episodeModel,
+      progress,
+      duration: duration,
+    );
   }
 }

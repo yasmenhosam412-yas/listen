@@ -6,6 +6,7 @@ import '../../../../../core/utils/enums.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
 import '../../../../../core/widgets/custom_elevated_button.dart';
 import '../../../../../core/utils/app_colors.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'content_type_selector.dart';
 import 'podcast_image_picker.dart';
 import 'rss_info_card.dart';
@@ -20,6 +21,8 @@ class CreateEpisodeBody extends StatelessWidget {
   final TextEditingController titleController;
   final TextEditingController descriptionController;
   final TextEditingController driveLinkController;
+  final TextEditingController categoryController;
+  final List<String> existingCategories;
   final bool isPublishing;
   final Function(ContentType) onTypeChanged;
   final VoidCallback onPickImage;
@@ -35,6 +38,8 @@ class CreateEpisodeBody extends StatelessWidget {
     required this.titleController,
     required this.descriptionController,
     required this.driveLinkController,
+    required this.categoryController,
+    this.existingCategories = const [],
     required this.isPublishing,
     required this.onTypeChanged,
     required this.onPickImage,
@@ -78,6 +83,12 @@ class CreateEpisodeBody extends StatelessWidget {
               controller: descriptionController,
               maxLines: 4,
               hintText: AppTexts.description,
+              enabled: !isPublishing,
+            ),
+            const SizedBox(height: 14),
+            _EpisodeCategoryPicker(
+              controller: categoryController,
+              existingCategories: existingCategories,
               enabled: !isPublishing,
             ),
             const SizedBox(height: 18),
@@ -126,5 +137,122 @@ class CreateEpisodeBody extends StatelessWidget {
     if (contentType == ContentType.youtube) return 'Paste YouTube link...';
     if (contentType == ContentType.rss) return 'Paste RSS feed link...';
     return 'Paste link here...';
+  }
+}
+
+class _EpisodeCategoryPicker extends StatefulWidget {
+  const _EpisodeCategoryPicker({
+    required this.controller,
+    required this.existingCategories,
+    required this.enabled,
+  });
+
+  final TextEditingController controller;
+  final List<String> existingCategories;
+  final bool enabled;
+
+  @override
+  State<_EpisodeCategoryPicker> createState() => _EpisodeCategoryPickerState();
+}
+
+class _EpisodeCategoryPickerState extends State<_EpisodeCategoryPicker> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _EpisodeCategoryPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onTextChanged);
+      widget.controller.addListener(_onTextChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTextChanged);
+    super.dispose();
+  }
+
+  void _onTextChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _selectCategory(String name) {
+    final current = widget.controller.text.trim();
+    if (current.toLowerCase() == name.toLowerCase()) {
+      widget.controller.clear();
+      return;
+    }
+    widget.controller.value = TextEditingValue(
+      text: name,
+      selection: TextSelection.collapsed(offset: name.length),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.controller.text.trim();
+    final chips = widget.existingCategories
+        .where((name) => name.trim().isNotEmpty)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (chips.isNotEmpty) ...[
+          Text(
+            AppTexts.episodeCategoryExisting,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: HomePageTheme.inkPrimary.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final name in chips)
+                FilterChip(
+                  label: Text(name),
+                  selected: selected.toLowerCase() == name.toLowerCase(),
+                  onSelected: widget.enabled ? (_) => _selectCategory(name) : null,
+                  showCheckmark: false,
+                  labelStyle: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected.toLowerCase() == name.toLowerCase()
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: selected.toLowerCase() == name.toLowerCase()
+                        ? Colors.white
+                        : HomePageTheme.inkPrimary,
+                  ),
+                  selectedColor: AppColors.primary2,
+                  backgroundColor: HomePageTheme.canvas,
+                  side: BorderSide(
+                    color: selected.toLowerCase() == name.toLowerCase()
+                        ? AppColors.primary2
+                        : HomePageTheme.hairline,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        CustomTextField(
+          controller: widget.controller,
+          hintText: AppTexts.episodeCategoryHint,
+          enabled: widget.enabled,
+        ),
+      ],
+    );
   }
 }

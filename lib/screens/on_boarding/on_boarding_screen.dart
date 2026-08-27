@@ -350,7 +350,7 @@ class _BrandMark extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Text(
-          'Rawi',
+          AppTexts.appNameShort,
           style: AppTextStyles.font16White.copyWith(
             fontSize: 18,
             letterSpacing: 0.6,

@@ -44,8 +44,14 @@ class ChannelRssPager {
     final toAppend = <EpisodeModel>[];
     var virtualVisibleCount = visibleCount;
     for (final episode in parsed) {
-      if (knownUuids.contains(episode.uuid)) continue;
+      if (!episode.isListableEpisode) continue;
+      final mediaId = stableIdFromMediaUrl(episode.mediaUrl);
+      if (knownUuids.contains(episode.uuid) ||
+          (mediaId.isNotEmpty && knownUuids.contains(mediaId))) {
+        continue;
+      }
       knownUuids.add(episode.uuid);
+      if (mediaId.isNotEmpty) knownUuids.add(mediaId);
       buffer.add(episode);
       final rssShown = virtualVisibleCount - publishedCount;
       if (rssShown < pageSize) {

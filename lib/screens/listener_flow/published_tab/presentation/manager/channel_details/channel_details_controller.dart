@@ -30,11 +30,11 @@ class ChannelDetailsController extends ChangeNotifier {
   List<EpisodeModel> _episodes = [];
   int _publishedEpisodeCount = 0;
   bool _isLoadingRss = false;
+  bool _rssStarted = false;
   Timer? _hydrateDebounce;
   Timer? _rssLoadTimeout;
   bool _rssFetchCancelled = false;
   int _hydrateGeneration = 0;
-  int _reviewHydrateGeneration = 0;
   bool _disposed = false;
 
   List<EpisodeModel> get episodes => _episodes;
@@ -51,18 +51,56 @@ class ChannelDetailsController extends ChangeNotifier {
   String? get _viewerUid => FirebaseAuth.instance.currentUser?.uid;
 
   void start() {
-    _episodes = series.episodes
-        .where((e) => e.contentType != ContentType.rss)
-        .map(_decorate)
-        .toList();
-    _publishedEpisodeCount = _episodes.length;
-    _rss.seedFromSeries(series.episodes);
-    _beginRssIfNeeded();
+    final published = <EpisodeModel>[];
+    final rssItems = <EpisodeModel>[];
+    for (final episode in series.episodes) {
+      if (episode.isRssPlaceholder) continue;
+      if (!episode.isListableEpisode) continue;
+      if (episode.isRssFeedEpisode) {
+        rssItems.add(_decorate(episode));
+      } else {
+        published.add(_decorate(episode));
+      }
+    }
+    _episodes = [...published, ...rssItems];
+    _publishedEpisodeCount = published.length;
+    _rss.seedFromSeries(published);
+    for (final episode in rssItems) {
+      _rss.knownUuids.add(episode.uuid);
+      final mediaId = ChannelRssPager.stableIdFromMediaUrl(episode.mediaUrl);
+      if (mediaId.isNotEmpty) _rss.knownUuids.add(mediaId);
+      _rss.buffer.add(episode);
+    }
+    _beginRssIfNeeded(series.episodes);
   }
 
   Future<void> hydrateAll() async {
+    await _reloadPublishedEpisodes();
     unawaited(_hydrateInteractionFlags());
-    unawaited(_hydrateReviews());
+  }
+
+  Future<void> _reloadPublishedEpisodes() async {
+    final fetched = await _hydrator.fetchPublishedEpisodes(
+      publisherId: publisherId,
+    );
+    if (_disposed || fetched == null) return;
+
+    final published = fetched
+        .where((e) => e.isListableEpisode)
+        .map(_decorate)
+        .toList();
+    final publishedIds = {for (final episode in published) episode.uuid};
+    final rssItems = [
+      for (final episode in _episodes)
+        if (!publishedIds.contains(episode.uuid) && episode.isListableEpisode)
+          episode,
+    ];
+
+    _episodes = [...published, ...rssItems];
+    _publishedEpisodeCount = published.length;
+    _rss.seedFromSeries(published);
+    _notify();
+    _beginRssIfNeeded(fetched);
   }
 
   void loadMoreFromBuffer() {
@@ -80,7 +118,6 @@ class ChannelDetailsController extends ChangeNotifier {
       _notify();
     }
     _scheduleHydrateInteractionFlags(onlyUuids: newUuids);
-    unawaited(_hydrateReviews(onlyUuids: newUuids));
   }
 
   void patchEpisode(
@@ -145,7 +182,6 @@ class ChannelDetailsController extends ChangeNotifier {
     _hydrateDebounce?.cancel();
     _rssLoadTimeout?.cancel();
     _hydrateGeneration++;
-    _reviewHydrateGeneration++;
     _rssFetchCancelled = true;
     super.dispose();
   }
@@ -154,14 +190,14 @@ class ChannelDetailsController extends ChangeNotifier {
     return _cache.apply(episode, publisherId, _viewerUid);
   }
 
-  void _beginRssIfNeeded() {
-    final rssPlaceholders = series.episodes
-        .where((e) => e.contentType == ContentType.rss)
-        .toList();
+  void _beginRssIfNeeded(List<EpisodeModel> pool) {
+    if (_rssStarted) return;
+    final rssPlaceholders = pool.where((e) => e.isRssPlaceholder).toList();
     if (rssPlaceholders.isEmpty) return;
     final rssPlaceholder = rssPlaceholders.first;
     if (rssPlaceholder.mediaUrl.isEmpty) return;
 
+    _rssStarted = true;
     _isLoadingRss = true;
     _rssFetchCancelled = false;
     _rssLoadTimeout?.cancel();
@@ -203,7 +239,7 @@ class ChannelDetailsController extends ChangeNotifier {
       _isLoadingRss = false;
       _notify();
     }
-    if (!_disposed) unawaited(hydrateAll());
+    if (!_disposed) unawaited(_hydrateInteractionFlags());
   }
 
   void _scheduleHydrateInteractionFlags({Set<String>? onlyUuids}) {
@@ -239,7 +275,9 @@ class ChannelDetailsController extends ChangeNotifier {
       final data = interactionByUuid[episode.uuid];
       if (data == null) return episode;
       return episode.copyWith(
-        isLiked: data['liked'] == true || episode.isLiked,
+        isLiked: data.containsKey('liked')
+            ? data['liked'] == true
+            : episode.isLiked,
         isViewed: data['viewed'] == true || episode.isViewed,
         isReviewed: data['reviewed'] == true || episode.isReviewed,
         isCommented: data['commented'] == true || episode.isCommented,
@@ -254,34 +292,6 @@ class ChannelDetailsController extends ChangeNotifier {
         _cache.write(episode, publisherId, uid);
       }
     }
-  }
-
-  Future<void> _hydrateReviews({Set<String>? onlyUuids}) async {
-    if (_disposed) return;
-    final gen = ++_reviewHydrateGeneration;
-    final uuids = _uuidsForPass(
-      onlyUuids,
-      ChannelEpisodeHydrator.maxReviewUuidsPerPass,
-    );
-    if (uuids.isEmpty) return;
-
-    final reviewsByUuid = await _hydrator.fetchReviews(
-      publisherId: publisherId,
-      uuids: uuids,
-      isCancelled: () => gen != _reviewHydrateGeneration,
-    );
-    if (_disposed || gen != _reviewHydrateGeneration) return;
-
-    EpisodeModel mergeReviews(EpisodeModel episode) {
-      if (!reviewsByUuid.containsKey(episode.uuid)) return episode;
-      return episode.copyWith(
-        reviews: reviewsByUuid[episode.uuid] ?? const <ReviewModel>[],
-      );
-    }
-
-    _episodes = _episodes.map(mergeReviews).toList();
-    _replaceRssBuffer(_rss.buffer.map(mergeReviews).toList());
-    _notify();
   }
 
   List<String> _uuidsForPass(Set<String>? onlyUuids, int max) {

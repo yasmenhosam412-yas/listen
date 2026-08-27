@@ -9,10 +9,12 @@ import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/local/local_datasource_home_impl.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -41,6 +43,13 @@ class AppSessionReset {
   /// Clears Firebase + Google sessions. Skipping Google sign-out leaves a stale
   /// Credential Manager relationship that surfaces as `[16] Account reauth failed`.
   static Future<void> signOutAuthProviders() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      try {
+        await NotificationService().unsubscribeFromUserInbox(uid);
+        await NotificationService().unsubscribeFromTalker(uid);
+      } catch (_) {}
+    }
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
@@ -54,7 +63,13 @@ class AppSessionReset {
     await PodcastProgressStore().clearAll();
     await NotificationService.clearListenerNotificationSession();
     try {
+      await LocalDataSourseHomeImpl.clearAllLastListenPrefs();
+    } catch (_) {}
+    try {
       await Hive.box('podcast_cache').clear();
+    } catch (_) {}
+    try {
+      await EpisodeInteractionCache.instance.clear();
     } catch (_) {}
   }
 }

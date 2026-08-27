@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -27,9 +26,7 @@ class ChannelInfo extends StatelessWidget {
     }
 
     final episodesCount = episodeCount ??
-        series.episodes
-            .where((e) => e.contentType != ContentType.rss)
-            .length;
+        series.episodes.where((e) => e.isListableEpisode).length;
 
     final genres = series.genres.where((g) => g.isNotEmpty).toList();
     final description = series.description.trim();

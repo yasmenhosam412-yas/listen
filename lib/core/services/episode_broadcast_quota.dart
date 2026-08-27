@@ -44,3 +44,35 @@ enum NewEpisodeNotifyResult {
   quotaExceeded,
   failed,
 }
+
+/// Per-listener daily cap for suggesting an episode to all users.
+class ListenerSuggestQuota {
+  ListenerSuggestQuota._();
+
+  static const int maxPerDay = 1;
+  static const String userField = 'listenerSuggestQuota';
+
+  /// UTC calendar day, e.g. `2026-08-27`.
+  static String dayKey([DateTime? now]) {
+    final utc = (now ?? DateTime.now()).toUtc();
+    final month = utc.month.toString().padLeft(2, '0');
+    final day = utc.day.toString().padLeft(2, '0');
+    return '${utc.year}-$month-$day';
+  }
+
+  static int countForDay(Map<String, dynamic>? quota, [DateTime? now]) {
+    if (quota == null || quota.isEmpty) return 0;
+    final key = quota['dayKey']?.toString();
+    if (key != dayKey(now)) return 0;
+    final raw = quota['count'];
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw?.toString() ?? '') ?? 0;
+  }
+
+  static int remainingFromQuota(Map<String, dynamic>? quota, [DateTime? now]) {
+    final used = countForDay(quota, now);
+    final left = maxPerDay - used;
+    return left < 0 ? 0 : left;
+  }
+}

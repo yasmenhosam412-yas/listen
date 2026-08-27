@@ -1,7 +1,7 @@
 name: liste
-description: "A new Flutter project."
+description: "Rawi Podcast"
 publish_to: 'none'
-version: 0.1.17+37
+version: 0.1.19+39
 
 environment:
   sdk: ^3.8.1

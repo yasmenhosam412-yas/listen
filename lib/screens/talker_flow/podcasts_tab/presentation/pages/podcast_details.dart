@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -203,6 +205,24 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         "talkerReply": text,
         "replyAt": DateTime.now().millisecondsSinceEpoch,
       }, SetOptions(merge: true));
+
+      if (review.userId.isNotEmpty &&
+          review.userId != FirebaseAuth.instance.currentUser?.uid) {
+        unawaited(
+          NotificationService().notifyEpisodeInteraction(
+            kind: 'reply',
+            recipientId: review.userId,
+            publisherId: currentModel.userId,
+            episodeId: currentModel.uuid,
+            title: AppTexts.notificationNewReplyTitle,
+            body: AppTexts.reviewReplyNotificationBody(
+              currentModel.title.trim().isEmpty
+                  ? 'episode'
+                  : currentModel.title.trim(),
+            ),
+          ),
+        );
+      }
 
       if (!mounted) return;
       setState(() {
@@ -810,7 +830,9 @@ class _PodcastDetailsState extends State<PodcastDetails> {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              currentModel.category.name.toUpperCase(),
+              currentModel.categoryName.trim().isNotEmpty
+                  ? currentModel.categoryName.trim()
+                  : currentModel.category.name.toUpperCase(),
               style: AppTextStyles.font14Black.copyWith(
                 color: AppColors.primary2,
                 fontWeight: FontWeight.w800,

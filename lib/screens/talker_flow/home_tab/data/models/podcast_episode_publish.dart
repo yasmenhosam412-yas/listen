@@ -15,6 +15,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final bool notificationsDisabled;
   final String? seriesId;
   final String? seriesTitle;
+  final String categoryName;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
@@ -36,7 +37,20 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     this.notificationsDisabled = false,
     this.seriesId,
     this.seriesTitle,
+    this.categoryName = '',
   });
+
+  bool get isRssPlaceholder =>
+      contentType == ContentType.rss ||
+      (isFromRss && title.trim().isEmpty) ||
+      (title.trim().isEmpty && EpisodeModel.looksLikeRssFeedUrl(mediaUrl));
+
+  bool get isListableEpisode {
+    if (isRssPlaceholder) return false;
+    if (title.trim().isEmpty) return false;
+    if (mediaUrl.trim().isEmpty) return false;
+    return true;
+  }
 
   factory PodcastEpisodePublishModel.fromJson(Map<String, dynamic> json) {
     return PodcastEpisodePublishModel(
@@ -57,21 +71,20 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
               (e) => e.name == json['contentType'],
               orElse: () => ContentType.audio,
             )
-          : ContentType.audio,
-      reviewMdoel: (json['reviews'] as List<dynamic>?)
-              ?.map((e) => ReviewModel.fromMap(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+          : (json['isFromRss'] == true ? ContentType.rss : ContentType.audio),
+      reviewMdoel: _reviewsFromJson(json['reviews']),
       isFromRss: json['isFromRss'] ?? false,
-      stats: json['stats'] != null
-          ? EpisodeStats.fromJson(json['stats'])
+      stats: json['stats'] is Map
+          ? EpisodeStats.fromJson(Map<String, dynamic>.from(json['stats']))
           : EpisodeStats(
               likesCount: json['likes'] ?? 0,
               reviewsCount: json['reviews_count'] ?? 0,
               listenersCount: json['viewers'] ?? 0,
             ),
-      interactions: json['interactions'] != null
-          ? EpisodeInteractions.fromJson(json['interactions'])
+      interactions: json['interactions'] is Map
+          ? EpisodeInteractions.fromJson(
+              Map<String, dynamic>.from(json['interactions']),
+            )
           : const EpisodeInteractions(),
       isLiked: json['isLiked'] ?? false,
       isCommented: json['isCommented'] ?? false,
@@ -80,7 +93,21 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       notificationsDisabled: json['notificationsDisabled'] ?? false,
       seriesId: json['seriesId'] as String?,
       seriesTitle: json['seriesTitle'] as String?,
+      categoryName: EpisodeModel.categoryNameFromJson(json),
     );
+  }
+
+  static List<ReviewModel> _reviewsFromJson(dynamic raw) {
+    if (raw is! List) return const [];
+    final reviews = <ReviewModel>[];
+    for (final item in raw) {
+      if (item is Map) {
+        try {
+          reviews.add(ReviewModel.fromMap(Map<String, dynamic>.from(item)));
+        } catch (_) {}
+      }
+    }
+    return reviews;
   }
 
   Map<String, dynamic> toJson() {
@@ -96,12 +123,32 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'reviews': reviewMdoel.map((e) => e.toMap()).toList(),
       'isFromRss': isFromRss,
       'stats': stats.toJson(),
-      'interactions': interactions.toJson(),
       'notificationsDisabled': notificationsDisabled,
       'seriesId': seriesId,
       'seriesTitle': seriesTitle,
+      'categoryName': categoryName,
       // We don't necessarily save isLiked/isViewed booleans back to the episode document 
       // as they are user-specific, but they are useful in memory.
+    };
+  }
+
+  /// Content + counters only. Reviews and per-user flags live in subcollections.
+  Map<String, dynamic> toFirestoreDocument() {
+    return {
+      'imageUrl': imageUrl,
+      'title': title,
+      'desc': desc,
+      'mediaUrl': mediaUrl,
+      'userId': userId,
+      'uuid': uuid,
+      'category': category.name,
+      'contentType': contentType.name,
+      'isFromRss': isFromRss,
+      'stats': stats.toJson(),
+      'notificationsDisabled': notificationsDisabled,
+      'seriesId': seriesId,
+      'seriesTitle': seriesTitle,
+      'categoryName': categoryName,
     };
   }
 
@@ -125,6 +172,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     bool? notificationsDisabled,
     String? seriesId,
     String? seriesTitle,
+    String? categoryName,
   }) {
     return PodcastEpisodePublishModel(
       imageUrl: imageUrl ?? this.imageUrl,
@@ -146,6 +194,7 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       notificationsDisabled: notificationsDisabled ?? this.notificationsDisabled,
       seriesId: seriesId ?? this.seriesId,
       seriesTitle: seriesTitle ?? this.seriesTitle,
+      categoryName: categoryName ?? this.categoryName,
     );
   }
 }

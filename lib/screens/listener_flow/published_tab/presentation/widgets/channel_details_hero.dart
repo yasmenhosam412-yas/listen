@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
-import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -90,16 +89,19 @@ class ChannelDetailsHero extends StatelessWidget {
                   if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) {
                     return const ColoredBox(color: Color(0xFF1A2B3D));
                   }
-                  return CompactCachedImage(
-                    imageUrl: NetworkImageUrlOptimizer.optimize(
+                  return Image.network(
+                    NetworkImageUrlOptimizer.optimize(
                       imageUrl,
                       NetworkImagePreset.player,
                     ),
                     width: w,
                     height: h,
-                    preset: NetworkImagePreset.player,
                     fit: BoxFit.cover,
-                    errorWidget: (_) => const _HeroFallback(),
+                    errorBuilder: (_, _, _) => const _HeroFallback(),
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return const ColoredBox(color: Color(0xFF1A2B3D));
+                    },
                   );
                 },
               )

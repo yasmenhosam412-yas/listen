@@ -53,6 +53,7 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         stats: podcastData.stats,
         interactions: podcastData.interactions,
         notificationsDisabled: podcastData.notificationsDisabled,
+        categoryName: podcastData.categoryName,
       );
 
       await firebaseFirestore
@@ -60,17 +61,32 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(userId)
           .collection("episodes_published")
           .doc(updatedPodcastData.uuid)
-          .set(updatedPodcastData.toJson());
+          .set(updatedPodcastData.toFirestoreDocument(), SetOptions(merge: true));
 
-      final querySnapshot = await firebaseFirestore
-          .collection("podcasts")
-          .doc(userId)
-          .collection("episodes_published")
-          .get();
+      QuerySnapshot<Map<String, dynamic>> querySnapshot;
+      try {
+        querySnapshot = await firebaseFirestore
+            .collection("podcasts")
+            .doc(userId)
+            .collection("episodes_published")
+            .get(const GetOptions(source: Source.server));
+      } catch (_) {
+        querySnapshot = await firebaseFirestore
+            .collection("podcasts")
+            .doc(userId)
+            .collection("episodes_published")
+            .get();
+      }
 
-      return querySnapshot.docs
-          .map((doc) => PodcastEpisodePublishModel.fromJson(doc.data()))
-          .toList();
+      final episodes = <PodcastEpisodePublishModel>[];
+      for (final doc in querySnapshot.docs) {
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
+          data['uuid'] = (data['uuid'] ?? doc.id).toString();
+          episodes.add(PodcastEpisodePublishModel.fromJson(data));
+        } catch (_) {}
+      }
+      return episodes;
     } catch (e) {
       if (kDebugMode) {
         print("Error publishing episode: $e");

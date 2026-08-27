@@ -211,13 +211,81 @@ class HomeRepositoryImpl extends HomeRepository {
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,
-    Duration progress,
-  ) async {
+    Duration progress, {
+    Duration? duration,
+  }) async {
     try {
-      await remoteDataSource.saveLastListen(uid, lastEpisode, progress);
+      await localDataSourceHome.saveLastListen(
+        uid,
+        lastEpisode,
+        progress,
+        duration: duration,
+      );
+      try {
+        await remoteDataSource.saveLastListen(
+          uid,
+          lastEpisode,
+          progress,
+          duration: duration,
+        );
+      } catch (_) {}
       return const Right(null);
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
+    } catch (e) {
+      return Left(failureFromException(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<LastListenEntity>>> getLastListenHistory(
+    String uid,
+  ) async {
+    try {
+      final items = await localDataSourceHome.getLastListenHistory(uid);
+      return Right(items);
+    } catch (e) {
+      return Left(failureFromException(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, List<LastListenEntity>>> removeLastListen(
+    String uid,
+    String episodeUuid,
+  ) async {
+    try {
+      final remaining = await localDataSourceHome.removeLastListen(
+        uid,
+        episodeUuid,
+      );
+      try {
+        if (remaining.isEmpty) {
+          await remoteDataSource.clearLastListen(uid);
+        } else {
+          final head = remaining.first;
+          await remoteDataSource.saveLastListen(
+            uid,
+            head.episodeModel,
+            head.position,
+            duration: head.duration,
+          );
+        }
+      } catch (_) {}
+      return Right(remaining);
+    } catch (e) {
+      return Left(failureFromException(e));
+    }
+  }
+
+  @override
+  Future<Either<Failure, void>> clearLastListen(String uid) async {
+    try {
+      await localDataSourceHome.clearLastListen(uid);
+      try {
+        await remoteDataSource.clearLastListen(uid);
+      } catch (_) {}
+      return const Right(null);
     } catch (e) {
       return Left(failureFromException(e));
     }
@@ -228,19 +296,33 @@ class HomeRepositoryImpl extends HomeRepository {
     try {
       final remoteData = await remoteDataSource.getLastListen(uid);
       if (remoteData != null) {
-        final episode = EpisodeModel.fromJson(
-          Map<String, dynamic>.from(remoteData['episode']),
-        );
-        final progress = Duration(milliseconds: remoteData['progress'] ?? 0);
-
-        final entity = LastListenEntity(
-          uid: uid,
-          episodeModel: episode,
-          position: progress,
-        );
-
-        await localDataSourceHome.saveLastListen(uid, episode, progress);
-        return Right(entity);
+        final episodeMap = remoteData['episode'];
+        if (episodeMap is Map) {
+          final episode = EpisodeModel.fromJson(
+            Map<String, dynamic>.from(episodeMap),
+          );
+          if (episode.hasPlayableMedia) {
+            final progress = Duration(
+              milliseconds: _asMillis(remoteData['progress']),
+            );
+            final durationMs = _asMillis(remoteData['duration']);
+            final entity = LastListenEntity(
+              uid: uid,
+              episodeModel: episode,
+              position: progress,
+              duration: durationMs > 0
+                  ? Duration(milliseconds: durationMs)
+                  : null,
+            );
+            await localDataSourceHome.saveLastListen(
+              uid,
+              episode,
+              progress,
+              duration: entity.duration,
+            );
+            return Right(entity);
+          }
+        }
       }
 
       final result = await localDataSourceHome.getLastListen(uid);
@@ -309,5 +391,14 @@ class HomeRepositoryImpl extends HomeRepository {
     } catch (e) {
       return Left(failureFromException(e));
     }
+  }
+
+  static int _asMillis(dynamic value) {
+    if (value is int) return value < 0 ? 0 : value;
+    if (value is num) {
+      final n = value.round();
+      return n < 0 ? 0 : n;
+    }
+    return 0;
   }
 }

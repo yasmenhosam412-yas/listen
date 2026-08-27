@@ -542,7 +542,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     _loadAudio(newPodcast, progress: startProgress, autoPlay: autoPlay);
 
-    if (startProgress > 0 && autoPlay) {
+    if (autoPlay) {
       _saveProgress(newPodcast, Duration(seconds: startProgress));
     }
   }
@@ -633,6 +633,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
     if (playing) {
       await audioHandler.pause();
       _progressSaveTimer?.cancel();
+      final episode = currentPodcast ?? _activeHandlerEpisode();
+      if (episode != null && episode.uuid.isNotEmpty) {
+        _saveProgress(episode, audioHandler.playbackState.value.position);
+      }
     } else {
       final vol = await SystemVolume.getVolume();
       if (vol <= 0.0) {
@@ -658,6 +662,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _startProgressSaving(String episodeId) {
     _progressSaveTimer?.cancel();
+    Future<void>.delayed(const Duration(seconds: 5), () {
+      if (!mounted || currentPodcast?.uuid != episodeId) return;
+      final episode = currentPodcast;
+      if (episode == null) return;
+      final position = audioHandler.playbackState.value.position;
+      if (position.inSeconds > 0) {
+        _saveProgress(episode, position);
+      }
+    });
     _progressSaveTimer = Timer.periodic(const Duration(seconds: 25), (_) async {
       if (currentPodcast == null) return;
 
@@ -675,6 +688,18 @@ class _MainScreenListenerState extends State<MainScreenListener>
     });
   }
 
+  Duration? _currentAudioDuration() {
+    final fromPlayer = audioHandler.player.duration;
+    if (fromPlayer != null && fromPlayer.inMilliseconds > 0) {
+      return fromPlayer;
+    }
+    final fromMedia = audioHandler.mediaItem.value?.duration;
+    if (fromMedia != null && fromMedia.inMilliseconds > 0) {
+      return fromMedia;
+    }
+    return null;
+  }
+
   void _saveProgress(EpisodeModel podcast, Duration position) {
     _lastSavedSeconds = position.inSeconds;
     _progressStore.saveProgress(podcast.uuid, position);
@@ -686,7 +711,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
     if (uid == null) return;
 
     context.read<HomeBloc>().add(
-      SaveLastListenEvent(uid: uid, progress: position, episodeModel: podcast),
+      SaveLastListenEvent(
+        uid: uid,
+        progress: position,
+        episodeModel: podcast,
+        duration: _currentAudioDuration(),
+      ),
     );
 
     context.read<ProfileBloc>().add(

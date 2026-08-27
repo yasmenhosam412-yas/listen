@@ -17,6 +17,7 @@ import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/create_p
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/podcast_header.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../../core/utils/bloc_enum.dart';
@@ -35,6 +36,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _driveLinkController = TextEditingController();
+  final TextEditingController _categoryController = TextEditingController();
 
   File? _selectedFile;
   File? _selectedImage;
@@ -45,6 +47,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   bool _isPickingImage = false;
   bool _isEditingChannel = false;
   bool _hasShownSuccess = false;
+  String _preEditTitle = '';
+  String _preEditDescription = '';
+  File? _preEditImage;
 
   RequestState? _previousActionState;
 
@@ -142,6 +147,14 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
       return;
     }
 
+    var categoryName = _categoryController.text.trim().replaceAll(
+      RegExp(r'\s+'),
+      ' ',
+    );
+    if (categoryName.length > 40) {
+      categoryName = categoryName.substring(0, 40).trim();
+    }
+
     context.read<HomeTalkerBloc>().add(
       PublishEpisodeTalkerEvent(
         publishModel: PodcastEpisodePublishModel(
@@ -154,6 +167,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           category: category,
           contentType: _contentType,
           reviewMdoel: [],
+          categoryName: categoryName,
         ),
       ),
     );
@@ -163,6 +177,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     _titleController.clear();
     _descriptionController.clear();
     _driveLinkController.clear();
+    _categoryController.clear();
 
     setState(() {
       _selectedFile = null;
@@ -214,12 +229,30 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
   }
 
   void _startEditingChannel(PodcastModel podcast) {
+    _preEditTitle = _titleController.text;
+    _preEditDescription = _descriptionController.text;
+    _preEditImage = _selectedImage;
+
     _titleController.text = podcast.podcastName ?? '';
     _descriptionController.text = podcast.podcastDesc ?? '';
 
     setState(() {
       selectedCategory = podcast.podcastCategory;
+      _selectedImage = null;
       _isEditingChannel = true;
+    });
+  }
+
+  void _cancelEditingChannel() {
+    if (!_isEditingChannel) return;
+
+    _titleController.text = _preEditTitle;
+    _descriptionController.text = _preEditDescription;
+
+    setState(() {
+      _selectedImage = _preEditImage;
+      selectedCategory = null;
+      _isEditingChannel = false;
     });
   }
 
@@ -228,7 +261,23 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _driveLinkController.dispose();
+    _categoryController.dispose();
     super.dispose();
+  }
+
+  List<String> _existingEpisodeCategories(
+    List<PodcastEpisodePublishModel> published,
+    ListeningCategory? channelCategory,
+  ) {
+    final names = <String>{};
+    for (final episode in published) {
+      final name = episode.categoryName.trim();
+      if (name.isNotEmpty) names.add(name);
+    }
+    final channelName = channelCategory?.displayName.trim() ?? '';
+    if (channelName.isNotEmpty) names.add(channelName);
+    final sorted = names.toList()..sort();
+    return sorted;
   }
 
   @override
@@ -273,43 +322,63 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
 
         final showLoader = isInitialLoading || isActionLoading;
 
-        return Scaffold(
-          backgroundColor: HomePageTheme.canvas,
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(64),
-            child: PodcastHeader(
-              hasPodcast: hasPodcast && !_isEditingChannel,
-              onEdit: () {
-                if (state.podcastModel != null) {
-                  _startEditingChannel(state.podcastModel!);
-                }
-              },
-              onDelete: _deletePodcast,
+        return PopScope(
+          canPop: !_isEditingChannel,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) return;
+            _cancelEditingChannel();
+          },
+          child: Scaffold(
+            backgroundColor: HomePageTheme.canvas,
+            appBar: PreferredSize(
+              preferredSize: const Size.fromHeight(64),
+              child: PodcastHeader(
+                hasPodcast: hasPodcast,
+                isEditing: _isEditingChannel,
+                onEdit: () {
+                  if (state.podcastModel != null) {
+                    _startEditingChannel(state.podcastModel!);
+                  }
+                },
+                onDelete: _deletePodcast,
+                onCancelEdit: _cancelEditingChannel,
+              ),
             ),
-          ),
-          body: Stack(
+            body: Stack(
             children: [
               (hasPodcast && !_isEditingChannel)
-                  ? CreateEpisodeBody(
-                      contentType: _contentType,
-                      selectedImage: _selectedImage,
-                      selectedFile: _selectedFile,
-                      titleController: _titleController,
-                      descriptionController: _descriptionController,
-                      driveLinkController: _driveLinkController,
-                      isPublishing: isActionLoading,
-                      onTypeChanged: (t) => setState(() {
-                        _contentType = t;
-                        _selectedFile = null;
-                      }),
-                      onPickImage: _pickImage,
-                      onPickFile: _pickFile,
-                      onPublish: () {
-                        if (state.podcastModel?.podcastCategory != null) {
-                          _publish(state.podcastModel!.podcastCategory!);
-                        }
+                  ? BlocBuilder<PodcastBloc, PodcastTalkerState>(
+                      buildWhen: (prev, curr) =>
+                          prev.published != curr.published,
+                      builder: (context, podcastState) {
+                        return CreateEpisodeBody(
+                          contentType: _contentType,
+                          selectedImage: _selectedImage,
+                          selectedFile: _selectedFile,
+                          titleController: _titleController,
+                          descriptionController: _descriptionController,
+                          driveLinkController: _driveLinkController,
+                          categoryController: _categoryController,
+                          existingCategories: _existingEpisodeCategories(
+                            podcastState.published,
+                            state.podcastModel?.podcastCategory,
+                          ),
+                          isPublishing: isActionLoading,
+                          onTypeChanged: (t) => setState(() {
+                            _contentType = t;
+                            _selectedFile = null;
+                          }),
+                          onPickImage: _pickImage,
+                          onPickFile: _pickFile,
+                          onPublish: () {
+                            if (state.podcastModel?.podcastCategory != null) {
+                              _publish(state.podcastModel!.podcastCategory!);
+                            }
+                          },
+                          onDriveLinkChanged: (v) =>
+                              _driveLinkController.text = v,
+                        );
                       },
-                      onDriveLinkChanged: (v) => _driveLinkController.text = v,
                     )
                   : CreatePodcastBody(
                       selectedImage: _selectedImage,
@@ -405,6 +474,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                 ),
             ],
           ),
+        ),
         );
       },
     );

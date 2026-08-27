@@ -118,6 +118,7 @@ class _PublishedTabState extends State<PublishedTab>
       };
 
       for (final ep in enrichedEpisodes) {
+        if (!ep.isListableEpisode) continue;
         if (processedUuids.contains(ep.uuid)) continue;
         processedUuids.add(ep.uuid);
 
@@ -131,24 +132,18 @@ class _PublishedTabState extends State<PublishedTab>
             isCommented: existing?.isCommented,
             isReviewed: existing?.isReviewed,
             isViewed: existing?.isViewed,
+            categoryName: existing?.categoryName,
+            source: 'RSS',
           ),
         );
       }
     }
 
     for (final ep in series.episodes) {
-      if (ep.contentType != ContentType.rss && !processedUuids.contains(ep.uuid)) {
-        displayEpisodes.add(ep);
-        processedUuids.add(ep.uuid);
-      }
-    }
-
-    if (enrichedEpisodes == null) {
-      for (final ep in series.episodes) {
-        if (ep.contentType == ContentType.rss) {
-          displayEpisodes.add(ep);
-        }
-      }
+      if (!ep.isListableEpisode) continue;
+      if (processedUuids.contains(ep.uuid)) continue;
+      displayEpisodes.add(ep);
+      processedUuids.add(ep.uuid);
     }
 
     return displayEpisodes;
@@ -156,7 +151,7 @@ class _PublishedTabState extends State<PublishedTab>
 
   int _playableEpisodeCount(PodcastSeriesModel series) {
     return _getDisplayEpisodes(series)
-        .where((e) => e.contentType != ContentType.rss)
+        .where((e) => e.isListableEpisode)
         .length;
   }
 

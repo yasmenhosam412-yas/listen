@@ -11,12 +11,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
+import 'package:liste/core/utils/app_brand.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/theme/app_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
@@ -32,7 +35,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
-import 'package:upgrader/upgrader.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'core/global/audio_handler.dart';
 import 'core/services/notification_service.dart';
@@ -45,15 +47,26 @@ const int _firestoreCacheBytes = 40 * 1024 * 1024;
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    await NotificationService.saveInboxFromRemoteMessage(message);
+  } catch (_) {}
+}
+
+Future<String> _savedLanguageCode() async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = (prefs.getString('locale') ?? '').toLowerCase();
+  return raw.startsWith('ar') ? 'ar' : 'en';
 }
 
 Future<void> _initAudioService() async {
+  final channelName = AppBrand.nameFor(await _savedLanguageCode());
   audioHandler = await AudioService.init(
     builder: () => PodcastAudioHandler(),
-    config: const AudioServiceConfig(
+    config: AudioServiceConfig(
       androidNotificationChannelId: 'com.yasmen.liste.channel.audio',
-      androidNotificationChannelName: 'Rawi Podcast',
+      androidNotificationChannelName: channelName,
       androidNotificationOngoing: true,
       androidStopForegroundOnPause: true,
       androidNotificationIcon: 'mipmap/logo',
@@ -188,16 +201,21 @@ class MainApp extends StatefulWidget {
 class _MainAppState extends State<MainApp> {
   final AppLinks _appLinks = AppLinks();
   StreamSubscription? _sub;
-
-  late final Upgrader _appUpgrader = Upgrader(
-    durationUntilAlertAgain: const Duration(hours: 24),
-    debugLogging: false,
-  );
+  String? _syncedNativeLocale;
 
   @override
   void initState() {
     super.initState();
     _initDeepLinks();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final code = context.locale.languageCode;
+    if (_syncedNativeLocale == code) return;
+    _syncedNativeLocale = code;
+    AppBrand.applyNativeLocale(context.locale);
   }
 
   Future<void> _initDeepLinks() async {
@@ -254,6 +272,8 @@ class _MainAppState extends State<MainApp> {
     return BlocBuilder<ThemeCubit, ThemeMode>(
       builder: (context, themeMode) {
         return MaterialApp.router(
+          title: AppTexts.appName,
+          onGenerateTitle: (context) => AppTexts.appName,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
@@ -267,17 +287,19 @@ class _MainAppState extends State<MainApp> {
             HomePageTheme.isDark = brightness == Brightness.dark;
             PlayerTheme.isDark = brightness == Brightness.dark;
             final isArabic = context.locale.languageCode == 'ar';
+            SystemChrome.setApplicationSwitcherDescription(
+              ApplicationSwitcherDescription(
+                label: AppTexts.appName,
+                primaryColor: Theme.of(context).colorScheme.primary.toARGB32(),
+              ),
+            );
             return BlocListener<PlaybackSpeedCubit, PlaybackSpeedState>(
               listener: (_, state) => audioHandler.setSpeed(state.speed),
               child: Directionality(
                 textDirection: isArabic
                     ? ui.TextDirection.rtl
                     : ui.TextDirection.ltr,
-                child: UpgradeAlert(
-                  navigatorKey: AppRouter.instance.navigatorKey,
-                  upgrader: _appUpgrader,
-                  child: child ?? const SizedBox.shrink(),
-                ),
+                child: child ?? const SizedBox.shrink(),
               ),
             );
           },

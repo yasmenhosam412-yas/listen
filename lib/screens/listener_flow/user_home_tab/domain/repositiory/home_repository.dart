@@ -51,10 +51,22 @@ abstract class HomeRepository {
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,
-    Duration progress,
-  );
+    Duration progress, {
+    Duration? duration,
+  });
 
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid);
+
+  Future<Either<Failure, List<LastListenEntity>>> getLastListenHistory(
+    String uid,
+  );
+
+  Future<Either<Failure, List<LastListenEntity>>> removeLastListen(
+    String uid,
+    String episodeUuid,
+  );
+
+  Future<Either<Failure, void>> clearLastListen(String uid);
   Future<Either<Failure, EpisodeModel?>> getPodcastDeep(
     String uid,
     String type,

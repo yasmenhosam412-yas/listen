@@ -85,10 +85,10 @@ class _PodcastTabState extends State<PodcastTab> {
       return;
     }
 
-    bool hasRss = items.any((e) => e.contentType == ContentType.rss);
+    bool hasRss = items.any((e) => e.isRssPlaceholder);
     if (!hasRss) {
       setState(() {
-        _expandedItems = items;
+        _expandedItems = items.where((e) => e.isListableEpisode).toList();
         _isLoadingRss = false;
         _hasMoreRss = false;
       });
@@ -116,7 +116,7 @@ class _PodcastTabState extends State<PodcastTab> {
       final Set<String> processedUuids = {for (var e in result) e.uuid};
 
       for (var item in items) {
-        if (item.contentType != ContentType.rss) continue;
+        if (!item.isRssPlaceholder) continue;
 
         try {
           final parsed = await RssParser.parseRss(
@@ -149,6 +149,7 @@ class _PodcastTabState extends State<PodcastTab> {
               .toList();
 
           for (var ep in episodes) {
+            if (!ep.isListableEpisode) continue;
             if (processedUuids.contains(ep.uuid)) continue;
             processedUuids.add(ep.uuid);
 
@@ -160,6 +161,7 @@ class _PodcastTabState extends State<PodcastTab> {
                 interactions: existing?.interactions,
                 reviewMdoel: existing?.reviewMdoel,
                 notificationsDisabled: existing?.notificationsDisabled ?? false,
+                categoryName: existing?.categoryName,
               ),
             );
           }
@@ -177,7 +179,7 @@ class _PodcastTabState extends State<PodcastTab> {
 
       if (!isLoadMore) {
         for (var item in items) {
-          if (item.contentType != ContentType.rss &&
+          if (item.isListableEpisode &&
               !processedUuids.contains(item.uuid)) {
             result.add(item);
             processedUuids.add(item.uuid);
@@ -258,6 +260,7 @@ class _PodcastTabState extends State<PodcastTab> {
                     : state.published);
 
             final listToDisplay = allEpisodes.where((ep) {
+              if (!ep.isListableEpisode) return false;
               return ep.title.toLowerCase().contains(_searchQuery.toLowerCase());
             }).toList();
 

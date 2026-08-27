@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -6,6 +8,7 @@ import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/widgets/home_upgrade_alert.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:lottie/lottie.dart';
@@ -23,6 +26,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(AppUpgrader.ensureInitialized());
     _checkAuth();
   }
 

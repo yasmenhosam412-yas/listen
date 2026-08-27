@@ -183,6 +183,7 @@ class EpisodeModel extends Equatable {
   final bool isCommented;
   final bool isReviewed;
   final bool isViewed;
+  final String categoryName;
 
   const EpisodeModel({
     required this.uuid,
@@ -204,6 +205,7 @@ class EpisodeModel extends Equatable {
     this.isCommented = false,
     this.isReviewed = false,
     this.isViewed = false,
+    this.categoryName = '',
   });
 
   int get likesCount => stats.likesCount;
@@ -219,6 +221,44 @@ class EpisodeModel extends Equatable {
   /// True when this is a real episode (not the empty placeholder from last-listen).
   bool get hasPlayableMedia =>
       uuid.trim().isNotEmpty && mediaUrl.trim().isNotEmpty;
+
+  bool get isRssFeedEpisode =>
+      contentType != ContentType.rss &&
+      (source ?? '').trim().toUpperCase() == 'RSS';
+
+  bool get isRssPlaceholder =>
+      contentType == ContentType.rss ||
+      (title.trim().isEmpty && looksLikeRssFeedUrl(mediaUrl));
+
+  /// Real episode the listener/talker should see in a list.
+  bool get isListableEpisode {
+    if (isRssPlaceholder) return false;
+    if (title.trim().isEmpty) return false;
+    if (mediaUrl.trim().isEmpty) return false;
+    return true;
+  }
+
+  static bool looksLikeRssFeedUrl(String url) {
+    final u = url.trim().toLowerCase();
+    if (u.isEmpty) return false;
+    return u.contains('rss') ||
+        u.contains('/feed') ||
+        u.contains('format=rss') ||
+        u.endsWith('.xml');
+  }
+
+  static String categoryNameFromJson(Map<String, dynamic> json) {
+    final named = (json['categoryName'] ?? json['episodeCategory'] ?? '')
+        .toString()
+        .trim();
+    if (named.isNotEmpty) return named;
+    final raw = json['category'];
+    if (raw is String && raw.trim().isNotEmpty) {
+      final isEnum = ListeningCategory.values.any((e) => e.name == raw);
+      if (!isEnum) return raw.trim();
+    }
+    return '';
+  }
 
   EpisodeModel copyWith({
     String? uuid,
@@ -240,6 +280,7 @@ class EpisodeModel extends Equatable {
     bool? isCommented,
     bool? isReviewed,
     bool? isViewed,
+    String? categoryName,
   }) {
     return EpisodeModel(
       uuid: uuid ?? this.uuid,
@@ -261,6 +302,7 @@ class EpisodeModel extends Equatable {
       isCommented: isCommented ?? this.isCommented,
       isReviewed: isReviewed ?? this.isReviewed,
       isViewed: isViewed ?? this.isViewed,
+      categoryName: categoryName ?? this.categoryName,
     );
   }
 
@@ -269,12 +311,22 @@ class EpisodeModel extends Equatable {
     return url.hashCode.abs().toString();
   }
 
+  static double _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return 0.0;
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return 0;
+  }
+
   factory EpisodeModel.fromJson(Map<String, dynamic> json) {
     double calculatedRating = 0.0;
-    double rSum = (json['rating_sum'] ?? json['ratingSum'] ?? 0.0).toDouble();
-    int rCount = (json['rating_count'] ?? json['ratingCount'] ?? 0).toInt();
+    double rSum = _asDouble(json['rating_sum'] ?? json['ratingSum']);
+    int rCount = _asInt(json['rating_count'] ?? json['ratingCount']);
 
-    if (json['rating'] != null) {
+    if (json['rating'] is num) {
       calculatedRating = (json['rating'] as num).toDouble();
     } else if (rSum > 0 && rCount > 0) {
       calculatedRating = rSum / rCount;
@@ -330,8 +382,11 @@ class EpisodeModel extends Equatable {
     Map<String, dynamic> intRaw = json['interactions'] is Map
         ? Map<String, dynamic>.from(json['interactions'])
         : {};
-    List<String> getIds(String key) =>
-        List<String>.from(intRaw[key] ?? json['interactions.$key'] ?? []);
+    List<String> getIds(String key) {
+      final raw = intRaw[key] ?? json['interactions.$key'];
+      if (raw is! List) return const [];
+      return [for (final id in raw) id.toString()];
+    }
 
     final interactions = EpisodeInteractions(
       likedUserIds: getIds('liked_user_ids'),
@@ -357,7 +412,7 @@ class EpisodeModel extends Equatable {
               (e) => e.name == json['contentType'],
               orElse: () => ContentType.podcast,
             )
-          : ContentType.podcast,
+          : (json['isFromRss'] == true ? ContentType.rss : ContentType.podcast),
       transcript: json['transcript'],
       reviews: (json['reviews'] != null && json['reviews'] is List)
           ? List<ReviewModel>.from(
@@ -378,6 +433,7 @@ class EpisodeModel extends Equatable {
       isCommented: json['isCommented'] ?? false,
       isReviewed: json['isReviewed'] ?? false,
       isViewed: json['isViewed'] ?? false,
+      categoryName: EpisodeModel.categoryNameFromJson(json),
     );
   }
 
@@ -402,6 +458,20 @@ class EpisodeModel extends Equatable {
       "isCommented": isCommented,
       "isReviewed": isReviewed,
       "isViewed": isViewed,
+      "categoryName": categoryName,
+    };
+  }
+
+  Map<String, dynamic> toLastListenJson() {
+    return {
+      'uuid': uuid,
+      'title': title,
+      'description': description,
+      'mediaUrl': mediaUrl,
+      'imageUrl': imageUrl,
+      'source': source,
+      'userId': userId,
+      'contentType': contentType.name,
     };
   }
 
@@ -412,6 +482,7 @@ class EpisodeModel extends Equatable {
     isCommented,
     isReviewed,
     isViewed,
+    categoryName,
     ratingSum,
     ratingCount,
     stats,

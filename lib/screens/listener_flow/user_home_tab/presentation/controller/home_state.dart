@@ -12,6 +12,7 @@ class HomeState extends Equatable {
   final RequestState searchRequestState;
   final String? error;
   final LastListenEntity? lastListenEntity;
+  final List<LastListenEntity> lastListens;
   final bool hasReachedMax;
   final int currentPage;
   final RequestState lastListenState;
@@ -39,6 +40,7 @@ class HomeState extends Equatable {
     this.searchRequestState = RequestState.idle,
     this.error,
     this.lastListenEntity,
+    this.lastListens = const [],
     this.hasReachedMax = false,
     this.currentPage = 1,
     this.podcastEpisodes = const {},
@@ -63,6 +65,8 @@ class HomeState extends Equatable {
     RequestState? searchRequestState,
     String? error,
     LastListenEntity? lastListenEntity,
+    bool resetLastListenEntity = false,
+    List<LastListenEntity>? lastListens,
     bool? hasReachedMax,
     int? currentPage,
     Map<String, List<EpisodeModel>>? podcastEpisodes,
@@ -85,7 +89,10 @@ class HomeState extends Equatable {
       lastListenState: lastListenState ?? this.lastListenState,
       searchRequestState: searchRequestState ?? this.searchRequestState,
       error: error ?? this.error,
-      lastListenEntity: lastListenEntity ?? this.lastListenEntity,
+      lastListenEntity: resetLastListenEntity
+          ? lastListenEntity
+          : lastListenEntity ?? this.lastListenEntity,
+      lastListens: lastListens ?? this.lastListens,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       currentPage: currentPage ?? this.currentPage,
       podcastEpisodes: podcastEpisodes ?? this.podcastEpisodes,
@@ -115,6 +122,7 @@ class HomeState extends Equatable {
     searchRequestState,
     error,
     lastListenEntity,
+    lastListens,
     hasReachedMax,
     currentPage,
     lastListenState,

@@ -6,10 +6,17 @@ abstract class LocalDataSourceHome {
   Future<void> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,
-    Duration progress,
-  );
+    Duration progress, {
+    Duration? duration,
+  });
 
   Future<LastListenEntity> getLastListen(String uid);
+
+  Future<List<LastListenEntity>> getLastListenHistory(String uid);
+
+  Future<List<LastListenEntity>> removeLastListen(String uid, String episodeUuid);
+
+  Future<void> clearLastListen(String uid);
 
   Future<PopularContentModel?> getCachedPodcasts(String key);
   Future<void> cachePodcasts(String key, PopularContentModel model);

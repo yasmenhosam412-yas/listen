@@ -1,0 +1,242 @@
+import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
+import { create, getNumericDate } from 'https://deno.land/x/djwt@v3.0.2/mod.ts'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers':
+    'authorization, x-client-info, apikey, content-type',
+}
+
+type ServiceAccount = {
+  project_id: string
+  client_email: string
+  private_key: string
+  token_uri?: string
+}
+
+type InteractionPayload = {
+  kind?: string
+  recipientId?: string
+  publisherId?: string
+  episodeId?: string
+  title?: string
+  body?: string
+}
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+}
+
+function firestoreString(value: unknown): string {
+  if (value == null) return ''
+  if (typeof value === 'string') return value
+  if (typeof value === 'object' && value !== null && 'stringValue' in value) {
+    return String((value as { stringValue?: string }).stringValue ?? '')
+  }
+  if (typeof value === 'object' && value !== null && 'booleanValue' in value) {
+    return (value as { booleanValue?: boolean }).booleanValue ? 'true' : 'false'
+  }
+  return String(value)
+}
+
+async function importPrivateKey(pem: string): Promise<CryptoKey> {
+  const cleaned = pem
+    .replace(/\\n/g, '\n')
+    .replace('-----BEGIN PRIVATE KEY-----', '')
+    .replace('-----END PRIVATE KEY-----', '')
+    .replace(/\s+/g, '')
+  const binary = Uint8Array.from(atob(cleaned), (c) => c.charCodeAt(0))
+  return await crypto.subtle.importKey(
+    'pkcs8',
+    binary.buffer,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  )
+}
+
+async function getGoogleAccessToken(sa: ServiceAccount): Promise<string> {
+  const key = await importPrivateKey(sa.private_key)
+  const jwt = await create(
+    { alg: 'RS256', typ: 'JWT' },
+    {
+      iss: sa.client_email,
+      sub: sa.client_email,
+      aud: sa.token_uri ?? 'https://oauth2.googleapis.com/token',
+      iat: getNumericDate(0),
+      exp: getNumericDate(3600),
+      scope: [
+        'https://www.googleapis.com/auth/firebase.messaging',
+        'https://www.googleapis.com/auth/datastore',
+      ].join(' '),
+    },
+    key,
+  )
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    }),
+  })
+  const data = await res.json()
+  if (!res.ok || !data.access_token) {
+    throw new Error(`Google token error: ${JSON.stringify(data)}`)
+  }
+  return data.access_token as string
+}
+
+async function verifyFirebaseIdToken(
+  idToken: string,
+  webApiKey: string,
+): Promise<{ uid: string }> {
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${webApiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    },
+  )
+  const data = await res.json()
+  const localId = data?.users?.[0]?.localId
+  if (!res.ok || !localId) {
+    throw new Error('Invalid Firebase ID token')
+  }
+  return { uid: String(localId) }
+}
+
+async function getFirestorePath(
+  projectId: string,
+  accessToken: string,
+  documentPath: string,
+) {
+  const url =
+    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${documentPath}`
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+  if (res.status === 404) return null
+  const data = await res.json()
+  if (!res.ok) throw new Error(`Firestore get failed: ${JSON.stringify(data)}`)
+  return data as { fields?: Record<string, unknown> }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const saRaw = Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON')
+    const webApiKey = Deno.env.get('FIREBASE_WEB_API_KEY')
+    if (!saRaw || !webApiKey) {
+      return jsonResponse(
+        { error: 'Missing FIREBASE_SERVICE_ACCOUNT_JSON or FIREBASE_WEB_API_KEY' },
+        500,
+      )
+    }
+
+    const sa = JSON.parse(saRaw) as ServiceAccount
+    const projectId = sa.project_id || Deno.env.get('FIREBASE_PROJECT_ID') || ''
+    if (!projectId) {
+      return jsonResponse({ error: 'Missing Firebase project id' }, 500)
+    }
+
+    const authHeader = req.headers.get('Authorization') || ''
+    const idToken = authHeader.replace(/^Bearer\s+/i, '').trim()
+    if (!idToken) return jsonResponse({ error: 'Missing Authorization' }, 401)
+
+    const user = await verifyFirebaseIdToken(idToken, webApiKey)
+    const payload = (await req.json()) as InteractionPayload
+    const kind = (payload.kind ?? '').trim().toLowerCase()
+    const recipientId = (payload.recipientId ?? '').trim()
+    const publisherId = (payload.publisherId ?? '').trim()
+    const episodeId = (payload.episodeId ?? '').trim()
+    const title = (payload.title ?? '').trim() || 'Notification'
+    const body = (payload.body ?? '').trim()
+
+    if (!['like', 'comment', 'reply'].includes(kind)) {
+      return jsonResponse({ error: 'invalid kind' }, 400)
+    }
+    if (!recipientId || !publisherId || !episodeId) {
+      return jsonResponse({ error: 'recipientId, publisherId, episodeId required' }, 400)
+    }
+    if (user.uid === recipientId) {
+      return jsonResponse({ ok: true, skipped: true, reason: 'self' })
+    }
+
+    const accessToken = await getGoogleAccessToken(sa)
+    const episodePath =
+      `podcasts/${encodeURIComponent(publisherId)}/episodes_published/${encodeURIComponent(episodeId)}`
+
+    if (kind === 'like' || kind === 'comment') {
+      if (recipientId !== publisherId) {
+        return jsonResponse({ error: 'recipient must be episode owner' }, 403)
+      }
+      const flag = kind === 'like' ? 'liked' : 'reviewed'
+      const intDoc = await getFirestorePath(
+        projectId,
+        accessToken,
+        `${episodePath}/interactions/${encodeURIComponent(user.uid)}`,
+      )
+      if (firestoreString(intDoc?.fields?.[flag]) !== 'true') {
+        return jsonResponse({ error: 'interaction not found' }, 403)
+      }
+    } else {
+      if (user.uid !== publisherId) {
+        return jsonResponse({ error: 'only the host can send replies' }, 403)
+      }
+      const reviewDoc = await getFirestorePath(
+        projectId,
+        accessToken,
+        `${episodePath}/reviews/${encodeURIComponent(recipientId)}`,
+      )
+      if (!firestoreString(reviewDoc?.fields?.talkerReply).trim()) {
+        return jsonResponse({ error: 'reply not found' }, 403)
+      }
+    }
+
+    const topic = `user_${recipientId}`
+    const fcmRes = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: {
+            topic,
+            notification: { title, body },
+            data: {
+              type: kind,
+              episodeId,
+              channelId: publisherId,
+              podcastId: publisherId,
+              title,
+              body,
+            },
+          },
+        }),
+      },
+    )
+    const fcmJson = await fcmRes.json()
+    if (!fcmRes.ok) {
+      return jsonResponse({ error: 'fcm_failed', details: fcmJson }, 502)
+    }
+
+    return jsonResponse({ ok: true, topic, fcm: fcmJson })
+  } catch (error) {
+    return jsonResponse(
+      { error: error instanceof Error ? error.message : String(error) },
+      500,
+    )
+  }
+})

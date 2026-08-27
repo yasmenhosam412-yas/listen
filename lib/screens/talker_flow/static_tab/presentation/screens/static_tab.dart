@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/session/app_session_reset.dart';
+import 'package:liste/core/utils/app_brand.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
@@ -84,11 +84,11 @@ class _StaticsTabState extends State<StaticsTab> {
       return;
     }
 
-    bool hasRss = items.any((e) => e.contentType == ContentType.rss);
+    bool hasRss = items.any((e) => e.isRssPlaceholder);
     if (!hasRss) {
       if (mounted) {
         setState(() {
-          _expandedItems = items;
+          _expandedItems = items.where((e) => e.isListableEpisode).toList();
           _isLoadingRss = false;
           _hasMoreRss = false;
         });
@@ -119,7 +119,7 @@ class _StaticsTabState extends State<StaticsTab> {
       final Set<String> processedUuids = {for (var e in result) e.uuid};
 
       for (var item in items) {
-        if (item.contentType != ContentType.rss) continue;
+        if (!item.isRssPlaceholder) continue;
 
         try {
           final parsed = await RssParser.parseRss(
@@ -153,6 +153,7 @@ class _StaticsTabState extends State<StaticsTab> {
               .toList();
 
           for (var ep in episodes) {
+            if (!ep.isListableEpisode) continue;
             if (processedUuids.contains(ep.uuid)) continue;
             processedUuids.add(ep.uuid);
 
@@ -163,6 +164,7 @@ class _StaticsTabState extends State<StaticsTab> {
                 stats: existing?.stats,
                 interactions: existing?.interactions,
                 reviewMdoel: existing?.reviewMdoel,
+                categoryName: existing?.categoryName,
               ),
             );
           }
@@ -179,7 +181,7 @@ class _StaticsTabState extends State<StaticsTab> {
 
       if (!isLoadMore) {
         for (var item in items) {
-          if (item.contentType != ContentType.rss &&
+          if (item.isListableEpisode &&
               !processedUuids.contains(item.uuid)) {
             result.add(item);
             processedUuids.add(item.uuid);
@@ -231,7 +233,9 @@ class _StaticsTabState extends State<StaticsTab> {
                       : (_expandedItems.isNotEmpty ||
                               _lastPublishedUuids != null
                           ? _expandedItems
-                          : state.published);
+                          : state.published)
+                          .where((e) => e.isListableEpisode)
+                          .toList();
 
                   if (listToDisplay.isEmpty &&
                       !isInitialLoading &&
@@ -695,7 +699,7 @@ class _StatsTopBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Rawi Studio',
+                  AppTexts.appNameStudio,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -707,11 +711,7 @@ class _StatsTopBar extends StatelessWidget {
           ),
           _StatsIconButton(
             icon: Icons.translate_rounded,
-            onTap: () => context.setLocale(
-              context.locale.languageCode == 'ar'
-                  ? const Locale('en')
-                  : const Locale('ar'),
-            ),
+            onTap: () => AppBrand.toggle(context),
           ),
           BlocBuilder<ProfileBloc, ProfileState>(
             builder: (context, state) {

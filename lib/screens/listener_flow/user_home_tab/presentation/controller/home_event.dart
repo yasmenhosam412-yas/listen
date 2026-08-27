@@ -40,18 +40,50 @@ class SaveLastListenEvent extends HomeEvent {
   final EpisodeModel episodeModel;
   final String uid;
   final Duration progress;
+  final Duration? duration;
 
   const SaveLastListenEvent({
     required this.episodeModel,
     required this.uid,
     required this.progress,
+    this.duration,
   });
+
+  @override
+  List<Object?> get props => [
+    uid,
+    episodeModel.uuid,
+    progress.inSeconds,
+    duration?.inSeconds,
+  ];
 }
 
 class GetLastListenEvent extends HomeEvent {
   final String uid;
 
   const GetLastListenEvent({required this.uid});
+}
+
+class RemoveLastListenEvent extends HomeEvent {
+  final String uid;
+  final String episodeUuid;
+
+  const RemoveLastListenEvent({
+    required this.uid,
+    required this.episodeUuid,
+  });
+
+  @override
+  List<Object?> get props => [uid, episodeUuid];
+}
+
+class ClearLastListenEvent extends HomeEvent {
+  final String uid;
+
+  const ClearLastListenEvent({required this.uid});
+
+  @override
+  List<Object?> get props => [uid];
 }
 
 class GetPodcastSearchEvent extends HomeEvent {

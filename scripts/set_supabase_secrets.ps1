@@ -42,4 +42,8 @@ Write-Host "Deploying deliver-episode-broadcast ..."
 & $supabase functions deploy deliver-episode-broadcast --no-verify-jwt --project-ref $projectRef
 if ($LASTEXITCODE -ne 0) { throw "functions deploy failed" }
 
-Write-Host "Done. Secrets set and function deployed."
+Write-Host "Deploying deliver-interaction-notification ..."
+& $supabase functions deploy deliver-interaction-notification --no-verify-jwt --project-ref $projectRef
+if ($LASTEXITCODE -ne 0) { throw "interaction function deploy failed" }
+
+Write-Host "Done. Secrets set and functions deployed."

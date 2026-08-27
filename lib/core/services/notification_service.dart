@@ -12,6 +12,7 @@ import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/episode_broadcast_quota.dart';
 import 'package:liste/core/services/supabase_bootstrap.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -232,16 +233,14 @@ class NotificationService {
     await androidPlugin?.createNotificationChannel(_channel);
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      await saveInboxFromRemoteMessage(message);
+
+      if (_isOwnListenerSuggestion(message.data)) return;
+
       final tb = extractTitleBodyFromRemoteMessage(message);
       final title = tb.key;
       final body = tb.value;
       final dataForStorage = inboxDataWithText(message, title, body);
-
-      await saveNotificationToInbox(
-        title: title,
-        body: body,
-        data: dataForStorage,
-      );
 
       final isMobile = !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
@@ -283,7 +282,13 @@ class NotificationService {
     });
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      unawaited(saveInboxFromRemoteMessage(message));
       _handleNotificationData(message.data);
+    });
+
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user == null) return;
+      unawaited(subscribeToUserInbox(user.uid));
     });
 
     final RemoteMessage? initialMessage = await _fcm.getInitialMessage();
@@ -291,6 +296,7 @@ class NotificationService {
       final dedupe = _dedupeKeyForFcmMessage(initialMessage);
       if (prefs.getString(_handledFcmInitialDedupeKey) != dedupe) {
         await prefs.setString(_handledFcmInitialDedupeKey, dedupe);
+        await saveInboxFromRemoteMessage(initialMessage);
         _handleNotificationData(initialMessage.data);
       }
     }
@@ -321,6 +327,9 @@ class NotificationService {
       'channelId',
       'podcastId',
       'type',
+      'kind',
+      'contentType',
+      'suggesterId',
     ]) {
       final v = row[key];
       if (v != null && v.toString().isNotEmpty && !out.containsKey(key)) {
@@ -336,7 +345,13 @@ class NotificationService {
       final episodeId = data['episodeId'] ?? data['uuid'];
       final channelRaw = data['channelId'] ?? data['podcastId'];
       final channelId = channelRaw?.toString() ?? '';
-      final type = data['type']?.toString() ?? '';
+      final kind = (data['kind'] ?? data['type'])?.toString() ?? '';
+      final contentType = data['contentType']?.toString() ?? '';
+      final deepType = contentType.isNotEmpty
+          ? contentType
+          : (kind == 'listener_suggestion' || kind == 'new_episode'
+                ? ''
+                : kind);
       // Bust GoRouter page reuse when reopening the same episode from inbox.
       final nav = DateTime.now().millisecondsSinceEpoch.toString();
 
@@ -346,7 +361,7 @@ class NotificationService {
             path: Routes.listenerHome,
             queryParameters: {
               'episodeId': episodeId.toString(),
-              'type': type,
+              if (deepType.isNotEmpty) 'type': deepType,
               'channelId': channelId,
               'podcastId': channelId,
               'nav': nav,
@@ -390,10 +405,53 @@ class NotificationService {
     return message.hashCode;
   }
 
+  static bool _isOwnListenerSuggestion(Map<String, dynamic> data) {
+    final type = data['type']?.toString();
+    if (type != 'listener_suggestion') return false;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return false;
+    final suggester = data['suggesterId']?.toString();
+    return suggester != null && suggester == uid;
+  }
+
+  static Map<String, dynamic> _flattenInboxData(Map<String, dynamic>? data) {
+    final out = <String, dynamic>{};
+    if (data == null) return out;
+    data.forEach((key, value) {
+      out[key.toString()] = value;
+    });
+    final nested = out['data'];
+    if (nested is Map) {
+      nested.forEach((key, value) {
+        out.putIfAbsent(key.toString(), () => value);
+      });
+    }
+    return out;
+  }
+
+  static String _inboxEpisodeId(Map<String, dynamic> data) {
+    return (data['episodeId'] ?? data['uuid'])?.toString().trim() ?? '';
+  }
+
+  static String _inboxKind(Map<String, dynamic> data) {
+    return (data['kind'] ?? data['type'])?.toString().trim() ?? '';
+  }
+
+  /// Persists an FCM message into the in-app notifications list.
+  static Future<void> saveInboxFromRemoteMessage(RemoteMessage message) async {
+    final tb = extractTitleBodyFromRemoteMessage(message);
+    await saveNotificationToInbox(
+      title: tb.key,
+      body: tb.value,
+      data: inboxDataWithText(message, tb.key, tb.value),
+    );
+  }
+
   static Future<void> saveNotificationToInbox({
     required String title,
     required String body,
     Map<String, dynamic>? data,
+    bool bumpUnread = true,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_notificationInboxKey);
@@ -407,11 +465,42 @@ class NotificationService {
       } catch (_) {}
     }
 
+    final flat = _flattenInboxData(data);
+    final episodeId = _inboxEpisodeId(flat);
+    final kind = _inboxKind(flat);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final isDuplicate = current.any((row) {
+      final existing = payloadFromInboxRow(row);
+      final sameEpisode =
+          episodeId.isNotEmpty && _inboxEpisodeId(existing) == episodeId;
+      final sameKind = kind.isEmpty || _inboxKind(existing) == kind;
+      final ts = row['timestamp'];
+      final recent = ts is int && (now - ts).abs() < const Duration(hours: 12).inMilliseconds;
+      if (sameEpisode && sameKind && recent) return true;
+      if (episodeId.isEmpty &&
+          (row['title']?.toString() ?? '') == title &&
+          (row['body']?.toString() ?? '') == body &&
+          recent) {
+        return true;
+      }
+      return false;
+    });
+    if (isDuplicate) return;
+
     current.insert(0, {
       'title': title,
       'body': body,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-      'data': data ?? <String, dynamic>{},
+      'timestamp': now,
+      'data': flat,
+      if (episodeId.isNotEmpty) 'episodeId': episodeId,
+      if (episodeId.isNotEmpty) 'uuid': episodeId,
+      if ((flat['channelId'] ?? flat['podcastId']) != null)
+        'channelId': flat['channelId'] ?? flat['podcastId'],
+      if ((flat['podcastId'] ?? flat['channelId']) != null)
+        'podcastId': flat['podcastId'] ?? flat['channelId'],
+      if (kind.isNotEmpty) 'type': kind,
+      if (kind.isNotEmpty) 'kind': kind,
+      if (flat['contentType'] != null) 'contentType': flat['contentType'],
     });
 
     if (current.length > 120) {
@@ -419,11 +508,64 @@ class NotificationService {
     }
 
     await prefs.setString(_notificationInboxKey, jsonEncode(current));
-    await prefs.setInt(
-      _notificationUnreadCountKey,
-      unreadCountNotifier.value + 1,
-    );
-    unreadCountNotifier.value = unreadCountNotifier.value + 1;
+    if (bumpUnread) {
+      await prefs.setInt(
+        _notificationUnreadCountKey,
+        unreadCountNotifier.value + 1,
+      );
+      unreadCountNotifier.value = unreadCountNotifier.value + 1;
+    }
+  }
+
+  /// Recent listener suggestions from Firestore so the inbox is filled even
+  /// when the FCM arrived in the background.
+  static Future<void> syncSuggestionBroadcastsIntoInbox() async {
+    try {
+      QuerySnapshot<Map<String, dynamic>> snap;
+      try {
+        snap = await FirebaseFirestore.instance
+            .collection(_broadcastCollection)
+            .where('kind', isEqualTo: 'listener_suggestion')
+            .orderBy('createdAt', descending: true)
+            .limit(25)
+            .get();
+      } catch (_) {
+        snap = await FirebaseFirestore.instance
+            .collection(_broadcastCollection)
+            .where('kind', isEqualTo: 'listener_suggestion')
+            .limit(25)
+            .get();
+      }
+
+      for (final doc in snap.docs) {
+        final raw = doc.data();
+        final status = raw['status']?.toString();
+        if (status != null && status != 'sent' && status != 'pending') continue;
+        final dataRaw = raw['data'];
+        final data = dataRaw is Map
+            ? Map<String, dynamic>.from(dataRaw)
+            : <String, dynamic>{};
+        data['kind'] = 'listener_suggestion';
+        data['type'] = data['type'] ?? 'listener_suggestion';
+        if (raw['episodeUuid'] != null) {
+          data.putIfAbsent('episodeId', () => raw['episodeUuid']);
+          data.putIfAbsent('uuid', () => raw['episodeUuid']);
+        }
+        final title = (raw['title'] ?? AppTexts.listenerSuggestNotificationTitle)
+            .toString();
+        final body = (raw['body'] ?? '').toString();
+        await saveNotificationToInbox(
+          title: title,
+          body: body,
+          data: data,
+          bumpUnread: false,
+        );
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('syncSuggestionBroadcastsIntoInbox: $e');
+      }
+    }
   }
 
   static Future<List<Map<String, dynamic>>> getInboxNotifications() async {
@@ -480,6 +622,8 @@ class NotificationService {
           settings.authorizationStatus == AuthorizationStatus.provisional) {
         if (kDebugMode) print('User granted permission');
         await subscribeToAllUsersBroadcast();
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid != null) await subscribeToUserInbox(uid);
       }
 
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -508,7 +652,80 @@ class NotificationService {
     if (kDebugMode) print("Unsubscribed from topic: talker_$userId");
   }
 
-  /// How many all-users new-episode broadcasts this talker can still send this week.
+  static String userInboxTopic(String uid) => 'user_$uid';
+
+  Future<void> subscribeToUserInbox(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await _fcm.subscribeToTopic(userInboxTopic(userId));
+      if (kDebugMode) print('Subscribed to topic: ${userInboxTopic(userId)}');
+    } catch (e) {
+      if (kDebugMode) print('subscribeToUserInbox failed: $e');
+    }
+  }
+
+  Future<void> unsubscribeFromUserInbox(String userId) async {
+    if (userId.isEmpty) return;
+    try {
+      await _fcm.unsubscribeFromTopic(userInboxTopic(userId));
+    } catch (_) {}
+  }
+
+  /// Direct FCM to [recipientId] for like / comment / reply. No-ops if the
+  /// actor is the recipient or Supabase is not configured.
+  Future<void> notifyEpisodeInteraction({
+    required String kind,
+    required String recipientId,
+    required String publisherId,
+    required String episodeId,
+    required String title,
+    required String body,
+  }) async {
+    final actorId = FirebaseAuth.instance.currentUser?.uid;
+    if (actorId == null ||
+        recipientId.isEmpty ||
+        publisherId.isEmpty ||
+        episodeId.isEmpty) {
+      return;
+    }
+    if (actorId == recipientId) return;
+    if (!isSupabaseReady) return;
+
+    final trimmedTitle = title.trim();
+    final trimmedBody = body.trim();
+    if (trimmedTitle.isEmpty && trimmedBody.isEmpty) return;
+
+    try {
+      final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (idToken == null || idToken.isEmpty) return;
+
+      final response = await Supabase.instance.client.functions.invoke(
+        'deliver-interaction-notification',
+        body: {
+          'kind': kind,
+          'recipientId': recipientId,
+          'publisherId': publisherId,
+          'episodeId': episodeId,
+          'title': trimmedTitle.isEmpty ? 'Notification' : trimmedTitle,
+          'body': trimmedBody,
+        },
+        headers: {'Authorization': 'Bearer $idToken'},
+      );
+      if (kDebugMode && (response.status < 200 || response.status >= 300)) {
+        if (kDebugMode) {
+          print(
+          'deliver-interaction-notification status=${response.status} '
+          'data=${response.data}',
+        );
+        }
+      }
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('deliver-interaction-notification error: $e\n$st');
+      }
+    }
+  }
+
   Future<int> remainingWeeklyNewEpisodeBroadcasts(String publisherUserId) async {
     try {
       final snap = await FirebaseFirestore.instance
@@ -640,7 +857,138 @@ class NotificationService {
     }
   }
 
-  /// Calls Supabase Edge Function to send FCM for a pending broadcast doc.
+  /// How many all-users episode suggestions this listener can still send today.
+  Future<int> remainingDailyListenerSuggestions(String uid) async {
+    try {
+      final snap =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final quota = snap.data()?[ListenerSuggestQuota.userField];
+      final map = quota is Map ? Map<String, dynamic>.from(quota) : null;
+      return ListenerSuggestQuota.remainingFromQuota(map);
+    } catch (e) {
+      if (kDebugMode) {
+        print('remainingDailyListenerSuggestions error: $e');
+      }
+      return ListenerSuggestQuota.maxPerDay;
+    }
+  }
+
+  /// Queues an FCM broadcast so every listener sees this episode suggestion.
+  Future<NewEpisodeNotifyResult> queueListenerSuggestion({
+    required String episodeUuid,
+    required String episodeTitle,
+    String? channelId,
+    String? contentType,
+  }) async {
+    final suggesterId = FirebaseAuth.instance.currentUser?.uid;
+    if (suggesterId == null || suggesterId.isEmpty) {
+      return NewEpisodeNotifyResult.failed;
+    }
+    final episode = episodeTitle.trim();
+    if (episodeUuid.trim().isEmpty || episode.isEmpty) {
+      return NewEpisodeNotifyResult.failed;
+    }
+
+    final title = AppTexts.listenerSuggestNotificationTitle;
+    final body = episode;
+    final publisher = channelId?.trim() ?? '';
+    final data = <String, dynamic>{
+      'episodeId': episodeUuid,
+      'uuid': episodeUuid,
+      if (publisher.isNotEmpty) 'podcastId': publisher,
+      if (publisher.isNotEmpty) 'channelId': publisher,
+      'type': 'listener_suggestion',
+      'kind': 'listener_suggestion',
+      if (contentType != null && contentType.trim().isNotEmpty)
+        'contentType': contentType.trim(),
+      'suggesterId': suggesterId,
+      'title': title,
+      'body': body,
+    };
+
+    try {
+      final dayKey = ListenerSuggestQuota.dayKey();
+      final docId = 'suggest_${suggesterId}_$dayKey';
+      final firestore = FirebaseFirestore.instance;
+      final broadcastRef =
+          firestore.collection(_broadcastCollection).doc(docId);
+      final userRef = firestore.collection('users').doc(suggesterId);
+
+      final result = await firestore.runTransaction((tx) async {
+        final existing = await tx.get(broadcastRef);
+        if (existing.exists) {
+          final status = existing.data()?['status']?.toString();
+          if (status == 'sent' || status == 'pending') {
+            return NewEpisodeNotifyResult.alreadyQueued;
+          }
+        }
+
+        final userSnap = await tx.get(userRef);
+        final rawQuota = userSnap.data()?[ListenerSuggestQuota.userField];
+        final quotaMap = rawQuota is Map
+            ? Map<String, dynamic>.from(rawQuota)
+            : <String, dynamic>{};
+        final used = ListenerSuggestQuota.countForDay(quotaMap);
+        if (used >= ListenerSuggestQuota.maxPerDay) {
+          return NewEpisodeNotifyResult.quotaExceeded;
+        }
+
+        tx.set(broadcastRef, {
+          'topic': allAppUsersTopic,
+          'title': title,
+          'body': body,
+          'data': data,
+          'kind': 'listener_suggestion',
+          'publisherUserId': suggesterId,
+          'episodeUuid': episodeUuid,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+          'dayKey': dayKey,
+        });
+
+        tx.set(
+          userRef,
+          {
+            ListenerSuggestQuota.userField: {
+              'dayKey': dayKey,
+              'count': used + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+          },
+          SetOptions(merge: true),
+        );
+
+        return NewEpisodeNotifyResult.queued;
+      });
+
+      if (result == NewEpisodeNotifyResult.queued) {
+        await saveNotificationToInbox(
+          title: title,
+          body: body,
+          data: data,
+        );
+        final delivered = await _deliverBroadcastViaSupabase(docId);
+        if (!delivered && kDebugMode) {
+          if (kDebugMode) {
+            print(
+            'Supabase deliver-episode-broadcast failed for $docId '
+            '(doc left pending for retry).',
+          );
+          }
+        }
+      } else if (result == NewEpisodeNotifyResult.alreadyQueued) {
+        await _deliverBroadcastViaSupabase(docId);
+      }
+
+      return result;
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('queueListenerSuggestion error: $e\n$st');
+      }
+      return NewEpisodeNotifyResult.failed;
+    }
+  }
+
   Future<bool> _deliverBroadcastViaSupabase(String broadcastId) async {
     if (!isSupabaseReady) {
       if (kDebugMode) {

@@ -19,6 +19,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../widgets/channel_info.dart';
 import '../widgets/episode_item.dart';
+import '../widgets/published_category_chips.dart';
 
 class ChannelDetailsScreen extends StatefulWidget {
   final PodcastSeriesModel series;
@@ -47,6 +48,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
 
   /// Avoid double-taps starting duplicate loads / double pops.
   bool _playTransitionInFlight = false;
+  String? _selectedEpisodeCategory;
 
   @override
   void initState() {
@@ -170,6 +172,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     final latest = latestRaw.copyWith(
       source: latestRaw.contentType == ContentType.rss ? 'RSS' : 'Published',
     );
+    final visible = _visibleEpisodes(_controller.episodes);
     final shouldOpenVideoOverlay =
         (latest.contentType == ContentType.youtube ||
             latest.contentType == ContentType.video) &&
@@ -189,7 +192,7 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       return;
     }
 
-    final queue = _controller.playbackQueue(latest);
+    final queue = _playbackQueueFor(latest, visible);
     if (queue.isEmpty) {
       Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
       return;
@@ -209,6 +212,42 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
     });
   }
 
+  List<String> _episodeCategories(List<EpisodeModel> episodes) {
+    final names = <String>{};
+    for (final episode in episodes) {
+      final name = episode.categoryName.trim();
+      if (name.isNotEmpty) names.add(name);
+    }
+    final sorted = names.toList()..sort();
+    return sorted;
+  }
+
+  List<EpisodeModel> _visibleEpisodes(List<EpisodeModel> episodes) {
+    final listable = [
+      for (final episode in episodes)
+        if (episode.isListableEpisode) episode,
+    ];
+    final selected = _selectedEpisodeCategory;
+    if (selected == null) return listable;
+    return [
+      for (final episode in listable)
+        if (episode.categoryName.trim() == selected) episode,
+    ];
+  }
+
+  List<EpisodeModel> _playbackQueueFor(
+    EpisodeModel selected,
+    List<EpisodeModel> visible,
+  ) {
+    final playable = visible.where(_controller.canStartPlayback).toList();
+    if (playable.isEmpty) {
+      return _controller.canStartPlayback(selected) ? [selected] : const [];
+    }
+    final index = playable.indexWhere((e) => e.uuid == selected.uuid);
+    if (index <= 0) return playable;
+    return [...playable.sublist(index), ...playable.sublist(0, index)];
+  }
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
@@ -221,6 +260,8 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
           listenable: _controller,
           builder: (context, _) {
             final episodes = _controller.episodes;
+            final categories = _episodeCategories(episodes);
+            final visibleEpisodes = _visibleEpisodes(episodes);
             return CustomScrollView(
               controller: _scrollController,
               physics: const BouncingScrollPhysics(
@@ -234,22 +275,37 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                     episodeCount: episodes.length,
                   ),
                 ),
+                if (categories.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 4),
+                      child: PublishedCategoryChips(
+                        categories: categories,
+                        selectedCategory: _selectedEpisodeCategory,
+                        onCategorySelected: (cat) {
+                          setState(() => _selectedEpisodeCategory = cat);
+                        },
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
-                  child: ChannelEpisodesHeader(episodeCount: episodes.length),
+                  child: ChannelEpisodesHeader(
+                    episodeCount: visibleEpisodes.length,
+                  ),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate((context, index) {
-                      final episode = episodes[index];
+                      final episode = visibleEpisodes[index];
                       return EpisodeItem(
                         ep: episode,
-                        allEpisodes: episodes,
+                        allEpisodes: visibleEpisodes,
                         onTap: () => _onEpisodeSelected(episode),
                         onLike: _onEpisodeLike,
                         onComment: _onEpisodeComment,
                       );
-                    }, childCount: episodes.length),
+                    }, childCount: visibleEpisodes.length),
                   ),
                 ),
                 if (_controller.showRssPlaceholder)
