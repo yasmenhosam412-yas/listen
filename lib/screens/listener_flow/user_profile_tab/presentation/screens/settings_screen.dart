@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
+import 'package:liste/core/monetization/premium_profile_card.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
@@ -17,6 +18,7 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/admin_flow/stories/story_admin_access.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
@@ -184,6 +186,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          HomeSectionHeader(title: AppTexts.premium),
+                          const SizedBox(height: 12),
+                          const PremiumProfileCard(),
+                          const SizedBox(height: 28),
                           HomeSectionHeader(title: AppTexts.appearance),
                           const SizedBox(height: 12),
                           const _AppearanceCard(),
@@ -218,6 +224,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           HomeSectionHeader(title: AppTexts.account),
                           const SizedBox(height: 12),
                           _AccountActionsCard(
+                            showStoryAdmin: StoryAdminAccess.currentUserAllowed,
+                            onStoryAdmin: () =>
+                                context.push(Routes.adminStories),
                             onLogout: _handleLogout,
                             onDelete: _handleDeleteAccount,
                           ),
@@ -246,9 +255,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (shouldLogout != true) return;
     if (!mounted) return;
-    AppSessionReset.dispatchBlocResets(context);
-    await AppSessionReset.clearLocalCaches();
-    await AppSessionReset.signOutAuthProviders();
+    await AppSessionReset.logout(context);
     if (!mounted) return;
     context.go(Routes.login);
   }
@@ -524,7 +531,9 @@ class _InterestsCard extends StatelessWidget {
                 selectedColor: AppColors.primary,
                 backgroundColor: HomePageTheme.canvas,
                 side: BorderSide(
-                  color: isSelected ? AppColors.primary : HomePageTheme.hairline,
+                  color: isSelected
+                      ? AppColors.primary
+                      : HomePageTheme.hairline,
                 ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(20),
@@ -701,8 +710,7 @@ class _ProfileCard extends StatelessWidget {
               }
             },
             builder: (context, state) {
-              final isLoading =
-                  state.profileEditState == RequestState.loading;
+              final isLoading = state.profileEditState == RequestState.loading;
               return AuthGradientButton(
                 label: isLoading ? AppTexts.saving : AppTexts.saveChanges,
                 onPressed: isLoading ? null : onSave,
@@ -772,10 +780,7 @@ class _PasswordCard extends StatelessWidget {
                   state.error != null &&
                   state.error!.isNotEmpty) {
                 Toasts.displayToast(
-                  ErrorsHandle.getErrorMessage(
-                    context,
-                    state.error.toString(),
-                  ),
+                  ErrorsHandle.getErrorMessage(context, state.error.toString()),
                 );
               }
             },
@@ -839,10 +844,14 @@ class _AccountActionsCard extends StatelessWidget {
   const _AccountActionsCard({
     required this.onLogout,
     required this.onDelete,
+    required this.onStoryAdmin,
+    required this.showStoryAdmin,
   });
 
   final VoidCallback onLogout;
   final VoidCallback onDelete;
+  final VoidCallback onStoryAdmin;
+  final bool showStoryAdmin;
 
   @override
   Widget build(BuildContext context) {
@@ -913,10 +922,7 @@ class _ActionRow extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: HomePageTheme.inkMuted,
-            ),
+            Icon(Icons.chevron_right_rounded, color: HomePageTheme.inkMuted),
           ],
         ),
       ),
@@ -949,10 +955,7 @@ class _SettingsDialog extends StatelessWidget {
           color: HomePageTheme.inkPrimary,
         ),
       ),
-      content: Text(
-        message,
-        style: TextStyle(color: HomePageTheme.inkMuted),
-      ),
+      content: Text(message, style: TextStyle(color: HomePageTheme.inkMuted)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
@@ -965,10 +968,7 @@ class _SettingsDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
             confirmLabel,
-            style: TextStyle(
-              color: confirmColor,
-              fontWeight: FontWeight.w700,
-            ),
+            style: TextStyle(color: confirmColor, fontWeight: FontWeight.w700),
           ),
         ),
       ],

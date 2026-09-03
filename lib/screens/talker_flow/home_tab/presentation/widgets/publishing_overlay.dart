@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class PublishingOverlay extends StatelessWidget {
   final double progress;
@@ -16,15 +15,17 @@ class PublishingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black.withValues(alpha: 0.6),
+    return ColoredBox(
+      color: HomePageTheme.canvas.withValues(alpha: 0.92),
       child: Center(
         child: Container(
           padding: const EdgeInsets.all(30),
           margin: const EdgeInsets.symmetric(horizontal: 40),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+            border: Border.all(color: HomePageTheme.hairline),
+            boxShadow: HomePageTheme.cardShadow,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -37,17 +38,18 @@ class PublishingOverlay extends StatelessWidget {
                     height: 100,
                     child: CircularProgressIndicator(
                       value: progress,
-                      color: AppColors.primary2,
+                      color: HomePageTheme.inkPrimary,
                       strokeWidth: 8,
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: HomePageTheme.surfaceMuted,
                       strokeCap: StrokeCap.round,
                     ),
                   ),
                   Text(
                     "${(progress * 100).toInt()}%",
-                    style: AppTextStyles.font16Black.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
                       fontSize: 18,
+                      color: HomePageTheme.inkPrimary,
                     ),
                   ),
                 ],
@@ -55,15 +57,18 @@ class PublishingOverlay extends StatelessWidget {
               const SizedBox(height: 24),
               Text(
                 status,
-                style: AppTextStyles.font16Black.copyWith(
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  color: HomePageTheme.inkPrimary,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 "Please wait while we process your file",
-                style: AppTextStyles.font14Black.copyWith(
-                  color: Colors.grey,
+                style: TextStyle(
+                  color: HomePageTheme.inkMuted,
+                  fontSize: 13,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -75,7 +80,7 @@ class PublishingOverlay extends StatelessWidget {
                   child: const Text(
                     "Cancel Upload",
                     style: TextStyle(
-                      color: Colors.red,
+                      color: Color(0xFFC44536),
                       fontWeight: FontWeight.bold,
                     ),
                   ),

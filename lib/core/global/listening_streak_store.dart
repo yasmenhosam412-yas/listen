@@ -92,4 +92,10 @@ class ListeningStreakStore {
       last7DaysActive: last7,
     );
   }
+
+  Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_activeDaysKey);
+    await prefs.remove(_longestKey);
+  }
 }

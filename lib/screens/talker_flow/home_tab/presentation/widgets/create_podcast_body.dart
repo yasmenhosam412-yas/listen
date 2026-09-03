@@ -6,8 +6,7 @@ import '../../../../../core/utils/enums.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
 import 'custom_dropdown.dart';
 import 'podcast_image_picker.dart';
-import '../../../../../core/widgets/custom_elevated_button.dart';
-import '../../../../../core/utils/app_colors.dart';
+import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 
 class CreatePodcastBody extends StatelessWidget {
   final File? selectedImage;
@@ -70,18 +69,14 @@ class CreatePodcastBody extends StatelessWidget {
             onChanged: onCategoryChanged,
           ),
           const SizedBox(height: 32),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: CustomElevatedButton(
-              backgroundColor: AppColors.primary2,
-              text: isPublishing
-                  ? AppTexts.loading
-                  : (isEditing
-                      ? AppTexts.updateChannel
-                      : AppTexts.createChannel),
-              onPressed: isPublishing ? null : onCreateChannel,
-            ),
+          TalkerInkButton(
+            label: isPublishing
+                ? AppTexts.loading
+                : (isEditing
+                    ? AppTexts.updateChannel
+                    : AppTexts.createChannel),
+            onPressed: isPublishing ? null : onCreateChannel,
+            enabled: !isPublishing,
           ),
           const SizedBox(height: 12),
         ],

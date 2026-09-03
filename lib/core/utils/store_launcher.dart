@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,6 +22,20 @@ const MethodChannel _playStoreChannel = MethodChannel('com.yasmen.liste/play_sto
 /// Opens this app's listing in Google Play so the user can rate it.
 Future<bool> openListeOnPlayStore() =>
     openAppOnPlayStore(listePlayStorePackageId);
+
+/// Shows Google Play's in-app rating sheet. Falls back to the store listing
+/// when Play does not display the sheet (quota, sideload, missing Play).
+Future<bool> requestListeStoreReview() async {
+  try {
+    final shown = await _playStoreChannel.invokeMethod<bool>('requestReview');
+    if (shown == true && !kDebugMode) return true;
+  } on PlatformException {
+    // Fall through to the store listing.
+  } on MissingPluginException {
+    // Fall through to the store listing.
+  }
+  return openListeOnPlayStore();
+}
 
 /// Opens the Joy app install page in Google Play (Play Store app on Android).
 Future<bool> openJoyOnPlayStore() =>

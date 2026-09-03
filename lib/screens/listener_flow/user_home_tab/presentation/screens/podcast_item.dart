@@ -1039,7 +1039,7 @@ class _PodcastNoImageCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: isDark ? const Color(0xFF1B2433) : const Color(0xFFEEF3F8),
+      color: HomePageTheme.surfaceMuted,
       child: Center(
         child: _MissingCoverIcon(compact: compact),
       ),

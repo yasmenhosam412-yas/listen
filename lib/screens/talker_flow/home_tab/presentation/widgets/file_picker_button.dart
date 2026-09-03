@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 
@@ -27,13 +26,10 @@ class FilePickerButton extends StatelessWidget {
       child: Container(
         height: 64,
         decoration: BoxDecoration(
-          color: hasFile
-              ? AppColors.primary2.withValues(alpha: 0.08)
-              : HomePageTheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          color: hasFile ? HomePageTheme.inkPrimary : HomePageTheme.surface,
+          borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
           border: Border.all(
-            color: hasFile ? AppColors.primary2 : HomePageTheme.hairline,
-            width: 1.2,
+            color: hasFile ? HomePageTheme.inkPrimary : HomePageTheme.hairline,
           ),
           boxShadow: HomePageTheme.cardShadow,
         ),
@@ -46,7 +42,7 @@ class FilePickerButton extends StatelessWidget {
                   : (contentType == ContentType.audio
                       ? Icons.audio_file_outlined
                       : Icons.video_file_outlined),
-              color: AppColors.primary2,
+              color: hasFile ? HomePageTheme.canvas : HomePageTheme.inkPrimary,
               size: 26,
             ),
             const SizedBox(width: 12),
@@ -62,7 +58,7 @@ class FilePickerButton extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontSize: 14,
                 color: hasFile
-                    ? AppColors.primary2
+                    ? HomePageTheme.canvas
                     : HomePageTheme.inkPrimary,
               ),
             ),

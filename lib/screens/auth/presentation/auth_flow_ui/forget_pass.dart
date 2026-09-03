@@ -5,18 +5,17 @@ import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_regex.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_form_widgets.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_state.dart';
-import 'package:lottie/lottie.dart';
 
 class ForgetPass extends StatefulWidget {
   const ForgetPass({super.key});
@@ -44,6 +43,7 @@ class _ForgetPassState extends State<ForgetPass> {
         subtitle: AppTexts.forgetPassFriendly,
         accent: AppColors.amber,
         accentSecondary: AppColors.amberTwo,
+        heroIcon: Icons.lock_reset_rounded,
         onBack: () => context.pop(),
         footer: AuthLinkRow(
           prompt: AppTexts.haveAccountAlready,
@@ -56,60 +56,87 @@ class _ForgetPassState extends State<ForgetPass> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CustomTextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                hintText: AppTexts.enterYourEmail,
-                prefixIcon: const Icon(Icons.email_outlined),
-                borderColor: AppColors.amber,
-                eyeColor: AppColors.amber,
-                textInputAction: TextInputAction.done,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return AppTexts.validatorEmailRequired;
-                  }
-                  if (!AppRegex.email.hasMatch(value)) {
-                    return AppTexts.validatorEmailInvalid;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: AppPadding.xlarge),
-              BlocConsumer<AuthBloc, AuthState>(
-                listener: (context, state) {
-                  switch (state.requestState) {
-                    case RequestState.loaded:
-                      context.go(Routes.login);
-                      Toasts.displayToast(AppTexts.checkYourSpam);
-                    case RequestState.error:
-                      Toasts.displayToast(
-                        ErrorsHandle.getErrorMessage(context, state.error),
-                      );
-                    default:
-                      break;
-                  }
-                },
-                builder: (context, state) {
-                  if (state.requestState == RequestState.loading) {
-                    return SizedBox(
-                      height: 120,
-                      child: Lottie.asset(AppImages.loading),
-                    );
-                  }
+              AuthFormCard(
+                accent: AppColors.amber,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AuthInfoBanner(
+                      message: AppTexts.checkYourSpam,
+                      icon: Icons.mark_email_unread_outlined,
+                      accent: AppColors.amber,
+                    ),
+                    const SizedBox(height: AppPadding.large),
+                    AuthSectionHeader(
+                      label: AppTexts.enterYourEmail,
+                      icon: Icons.email_outlined,
+                      accent: AppColors.amber,
+                    ),
+                    CustomTextField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      hintText: AppTexts.enterYourEmail,
+                      prefixIcon: Icon(
+                        Icons.email_outlined,
+                        color: AppColors.amber.withValues(alpha: 0.9),
+                      ),
+                      borderColor: AppColors.amber,
+                      eyeColor: AppColors.amber,
+                      textInputAction: TextInputAction.done,
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return AppTexts.validatorEmailRequired;
+                        }
+                        if (!AppRegex.email.hasMatch(value)) {
+                          return AppTexts.validatorEmailInvalid;
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: AppPadding.xlarge),
+                    BlocConsumer<AuthBloc, AuthState>(
+                      listener: (context, state) {
+                        switch (state.requestState) {
+                          case RequestState.loaded:
+                            context.go(Routes.login);
+                            Toasts.displayToast(AppTexts.checkYourSpam);
+                          case RequestState.error:
+                            Toasts.displayToast(
+                              ErrorsHandle.getErrorMessage(
+                                context,
+                                state.error,
+                              ),
+                            );
+                          default:
+                            break;
+                        }
+                      },
+                      builder: (context, state) {
+                        final isLoading =
+                            state.requestState == RequestState.loading;
 
-                  return AuthGradientButton(
-                    label: AppTexts.resetPass,
-                    accent: AppColors.amber,
-                    accentSecondary: AppColors.amberTwo,
-                    onPressed: () {
-                      if (_key.currentState!.validate()) {
-                        context.read<AuthBloc>().add(
-                          ForgetPassEvent(email: email.text.trim()),
+                        return AuthGradientButton(
+                          label: AppTexts.resetPass,
+                          accent: AppColors.amber,
+                          accentSecondary: AppColors.amberTwo,
+                          icon: Icons.send_rounded,
+                          isLoading: isLoading,
+                          onPressed: isLoading
+                              ? null
+                              : () {
+                                  if (_key.currentState!.validate()) {
+                                    context.read<AuthBloc>().add(
+                                      ForgetPassEvent(
+                                        email: email.text.trim(),
+                                      ),
+                                    );
+                                  }
+                                },
                         );
-                      }
-                    },
-                  );
-                },
+                      },
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

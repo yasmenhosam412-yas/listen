@@ -96,9 +96,7 @@ class AccountActions extends StatelessWidget {
             margin: const EdgeInsets.only(right: 8),
             child: ElevatedButton(
               onPressed: () async {
-                AppSessionReset.dispatchBlocResets(context);
-                await AppSessionReset.clearLocalCaches();
-                await AppSessionReset.signOutAuthProviders();
+                await AppSessionReset.logout(context);
                 if (context.mounted) {
                   Navigator.pop(dialogContext);
                   context.go(Routes.login);

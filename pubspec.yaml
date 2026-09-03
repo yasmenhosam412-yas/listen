@@ -1,7 +1,7 @@
 name: liste
 description: "Rawi Podcast"
 publish_to: 'none'
-version: 0.1.19+39
+version: 0.1.20+40
 
 environment:
   sdk: ^3.8.1
@@ -36,6 +36,7 @@ dependencies:
   flutter_svg: ^2.2.1
   uuid_v4: ^1.0.2
   file_picker: ^10.3.3
+  syncfusion_flutter_pdf: ^32.1.20
   collection: ^1.19.1
   crypto: ^3.0.7
   audio_service: ^0.18.12
@@ -66,6 +67,9 @@ dependencies:
   url_launcher: ^6.3.1
   google_sign_in: ^7.2.0
   supabase_flutter: ^2.16.0
+  google_mobile_ads: ^9.1.0
+  in_app_purchase: ^3.2.3
+  in_app_purchase_android: ^0.4.0
 
 dev_dependencies:
   flutter_test:

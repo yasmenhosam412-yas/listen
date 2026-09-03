@@ -3,8 +3,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_brand.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -45,15 +47,42 @@ class ProfileAppBar extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        profile.username,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: HomePageTheme.inkPrimary,
-                          letterSpacing: -0.6,
-                          height: 1.1,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              profile.username,
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: HomePageTheme.inkPrimary,
+                                letterSpacing: -0.6,
+                                height: 1.1,
+                              ),
+                            ),
+                          ),
+                          if (context.watch<PremiumCubit>().state.isPremium) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.amber.withValues(alpha: 0.22),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                AppTexts.premiumBadge,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.amberTwo,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -172,7 +201,7 @@ class _HeaderIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: HomePageTheme.surface,
+      color: HomePageTheme.surfaceMuted,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onPressed,
@@ -182,9 +211,8 @@ class _HeaderIconButton extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: HomePageTheme.hairline),
           ),
-          child: Icon(icon, color: AppColors.primary2, size: 22),
+          child: Icon(icon, color: HomePageTheme.inkPrimary, size: 22),
         ),
       ),
     );

@@ -241,7 +241,13 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
     final prefs = await SharedPreferences.getInstance();
     final keys = prefs
         .getKeys()
-        .where((key) => key.startsWith('last_listen_'))
+        .where(
+          (key) =>
+              key.startsWith('last_listen_') ||
+              key == _searchHistoryKey ||
+              key == 'search_recent_local_v1' ||
+              key == 'search_results_cache_v1',
+        )
         .toList();
     for (final key in keys) {
       await prefs.remove(key);

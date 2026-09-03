@@ -26,6 +26,8 @@ class PodcastBloc extends Bloc<PodcastTalkerEvent, PodcastTalkerState> {
     GetPublishEpisodeTalkerEvent event,
     Emitter<PodcastTalkerState> emit,
   ) async {
+    if (state.requestState == RequestState.loading) return;
+
     emit(state.copyWith(requestState: RequestState.loading));
 
     final result = await getUserPublishedUseCase.call();

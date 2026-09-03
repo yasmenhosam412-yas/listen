@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import com.google.android.play.core.review.ReviewManagerFactory
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodCall
@@ -38,15 +39,17 @@ class MainActivity : AudioServiceFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             PLAY_STORE_CHANNEL
         ).setMethodCallHandler { call: MethodCall, result: MethodChannel.Result ->
-            if (call.method == "openAppListing") {
-                val packageId = call.argument<String>("packageId")
-                if (packageId.isNullOrBlank()) {
-                    result.error("INVALID", "packageId is required", null)
-                    return@setMethodCallHandler
+            when (call.method) {
+                "openAppListing" -> {
+                    val packageId = call.argument<String>("packageId")
+                    if (packageId.isNullOrBlank()) {
+                        result.error("INVALID", "packageId is required", null)
+                        return@setMethodCallHandler
+                    }
+                    result.success(openPlayStoreListing(packageId))
                 }
-                result.success(openPlayStoreListing(packageId))
-            } else {
-                result.notImplemented()
+                "requestReview" -> requestInAppReview(result)
+                else -> result.notImplemented()
             }
         }
 
@@ -82,6 +85,27 @@ class MainActivity : AudioServiceFragmentActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+    }
+
+    /** Shows Google Play's in-app rating sheet when Play Services allow it. */
+    private fun requestInAppReview(result: MethodChannel.Result) {
+        try {
+            val manager = ReviewManagerFactory.create(this)
+            manager.requestReviewFlow().addOnCompleteListener { task ->
+                if (!task.isSuccessful) {
+                    result.success(false)
+                    return@addOnCompleteListener
+                }
+                try {
+                    manager.launchReviewFlow(this, task.result)
+                        .addOnCompleteListener { result.success(true) }
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+        } catch (_: Exception) {
+            result.success(false)
         }
     }
 

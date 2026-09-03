@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class StudioProcessingOverlay extends StatelessWidget {
   final VoidCallback onCancel;
@@ -9,37 +8,49 @@ class StudioProcessingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white.withValues(alpha: 0.95),
+    return ColoredBox(
+      color: HomePageTheme.canvas.withValues(alpha: 0.94),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 80,
-              height: 80,
+            SizedBox(
+              width: 64,
+              height: 64,
               child: CircularProgressIndicator(
-                color: AppColors.primary2,
-                strokeWidth: 6,
+                color: HomePageTheme.inkPrimary,
+                strokeWidth: 5,
                 strokeCap: StrokeCap.round,
               ),
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
             Text(
               AppTexts.masteringEpisode.toUpperCase(),
-              style: AppTextStyles.font16Black.copyWith(
+              style: TextStyle(
                 fontWeight: FontWeight.w900,
                 letterSpacing: 2,
-                fontSize: 20,
+                fontSize: 18,
+                color: HomePageTheme.inkPrimary,
               ),
             ),
             const SizedBox(height: 12),
             Text(
               AppTexts.applyingFxSyncing,
               style: TextStyle(
-                color: Colors.grey[600],
+                color: HomePageTheme.inkMuted,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 24),
+            TextButton(
+              onPressed: onCancel,
+              child: Text(
+                AppTexts.cancel,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: HomePageTheme.inkMuted,
+                ),
               ),
             ),
           ],

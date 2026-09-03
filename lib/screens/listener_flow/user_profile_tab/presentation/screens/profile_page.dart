@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/premium_profile_card.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -183,6 +184,8 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           LevelBadge(state: state),
+                          const SizedBox(height: 16),
+                          const PremiumProfileCard(),
                           const SizedBox(height: 16),
                           ListeningMotivationCard(
                             completedCount: completedCount,

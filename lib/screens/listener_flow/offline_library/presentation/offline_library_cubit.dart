@@ -175,6 +175,17 @@ class OfflineLibraryCubit extends Cubit<OfflineLibraryState> {
     );
   }
 
+  Future<void> clearAll() async {
+    await _ready;
+    for (final token in _cancels.values) {
+      token.cancel();
+    }
+    _cancels.clear();
+    await _store.clearAll();
+    if (isClosed) return;
+    emit(OfflineLibraryState.initial().copyWith(ready: true));
+  }
+
   void _finishDownload(String uuid, {required bool failed}) {
     if (isClosed) return;
     final nextProgress = Map<String, double>.from(state.progress)..remove(uuid);

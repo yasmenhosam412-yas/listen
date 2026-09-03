@@ -9,9 +9,9 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 class RateAppCard extends StatelessWidget {
   const RateAppCard({super.key});
 
-  Future<void> _openPlayStore() async {
+  Future<void> _openPlayReview() async {
     HapticFeedback.lightImpact();
-    final opened = await openListeOnPlayStore();
+    final opened = await requestListeStoreReview();
     if (!opened) {
       Toasts.displayToast(AppTexts.rateAppOpenFailed, backGround: Colors.orange);
     }
@@ -70,7 +70,7 @@ class RateAppCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _openPlayStore,
+              onPressed: _openPlayReview,
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary2,
                 foregroundColor: Colors.white,

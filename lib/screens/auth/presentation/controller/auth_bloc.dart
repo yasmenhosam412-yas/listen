@@ -178,7 +178,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           requestState: RequestState.error,
           error: accountType == 'listener'
               ? 'role_mismatch_listener'
-              : 'role_mismatch_talker',
+              : accountType == 'writer'
+                  ? 'role_mismatch_writer'
+                  : 'role_mismatch_talker',
         ),
       );
       return;

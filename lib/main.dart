@@ -15,6 +15,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
+import 'package:liste/core/monetization/ads_service.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -23,7 +25,6 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/theme/app_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
-import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
@@ -91,6 +92,12 @@ Future<void> _initDeferredServices() async {
   } catch (e) {
     if (kDebugMode) debugPrint('NotificationService.init failed: $e');
   }
+
+  try {
+    await AdsService.instance.init();
+  } catch (e) {
+    if (kDebugMode) debugPrint('AdsService.init failed: $e');
+  }
 }
 
 void main() async {
@@ -134,6 +141,7 @@ void main() async {
           BlocProvider(create: (context) => ThemeCubit()),
           BlocProvider(create: (context) => SleepTimerCubit()),
           BlocProvider(create: (context) => PlaybackSpeedCubit()),
+          BlocProvider(create: (context) => PremiumCubit()..init()),
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),
@@ -165,7 +173,6 @@ void main() async {
           ),
           BlocProvider(create: (context) => PodcastBloc(sl(), sl(), sl())),
           BlocProvider(create: (context) => PublishBloc(sl(), sl())),
-          BlocProvider(create: (context) => AudiobookBloc(sl())),
           BlocProvider(
             create: (context) => HomeBloc(
               getPodcastByGenres: sl(),

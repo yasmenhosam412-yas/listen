@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/premium_paywall_screen.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/forget_pass.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/login.dart';
@@ -17,6 +18,8 @@ import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
 import 'package:liste/screens/talker_flow/talker_home.dart';
 import 'package:lottie/lottie.dart';
+import '../../screens/admin_flow/stories/presentation/controller/stories_bloc.dart';
+import '../../screens/admin_flow/stories/presentation/pages/admin_stories_screen.dart';
 import '../../screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import '../../screens/on_boarding/splash_loading.dart';
 import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -104,18 +107,21 @@ class AppRouter {
           final type = state.queryParameters['type'];
           final channelId = state.queryParameters['channelId'] ??
               state.queryParameters['podcastId'];
-          // Include deep-link ids in the page key so tapping an inbox item
-          // always rebuilds MainScreen (path-only keys reuse the old widget).
+          final articleId = state.queryParameters['articleId'];
+          // Include deep-link ids so tapping an inbox item rebuilds
+          // MainScreen. Keep [state.pageKey] in the key so a leftover
+          // push of this route cannot collide with the existing page.
           final deepKey = [
             episodeId ?? '',
             type ?? '',
             channelId ?? '',
+            articleId ?? '',
             state.queryParameters['nav'] ?? '',
           ].join('|');
 
           return _slideTransition(
             state,
-            pageKey: ValueKey('listenerHome|$deepKey'),
+            pageKey: ValueKey('${state.pageKey}|listenerHome|$deepKey'),
             child: MultiBlocProvider(
               providers: [
                 BlocProvider<HomeBloc>(
@@ -142,6 +148,7 @@ class AppRouter {
                   episodeId: episodeId,
                   type: type,
                   channelId: channelId,
+                  articleId: articleId,
                 ),
               ),
             ),
@@ -192,9 +199,12 @@ class AppRouter {
         path: Routes.talkerHome,
         name: Routes.talkerHome,
         pageBuilder: (context, state) {
+          final writerMode = state.queryParameters['mode'] == 'writer';
           return _slideTransition(
             state,
-            child: const HomeUpgradeAlert(child: TalkerHome()),
+            child: HomeUpgradeAlert(
+              child: TalkerHome(startAsWriter: writerMode),
+            ),
           );
         },
       ),
@@ -302,6 +312,24 @@ class AppRouter {
             child: SettingsScreen(userModel: extra),
           );
         },
+      ),
+      GoRoute(
+        path: Routes.premium,
+        name: Routes.premium,
+        pageBuilder: (context, state) =>
+            _slideTransition(state, child: const PremiumPaywallScreen()),
+      ),
+      GoRoute(
+        path: Routes.adminStories,
+        name: Routes.adminStories,
+        pageBuilder: (context, state) => _slideTransition(
+          state,
+          child: BlocProvider(
+            create: (context) =>
+                sl<StoriesBloc>()..add(const LoadStoriesEvent()),
+            child: const AdminStoriesScreen(),
+          ),
+        ),
       ),
     ],
   );

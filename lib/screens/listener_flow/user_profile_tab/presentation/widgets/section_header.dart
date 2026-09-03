@@ -20,19 +20,6 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 4,
-          height: 22,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.primary, AppColors.primary2],
-            ),
-            borderRadius: BorderRadius.circular(4),
-          ),
-        ),
-        const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
@@ -46,7 +33,7 @@ class SectionHeader extends StatelessWidget {
         ),
         if (trailing != null || trailingIcon != null)
           Material(
-            color: HomePageTheme.surface,
+            color: HomePageTheme.surfaceMuted,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               onTap: onTrailingTap,
@@ -55,7 +42,6 @@ class SectionHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: HomePageTheme.hairline),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -63,8 +49,8 @@ class SectionHeader extends StatelessWidget {
                     if (trailing != null)
                       Text(
                         trailing!,
-                        style: const TextStyle(
-                          color: AppColors.primary2,
+                        style: TextStyle(
+                          color: HomePageTheme.inkPrimary,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
                         ),

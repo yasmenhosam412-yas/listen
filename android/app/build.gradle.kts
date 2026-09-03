@@ -50,8 +50,12 @@ android {
         }
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }
@@ -61,10 +65,11 @@ flutter {
 }
 
 dependencies {
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:1.8.22");
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.0")
     implementation("androidx.annotation:annotation:1.6.0");
     implementation("androidx.core:core-ktx:1.12.0");
     implementation("androidx.appcompat:appcompat:1.7.0");
     implementation("com.google.android.material:material:1.11.0");
+    implementation("com.google.android.play:review-ktx:2.0.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

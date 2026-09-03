@@ -4,11 +4,17 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive/hive.dart';
+import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/services/service_locator.dart';
+import 'package:liste/main.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
+import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -24,6 +30,30 @@ import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podc
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 
 class AppSessionReset {
+  static Future<void> logout(BuildContext context) async {
+    SleepTimerCubit? sleepTimer;
+    OfflineLibraryCubit? offlineLibrary;
+    try {
+      sleepTimer = context.read<SleepTimerCubit>();
+    } catch (_) {}
+    try {
+      offlineLibrary = context.read<OfflineLibraryCubit>();
+    } catch (_) {}
+
+    sleepTimer?.cancel();
+    try {
+      await audioHandler.clearPlaybackSession();
+    } catch (_) {}
+    try {
+      await offlineLibrary?.clearAll();
+    } catch (_) {}
+
+    if (!context.mounted) return;
+    dispatchBlocResets(context);
+    await clearLocalCaches();
+    await signOutAuthProviders();
+  }
+
   static void dispatchBlocResets(BuildContext context) {
     void tryAdd(void Function() fn) {
       try {
@@ -54,6 +84,9 @@ class AppSessionReset {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
     try {
+      await sl<GoogleSignIn>().disconnect();
+    } catch (_) {}
+    try {
       await sl<GoogleSignIn>().signOut();
     } catch (_) {}
   }
@@ -62,8 +95,13 @@ class AppSessionReset {
     await sl<FlutterSecureStorage>().deleteAll();
     await PodcastProgressStore().clearAll();
     await NotificationService.clearListenerNotificationSession();
+    await ListeningStreakStore().clear();
+    await RssCacheManager().clearAll();
     try {
       await LocalDataSourseHomeImpl.clearAllLastListenPrefs();
+    } catch (_) {}
+    try {
+      await sl<OfflineLibraryStore>().clearAll();
     } catch (_) {}
     try {
       await Hive.box('podcast_cache').clear();

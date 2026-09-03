@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -28,13 +32,21 @@ Future<void> showSleepTimerSheet(BuildContext context) async {
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final isDark = theme.brightness == Brightness.dark;
-      const options = [5, 10, 15, 30, 45, 60];
+      final isPremium = sheetContext.read<PremiumCubit>().state.isPremium;
+      final options = isPremium
+          ? MonetizationConfig.premiumSleepTimerMinutes
+          : [
+              ...MonetizationConfig.freeSleepTimerMinutes,
+              ...MonetizationConfig.premiumSleepTimerMinutes.where(
+                (m) => !MonetizationConfig.freeSleepTimerMinutes.contains(m),
+              ),
+            ];
 
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           child: BlocBuilder<SleepTimerCubit, SleepTimerState>(
-            builder: (context, state) {
+            builder: (_, state) {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,9 +150,26 @@ Future<void> showSleepTimerSheet(BuildContext context) async {
                     spacing: 8,
                     runSpacing: 8,
                     children: options.map((minutes) {
+                      final locked =
+                          !isPremium &&
+                          !MonetizationConfig.freeSleepTimerMinutes.contains(
+                            minutes,
+                          );
                       return ActionChip(
+                        avatar: locked
+                            ? Icon(
+                                Icons.lock_rounded,
+                                size: 16,
+                                color: AppColors.amberTwo,
+                              )
+                            : null,
                         label: Text(AppTexts.sleepTimerMinutes(minutes)),
                         onPressed: () {
+                          if (locked) {
+                            Navigator.of(sheetContext).pop();
+                            if (context.mounted) context.push(Routes.premium);
+                            return;
+                          }
                           context.read<SleepTimerCubit>().start(
                             Duration(minutes: minutes),
                             onElapsed: () async {
@@ -153,7 +182,11 @@ Future<void> showSleepTimerSheet(BuildContext context) async {
                         backgroundColor: isDark
                             ? Colors.grey.shade800
                             : Colors.grey.shade100,
-                        side: BorderSide(color: theme.dividerColor),
+                        side: BorderSide(
+                          color: locked
+                              ? AppColors.amber.withValues(alpha: 0.5)
+                              : theme.dividerColor,
+                        ),
                       );
                     }).toList(),
                   ),

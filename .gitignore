@@ -20,8 +20,15 @@ migrate_working_dir/
 
 # Secrets / credentials
 serviceAccount.json
+.env
+.env.*
+!.env.example
 .env.supabase.secrets
 .env*.local
+**/secrets.json
+**/*.pem
+supabase/.temp/
+supabase/.branches/
 
 # The .vscode folder contains launch configuration and tasks you configure in
 # VS Code which you may wish to be included in version control, so this line

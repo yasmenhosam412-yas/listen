@@ -1,0 +1,572 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_state.dart';
+import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/store_launcher.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class PremiumPaywallScreen extends StatefulWidget {
+  const PremiumPaywallScreen({super.key});
+
+  @override
+  State<PremiumPaywallScreen> createState() => _PremiumPaywallScreenState();
+}
+
+class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
+  String? _selectedId;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<PremiumCubit>().loadProducts();
+  }
+
+  void _ensureSelection() {
+    _selectedId ??= MonetizationConfig.featuredProductId;
+  }
+
+  Future<void> _buy(PremiumState state) async {
+    final id = _selectedId ?? MonetizationConfig.featuredProductId;
+    ProductDetails? product;
+    for (final item in state.products) {
+      if (item.id == id) product = item;
+    }
+    product ??= id == MonetizationConfig.yearlyProductId
+        ? state.yearly
+        : state.monthly;
+    product ??= state.yearly ?? state.monthly;
+    if (product == null) {
+      Toasts.displayToast(AppTexts.premiumStoreUnavailable);
+      return;
+    }
+    await context.read<PremiumCubit>().buy(product);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: HomePageTheme.pageTheme(context),
+      child: Scaffold(
+        backgroundColor: HomePageTheme.canvas,
+        body: BlocConsumer<PremiumCubit, PremiumState>(
+          listenWhen: (prev, next) =>
+              prev.isPremium != next.isPremium ||
+              prev.error != next.error ||
+              prev.purchasePending != next.purchasePending,
+          listener: (context, state) {
+            if (state.isPremium && ModalRoute.of(context)?.isCurrent == true) {
+              Toasts.displayToast(AppTexts.premiumWelcome);
+              Navigator.of(context).maybePop();
+            } else if (state.error != null &&
+                state.error!.isNotEmpty &&
+                !state.purchasePending) {
+              Toasts.displayToast(AppTexts.premiumPurchaseFailed);
+            }
+          },
+          builder: (context, state) {
+            _ensureSelection();
+            return SafeArea(
+              child: Column(
+                children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: IconButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        color: HomePageTheme.inkPrimary,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                      children: [
+                        _HeroHeader(isPremium: state.isPremium),
+                        const SizedBox(height: 24),
+                        const _BenefitsCard(),
+                        const SizedBox(height: 20),
+                        if (state.isPremium)
+                          _ActivePlanCard(state: state)
+                        else ...[
+                          _PlanCards(
+                            selectedId: _selectedId,
+                            onSelected: (id) => setState(() => _selectedId = id),
+                          ),
+                          const SizedBox(height: 20),
+                          _PurchaseButton(
+                            state: state,
+                            selectedId: _selectedId,
+                            onPressed: () => _buy(state),
+                          ),
+                          const SizedBox(height: 10),
+                          TextButton(
+                            onPressed: state.purchasePending
+                                ? null
+                                : () => context.read<PremiumCubit>().restore(),
+                            child: Text(AppTexts.premiumRestore),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        Text(
+                          AppTexts.premiumLegal,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.4,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader({required this.isPremium});
+
+  final bool isPremium;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+              colors: [AppColors.amberTwo, AppColors.primary],
+            ),
+            boxShadow: HomePageTheme.heroShadow,
+          ),
+          child: Icon(
+            isPremium
+                ? Icons.workspace_premium_rounded
+                : Icons.auto_awesome_rounded,
+            color: Colors.white,
+            size: 36,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          isPremium ? AppTexts.premiumActiveTitle : AppTexts.premiumTitle,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            color: HomePageTheme.inkPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isPremium
+              ? AppTexts.premiumActiveSubtitle
+              : AppTexts.premiumSubtitle,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.4,
+            color: HomePageTheme.inkMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BenefitsCard extends StatelessWidget {
+  const _BenefitsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final items = <(IconData, String)>[
+      (Icons.block_rounded, AppTexts.premiumBenefitAds),
+      (Icons.download_for_offline_rounded, AppTexts.premiumBenefitDownloads),
+      (Icons.mic_none_rounded, AppTexts.premiumBenefitCreator),
+      (Icons.timer_rounded, AppTexts.premiumBenefitTimer),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
+      ),
+      child: Column(
+        children: [
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(item.$1, color: AppColors.amberTwo, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      item.$2,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: HomePageTheme.inkPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PlanCards extends StatelessWidget {
+  const _PlanCards({
+    required this.selectedId,
+    required this.onSelected,
+  });
+
+  final String? selectedId;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _PlanTile(
+          title: AppTexts.premiumYearly,
+          priceEgp: MonetizationConfig.yearlyPriceEgp,
+          period: AppTexts.premiumPerYear,
+          hint: AppTexts.premiumYearlyEquiv(
+            MonetizationConfig.yearlyEquivalentMonthlyEgp,
+          ),
+          featured: true,
+          selected: selectedId == MonetizationConfig.yearlyProductId,
+          onTap: () => onSelected(MonetizationConfig.yearlyProductId),
+        ),
+        const SizedBox(height: 10),
+        _PlanTile(
+          title: AppTexts.premiumMonthly,
+          priceEgp: MonetizationConfig.monthlyPriceEgp,
+          period: AppTexts.premiumPerMonth,
+          hint: AppTexts.premiumBilledMonthly,
+          featured: false,
+          selected: selectedId == MonetizationConfig.monthlyProductId,
+          onTap: () => onSelected(MonetizationConfig.monthlyProductId),
+        ),
+      ],
+    );
+  }
+}
+
+class _PlanTile extends StatelessWidget {
+  const _PlanTile({
+    required this.title,
+    required this.priceEgp,
+    required this.period,
+    required this.hint,
+    required this.featured,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final int priceEgp;
+  final String period;
+  final String hint;
+  final bool featured;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = selected
+        ? AppColors.amberTwo
+        : featured
+            ? AppColors.amber.withValues(alpha: 0.55)
+            : HomePageTheme.hairline;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: EdgeInsets.all(featured ? 18 : 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: featured
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.amber.withValues(alpha: selected ? 0.28 : 0.18),
+                      HomePageTheme.surface,
+                    ],
+                  )
+                : null,
+            color: featured ? null : HomePageTheme.surface,
+            border: Border.all(
+              color: borderColor,
+              width: selected || featured ? 2 : 1,
+            ),
+            boxShadow: featured ? HomePageTheme.cardShadow : null,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? AppColors.amberTwo : HomePageTheme.inkMuted,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: featured ? 16 : 15,
+                              color: HomePageTheme.inkPrimary,
+                            ),
+                          ),
+                        ),
+                        if (featured) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.amberTwo,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              AppTexts.premiumFeatured,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      hint,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.3,
+                        color: HomePageTheme.inkMuted,
+                      ),
+                    ),
+                    if (featured && MonetizationConfig.yearlySavingsPercent > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          AppTexts.premiumSavePercent(
+                            MonetizationConfig.yearlySavingsPercent,
+                          ),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.amberTwo,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    AppTexts.premiumPriceEgp(priceEgp),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: featured ? 18 : 16,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                  Text(
+                    period,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: HomePageTheme.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PurchaseButton extends StatelessWidget {
+  const _PurchaseButton({
+    required this.state,
+    required this.selectedId,
+    required this.onPressed,
+  });
+
+  final PremiumState state;
+  final String? selectedId;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final price = MonetizationConfig.priceEgpFor(
+      selectedId ?? MonetizationConfig.featuredProductId,
+    );
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: FilledButton(
+        onPressed: state.purchasePending ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.amberTwo,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: state.purchasePending
+            ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.4,
+                  color: Colors.white,
+                ),
+              )
+            : Text(
+                AppTexts.premiumSubscribePrice(price),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _ActivePlanCard extends StatelessWidget {
+  const _ActivePlanCard({required this.state});
+
+  final PremiumState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final isYearly =
+        (state.activeProductId ?? '').contains('yearly') ||
+        (state.activeProductId ?? '').contains('annual') ||
+        state.activeProductId == MonetizationConfig.yearlyProductId;
+    final price = isYearly
+        ? MonetizationConfig.yearlyPriceEgp
+        : MonetizationConfig.monthlyPriceEgp;
+    final period = isYearly ? AppTexts.premiumPerYear : AppTexts.premiumPerMonth;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            isYearly ? AppTexts.premiumYearly : AppTexts.premiumMonthly,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${AppTexts.premiumPriceEgp(price)} $period',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: AppColors.amberTwo,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppTexts.premiumManageHint,
+            style: TextStyle(fontSize: 13, color: HomePageTheme.inkMuted),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: openStoreSubscriptions,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary2,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(AppTexts.premiumManage),
+          ),
+          TextButton(
+            onPressed: () => context.read<PremiumCubit>().restore(),
+            child: Text(AppTexts.premiumRestore),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> openStoreSubscriptions() async {
+  final uri = Platform.isIOS
+      ? Uri.parse('https://apps.apple.com/account/subscriptions')
+      : Uri.parse(
+          'https://play.google.com/store/account/subscriptions?package=$listePlayStorePackageId',
+        );
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}

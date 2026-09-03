@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class CustomDropdown extends StatefulWidget {
   final List<ListeningCategory> items;
@@ -38,24 +39,22 @@ class _CustomDropdownState extends State<CustomDropdown> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor),
-        color: isDark ? theme.colorScheme.surface : Colors.white,
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
+        border: Border.all(color: HomePageTheme.hairline),
+        color: HomePageTheme.surface,
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<ListeningCategory>(
           value: selectedValue,
-          dropdownColor: isDark ? theme.colorScheme.surface : Colors.white,
-          iconEnabledColor: isDark ? Colors.white70 : Colors.black54,
+          dropdownColor: HomePageTheme.surface,
+          iconEnabledColor: HomePageTheme.inkMuted,
           isExpanded: true,
           hint: Text(
             widget.hintText,
-            style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+            style: TextStyle(color: HomePageTheme.inkMuted),
           ),
           items: widget.items.map((ListeningCategory item) {
             return DropdownMenuItem<ListeningCategory>(
@@ -64,7 +63,7 @@ class _CustomDropdownState extends State<CustomDropdown> {
                 item.displayName,
                 style: TextStyle(
                   fontSize: 14,
-                  color: isDark ? Colors.white : Colors.black,
+                  color: HomePageTheme.inkPrimary,
                 ),
               ),
             );

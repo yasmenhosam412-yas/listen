@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liste/core/services/episode_broadcast_quota.dart';
 import 'package:liste/core/services/notification_service.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -305,15 +304,15 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
                     Container(
                       width: 40,
                       height: 40,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: [AppColors.primary, AppColors.primary2],
+                      decoration: BoxDecoration(
+                        color: HomePageTheme.surfaceMuted,
+                        borderRadius: BorderRadius.circular(
+                          HomePageTheme.radiusSm,
                         ),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.campaign_rounded,
-                        color: Colors.white,
+                        color: HomePageTheme.inkPrimary,
                         size: 22,
                       ),
                     ),
@@ -355,7 +354,7 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
                       Icon(
                         Icons.bolt_rounded,
                         color: _remaining > 0
-                            ? AppColors.primary2
+                            ? HomePageTheme.inkPrimary
                             : Colors.orange.shade800,
                         size: 20,
                       ),
@@ -455,16 +454,18 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
-                        color: selected ? Colors.white : HomePageTheme.inkPrimary,
+                        color: selected
+                            ? HomePageTheme.canvas
+                            : HomePageTheme.inkPrimary,
                       ),
                     ),
                     selected: selected,
                     onSelected: (_) => setState(() => _selectedCopy = copy),
-                    selectedColor: AppColors.primary2,
+                    selectedColor: HomePageTheme.inkPrimary,
                     backgroundColor: HomePageTheme.surface,
                     side: BorderSide(
                       color: selected
-                          ? AppColors.primary2
+                          ? HomePageTheme.inkPrimary
                           : HomePageTheme.hairline,
                     ),
                     showCheckmark: false,
@@ -554,15 +555,10 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
               height: 52,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: _selected != null && _remaining > 0 && !_sending
-                      ? const LinearGradient(
-                          colors: [AppColors.primary, AppColors.primary2],
-                        )
-                      : null,
+                  borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
                   color: _selected != null && _remaining > 0 && !_sending
-                      ? null
-                      : HomePageTheme.surface,
+                      ? HomePageTheme.inkPrimary
+                      : HomePageTheme.surfaceMuted,
                 ),
                 child: Material(
                   color: Colors.transparent,
@@ -576,12 +572,12 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
                         : null,
                     child: Center(
                       child: _sending
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Colors.white,
+                                color: HomePageTheme.canvas,
                               ),
                             )
                           : Text(
@@ -592,7 +588,7 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
                                 color: _selected != null && _remaining > 0
-                                    ? Colors.white
+                                    ? HomePageTheme.canvas
                                     : HomePageTheme.inkMuted,
                               ),
                             ),
@@ -637,7 +633,7 @@ class _SuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected
-          ? AppColors.primary.withValues(alpha: 0.12)
+          ? HomePageTheme.inkPrimary
           : HomePageTheme.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
@@ -650,9 +646,8 @@ class _SuggestionCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected
-                  ? AppColors.primary2
+                  ? HomePageTheme.inkPrimary
                   : HomePageTheme.hairline,
-              width: selected ? 1.5 : 1,
             ),
           ),
           child: Column(
@@ -660,7 +655,13 @@ class _SuggestionCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(suggestion.icon, size: 16, color: AppColors.primary2),
+                  Icon(
+                    suggestion.icon,
+                    size: 16,
+                    color: selected
+                        ? HomePageTheme.canvas
+                        : HomePageTheme.inkPrimary,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -670,7 +671,9 @@ class _SuggestionCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
-                        color: HomePageTheme.inkPrimary,
+                        color: selected
+                            ? HomePageTheme.canvas
+                            : HomePageTheme.inkPrimary,
                       ),
                     ),
                   ),
@@ -684,7 +687,9 @@ class _SuggestionCard extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
-                  color: HomePageTheme.inkPrimary,
+                  color: selected
+                      ? HomePageTheme.canvas
+                      : HomePageTheme.inkPrimary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -695,7 +700,9 @@ class _SuggestionCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.25,
-                  color: HomePageTheme.inkMuted,
+                  color: selected
+                      ? HomePageTheme.canvas.withValues(alpha: 0.72)
+                      : HomePageTheme.inkMuted,
                 ),
               ),
             ],
@@ -721,7 +728,7 @@ class _EpisodePickTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected
-          ? AppColors.primary.withValues(alpha: 0.1)
+          ? HomePageTheme.inkPrimary
           : HomePageTheme.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
@@ -732,8 +739,7 @@ class _EpisodePickTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppColors.primary2 : HomePageTheme.hairline,
-              width: selected ? 1.5 : 1,
+              color: selected ? HomePageTheme.inkPrimary : HomePageTheme.hairline,
             ),
           ),
           child: Row(
@@ -746,9 +752,9 @@ class _EpisodePickTile extends StatelessWidget {
                   child: episode.imageUrl.trim().isEmpty
                       ? ColoredBox(
                           color: HomePageTheme.canvas,
-                          child: const Icon(
+                          child: Icon(
                             Icons.podcasts_rounded,
-                            color: AppColors.primary2,
+                            color: HomePageTheme.inkPrimary,
                           ),
                         )
                       : CachedNetworkImage(
@@ -769,7 +775,9 @@ class _EpisodePickTile extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14,
-                        color: HomePageTheme.inkPrimary,
+                        color: selected
+                            ? HomePageTheme.canvas
+                            : HomePageTheme.inkPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -777,7 +785,9 @@ class _EpisodePickTile extends StatelessWidget {
                       '${episode.stats.likesCount} ♥  ·  ${episode.stats.listenersCount} ▶',
                       style: TextStyle(
                         fontSize: 11,
-                        color: HomePageTheme.inkMuted,
+                        color: selected
+                            ? HomePageTheme.canvas.withValues(alpha: 0.72)
+                            : HomePageTheme.inkMuted,
                       ),
                     ),
                   ],
@@ -787,7 +797,9 @@ class _EpisodePickTile extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
-                color: selected ? AppColors.primary2 : HomePageTheme.inkMuted,
+                color: selected
+                    ? HomePageTheme.canvas
+                    : HomePageTheme.inkMuted,
               ),
             ],
           ),

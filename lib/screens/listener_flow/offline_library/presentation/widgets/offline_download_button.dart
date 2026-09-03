@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -72,6 +76,12 @@ class OfflineDownloadButton extends StatelessWidget {
         await cubit.remove(episode.uuid);
         Toasts.displayToast(AppTexts.downloadRemoved);
       }
+      return;
+    }
+    if (!context.read<PremiumCubit>().state.isPremium &&
+        cubit.state.count >= MonetizationConfig.freeOfflineDownloadLimit) {
+      Toasts.displayToast(AppTexts.premiumDownloadLimit);
+      if (context.mounted) context.push(Routes.premium);
       return;
     }
     Toasts.displayToast(AppTexts.downloadStarted);

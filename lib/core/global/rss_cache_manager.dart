@@ -43,4 +43,12 @@ class RssCacheManager {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('$_keyPrefix$url');
   }
+
+  Future<void> clearAll() async {
+    final prefs = await SharedPreferences.getInstance();
+    final keys = prefs.getKeys().where((key) => key.startsWith(_keyPrefix));
+    for (final key in keys) {
+      await prefs.remove(key);
+    }
+  }
 }

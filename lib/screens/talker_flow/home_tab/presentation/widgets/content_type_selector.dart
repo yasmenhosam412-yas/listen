@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class ContentTypeSelector extends StatelessWidget {
   final ContentType selectedType;
   final Function(ContentType) onTypeChanged;
+  final bool rssLocked;
+  final VoidCallback? onRssLocked;
 
   const ContentTypeSelector({
     super.key,
     required this.selectedType,
     required this.onTypeChanged,
+    this.rssLocked = false,
+    this.onRssLocked,
   });
 
   @override
@@ -19,7 +22,7 @@ class ContentTypeSelector extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: HomePageTheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
         border: Border.all(color: HomePageTheme.hairline),
       ),
       child: Row(
@@ -51,9 +54,15 @@ class ContentTypeSelector extends StatelessWidget {
           Expanded(
             child: _buildTypeButton(
               title: 'RSS',
-              icon: Icons.rss_feed_rounded,
+              icon: rssLocked ? Icons.lock_rounded : Icons.rss_feed_rounded,
               isSelected: selectedType == ContentType.rss,
-              onTap: () => onTypeChanged(ContentType.rss),
+              onTap: () {
+                if (rssLocked) {
+                  onRssLocked?.call();
+                  return;
+                }
+                onTypeChanged(ContentType.rss);
+              },
             ),
           ),
         ],
@@ -67,28 +76,22 @@ class ContentTypeSelector extends StatelessWidget {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final fg = isSelected ? HomePageTheme.canvas : HomePageTheme.inkMuted;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? const LinearGradient(
-                  colors: [AppColors.primary, AppColors.primary2],
-                )
-              : null,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected ? HomePageTheme.inkPrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(HomePageTheme.radiusSm),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 20,
-              color: isSelected ? Colors.white : HomePageTheme.inkMuted,
-            ),
+            Icon(icon, size: 20, color: fg),
             const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
@@ -96,7 +99,7 @@ class ContentTypeSelector extends StatelessWidget {
                 title,
                 style: TextStyle(
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected ? Colors.white : HomePageTheme.inkMuted,
+                  color: fg,
                   fontSize: 11,
                 ),
               ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 /// Floating listener bottom navigation.
 class ListenerBottomNavBar extends StatelessWidget {
@@ -16,9 +16,9 @@ class ListenerBottomNavBar extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final double bottomPadding;
 
-  static const double barHeight = 74;
-  static const double horizontalInset = 14;
-  static const double bottomInset = 10;
+  static const double barHeight = 70;
+  static const double horizontalInset = 16;
+  static const double bottomInset = 12;
 
   /// Space content / mini-player should leave above the dock.
   static double clearance(double bottomPadding) =>
@@ -34,6 +34,11 @@ class ListenerBottomNavBar extends StatelessWidget {
       icon: Icons.groups_outlined,
       activeIcon: Icons.groups_rounded,
       labelKey: _NavLabel.community,
+    ),
+    _NavSpec(
+      icon: Icons.article_outlined,
+      activeIcon: Icons.article_rounded,
+      labelKey: _NavLabel.writers,
     ),
     _NavSpec(
       icon: Icons.menu_book_outlined,
@@ -55,14 +60,7 @@ class ListenerBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? const Color(0xFF1A1F26) : Colors.white;
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : const Color(0xFFE2E8F0);
-    final shadowColor = isDark
-        ? Colors.black.withValues(alpha: 0.45)
-        : AppColors.primary2.withValues(alpha: 0.18);
-    final muted = isDark ? const Color(0xFF9AA6B2) : const Color(0xFF64748B);
+    HomePageTheme.isDark = isDark;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -75,21 +73,21 @@ class ListenerBottomNavBar extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: border),
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: HomePageTheme.hairline),
             boxShadow: [
               BoxShadow(
-                color: shadowColor,
-                blurRadius: 24,
-                offset: const Offset(0, 10),
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
           child: SizedBox(
             height: barHeight,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Row(
                 children: [
                   for (var i = 0; i < _items.length; i++)
@@ -97,7 +95,6 @@ class ListenerBottomNavBar extends StatelessWidget {
                       child: _NavDestination(
                         spec: _items[i],
                         selected: currentIndex == i,
-                        mutedColor: muted,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           onChanged(i);
@@ -114,7 +111,7 @@ class ListenerBottomNavBar extends StatelessWidget {
   }
 }
 
-enum _NavLabel { home, community, quran, favourites, profile }
+enum _NavLabel { home, community, writers, quran, favourites, profile }
 
 class _NavSpec {
   const _NavSpec({
@@ -133,6 +130,8 @@ class _NavSpec {
         return AppTexts.navHome;
       case _NavLabel.community:
         return AppTexts.navCommunity;
+      case _NavLabel.writers:
+        return AppTexts.navWriters;
       case _NavLabel.quran:
         return AppTexts.quran;
       case _NavLabel.favourites:
@@ -147,60 +146,51 @@ class _NavDestination extends StatelessWidget {
   const _NavDestination({
     required this.spec,
     required this.selected,
-    required this.mutedColor,
     required this.onTap,
   });
 
   final _NavSpec spec;
   final bool selected;
-  final Color mutedColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const active = AppColors.primary2;
+    final selectedFill = HomePageTheme.inkPrimary;
+    final selectedFg = HomePageTheme.canvas;
+    final muted = HomePageTheme.inkMuted;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        splashColor: active.withValues(alpha: 0.12),
-        highlightColor: active.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(20),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.symmetric(horizontal: 2),
-          padding: const EdgeInsets.symmetric(vertical: 4),
           decoration: BoxDecoration(
-            color: selected
-                ? active.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            color: selected ? selectedFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 selected ? spec.activeIcon : spec.icon,
-                size: selected ? 24 : 22,
-                color: selected ? active : mutedColor,
+                size: 20,
+                color: selected ? selectedFg : muted,
               ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
+              const SizedBox(height: 2),
+              Text(
+                spec.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 8.5,
                   height: 1.1,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? active : mutedColor,
-                ),
-                child: Text(
-                  spec.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? selectedFg : muted,
                 ),
               ),
             ],

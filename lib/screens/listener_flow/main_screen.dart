@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/monetization/ads_service.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -23,6 +25,7 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
+import 'package:liste/screens/listener_flow/writers_tab/presentation/writers_tab.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
@@ -43,6 +46,7 @@ class MainScreenListener extends StatefulWidget {
   final String? episodeId;
   final String? type;
   final String? channelId;
+  final String? articleId;
 
   const MainScreenListener({
     super.key,
@@ -50,6 +54,7 @@ class MainScreenListener extends StatefulWidget {
     this.episodeId,
     this.type,
     this.channelId,
+    this.articleId,
   });
 
   @override
@@ -58,8 +63,8 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin {
-  final List<bool> _tabEverOpened = [true, false, false, false, false];
-  final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
+  final List<bool> _tabEverOpened = [true, false, false, false, false, false];
+  final List<Widget?> _tabPageCache = List<Widget?>.filled(6, null);
   final GlobalKey<PodcastHomePageAllCategoriesState> _homeTabKey =
       GlobalKey<PodcastHomePageAllCategoriesState>();
   final GlobalKey<QuranTabState> _quranTabKey = GlobalKey<QuranTabState>();
@@ -96,9 +101,21 @@ class _MainScreenListenerState extends State<MainScreenListener>
     return id;
   }
 
+  String? get _deeplinkArticleId {
+    final id = widget.articleId?.trim();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
+
   @override
   void initState() {
     super.initState();
+
+    final articleId = _deeplinkArticleId;
+    if (articleId != null) {
+      currentIndex = 2;
+      _tabEverOpened[2] = true;
+    }
 
     _listenToAudioHandler();
     _listenToActiveEpisodeChanges();
@@ -151,6 +168,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ),
       );
     }
+    final newArticle = _deeplinkArticleId;
+    final prevArticle = oldWidget.articleId?.trim();
+    final prevArticleId =
+        (prevArticle == null || prevArticle.isEmpty) ? null : prevArticle;
+    if (newArticle != null && newArticle != prevArticleId) {
+      setState(() {
+        currentIndex = 2;
+        _tabEverOpened[2] = true;
+        _tabPageCache[2] = null;
+      });
+    }
   }
 
   @override
@@ -177,7 +205,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       _homeTabKey.currentState?.scrollToTop();
       return;
     }
-    if (index == 2) {
+    if (index == 3) {
       _quranTabKey.currentState?.scrollToTop();
     }
   }
@@ -205,13 +233,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
           ),
         );
       case 2:
-        return QuranTab(key: _quranTabKey, onSelectNew: _onSelectNewPodcast);
+        return WritersTab(openArticleId: widget.articleId);
       case 3:
-        return FavScreen(onSelectNew: _onSelectNewPodcast);
+        return QuranTab(key: _quranTabKey, onSelectNew: _onSelectNewPodcast);
       case 4:
+        return FavScreen(onSelectNew: _onSelectNewPodcast);
+      case 5:
         return ListenerProfilePage(
           onSelectNew: _onSelectNewPodcast,
-          onOpenFavourites: () => changeTap(3),
+          onOpenFavourites: () => changeTap(4),
         );
       default:
         return const SizedBox.shrink();
@@ -432,6 +462,27 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   void _onSelectNewPodcast(
+    EpisodeModel podcast,
+    Duration progress,
+    List<EpisodeModel> episodes,
+  ) {
+    final alreadyCurrent =
+        currentPodcast?.uuid == podcast.uuid && showMiniPlayer;
+    if (alreadyCurrent) {
+      _commitNewPodcast(podcast, progress, episodes);
+      return;
+    }
+
+    AdsService.instance.maybeShowInterstitial(
+      isPremium: context.read<PremiumCubit>().state.isPremium,
+      onComplete: () {
+        if (!mounted) return;
+        _commitNewPodcast(podcast, progress, episodes);
+      },
+    );
+  }
+
+  void _commitNewPodcast(
     EpisodeModel podcast,
     Duration progress,
     List<EpisodeModel> episodes,
@@ -806,6 +857,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 _tabSlot(2),
                 _tabSlot(3),
                 _tabSlot(4),
+                _tabSlot(5),
               ],
             ),
             if (showMiniPlayer && currentPodcast != null)
@@ -898,30 +950,38 @@ class _MainScreenListenerState extends State<MainScreenListener>
               _fabDidDrag = false;
             },
             child: Material(
-              elevation: 6,
-              shape: const CircleBorder(
-                side: BorderSide(color: Colors.black, width: 1.5),
-              ),
-              color: AppColors.primary.withValues(alpha: 0.4),
+              elevation: 0,
+              shape: const CircleBorder(),
+              color: Colors.transparent,
               clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                width: _fabSize,
-                height: _fabSize,
-                child: Center(
-                  child: isLoadingPodcast
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
+              child: Ink(
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primary, AppColors.primary2],
+                  ),
+                ),
+                child: SizedBox(
+                  width: _fabSize,
+                  height: _fabSize,
+                  child: Center(
+                    child: isLoadingPodcast
+                        ? const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Image.asset(
+                            AppImages.headphones,
+                            width: 36,
+                            height: 36,
                           ),
-                        )
-                      : Image.asset(
-                          AppImages.headphones,
-                          width: 50,
-                          height: 50,
-                        ),
+                  ),
                 ),
               ),
             ),

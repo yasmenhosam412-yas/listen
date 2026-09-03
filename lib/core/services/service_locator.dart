@@ -22,11 +22,6 @@ import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_with_google_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
-import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource.dart';
-import 'package:liste/screens/listener_flow/audio_books/data/data_source/books_datasource_impl.dart';
-import 'package:liste/screens/listener_flow/audio_books/data/repos/books_repo_impl.dart';
-import 'package:liste/screens/listener_flow/audio_books/domain/usecase/get_audio_books_usecase.dart';
-import 'package:liste/screens/listener_flow/audio_books/presentation/controller/audiobook_bloc.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/datasorce_published.dart';
@@ -91,6 +86,16 @@ import 'package:liste/screens/talker_flow/podcasts_tab/domain/repositories/podca
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/delete_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
+
+import 'package:liste/core/services/elevenlabs_service.dart';
+import 'package:liste/screens/admin_flow/stories/data/data_sources/stories_remote_datasource.dart';
+import 'package:liste/screens/admin_flow/stories/data/data_sources/stories_remote_datasource_impl.dart';
+import 'package:liste/screens/admin_flow/stories/data/repositories/stories_repo_impl.dart';
+import 'package:liste/screens/admin_flow/stories/domain/repositories/stories_repo.dart';
+import 'package:liste/screens/admin_flow/stories/domain/usecases/generate_story_audio_usecase.dart';
+import 'package:liste/screens/admin_flow/stories/domain/usecases/get_stories_usecase.dart';
+import 'package:liste/screens/admin_flow/stories/domain/usecases/save_story_usecase.dart';
+import 'package:liste/screens/admin_flow/stories/presentation/controller/stories_bloc.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
@@ -284,12 +289,7 @@ class ServiceLocator {
       () => ClearUserProgresses(profileRepository: sl()),
     );
 
-    sl.registerLazySingleton<BooksDatasource>(() => BooksDatasourceImpl());
     sl.registerLazySingleton(() => GetPodcastDeepUsecase(homeRepository: sl()));
-    sl.registerLazySingleton(
-      () =>
-          GetAudioBooksUsecase(bookRepo: BooksRepoImpl(booksDatasource: sl())),
-    );
     sl.registerLazySingleton(
       () => SaveSearchHistoryUseCase(homeRepository: sl()),
     );
@@ -354,7 +354,26 @@ class ServiceLocator {
     sl.registerFactory(() => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()));
     sl.registerFactory(() => PodcastBloc(sl(), sl(), sl()));
     sl.registerFactory(() => PublishBloc(sl(), sl()));
-    sl.registerFactory(() => AudiobookBloc(sl()));
+
+    sl.registerLazySingleton(() => ElevenLabsService(auth: sl()));
+    sl.registerLazySingleton<StoriesRemoteDatasource>(
+      () => StoriesRemoteDatasourceImpl(elevenLabsService: sl()),
+    );
+    sl.registerLazySingleton<StoriesRepo>(
+      () => StoriesRepoImpl(remoteDatasource: sl()),
+    );
+    sl.registerLazySingleton(() => GetStoriesUsecase(storiesRepo: sl()));
+    sl.registerLazySingleton(() => SaveStoryUsecase(storiesRepo: sl()));
+    sl.registerLazySingleton(
+      () => GenerateStoryAudioUsecase(storiesRepo: sl()),
+    );
+    sl.registerFactory(
+      () => StoriesBloc(
+        getStoriesUsecase: sl(),
+        saveStoryUsecase: sl(),
+        generateStoryAudioUsecase: sl(),
+      ),
+    );
   }
 
   /// Recovers from a corrupted Hive file (common reason users must clear app data).

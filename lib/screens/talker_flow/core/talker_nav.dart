@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 /// Floating talker bottom navigation — matches listener dock style.
 class TalkerBottomNavBar extends StatelessWidget {
@@ -10,15 +10,17 @@ class TalkerBottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onChanged,
     required this.bottomPadding,
+    this.writerMode = false,
   });
 
   final int currentIndex;
   final ValueChanged<int> onChanged;
   final double bottomPadding;
+  final bool writerMode;
 
-  static const double barHeight = 74;
-  static const double horizontalInset = 14;
-  static const double bottomInset = 10;
+  static const double barHeight = 70;
+  static const double horizontalInset = 16;
+  static const double bottomInset = 12;
 
   static double clearance(double bottomPadding) =>
       barHeight + bottomInset + bottomPadding + 8;
@@ -26,37 +28,43 @@ class TalkerBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = isDark ? const Color(0xFF1A1F26) : Colors.white;
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : const Color(0xFFE2E8F0);
-    final shadowColor = isDark
-        ? Colors.black.withValues(alpha: 0.45)
-        : AppColors.primary2.withValues(alpha: 0.18);
-    final muted = isDark ? const Color(0xFF9AA6B2) : const Color(0xFF64748B);
+    HomePageTheme.isDark = isDark;
 
-    final items = <_TalkerNavSpec>[
-      _TalkerNavSpec(
-        icon: Icons.add_circle_outline_rounded,
-        activeIcon: Icons.add_circle_rounded,
-        label: AppTexts.publish,
-      ),
-      _TalkerNavSpec(
-        icon: Icons.lightbulb_outline_rounded,
-        activeIcon: Icons.lightbulb_rounded,
-        label: AppTexts.inspiration,
-      ),
-      _TalkerNavSpec(
-        icon: Icons.podcasts_outlined,
-        activeIcon: Icons.podcasts_rounded,
-        label: AppTexts.podcastsE,
-      ),
-      _TalkerNavSpec(
-        icon: Icons.bar_chart_outlined,
-        activeIcon: Icons.bar_chart_rounded,
-        label: AppTexts.statics,
-      ),
-    ];
+    final items = writerMode
+        ? <_TalkerNavSpec>[
+            _TalkerNavSpec(
+              icon: Icons.edit_note_outlined,
+              activeIcon: Icons.edit_note_rounded,
+              label: AppTexts.writerStudio,
+            ),
+            _TalkerNavSpec(
+              icon: Icons.bar_chart_outlined,
+              activeIcon: Icons.bar_chart_rounded,
+              label: AppTexts.statics,
+            ),
+          ]
+        : <_TalkerNavSpec>[
+            _TalkerNavSpec(
+              icon: Icons.add_circle_outline_rounded,
+              activeIcon: Icons.add_circle_rounded,
+              label: AppTexts.publish,
+            ),
+            _TalkerNavSpec(
+              icon: Icons.lightbulb_outline_rounded,
+              activeIcon: Icons.lightbulb_rounded,
+              label: AppTexts.inspiration,
+            ),
+            _TalkerNavSpec(
+              icon: Icons.podcasts_outlined,
+              activeIcon: Icons.podcasts_rounded,
+              label: AppTexts.podcastsE,
+            ),
+            _TalkerNavSpec(
+              icon: Icons.bar_chart_outlined,
+              activeIcon: Icons.bar_chart_rounded,
+              label: AppTexts.statics,
+            ),
+          ];
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -69,21 +77,21 @@ class TalkerBottomNavBar extends StatelessWidget {
         ),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: border),
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: HomePageTheme.hairline),
             boxShadow: [
               BoxShadow(
-                color: shadowColor,
-                blurRadius: 24,
-                offset: const Offset(0, 10),
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
               ),
             ],
           ),
           child: SizedBox(
             height: barHeight,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Row(
                 children: [
                   for (var i = 0; i < items.length; i++)
@@ -91,7 +99,6 @@ class TalkerBottomNavBar extends StatelessWidget {
                       child: _TalkerNavDestination(
                         spec: items[i],
                         selected: currentIndex == i,
-                        mutedColor: muted,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           onChanged(i);
@@ -124,33 +131,31 @@ class _TalkerNavDestination extends StatelessWidget {
   const _TalkerNavDestination({
     required this.spec,
     required this.selected,
-    required this.mutedColor,
     required this.onTap,
   });
 
   final _TalkerNavSpec spec;
   final bool selected;
-  final Color mutedColor;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final selectedFill = HomePageTheme.inkPrimary;
+    final selectedFg = HomePageTheme.canvas;
+    final muted = HomePageTheme.inkMuted;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 240),
           curve: Curves.easeOutCubic,
           margin: const EdgeInsets.symmetric(horizontal: 2),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary2],
-                  )
-                : null,
+            color: selected ? selectedFill : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -158,17 +163,19 @@ class _TalkerNavDestination extends StatelessWidget {
               Icon(
                 selected ? spec.activeIcon : spec.icon,
                 size: 22,
-                color: selected ? Colors.white : mutedColor,
+                color: selected ? selectedFg : muted,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 spec.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected ? Colors.white : mutedColor,
+                  fontSize: 9.5,
+                  height: 1.1,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                  color: selected ? selectedFg : muted,
                 ),
               ),
             ],

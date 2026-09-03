@@ -19,6 +19,7 @@ type InteractionPayload = {
   recipientId?: string
   publisherId?: string
   episodeId?: string
+  articleId?: string
   title?: string
   body?: string
 }
@@ -40,6 +41,18 @@ function firestoreString(value: unknown): string {
     return (value as { booleanValue?: boolean }).booleanValue ? 'true' : 'false'
   }
   return String(value)
+}
+
+function firestoreArrayContains(
+  fields: Record<string, unknown> | undefined,
+  fieldName: string,
+  uid: string,
+): boolean {
+  const field = fields?.[fieldName] as
+    | { arrayValue?: { values?: Array<unknown> } }
+    | undefined
+  const values = field?.arrayValue?.values ?? []
+  return values.some((value) => firestoreString(value) === uid)
 }
 
 async function importPrivateKey(pem: string): Promise<CryptoKey> {
@@ -158,51 +171,97 @@ Deno.serve(async (req) => {
     const recipientId = (payload.recipientId ?? '').trim()
     const publisherId = (payload.publisherId ?? '').trim()
     const episodeId = (payload.episodeId ?? '').trim()
+    const articleId = (payload.articleId ?? '').trim()
     const title = (payload.title ?? '').trim() || 'Notification'
     const body = (payload.body ?? '').trim()
+    const isArticle = articleId.length > 0
 
     if (!['like', 'comment', 'reply'].includes(kind)) {
       return jsonResponse({ error: 'invalid kind' }, 400)
     }
-    if (!recipientId || !publisherId || !episodeId) {
-      return jsonResponse({ error: 'recipientId, publisherId, episodeId required' }, 400)
+    if (!recipientId || !publisherId) {
+      return jsonResponse({ error: 'recipientId and publisherId required' }, 400)
+    }
+    if (isArticle) {
+      if (kind === 'reply') {
+        return jsonResponse({ error: 'article replies are not supported' }, 400)
+      }
+    } else if (!episodeId) {
+      return jsonResponse({
+        error: 'recipientId, publisherId, episodeId required',
+      }, 400)
     }
     if (user.uid === recipientId) {
       return jsonResponse({ ok: true, skipped: true, reason: 'self' })
     }
 
     const accessToken = await getGoogleAccessToken(sa)
-    const episodePath =
-      `podcasts/${encodeURIComponent(publisherId)}/episodes_published/${encodeURIComponent(episodeId)}`
 
-    if (kind === 'like' || kind === 'comment') {
+    if (isArticle) {
       if (recipientId !== publisherId) {
-        return jsonResponse({ error: 'recipient must be episode owner' }, 403)
+        return jsonResponse({ error: 'recipient must be article author' }, 403)
       }
-      const flag = kind === 'like' ? 'liked' : 'reviewed'
-      const intDoc = await getFirestorePath(
+      const articleDoc = await getFirestorePath(
         projectId,
         accessToken,
-        `${episodePath}/interactions/${encodeURIComponent(user.uid)}`,
+        `articles/${encodeURIComponent(articleId)}`,
       )
-      if (firestoreString(intDoc?.fields?.[flag]) !== 'true') {
+      const authorId = firestoreString(articleDoc?.fields?.authorId)
+      if (!articleDoc || authorId !== recipientId) {
+        return jsonResponse({ error: 'article not found' }, 403)
+      }
+      const flag = kind === 'like' ? 'likedBy' : 'commentedBy'
+      if (!firestoreArrayContains(articleDoc.fields, flag, user.uid)) {
         return jsonResponse({ error: 'interaction not found' }, 403)
       }
     } else {
-      if (user.uid !== publisherId) {
-        return jsonResponse({ error: 'only the host can send replies' }, 403)
-      }
-      const reviewDoc = await getFirestorePath(
-        projectId,
-        accessToken,
-        `${episodePath}/reviews/${encodeURIComponent(recipientId)}`,
-      )
-      if (!firestoreString(reviewDoc?.fields?.talkerReply).trim()) {
-        return jsonResponse({ error: 'reply not found' }, 403)
+      const episodePath =
+        `podcasts/${encodeURIComponent(publisherId)}/episodes_published/${encodeURIComponent(episodeId)}`
+
+      if (kind === 'like' || kind === 'comment') {
+        if (recipientId !== publisherId) {
+          return jsonResponse({ error: 'recipient must be episode owner' }, 403)
+        }
+        const flag = kind === 'like' ? 'liked' : 'reviewed'
+        const intDoc = await getFirestorePath(
+          projectId,
+          accessToken,
+          `${episodePath}/interactions/${encodeURIComponent(user.uid)}`,
+        )
+        if (firestoreString(intDoc?.fields?.[flag]) !== 'true') {
+          return jsonResponse({ error: 'interaction not found' }, 403)
+        }
+      } else {
+        if (user.uid !== publisherId) {
+          return jsonResponse({ error: 'only the host can send replies' }, 403)
+        }
+        const reviewDoc = await getFirestorePath(
+          projectId,
+          accessToken,
+          `${episodePath}/reviews/${encodeURIComponent(recipientId)}`,
+        )
+        if (!firestoreString(reviewDoc?.fields?.talkerReply).trim()) {
+          return jsonResponse({ error: 'reply not found' }, 403)
+        }
       }
     }
 
     const topic = `user_${recipientId}`
+    const fcmData: Record<string, string> = {
+      type: kind,
+      kind,
+      channelId: publisherId,
+      podcastId: publisherId,
+      title,
+      body,
+    }
+    if (isArticle) {
+      fcmData.articleId = articleId
+      fcmData.contentType = 'article'
+    } else {
+      fcmData.episodeId = episodeId
+    }
+
     const fcmRes = await fetch(
       `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
       {
@@ -215,14 +274,7 @@ Deno.serve(async (req) => {
           message: {
             topic,
             notification: { title, body },
-            data: {
-              type: kind,
-              episodeId,
-              channelId: publisherId,
-              podcastId: publisherId,
-              title,
-              body,
-            },
+            data: fcmData,
           },
         }),
       },

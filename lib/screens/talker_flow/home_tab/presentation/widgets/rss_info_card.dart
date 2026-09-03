@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-import '../../../../../core/utils/app_colors.dart';
 
 class RssInfoCard extends StatelessWidget {
   const RssInfoCard({super.key});
@@ -11,10 +10,8 @@ class RssInfoCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: HomePageTheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.primary2.withValues(alpha: 0.22),
-        ),
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
+        border: Border.all(color: HomePageTheme.hairline),
         boxShadow: HomePageTheme.cardShadow,
       ),
       child: Column(
@@ -26,12 +23,12 @@ class RssInfoCard extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primary2.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: HomePageTheme.surfaceMuted,
+                  borderRadius: BorderRadius.circular(HomePageTheme.radiusSm),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.rss_feed_rounded,
-                  color: AppColors.primary2,
+                  color: HomePageTheme.inkPrimary,
                   size: 20,
                 ),
               ),

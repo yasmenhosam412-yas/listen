@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../../core/utils/app_text_styles.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class InfoBox extends StatelessWidget {
   final String text;
@@ -11,26 +11,26 @@ class InfoBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.amber.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.amber.withValues(alpha: 0.3),
-        ),
+        color: HomePageTheme.surfaceMuted,
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusSm),
+        border: Border.all(color: HomePageTheme.hairline),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.info_outline,
-            color: Colors.amber,
+          Icon(
+            Icons.info_outline_rounded,
+            color: HomePageTheme.inkPrimary,
             size: 20,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               text,
-              style: AppTextStyles.font14Black.copyWith(
+              style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
+                fontWeight: FontWeight.w600,
+                color: HomePageTheme.inkMuted,
               ),
             ),
           ),

@@ -28,8 +28,12 @@ class HomeTalkerBloc extends Bloc<HomeTalkerEvent, HomeTalkerState> {
     this.deletePodcastUsecase,
     this.updatePodcastUsecase,
   ) : super(const HomeTalkerState()) {
+    on<ResetHomeTalkerEvent>((event, emit) => emit(const HomeTalkerState()));
+
     // ---------------- GET PODCAST ----------------
     on<GetPodcastEvent>((event, emit) async {
+      if (state.requestStateGetPodcast == RequestState.loading) return;
+
       emit(state.copyWith(requestStateGetPodcast: RequestState.loading));
 
       final response = await getPodcastUsecase.call();

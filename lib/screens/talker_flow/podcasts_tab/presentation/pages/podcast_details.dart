@@ -9,13 +9,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/services/notification_service.dart';
-import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:liste/main.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
 import '../../../../../core/utils/enums.dart';
@@ -289,8 +288,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary2,
-                    foregroundColor: Colors.white,
+                    backgroundColor: HomePageTheme.inkPrimary,
+                    foregroundColor: HomePageTheme.canvas,
                   ),
                   onPressed: () async {
                     await _replyToReview(review, controller.text);
@@ -371,9 +370,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                 ),
                 Text(
                   AppTexts.editPodcast,
-                  style: AppTextStyles.font16Black.copyWith(
-                    fontWeight: FontWeight.w900,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
                     fontSize: 20,
+                    color: HomePageTheme.inkPrimary,
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -428,13 +428,13 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                         right: 0,
                         child: Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary2,
+                          decoration: BoxDecoration(
+                            color: HomePageTheme.inkPrimary,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.camera_alt_rounded,
-                            color: Colors.white,
+                            color: HomePageTheme.canvas,
                             size: 20,
                           ),
                         ),
@@ -460,7 +460,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   width: double.infinity,
                   height: 55,
                   child: CustomElevatedButton(
-                    backgroundColor: AppColors.primary2,
+                    backgroundColor: HomePageTheme.inkPrimary,
+                    textColor: HomePageTheme.canvas,
                     text: isUpdating ? AppTexts.loading : AppTexts.saveChanges,
                     onPressed: isUpdating
                         ? null
@@ -507,18 +508,18 @@ class _PodcastDetailsState extends State<PodcastDetails> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final theme = Theme.of(context);
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+    return Theme(
+      data: HomePageTheme.pageTheme(context),
+      child: Scaffold(
+      backgroundColor: HomePageTheme.canvas,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: HomePageTheme.canvas,
         scrolledUnderElevation: 0,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: isDark ? Colors.white : Colors.black,
+            color: HomePageTheme.inkPrimary,
             size: 20,
           ),
           onPressed: () => Navigator.pop(context),
@@ -527,7 +528,10 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           if (currentModel.contentType != ContentType.rss &&
               !currentModel.isFromRss)
             IconButton(
-              icon: const Icon(Icons.edit_outlined, color: AppColors.primary2),
+              icon: Icon(
+                Icons.edit_outlined,
+                color: HomePageTheme.inkPrimary,
+              ),
               onPressed: _showEditEpisodeDialog,
             ),
           const SizedBox(width: 8),
@@ -541,18 +545,24 @@ class _PodcastDetailsState extends State<PodcastDetails> {
             _buildStats(),
             _buildDescription(),
             ...[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 32, 24, 16),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
                 child: Text(
                   "Reviews",
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: HomePageTheme.inkPrimary,
+                  ),
                 ),
               ),
               if (_isLoadingReviews)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Center(
-                    child: CircularProgressIndicator(color: AppColors.primary2),
+                    child: CircularProgressIndicator(
+                      color: HomePageTheme.inkPrimary,
+                    ),
                   ),
                 )
               else if (_displayReviews.isEmpty)
@@ -561,7 +571,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   child: Text(
                     AppTexts.noReviewsYet,
                     style: TextStyle(
-                      color: isDark ? Colors.white70 : Colors.grey.shade700,
+                      color: HomePageTheme.inkMuted,
                     ),
                   ),
                 )
@@ -580,10 +590,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                     return Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: isDark
-                            ? theme.colorScheme.surface
-                            : Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(20),
+                        color: HomePageTheme.surface,
+                        borderRadius: BorderRadius.circular(
+                          HomePageTheme.radiusLg,
+                        ),
+                        border: Border.all(color: HomePageTheme.hairline),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -591,15 +602,13 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                           Row(
                             children: [
                               CircleAvatar(
-                                backgroundColor: AppColors.primary2.withValues(alpha:
-                                  0.1,
-                                ),
+                                backgroundColor: HomePageTheme.surfaceMuted,
                                 child: Text(
                                   review.username.isNotEmpty
                                       ? review.username[0].toUpperCase()
                                       : 'A',
-                                  style: const TextStyle(
-                                    color: AppColors.primary2,
+                                  style: TextStyle(
+                                    color: HomePageTheme.inkPrimary,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -614,9 +623,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
-                                        color: isDark
-                                            ? Colors.white
-                                            : Colors.black,
+                                        color: HomePageTheme.inkPrimary,
                                       ),
                                     ),
                                     Row(
@@ -641,9 +648,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                             Text(
                               review.comment,
                               style: TextStyle(
-                                color: isDark
-                                    ? Colors.white70
-                                    : Colors.grey.shade700,
+                                color: HomePageTheme.inkMuted,
                                 height: 1.4,
                               ),
                             ),
@@ -677,8 +682,8 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 InkWell(
                                   borderRadius: BorderRadius.circular(20),
                                   onTap: () => _showReplyBottomSheet(review),
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
                                       horizontal: 4,
                                       vertical: 4,
                                     ),
@@ -687,14 +692,14 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                         Icon(
                                           Icons.reply_rounded,
                                           size: 18,
-                                          color: AppColors.primary2,
+                                          color: HomePageTheme.inkPrimary,
                                         ),
-                                        SizedBox(width: 4),
+                                        const SizedBox(width: 4),
                                         Text(
                                           "Reply",
                                           style: TextStyle(
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.primary2,
+                                            color: HomePageTheme.inkPrimary,
                                           ),
                                         ),
                                       ],
@@ -709,9 +714,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
-                                  color: AppColors.primary2.withValues(
-                                    alpha: 0.08,
-                                  ),
+                                  color: HomePageTheme.surfaceMuted,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
@@ -719,9 +722,7 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                                     review.talkerReply,
                                   ),
                                   style: TextStyle(
-                                    color: isDark
-                                        ? Colors.white70
-                                        : Colors.black87,
+                                    color: HomePageTheme.inkPrimary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -738,11 +739,11 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           ],
         ),
       ),
+    ),
     );
   }
 
   Widget _buildHeader() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -758,26 +759,24 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                   height: 200,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(32),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+                    boxShadow: HomePageTheme.heroShadow,
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(32),
                     child: CachedNetworkImage(
                       imageUrl: currentModel.imageUrl,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: isDark
-                            ? Colors.grey.shade900
-                            : Colors.grey.shade100,
+                      placeholder: (context, url) => ColoredBox(
+                        color: HomePageTheme.surfaceMuted,
                       ),
-                      errorWidget: (context, url, error) =>
-                          const Icon(Icons.mic_rounded, size: 50),
+                      errorWidget: (context, url, error) => ColoredBox(
+                        color: HomePageTheme.surfaceMuted,
+                        child: Icon(
+                          Icons.mic_rounded,
+                          size: 50,
+                          color: HomePageTheme.inkPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -797,14 +796,14 @@ class _PodcastDetailsState extends State<PodcastDetails> {
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: AppColors.primary2.withValues(alpha:0.9),
+                            color: HomePageTheme.inkPrimary,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
                             isActuallyPlaying
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
-                            color: Colors.white,
+                            color: HomePageTheme.canvas,
                             size: 40,
                           ),
                         ),
@@ -818,23 +817,26 @@ class _PodcastDetailsState extends State<PodcastDetails> {
           Text(
             currentModel.title,
             textAlign: TextAlign.center,
-            style:
-                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                    .copyWith(fontSize: 24, fontWeight: FontWeight.w900),
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+              color: HomePageTheme.inkPrimary,
+            ),
           ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.primary2.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(20),
+              color: HomePageTheme.surfaceMuted,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               currentModel.categoryName.trim().isNotEmpty
                   ? currentModel.categoryName.trim()
                   : currentModel.category.name.toUpperCase(),
-              style: AppTextStyles.font14Black.copyWith(
-                color: AppColors.primary2,
+              style: TextStyle(
+                color: HomePageTheme.inkPrimary,
                 fontWeight: FontWeight.w800,
                 fontSize: 12,
               ),
@@ -879,24 +881,31 @@ class _PodcastDetailsState extends State<PodcastDetails> {
   }
 
   Widget _buildStatItem(IconData icon, String value, String label) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
-        Icon(icon, color: Colors.grey.shade400, size: 24),
+        Icon(icon, color: HomePageTheme.inkMuted, size: 24),
         const SizedBox(height: 8),
         Text(
           value,
-          style:
-              (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                  .copyWith(fontWeight: FontWeight.w900),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            color: HomePageTheme.inkPrimary,
+          ),
         ),
-        Text(label, style: AppTextStyles.font14Grey.copyWith(fontSize: 12)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: HomePageTheme.inkMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildDescription() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(
@@ -904,14 +913,19 @@ class _PodcastDetailsState extends State<PodcastDetails> {
         children: [
           Text(
             AppTexts.description,
-            style:
-                (isDark ? AppTextStyles.font14White : AppTextStyles.font16Black)
-                    .copyWith(fontWeight: FontWeight.w900),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              color: HomePageTheme.inkPrimary,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
             currentModel.desc,
-            style: AppTextStyles.font14Grey.copyWith(height: 1.6),
+            style: TextStyle(
+              height: 1.6,
+              color: HomePageTheme.inkMuted,
+            ),
           ),
         ],
       ),

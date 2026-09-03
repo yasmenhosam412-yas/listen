@@ -20,69 +20,82 @@ class HomeCompactToolbar extends StatelessWidget {
   final VoidCallback onToggleLanguage;
   final void Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
 
+  static const double height = 60;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: HomePageTheme.surface.withValues(alpha: 0.94),
-        border: Border(bottom: BorderSide(color: HomePageTheme.hairline)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [AppColors.primary, AppColors.primary2],
+    return SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: HomePageTheme.hairline),
+          ),
+          child: SizedBox(
+            height: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(9),
+                      gradient: const LinearGradient(
+                        colors: [AppColors.primary, AppColors.primary2],
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.graphic_eq_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    AppTexts.podcasts,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                  const Spacer(),
+                  _LangToggle(isEnglish: isEnglish, onTap: onToggleLanguage),
+                  _ToolbarIconButton(
+                    icon: Icons.search_rounded,
+                    tooltip: AppTexts.search,
+                    onTap: () {
+                      context.pushNamed(
+                        Routes.search,
+                        extra: {
+                          'new': onSelectNew,
+                          'lang': isEnglish ? 'ENGLISH' : 'ARABIC',
+                        },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: NotificationService.unreadCountNotifier,
+                    builder: (context, unreadCount, _) {
+                      return _ToolbarIconButton(
+                        icon: Icons.notifications_none_rounded,
+                        tooltip: AppTexts.allNotifications,
+                        badge: unreadCount,
+                        onTap: () => context.pushNamed(Routes.notifications),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
-            child: const Icon(
-              Icons.headphones_rounded,
-              color: Colors.white,
-              size: 18,
-            ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            AppTexts.podcasts,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: HomePageTheme.inkPrimary,
-            ),
-          ),
-          const Spacer(),
-          _LangToggle(isEnglish: isEnglish, onTap: onToggleLanguage),
-          _ToolbarIconButton(
-            icon: Icons.search_rounded,
-            tooltip: AppTexts.search,
-            onTap: () {
-              context.pushNamed(
-                Routes.search,
-                extra: {
-                  'new': onSelectNew,
-                  'lang': isEnglish ? 'ENGLISH' : 'ARABIC',
-                },
-              );
-            },
-          ),
-          ValueListenableBuilder<int>(
-            valueListenable: NotificationService.unreadCountNotifier,
-            builder: (context, unreadCount, _) {
-              return _ToolbarIconButton(
-                icon: Icons.notifications_none_rounded,
-                tooltip: AppTexts.allNotifications,
-                badge: unreadCount,
-                onTap: () => context.pushNamed(Routes.notifications),
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -99,22 +112,22 @@ class _LangToggle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 4),
       child: Material(
-        color: HomePageTheme.canvas,
-        borderRadius: BorderRadius.circular(12),
+        color: HomePageTheme.surfaceMuted,
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           onTap: onTap,
           child: Container(
-            height: 36,
+            height: 32,
             padding: const EdgeInsets.symmetric(horizontal: 10),
             alignment: Alignment.center,
             child: Text(
               isEnglish ? 'EN' : 'AR',
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-                color: AppColors.primary2,
+                letterSpacing: 0.6,
+                color: HomePageTheme.inkPrimary,
               ),
             ),
           ),
@@ -142,7 +155,7 @@ class _ToolbarIconButton extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 4),
       child: Material(
-        color: HomePageTheme.canvas,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -150,8 +163,8 @@ class _ToolbarIconButton extends StatelessWidget {
           child: Tooltip(
             message: tooltip ?? '',
             child: SizedBox(
-              width: 40,
-              height: 40,
+              width: 38,
+              height: 38,
               child: Stack(
                 clipBehavior: Clip.none,
                 alignment: Alignment.center,
@@ -167,7 +180,7 @@ class _ToolbarIconButton extends StatelessWidget {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.red,
+                          color: const Color(0xFFC45C26),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         constraints: const BoxConstraints(

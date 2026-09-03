@@ -8,10 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_brand.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
@@ -24,9 +24,13 @@ import '../../../../listener_flow/user_profile_tab/presentation/controllers/prof
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../../listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import '../../../podcasts_tab/presentation/manager/podcast_event.dart';
+import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
+import 'package:liste/screens/talker_flow/writer_tab/data/articles_store.dart';
 
 class StaticsTab extends StatefulWidget {
-  const StaticsTab({super.key});
+  const StaticsTab({super.key, this.writerMode = false});
+
+  final bool writerMode;
 
   @override
   State<StaticsTab> createState() => _StaticsTabState();
@@ -42,6 +46,9 @@ class _StaticsTabState extends State<StaticsTab> {
   int _rssOffset = 0;
   final int _rssLimit = 20;
 
+  List<Article> _articles = [];
+  bool _articlesLoading = false;
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +56,7 @@ class _StaticsTabState extends State<StaticsTab> {
       GetUserProfileEvent(uid: FirebaseAuth.instance.currentUser!.uid),
     );
     _scrollController.addListener(_onScroll);
+    _loadArticles();
   }
 
   void _onScroll() {
@@ -67,6 +75,23 @@ class _StaticsTabState extends State<StaticsTab> {
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadArticles() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    if (mounted) setState(() => _articlesLoading = true);
+    try {
+      final items = await ArticlesStore().fetchMine(uid);
+      if (!mounted) return;
+      setState(() {
+        _articles = items;
+        _articlesLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _articlesLoading = false);
+    }
   }
 
   Future<void> _expandRssItems(
@@ -226,7 +251,9 @@ class _StaticsTabState extends State<StaticsTab> {
                     prev.requestState != curr.requestState ||
                     prev.published != curr.published,
                 builder: (context, state) {
+                  final writerMode = widget.writerMode;
                   final isInitialLoading =
+                      !writerMode &&
                       state.requestState == RequestState.loading;
                   final listToDisplay = isInitialLoading
                       ? _getMockList()
@@ -237,19 +264,33 @@ class _StaticsTabState extends State<StaticsTab> {
                           .where((e) => e.isListableEpisode)
                           .toList();
 
-                  if (listToDisplay.isEmpty &&
+                  final showEpisodes = !writerMode &&
+                      (isInitialLoading ||
+                          listToDisplay.isNotEmpty ||
+                          _isLoadingRss);
+
+                  if (writerMode) {
+                    if (_articles.isEmpty && !_articlesLoading) {
+                      return _buildEmptyState(forWriter: true);
+                    }
+                  } else if (listToDisplay.isEmpty &&
                       !isInitialLoading &&
-                      !_isLoadingRss) {
+                      !_isLoadingRss &&
+                      _articles.isEmpty &&
+                      !_articlesLoading) {
                     return _buildEmptyState();
                   }
 
                   return RefreshIndicator(
                     onRefresh: () async {
-                      context.read<PodcastBloc>().add(
-                        const GetPublishEpisodeTalkerEvent(),
-                      );
+                      if (!writerMode) {
+                        context.read<PodcastBloc>().add(
+                          const GetPublishEpisodeTalkerEvent(),
+                        );
+                      }
+                      await _loadArticles();
                     },
-                    color: AppColors.primary2,
+                    color: HomePageTheme.inkPrimary,
                     backgroundColor: HomePageTheme.surface,
                     child: Skeletonizer(
                       enabled: isInitialLoading,
@@ -257,45 +298,67 @@ class _StaticsTabState extends State<StaticsTab> {
                         controller: _scrollController,
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                            sliver: SliverList(
-                              delegate: SliverChildListDelegate([
-                                _buildFlowChart(listToDisplay),
-                                const SizedBox(height: 28),
-                                _buildSectionHeader(
-                                  AppTexts.episodePerformance,
-                                  null,
-                                ),
-                                const SizedBox(height: 14),
-                              ]),
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            sliver: SliverList(
-                              delegate: SliverChildBuilderDelegate(
-                                (context, index) {
-                                  if (index >= listToDisplay.length) {
-                                    return const Skeletonizer(
-                                      child: Card(child: ListTile()),
-                                    );
-                                  }
-                                  final podcast = listToDisplay[index];
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _PodcastStatItem(
-                                      podcast: podcast,
-                                      isInitialLoading: isInitialLoading,
-                                    ),
-                                  );
-                                },
-                                childCount: listToDisplay.length +
-                                    (_isLoadingRss ? 2 : 0),
+                          if (writerMode &&
+                              (_articles.isNotEmpty || _articlesLoading))
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                              sliver: SliverToBoxAdapter(
+                                child: _articlesLoading && _articles.isEmpty
+                                    ? const Padding(
+                                        padding:
+                                            EdgeInsets.symmetric(vertical: 48),
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      )
+                                    : _buildArticleFlowChart(_articles),
                               ),
                             ),
-                          ),
-                          if (!_hasMoreRss && listToDisplay.isNotEmpty)
+                          if (showEpisodes) ...[
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                              sliver: SliverList(
+                                delegate: SliverChildListDelegate([
+                                  _buildFlowChart(listToDisplay),
+                                  const SizedBox(height: 28),
+                                  _buildSectionHeader(
+                                    AppTexts.episodePerformance,
+                                    null,
+                                  ),
+                                  const SizedBox(height: 14),
+                                ]),
+                              ),
+                            ),
+                            SliverPadding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              sliver: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    if (index >= listToDisplay.length) {
+                                      return const Skeletonizer(
+                                        child: Card(child: ListTile()),
+                                      );
+                                    }
+                                    final podcast = listToDisplay[index];
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: _PodcastStatItem(
+                                        podcast: podcast,
+                                        isInitialLoading: isInitialLoading,
+                                      ),
+                                    );
+                                  },
+                                  childCount: listToDisplay.length +
+                                      (_isLoadingRss ? 2 : 0),
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (!writerMode &&
+                              !_hasMoreRss &&
+                              listToDisplay.isNotEmpty)
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding:
@@ -309,6 +372,53 @@ class _StaticsTabState extends State<StaticsTab> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                ),
+                              ),
+                            ),
+                          if (_articles.isNotEmpty ||
+                              (!writerMode && _articlesLoading))
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                              sliver: SliverToBoxAdapter(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 12),
+                                    _buildSectionHeader(
+                                      AppTexts.articlePerformance,
+                                      '${_articles.length}',
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (!writerMode &&
+                              _articlesLoading &&
+                              _articles.isEmpty)
+                            const SliverToBoxAdapter(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(vertical: 24),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                              ),
+                            ),
+                          if (_articles.isNotEmpty)
+                            SliverPadding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              sliver: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) {
+                                    final article = _articles[index];
+                                    return Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: _ArticleStatItem(article: article),
+                                    );
+                                  },
+                                  childCount: _articles.length,
                                 ),
                               ),
                             ),
@@ -330,21 +440,71 @@ class _StaticsTabState extends State<StaticsTab> {
 
   Widget _buildFlowChart(List<PodcastEpisodePublishModel> episodes) {
     final dataPoints = episodes.take(7).toList();
-    if (dataPoints.isEmpty) return const SizedBox.shrink();
+    return _buildMetricChart(
+      points: [
+        for (final ep in dataPoints)
+          _MetricPoint(
+            value: ep.stats.listenersCount,
+            tooltip: '${ep.title}: ${ep.stats.listenersCount}',
+          ),
+      ],
+      subtitle: AppTexts.last7EpisodesActivity,
+      axisLabel: (index, count) =>
+          AppTexts.episodeNumberShort('${count - index}'),
+    );
+  }
 
-    String growthText = "+0%";
-    bool isPositive = true;
-    if (dataPoints.length >= 2) {
-      int latest = dataPoints[0].stats.listenersCount;
-      int previous = dataPoints[1].stats.listenersCount;
+  Widget _buildArticleFlowChart(List<Article> articles) {
+    final dataPoints = articles.take(7).toList();
+    final views = articles.fold<int>(0, (sum, a) => sum + a.viewsCount);
+    final likes = articles.fold<int>(0, (sum, a) => sum + a.likesCount);
+    final comments = articles.fold<int>(0, (sum, a) => sum + a.commentsCount);
+
+    return Column(
+      children: [
+        _WriterTotalsRow(views: views, likes: likes, comments: comments),
+        const SizedBox(height: 16),
+        _buildMetricChart(
+          points: [
+            for (final article in dataPoints)
+              _MetricPoint(
+                value: article.viewsCount +
+                    article.likesCount +
+                    article.commentsCount,
+                tooltip:
+                    '${article.title}: ${article.viewsCount} · ${article.likesCount} · ${article.commentsCount}',
+              ),
+          ],
+          subtitle: AppTexts.last7ArticlesActivity,
+          axisLabel: (index, count) =>
+              AppTexts.articleNumberShort('${index + 1}'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMetricChart({
+    required List<_MetricPoint> points,
+    required String subtitle,
+    required String Function(int index, int count) axisLabel,
+  }) {
+    if (points.isEmpty) return const SizedBox.shrink();
+
+    String growthText = '+0%';
+    var isPositive = true;
+    if (points.length >= 2) {
+      final latest = points[0].value;
+      final previous = points[1].value;
       if (previous != 0) {
-        double diff = ((latest - previous) / previous) * 100;
+        final diff = ((latest - previous) / previous) * 100;
         isPositive = diff >= 0;
-        growthText = "${isPositive ? '+' : ''}${diff.toStringAsFixed(1)}%";
+        growthText = '${isPositive ? '+' : ''}${diff.toStringAsFixed(1)}%';
       } else if (latest > 0) {
-        growthText = "+100%";
+        growthText = '+100%';
       }
     }
+
+    final maxVal = points.fold<int>(0, (m, p) => p.value > m ? p.value : m);
 
     return Container(
       width: double.infinity,
@@ -385,7 +545,7 @@ class _StaticsTabState extends State<StaticsTab> {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(
-                            AppTexts.last7EpisodesActivity,
+                            subtitle,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -457,16 +617,11 @@ class _StaticsTabState extends State<StaticsTab> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: dataPoints.reversed.map((ep) {
-                      int maxVal = dataPoints
-                          .map((e) => e.stats.listenersCount)
-                          .reduce((a, b) => a > b ? a : b);
-                      if (maxVal == 0) maxVal = 1;
-                      double heightFactor = ep.stats.listenersCount / maxVal;
+                    children: points.reversed.map((point) {
+                      final denom = maxVal == 0 ? 1 : maxVal;
+                      var heightFactor = point.value / denom;
                       if (heightFactor < 0.1) heightFactor = 0.1;
-
-                      bool isPeak =
-                          ep.stats.listenersCount == maxVal && maxVal > 0;
+                      final isPeak = point.value == maxVal && maxVal > 0;
 
                       return Column(
                         mainAxisAlignment: MainAxisAlignment.end,
@@ -479,26 +634,20 @@ class _StaticsTabState extends State<StaticsTab> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    AppColors.primary,
-                                    AppColors.primary2,
-                                  ],
-                                ),
+                                color: HomePageTheme.inkPrimary,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                ep.stats.listenersCount.toString(),
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                point.value.toString(),
+                                style: TextStyle(
+                                  color: HomePageTheme.canvas,
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ),
                           Tooltip(
-                            message:
-                                "${ep.title}: ${ep.stats.listenersCount} listeners",
+                            message: point.tooltip,
                             triggerMode: TooltipTriggerMode.tap,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 1000),
@@ -506,38 +655,15 @@ class _StaticsTabState extends State<StaticsTab> {
                               width: 28,
                               height: 120 * heightFactor,
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: isPeak
-                                      ? [
-                                          AppColors.primary,
-                                          AppColors.primary2,
-                                        ]
-                                      : [
-                                          AppColors.primary2.withValues(
-                                            alpha: 0.65,
-                                          ),
-                                          AppColors.primary.withValues(
-                                            alpha: 0.25,
-                                          ),
-                                        ],
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                ),
+                                color: isPeak
+                                    ? HomePageTheme.inkPrimary
+                                    : HomePageTheme.inkPrimary.withValues(
+                                        alpha: 0.28,
+                                      ),
                                 borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(12),
                                   bottom: Radius.circular(6),
                                 ),
-                                boxShadow: isPeak
-                                    ? [
-                                        BoxShadow(
-                                          color: AppColors.primary2.withValues(
-                                            alpha: 0.35,
-                                          ),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ]
-                                    : [],
                               ),
                             ),
                           ),
@@ -552,14 +678,12 @@ class _StaticsTabState extends State<StaticsTab> {
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: dataPoints.reversed.toList().asMap().entries.map((entry) {
+            children: points.reversed.toList().asMap().entries.map((entry) {
               return SizedBox(
                 width: 32,
                 child: Center(
                   child: Text(
-                    AppTexts.episodeNumberShort(
-                      '${dataPoints.length - entry.key}',
-                    ),
+                    axisLabel(entry.key, points.length),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -592,7 +716,7 @@ class _StaticsTabState extends State<StaticsTab> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({bool forWriter = false}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -604,22 +728,18 @@ class _StaticsTabState extends State<StaticsTab> {
               height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primary.withValues(alpha: 0.18),
-                    AppColors.primary2.withValues(alpha: 0.12),
-                  ],
-                ),
+                color: HomePageTheme.surface,
+                border: Border.all(color: HomePageTheme.hairline),
               ),
-              child: const Icon(
-                Icons.bar_chart_rounded,
+              child: Icon(
+                forWriter ? Icons.edit_note_rounded : Icons.bar_chart_rounded,
                 size: 40,
-                color: AppColors.primary2,
+                color: HomePageTheme.inkPrimary,
               ),
             ),
             const SizedBox(height: 20),
             Text(
-              AppTexts.noStatsYet,
+              forWriter ? AppTexts.noArticleStats : AppTexts.noStatsYet,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: HomePageTheme.inkPrimary,
@@ -650,9 +770,9 @@ class _StaticsTabState extends State<StaticsTab> {
           const SizedBox(width: 8),
           Text(
             subtitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
-              color: AppColors.primary2,
+              color: HomePageTheme.inkMuted,
               fontSize: 13,
             ),
           ),
@@ -665,124 +785,61 @@ class _StaticsTabState extends State<StaticsTab> {
 class _StatsTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
-      child: Row(
-        children: [
-          BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, state) {
-              if (state.userModel == null) return const SizedBox(width: 8);
-              return _StatsIconButton(
-                icon: Icons.swap_horiz_rounded,
-                tooltip: AppTexts.switchListener,
-                onTap: () {
-                  context.push(
-                    Routes.listenerHome,
-                    extra: state.userModel?.listeningCategories ?? [],
-                  );
-                },
+    return TalkerPageHeader(
+      icon: Icons.bar_chart_rounded,
+      title: AppTexts.statics,
+      subtitle: AppTexts.appNameStudio,
+      leading: BlocBuilder<ProfileBloc, ProfileState>(
+        builder: (context, state) {
+          if (state.userModel == null) return const SizedBox.shrink();
+          return TalkerIconButton(
+            icon: Icons.swap_horiz_rounded,
+            tooltip: AppTexts.switchListener,
+            onTap: () {
+              context.go(
+                Routes.listenerHome,
+                extra: state.userModel?.listeningCategories ?? [],
               );
             },
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppTexts.statics,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    color: HomePageTheme.inkPrimary,
-                  ),
-                ),
-                Text(
-                  AppTexts.appNameStudio,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: HomePageTheme.inkMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _StatsIconButton(
-            icon: Icons.translate_rounded,
-            onTap: () => AppBrand.toggle(context),
-          ),
-          BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, state) {
-              if (state.userModel == null) return const SizedBox.shrink();
-              return _StatsIconButton(
-                icon: Icons.settings_outlined,
-                onTap: () async {
-                  await context.pushNamed(
-                    Routes.settings,
-                    extra: state.userModel,
-                  );
-                  if (context.mounted) {
-                    context.read<ProfileBloc>().add(
-                      GetUserProfileEvent(
-                        uid: FirebaseAuth.instance.currentUser!.uid,
-                      ),
-                    );
-                  }
-                },
-              );
-            },
-          ),
-          _StatsIconButton(
-            icon: Icons.logout_rounded,
-            color: Colors.redAccent,
-            onTap: () async {
-              AppSessionReset.dispatchBlocResets(context);
-              await AppSessionReset.clearLocalCaches();
-              await AppSessionReset.signOutAuthProviders();
-              if (context.mounted) context.go(Routes.login);
-            },
-          ),
-        ],
+          );
+        },
       ),
-    );
-  }
-}
-
-class _StatsIconButton extends StatelessWidget {
-  const _StatsIconButton({
-    required this.icon,
-    required this.onTap,
-    this.tooltip,
-    this.color = AppColors.primary2,
-  });
-
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final button = Padding(
-      padding: const EdgeInsetsDirectional.only(start: 4),
-      child: Material(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(icon, color: color, size: 20),
-          ),
+      actions: [
+        TalkerIconButton(
+          icon: Icons.translate_rounded,
+          onTap: () => AppBrand.toggle(context),
         ),
-      ),
+        BlocBuilder<ProfileBloc, ProfileState>(
+          builder: (context, state) {
+            if (state.userModel == null) return const SizedBox.shrink();
+            return TalkerIconButton(
+              icon: Icons.settings_outlined,
+              onTap: () async {
+                await context.pushNamed(
+                  Routes.settings,
+                  extra: state.userModel,
+                );
+                if (context.mounted) {
+                  context.read<ProfileBloc>().add(
+                    GetUserProfileEvent(
+                      uid: FirebaseAuth.instance.currentUser!.uid,
+                    ),
+                  );
+                }
+              },
+            );
+          },
+        ),
+        TalkerIconButton(
+          icon: Icons.logout_rounded,
+          color: const Color(0xFFC44536),
+          onTap: () async {
+            await AppSessionReset.logout(context);
+            if (context.mounted) context.go(Routes.login);
+          },
+        ),
+      ],
     );
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
   }
 }
 
@@ -866,6 +923,78 @@ class _PodcastStatItem extends StatelessWidget {
   }
 }
 
+class _ArticleStatItem extends StatelessWidget {
+  const _ArticleStatItem({required this.article});
+
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: HomePageTheme.canvas,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.menu_book_outlined,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  article.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: HomePageTheme.inkPrimary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    _MiniStat(
+                      icon: Icons.remove_red_eye_outlined,
+                      val: article.viewsCount.toString(),
+                    ),
+                    const SizedBox(width: 12),
+                    _MiniStat(
+                      icon: Icons.favorite_border_rounded,
+                      val: article.likesCount.toString(),
+                    ),
+                    const SizedBox(width: 12),
+                    _MiniStat(
+                      icon: Icons.comment_outlined,
+                      val: article.commentsCount.toString(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _PodcastImage extends StatelessWidget {
   final String imageUrl;
 
@@ -912,6 +1041,106 @@ class _PodcastImage extends StatelessWidget {
                     height: 60,
                     fit: BoxFit.cover,
                   )),
+    );
+  }
+}
+
+class _MetricPoint {
+  const _MetricPoint({required this.value, required this.tooltip});
+
+  final int value;
+  final String tooltip;
+}
+
+class _WriterTotalsRow extends StatelessWidget {
+  const _WriterTotalsRow({
+    required this.views,
+    required this.likes,
+    required this.comments,
+  });
+
+  final int views;
+  final int likes;
+  final int comments;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _WriterTotalCard(
+            icon: Icons.remove_red_eye_outlined,
+            value: views.toString(),
+            label: AppTexts.views,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _WriterTotalCard(
+            icon: Icons.favorite_border_rounded,
+            value: likes.toString(),
+            label: AppTexts.likes,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _WriterTotalCard(
+            icon: Icons.chat_bubble_outline_rounded,
+            value: comments.toString(),
+            label: AppTexts.comments,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WriterTotalCard extends StatelessWidget {
+  const _WriterTotalCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 18, color: HomePageTheme.inkMuted),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 18,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

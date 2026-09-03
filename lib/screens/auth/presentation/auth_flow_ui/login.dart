@@ -5,21 +5,19 @@ import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_regex.dart';
-import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_form_widgets.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_role_selector.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_state.dart';
-import 'package:lottie/lottie.dart';
 
 class Login extends StatefulWidget {
   const Login({super.key});
@@ -32,7 +30,7 @@ class _LoginState extends State<Login> {
   final TextEditingController email = TextEditingController();
   final TextEditingController pass = TextEditingController();
   final GlobalKey<FormState> _key = GlobalKey<FormState>();
-  bool isTalker = false;
+  UserType selectedRole = UserType.listener;
 
   @override
   void dispose() {
@@ -41,8 +39,7 @@ class _LoginState extends State<Login> {
     super.dispose();
   }
 
-  String get _selectedType =>
-      isTalker ? UserType.talker.name : UserType.listener.name;
+  String get _selectedType => selectedRole.name;
 
   void _submitEmailLogin(BuildContext context) {
     if (!_key.currentState!.validate()) return;
@@ -65,23 +62,29 @@ class _LoginState extends State<Login> {
     final type = state.userModel.type;
     final cats = state.userModel.listeningCategories;
 
-    switch (type) {
-      case 'listener':
-        context.go(Routes.listenerHome, extra: cats);
-      case 'talker':
-        context.go(Routes.talkerHome, extra: cats);
+    if (type == 'listener') {
+      context.go(Routes.listenerHome, extra: cats);
+      return;
     }
+    if (isCreatorUserType(type)) {
+      final writer = type == UserType.writer.name;
+      context.go(
+        writer ? '${Routes.talkerHome}?mode=writer' : Routes.talkerHome,
+        extra: cats,
+      );
+      return;
+    }
+    context.go(Routes.login);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return BlocProvider(
       create: (_) => sl<AuthBloc>(),
       child: AuthShell(
         title: AppTexts.welcomeMessage,
         subtitle: AppTexts.enterCredentials,
+        heroIcon: Icons.waving_hand_rounded,
         footer: AuthLinkRow(
           prompt: AppTexts.noAccount,
           actionLabel: AppTexts.signup,
@@ -104,95 +107,94 @@ class _LoginState extends State<Login> {
             }
           },
           builder: (context, state) {
-            if (state.requestState == RequestState.loading) {
-              return SizedBox(
-                height: 180,
-                child: Center(child: Lottie.asset(AppImages.loading)),
-              );
-            }
+            final isLoading = state.requestState == RequestState.loading;
 
             return Form(
               key: _key,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    AppTexts.selectRole,
-                    style:
-                        (isDark
-                                ? AppTextStyles.font14White
-                                : AppTextStyles.font14Black)
-                            .copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                  ),
-                  const SizedBox(height: 10),
-                  AuthRoleSelector(
-                    isTalker: isTalker,
-                    onChanged: (talker) => setState(() => isTalker = talker),
-                  ),
-                  const SizedBox(height: AppPadding.large),
-                  CustomTextField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    hintText: AppTexts.enterYourEmail,
-                    prefixIcon: const Icon(Icons.email_outlined),
-                    textInputAction: TextInputAction.next,
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return AppTexts.validatorEmailRequired;
-                      }
-                      if (!AppRegex.email.hasMatch(value)) {
-                        return AppTexts.validatorEmailInvalid;
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: AppPadding.medium),
-                  CustomTextField(
-                    controller: pass,
-                    keyboardType: TextInputType.text,
-                    hintText: AppTexts.enterYourPass,
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    obscureText: true,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submitEmailLogin(context),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return AppTexts.validatorPassRequired;
-                      }
-                      if (!AppRegex.password.hasMatch(value)) {
-                        return AppTexts.validatorPassInvalid;
-                      }
-                      return null;
-                    },
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      onPressed: () => context.push(Routes.forgetPass),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 8,
+                  AuthFormCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AuthSectionHeader(
+                          label: AppTexts.selectRole,
+                          icon: Icons.badge_outlined,
                         ),
-                      ),
-                      child: Text(AppTexts.forgetPass),
+                        AuthRoleSelector(
+                          selected: selectedRole,
+                          onChanged: (role) =>
+                              setState(() => selectedRole = role),
+                        ),
+                        const SizedBox(height: AppPadding.large),
+                        AuthSectionHeader(
+                          label: AppTexts.login,
+                          icon: Icons.lock_outline_rounded,
+                        ),
+                        CustomTextField(
+                          controller: email,
+                          keyboardType: TextInputType.emailAddress,
+                          hintText: AppTexts.enterYourEmail,
+                          prefixIcon: Icon(
+                            Icons.email_outlined,
+                            color: AppColors.primary.withValues(alpha: 0.8),
+                          ),
+                          textInputAction: TextInputAction.next,
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return AppTexts.validatorEmailRequired;
+                            }
+                            if (!AppRegex.email.hasMatch(value)) {
+                              return AppTexts.validatorEmailInvalid;
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: AppPadding.medium),
+                        CustomTextField(
+                          controller: pass,
+                          keyboardType: TextInputType.text,
+                          hintText: AppTexts.enterYourPass,
+                          prefixIcon: Icon(
+                            Icons.lock_outline,
+                            color: AppColors.primary.withValues(alpha: 0.8),
+                          ),
+                          obscureText: true,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submitEmailLogin(context),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return AppTexts.validatorPassRequired;
+                            }
+                            if (!AppRegex.password.hasMatch(value)) {
+                              return AppTexts.validatorPassInvalid;
+                            }
+                            return null;
+                          },
+                        ),
+                        AuthTextLink(
+                          label: AppTexts.forgetPass,
+                          onTap: () => context.push(Routes.forgetPass),
+                        ),
+                        const SizedBox(height: AppPadding.small),
+                        AuthGradientButton(
+                          label: AppTexts.login,
+                          icon: Icons.arrow_forward_rounded,
+                          isLoading: isLoading,
+                          onPressed:
+                              isLoading ? null : () => _submitEmailLogin(context),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: AppPadding.small),
-                  AuthGradientButton(
-                    label: AppTexts.login,
-                    onPressed: () => _submitEmailLogin(context),
                   ),
                   const SizedBox(height: AppPadding.large),
                   AuthOrDivider(label: AppTexts.orContinueWith),
                   const SizedBox(height: AppPadding.large),
                   AuthGoogleButton(
                     label: AppTexts.loginWithGoogle,
-                    onPressed: () => _submitGoogleLogin(context),
+                    onPressed:
+                        isLoading ? null : () => _submitGoogleLogin(context),
                   ),
                 ],
               ),

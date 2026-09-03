@@ -23,6 +23,7 @@ class HomeUpgradeAlert extends StatefulWidget {
 }
 
 class _HomeUpgradeAlertState extends State<HomeUpgradeAlert> {
+  final GlobalKey _contentKey = GlobalKey();
   bool _ready = false;
 
   @override
@@ -38,10 +39,14 @@ class _HomeUpgradeAlertState extends State<HomeUpgradeAlert> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_ready) return widget.child;
+    final content = KeyedSubtree(
+      key: _contentKey,
+      child: widget.child,
+    );
+    if (!_ready) return content;
     return UpgradeAlert(
       upgrader: AppUpgrader.instance,
-      child: widget.child,
+      child: content,
     );
   }
 }

@@ -51,6 +51,8 @@ class ErrorsHandle {
       return AppTexts.roleMismatchListener;
     } else if (errorCode.contains("role_mismatch_talker")) {
       return AppTexts.roleMismatchTalker;
+    } else if (errorCode.contains("role_mismatch_writer")) {
+      return AppTexts.roleMismatchWriter;
     } else if (errorCode.contains("malformed")) {
       return AppTexts.invalidData;
     } else {

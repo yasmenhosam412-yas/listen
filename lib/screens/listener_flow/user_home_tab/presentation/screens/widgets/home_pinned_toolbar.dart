@@ -15,7 +15,7 @@ class HomePinnedToolbarDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onToggleLanguage;
   final void Function(EpisodeModel, Duration, List<EpisodeModel>) onSelectNew;
 
-  static const double height = 56;
+  static const double height = HomeCompactToolbar.height;
 
   @override
   double get minExtent => height;

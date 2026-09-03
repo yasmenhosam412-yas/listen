@@ -1,6 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -23,21 +22,13 @@ class PodcastCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
         child: Ink(
           decoration: BoxDecoration(
             color: HomePageTheme.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
             border: Border.all(color: HomePageTheme.hairline),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: HomePageTheme.isDark ? 0.25 : 0.05,
-                ),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+            boxShadow: HomePageTheme.cardShadow,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,9 +44,9 @@ class PodcastCard extends StatelessWidget {
                       episode.imageUrl.trim().isEmpty
                           ? ColoredBox(
                               color: HomePageTheme.canvas,
-                              child: const Icon(
+                              child: Icon(
                                 Icons.podcasts_rounded,
-                                color: AppColors.primary2,
+                                color: HomePageTheme.inkPrimary,
                                 size: 40,
                               ),
                             )
@@ -64,10 +55,10 @@ class PodcastCard extends StatelessWidget {
                               fit: BoxFit.cover,
                               placeholder: (context, url) => ColoredBox(
                                 color: HomePageTheme.canvas,
-                                child: const Center(
+                                child: Center(
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: AppColors.primary2,
+                                    color: HomePageTheme.inkPrimary,
                                   ),
                                 ),
                               ),
@@ -156,7 +147,7 @@ class PodcastCard extends StatelessWidget {
                         _Stat(
                           Icons.chat_bubble_rounded,
                           episode.stats.commentsCount.toString(),
-                          AppColors.primary2,
+                          HomePageTheme.inkMuted,
                         ),
                         _Stat(
                           Icons.remove_red_eye_rounded,

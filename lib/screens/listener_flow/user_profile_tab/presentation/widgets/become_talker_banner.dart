@@ -39,7 +39,7 @@ class BecomeTalkerBanner extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
-                  Icons.mic_rounded,
+                  Icons.mic_none_rounded,
                   color: AppColors.amberTwo,
                   size: 24,
                 ),
@@ -71,7 +71,7 @@ class BecomeTalkerBanner extends StatelessWidget {
             width: double.infinity,
             child: FilledButton(
               onPressed: () =>
-                  context.push(Routes.talkerHome, extra: categories),
+                  context.go(Routes.talkerHome, extra: categories),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.amberTwo,
                 foregroundColor: Colors.white,

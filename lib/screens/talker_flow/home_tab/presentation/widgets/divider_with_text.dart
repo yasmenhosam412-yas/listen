@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class DividerWithText extends StatelessWidget {
   final String text;
@@ -8,21 +9,23 @@ class DividerWithText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20.0),
+      padding: const EdgeInsets.symmetric(vertical: 20),
       child: Row(
         children: [
-          const Expanded(child: Divider()),
+          Expanded(child: Divider(color: HomePageTheme.hairline)),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               text,
-              style: const TextStyle(
-                color: Colors.grey,
-                fontWeight: FontWeight.bold,
+              style: TextStyle(
+                color: HomePageTheme.inkMuted,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                fontSize: 12,
               ),
             ),
           ),
-          const Expanded(child: Divider()),
+          Expanded(child: Divider(color: HomePageTheme.hairline)),
         ],
       ),
     );

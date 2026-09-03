@@ -18,6 +18,8 @@ The script deploys both functions. To deploy only this one:
 
 | kind | Recipient | Who can send |
 |------|-----------|----------------|
-| `like` | episode owner | listener who liked |
-| `comment` | episode owner | listener who reviewed |
+| `like` | episode owner **or** article author | listener who liked |
+| `comment` | episode owner **or** article author | listener who reviewed / commented |
 | `reply` | comment author | episode host |
+
+For articles, send `articleId` (and omit `episodeId`). The function checks `articles/{articleId}.likedBy` or `.commentedBy`.

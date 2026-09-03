@@ -50,11 +50,15 @@ class _SplashScreenState extends State<SplashScreen> {
                   ? state.categories
                   : state.userModel.listeningCategories;
               context.go(Routes.listenerHome, extra: cats);
-            } else if (state.userType == UserType.talker.name) {
+            } else if (isCreatorUserType(state.userType)) {
               final cats = state.categories.isNotEmpty
                   ? state.categories
                   : state.userModel.listeningCategories;
-              context.go(Routes.talkerHome, extra: cats);
+              final writer = state.userType == UserType.writer.name;
+              context.go(
+                writer ? '${Routes.talkerHome}?mode=writer' : Routes.talkerHome,
+                extra: cats,
+              );
             } else {
               context.go(Routes.login);
             }

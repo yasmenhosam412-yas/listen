@@ -145,6 +145,20 @@ class PodcastAudioHandler extends BaseAudioHandler
     return super.stop();
   }
 
+  /// Stops playback and drops the in-memory queue so the next account starts clean.
+  Future<void> clearPlaybackSession() async {
+    try {
+      _progressTimer?.cancel();
+      await _player.stop();
+      await _playlist.clear();
+      queue.add(const []);
+      mediaItem.add(null);
+      await super.stop();
+    } catch (e) {
+      debugPrint('clearPlaybackSession: $e');
+    }
+  }
+
   @override
   Future<void> setSpeed(double speed) async {
     try {

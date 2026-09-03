@@ -4,9 +4,8 @@ import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import '../../../../../core/utils/app_texts.dart';
 import '../../../../../core/utils/enums.dart';
 import '../../../../../core/widgets/custom_text_field.dart';
-import '../../../../../core/widgets/custom_elevated_button.dart';
-import '../../../../../core/utils/app_colors.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'content_type_selector.dart';
 import 'podcast_image_picker.dart';
 import 'rss_info_card.dart';
@@ -29,6 +28,9 @@ class CreateEpisodeBody extends StatelessWidget {
   final VoidCallback onPickFile;
   final Function(String) onDriveLinkChanged;
   final VoidCallback onPublish;
+  final String? episodeQuotaLabel;
+  final bool rssLocked;
+  final VoidCallback? onRssLocked;
 
   const CreateEpisodeBody({
     super.key,
@@ -46,6 +48,9 @@ class CreateEpisodeBody extends StatelessWidget {
     required this.onPickFile,
     required this.onDriveLinkChanged,
     required this.onPublish,
+    this.episodeQuotaLabel,
+    this.rssLocked = false,
+    this.onRssLocked,
   });
 
   @override
@@ -58,9 +63,23 @@ class CreateEpisodeBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (episodeQuotaLabel != null) ...[
+            Text(
+              episodeQuotaLabel!,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: HomePageTheme.inkMuted,
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           ContentTypeSelector(
             selectedType: contentType,
             onTypeChanged: onTypeChanged,
+            rssLocked: rssLocked,
+            onRssLocked: onRssLocked,
           ),
           const SizedBox(height: 24),
           if (contentType != ContentType.rss) ...[
@@ -119,13 +138,10 @@ class CreateEpisodeBody extends StatelessWidget {
             onChanged: onDriveLinkChanged,
           ),
           const SizedBox(height: 32),
-          SizedBox(
-            height: 52,
-            child: CustomElevatedButton(
-              onPressed: isPublishing ? null : onPublish,
-              text: isPublishing ? AppTexts.loading : 'Publish Content',
-              backgroundColor: AppColors.primary2,
-            ),
+          TalkerInkButton(
+            label: isPublishing ? AppTexts.loading : 'Publish Content',
+            onPressed: isPublishing ? null : onPublish,
+            enabled: !isPublishing,
           ),
           const SizedBox(height: 12),
         ],
@@ -229,14 +245,14 @@ class _EpisodeCategoryPickerState extends State<_EpisodeCategoryPicker> {
                         ? FontWeight.w700
                         : FontWeight.w500,
                     color: selected.toLowerCase() == name.toLowerCase()
-                        ? Colors.white
+                        ? HomePageTheme.canvas
                         : HomePageTheme.inkPrimary,
                   ),
-                  selectedColor: AppColors.primary2,
-                  backgroundColor: HomePageTheme.canvas,
+                  selectedColor: HomePageTheme.inkPrimary,
+                  backgroundColor: HomePageTheme.surface,
                   side: BorderSide(
                     color: selected.toLowerCase() == name.toLowerCase()
-                        ? AppColors.primary2
+                        ? HomePageTheme.inkPrimary
                         : HomePageTheme.hairline,
                   ),
                   shape: RoundedRectangleBorder(

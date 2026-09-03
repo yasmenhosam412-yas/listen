@@ -12,5 +12,7 @@ class Routes{
   static const String search = "/search";
   static const String notifications = "/notifications";
   static const String settings = "/settings";
+  static const String premium = "/premium";
   static const String deepLinkEpisode = "/deepLinkEpisode";
+  static const String adminStories = "/admin_stories";
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -11,7 +10,7 @@ class PublishedTabHeader extends StatelessWidget {
 
   final ValueChanged<String> onSearchChanged;
 
-  static const double height = 96;
+  static const double height = 118;
 
   @override
   Widget build(BuildContext context) {
@@ -19,16 +18,25 @@ class PublishedTabHeader extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       decoration: BoxDecoration(
-        color: HomePageTheme.surface,
-        border: Border(bottom: BorderSide(color: HomePageTheme.hairline)),
+        color: HomePageTheme.canvas,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
+            AppTexts.discover.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1.6,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
             AppTexts.discover,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
               letterSpacing: -0.5,
               color: HomePageTheme.inkPrimary,
@@ -55,21 +63,21 @@ class PublishedTabHeader extends StatelessWidget {
                   size: 22,
                 ),
                 filled: true,
-                fillColor: HomePageTheme.canvas,
+                fillColor: HomePageTheme.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(color: HomePageTheme.hairline),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: AppColors.primary2,
-                    width: 1.5,
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(
+                    color: HomePageTheme.inkPrimary,
+                    width: 1.2,
                   ),
                 ),
               ),

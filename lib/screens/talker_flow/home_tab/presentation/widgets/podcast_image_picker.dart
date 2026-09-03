@@ -1,8 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../../../core/utils/app_colors.dart';
-import '../../../../../core/utils/app_text_styles.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class PodcastImagePicker extends StatelessWidget {
   final File? selectedImage;
@@ -34,16 +33,10 @@ class PodcastImagePicker extends StatelessWidget {
           height: height,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: Colors.grey.shade200),
+            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+            color: HomePageTheme.surface,
+            boxShadow: HomePageTheme.cardShadow,
+            border: Border.all(color: HomePageTheme.hairline),
           ),
           child: _buildImageContent(),
         ),
@@ -53,37 +46,50 @@ class PodcastImagePicker extends StatelessWidget {
 
   Widget _buildImageContent() {
     if (selectedImage != null) {
-      return Image.file(
-        selectedImage!,
-        fit: BoxFit.cover,
-      );
+      return Image.file(selectedImage!, fit: BoxFit.cover);
     } else if (imageUrl != null && imageUrl!.isNotEmpty) {
       return CachedNetworkImage(
         imageUrl: imageUrl!,
         fit: BoxFit.cover,
-        placeholder: (context, url) => const Center(
+        placeholder: (context, url) => Center(
           child: CircularProgressIndicator(
             strokeWidth: 2,
-            color: AppColors.primary2,
+            color: HomePageTheme.inkPrimary,
           ),
         ),
-        errorWidget: (context, url, error) => const Icon(Icons.error),
+        errorWidget: (context, url, error) => Icon(
+          Icons.error_outline_rounded,
+          color: HomePageTheme.inkMuted,
+        ),
       );
     } else {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
-            Icons.add_a_photo_outlined,
-            size: 40,
-            color: AppColors.primary2,
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: HomePageTheme.surfaceMuted,
+              borderRadius: BorderRadius.circular(HomePageTheme.radiusSm),
+            ),
+            child: Icon(
+              Icons.add_a_photo_outlined,
+              size: 24,
+              color: HomePageTheme.inkPrimary,
+            ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.font14Black.copyWith(
-              color: Colors.grey,
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: HomePageTheme.inkMuted,
+              ),
             ),
           ),
         ],

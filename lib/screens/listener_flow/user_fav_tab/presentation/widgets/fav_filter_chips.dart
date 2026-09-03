@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -89,31 +88,15 @@ class _Chip extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary2],
-                  )
-                : null,
+            borderRadius: BorderRadius.circular(14),
             color: selected
-                ? null
+                ? HomePageTheme.inkPrimary
                 : (outlined ? Colors.transparent : HomePageTheme.surface),
             border: Border.all(
               color: selected
                   ? Colors.transparent
-                  : (outlined
-                      ? AppColors.primary2.withValues(alpha: 0.45)
-                      : AppColors.primary2.withValues(alpha: 0.22)),
+                  : HomePageTheme.hairline,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.28),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -122,10 +105,8 @@ class _Chip extends StatelessWidget {
                 icon,
                 size: 15,
                 color: selected
-                    ? Colors.white
-                    : (outlined
-                        ? AppColors.primary2
-                        : AppColors.primary2.withValues(alpha: 0.9)),
+                    ? HomePageTheme.canvas
+                    : HomePageTheme.inkMuted,
               ),
               const SizedBox(width: 6),
               Text(
@@ -134,10 +115,8 @@ class _Chip extends StatelessWidget {
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: selected
-                      ? Colors.white
-                      : (outlined
-                          ? AppColors.primary2
-                          : HomePageTheme.inkPrimary),
+                      ? HomePageTheme.canvas
+                      : HomePageTheme.inkPrimary,
                 ),
               ),
             ],

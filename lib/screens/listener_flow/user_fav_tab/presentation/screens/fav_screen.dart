@@ -87,9 +87,9 @@ class _FavScreenState extends State<FavScreen> {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        const Color(
-                          0xFFE53935,
-                        ).withValues(alpha: HomePageTheme.isDark ? 0.18 : 0.12),
+                        const Color(0xFFC45C26).withValues(
+                          alpha: HomePageTheme.isDark ? 0.16 : 0.12,
+                        ),
                         Colors.transparent,
                       ],
                     ),

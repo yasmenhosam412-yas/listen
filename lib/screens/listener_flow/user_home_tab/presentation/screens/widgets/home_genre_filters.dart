@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 
@@ -139,31 +138,13 @@ class _GenreChip extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary2],
-                  )
-                : null,
+            borderRadius: BorderRadius.circular(14),
             color: selected
-                ? null
-                : (HomePageTheme.isDark
-                      ? Colors.white10
-                      : HomePageTheme.surface),
+                ? HomePageTheme.inkPrimary
+                : HomePageTheme.surface,
             border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : AppColors.primary2.withValues(alpha: 0.22),
+              color: selected ? Colors.transparent : HomePageTheme.hairline,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.28),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -172,8 +153,8 @@ class _GenreChip extends StatelessWidget {
                 icon,
                 size: 16,
                 color: selected
-                    ? Colors.white
-                    : AppColors.primary2.withValues(alpha: 0.9),
+                    ? HomePageTheme.canvas
+                    : HomePageTheme.inkMuted,
               ),
               const SizedBox(width: 6),
               Text(
@@ -181,7 +162,9 @@ class _GenreChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : HomePageTheme.inkPrimary,
+                  color: selected
+                      ? HomePageTheme.canvas
+                      : HomePageTheme.inkPrimary,
                 ),
               ),
             ],

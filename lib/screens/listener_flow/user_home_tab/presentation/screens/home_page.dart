@@ -13,6 +13,7 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/scroll_to_top_button.dart';
+import 'package:liste/core/monetization/banner_ad_widget.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
@@ -463,8 +464,8 @@ class PodcastHomePageAllCategoriesState
                               shape: BoxShape.circle,
                               gradient: RadialGradient(
                                 colors: [
-                                  AppColors.primary.withValues(
-                                    alpha: HomePageTheme.isDark ? 0.18 : 0.14,
+                                  AppColors.amber.withValues(
+                                    alpha: HomePageTheme.isDark ? 0.16 : 0.18,
                                   ),
                                   Colors.transparent,
                                 ],
@@ -535,6 +536,7 @@ class PodcastHomePageAllCategoriesState
                               ),
                             ),
                             const SliverToBoxAdapter(child: HomeReminderyAd()),
+                            const SliverToBoxAdapter(child: HomeBannerAd()),
                             SliverToBoxAdapter(
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(

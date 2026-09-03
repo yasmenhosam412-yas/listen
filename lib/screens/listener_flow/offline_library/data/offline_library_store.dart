@@ -58,6 +58,21 @@ class OfflineLibraryStore {
     }
   }
 
+  Future<void> clearAll() async {
+    await init();
+    final items = getAll();
+    for (final item in items) {
+      await _deleteFile(item.localPath);
+    }
+    await _box?.clear();
+    try {
+      if (_audioDir != null && await _audioDir!.exists()) {
+        await _audioDir!.delete(recursive: true);
+        await _audioDir!.create(recursive: true);
+      }
+    } catch (_) {}
+  }
+
   Future<void> _deleteFile(String path) async {
     try {
       final file = File(path);
