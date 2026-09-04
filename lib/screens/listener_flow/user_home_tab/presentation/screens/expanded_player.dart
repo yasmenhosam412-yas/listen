@@ -298,7 +298,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         return list;
                       }()
                     : isQuranEpisode(widget.podcast)
-                    ? allQuranSurahEpisodes()
+                    ? allQuranSurahEpisodes(
+                        reciter: reciterForEpisode(widget.podcast),
+                      )
                     : _collectEpisodes(homeState);
 
                 final displayEpisode = episodes.firstWhere(

@@ -79,6 +79,15 @@ class _ReaderScaffold extends StatelessWidget {
                   color: HomePageTheme.inkPrimary,
                 ),
               ),
+            if (canEdit)
+              IconButton(
+                tooltip: AppTexts.deleteArticle,
+                onPressed: () => _confirmDelete(context, article),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  color: HomePageTheme.inkPrimary,
+                ),
+              ),
           ],
         ),
         body: ListView(
@@ -167,5 +176,34 @@ class _ReaderScaffold extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmDelete(BuildContext context, Article article) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HomePageTheme.surface,
+        title: Text(AppTexts.deleteArticle),
+        content: Text(AppTexts.confirmDeleteArticle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppTexts.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: HomePageTheme.inkPrimary,
+              foregroundColor: HomePageTheme.canvas,
+            ),
+            child: Text(AppTexts.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await context.read<ArticlesCubit>().delete(article);
+    if (!context.mounted) return;
+    if (deleted) Navigator.of(context).pop();
   }
 }

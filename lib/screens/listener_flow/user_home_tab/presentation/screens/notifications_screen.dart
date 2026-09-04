@@ -115,6 +115,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           accent: AppColors.primary,
           label: AppTexts.notificationKindEpisode,
         );
+      case 'challenge_invite':
+      case 'challenge_accepted':
+      case 'challenge_declined':
+      case 'challenge_cancelled':
+      case 'challenge_completed':
+        return _NoticeStyle(
+          icon: Icons.sports_kabaddi_rounded,
+          accent: const Color(0xFFE85D04),
+          label: AppTexts.notificationKindChallenge,
+        );
       default:
         return _NoticeStyle(
           icon: Icons.notifications_rounded,
@@ -156,6 +166,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _openItem(Map<String, dynamic> item) {
     final payload = NotificationService.payloadFromInboxRow(item);
+    final kind = _kindOf(item);
+    final challengeId = payload['challengeId'];
+    if (kind.startsWith('challenge') ||
+        (challengeId != null && challengeId.toString().isNotEmpty)) {
+      NotificationService.navigateFromNotificationPayload(payload);
+      return;
+    }
     final episodeId = payload['episodeId'] ?? payload['uuid'];
     final podcastId = payload['podcastId'] ?? payload['channelId'];
     final articleId = payload['articleId'];

@@ -4,7 +4,9 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class NoPlanSection extends StatelessWidget {
-  const NoPlanSection({super.key});
+  const NoPlanSection({super.key, this.onCreate});
+
+  final VoidCallback? onCreate;
 
   @override
   Widget build(BuildContext context) {

@@ -21,7 +21,6 @@ import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_brand.dart';
-import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/theme/app_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
@@ -135,6 +134,9 @@ void main() async {
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('ar')],
       path: 'assets/lang',
+      fallbackLocale: const Locale('en'),
+      useOnlyLangCode: true,
+      useFallbackTranslations: true,
       saveLocale: true,
       child: MultiBlocProvider(
         providers: [
@@ -279,8 +281,8 @@ class _MainAppState extends State<MainApp> {
     return BlocBuilder<ThemeCubit, ThemeMode>(
       builder: (context, themeMode) {
         return MaterialApp.router(
-          title: AppTexts.appName,
-          onGenerateTitle: (context) => AppTexts.appName,
+          title: AppBrand.english,
+          onGenerateTitle: (context) => 'app_name'.tr(context: context),
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
@@ -296,7 +298,7 @@ class _MainAppState extends State<MainApp> {
             final isArabic = context.locale.languageCode == 'ar';
             SystemChrome.setApplicationSwitcherDescription(
               ApplicationSwitcherDescription(
-                label: AppTexts.appName,
+                label: 'app_name'.tr(context: context),
                 primaryColor: Theme.of(context).colorScheme.primary.toARGB32(),
               ),
             );

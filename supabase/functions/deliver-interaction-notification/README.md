@@ -21,5 +21,12 @@ The script deploys both functions. To deploy only this one:
 | `like` | episode owner **or** article author | listener who liked |
 | `comment` | episode owner **or** article author | listener who reviewed / commented |
 | `reply` | comment author | episode host |
+| `challenge_invite` | opponent | host who created the duel |
+| `challenge_accepted` | host | opponent who accepted |
+| `challenge_declined` | host | opponent who declined |
+| `challenge_cancelled` | opponent | host who cancelled |
+| `challenge_completed` | the other duelist | participant after win / draw / time-up |
 
 For articles, send `articleId` (and omit `episodeId`). The function checks `articles/{articleId}.likedBy` or `.commentedBy`.
+
+For challenges, send `challengeId`. The function checks `listening_challenges/{challengeId}` and that the sender is a participant.

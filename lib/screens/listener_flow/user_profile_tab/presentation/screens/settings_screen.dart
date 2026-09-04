@@ -51,6 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   File? _imageFile;
   final _picker = ImagePicker();
   late final Set<String> _selectedCategories;
+  bool _loggingOut = false;
 
   @override
   void initState() {
@@ -148,9 +149,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: HomePageTheme.pageTheme(context),
-      child: Scaffold(
+    return PopScope(
+      canPop: !_loggingOut,
+      child: Theme(
+        data: HomePageTheme.pageTheme(context),
+        child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: Stack(
           children: [
@@ -229,6 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 context.push(Routes.adminStories),
                             onLogout: _handleLogout,
                             onDelete: _handleDeleteAccount,
+                            loggingOut: _loggingOut,
                           ),
                         ],
                       ),
@@ -237,13 +241,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
             ),
+            if (_loggingOut)
+              const ModalBarrier(
+                dismissible: false,
+                color: Color(0x66000000),
+              ),
+            if (_loggingOut)
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 22,
+                  ),
+                  decoration: BoxDecoration(
+                    color: HomePageTheme.surface,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 3,
+                          color: AppColors.primary2,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        AppTexts.pleaseWait,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: HomePageTheme.inkPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
+      ),
       ),
     );
   }
 
   Future<void> _handleLogout() async {
+    if (_loggingOut) return;
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (context) => _SettingsDialog(
@@ -255,9 +307,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (shouldLogout != true) return;
     if (!mounted) return;
-    await AppSessionReset.logout(context);
-    if (!mounted) return;
-    context.go(Routes.login);
+    setState(() => _loggingOut = true);
+    try {
+      await AppSessionReset.logout(context);
+      if (!mounted) return;
+      context.go(Routes.login);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loggingOut = false);
+      Toasts.displayToast(AppTexts.unexpectedError);
+    }
   }
 
   Future<void> _handleDeleteAccount() async {
@@ -846,12 +905,14 @@ class _AccountActionsCard extends StatelessWidget {
     required this.onDelete,
     required this.onStoryAdmin,
     required this.showStoryAdmin,
+    this.loggingOut = false,
   });
 
   final VoidCallback onLogout;
   final VoidCallback onDelete;
   final VoidCallback onStoryAdmin;
   final bool showStoryAdmin;
+  final bool loggingOut;
 
   @override
   Widget build(BuildContext context) {
@@ -860,9 +921,10 @@ class _AccountActionsCard extends StatelessWidget {
         children: [
           _ActionRow(
             icon: Icons.logout_rounded,
-            title: AppTexts.logout,
+            title: loggingOut ? AppTexts.pleaseWait : AppTexts.logout,
             color: HomePageTheme.inkPrimary,
-            onTap: onLogout,
+            onTap: loggingOut ? null : onLogout,
+            loading: loggingOut,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -872,7 +934,7 @@ class _AccountActionsCard extends StatelessWidget {
             icon: Icons.delete_forever_rounded,
             title: AppTexts.deleteAccount,
             color: Colors.redAccent,
-            onTap: onDelete,
+            onTap: loggingOut ? null : onDelete,
           ),
         ],
       ),
@@ -886,12 +948,14 @@ class _ActionRow extends StatelessWidget {
     required this.title,
     required this.color,
     required this.onTap,
+    this.loading = false,
   });
 
   final IconData icon;
   final String title;
   final Color color;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -922,7 +986,17 @@ class _ActionRow extends StatelessWidget {
                 ),
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: HomePageTheme.inkMuted),
+            if (loading)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: AppColors.primary2,
+                ),
+              )
+            else
+              Icon(Icons.chevron_right_rounded, color: HomePageTheme.inkMuted),
           ],
         ),
       ),

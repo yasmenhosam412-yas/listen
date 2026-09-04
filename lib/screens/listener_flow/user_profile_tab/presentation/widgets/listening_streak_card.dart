@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/streak_share_poster.dart';
 import 'section_header.dart';
 
 class ListeningStreakCard extends StatefulWidget {
@@ -23,6 +25,12 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
     _load();
   }
 
+  Future<void> _shareStreak() async {
+    if (_info.currentStreak <= 0) return;
+    HapticFeedback.selectionClick();
+    await showStreakShareSheet(context: context, info: _info);
+  }
+
   Future<void> _load() async {
     final info = await _store.getInfo();
     if (mounted) {
@@ -35,22 +43,53 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
 
   @override
   Widget build(BuildContext context) {
+    final lit = _info.currentStreak > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeader(title: AppTexts.listeningStreak),
+        SectionHeader(
+          title: AppTexts.listeningStreak,
+          trailing: lit ? AppTexts.share : null,
+          trailingIcon: lit ? Icons.ios_share_rounded : null,
+          onTrailingTap: lit ? _shareStreak : null,
+        ),
         const SizedBox(height: 12),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: HomePageTheme.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: HomePageTheme.hairline),
-            boxShadow: HomePageTheme.cardShadow,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: lit
+                  ? const [
+                      Color(0xFF2A0E08),
+                      Color(0xFF1B0B06),
+                      Color(0xFF4A160A),
+                    ]
+                  : [
+                      HomePageTheme.surface,
+                      HomePageTheme.surface,
+                    ],
+            ),
+            border: Border.all(
+              color: lit
+                  ? AppColors.amberTwo.withValues(alpha: 0.28)
+                  : HomePageTheme.hairline,
+            ),
+            boxShadow: lit
+                ? [
+                    BoxShadow(
+                      color: const Color(0xFFE85D04).withValues(alpha: 0.22),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ]
+                : HomePageTheme.cardShadow,
           ),
           child: _loading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 88,
                   child: Center(
                     child: SizedBox(
@@ -58,7 +97,7 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                       height: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: AppColors.primary2,
+                        color: lit ? AppColors.amberTwo : AppColors.primary2,
                       ),
                     ),
                   ),
@@ -72,11 +111,27 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: _info.currentStreak > 0
-                                  ? [Colors.deepOrange, Colors.orange.shade700]
-                                  : [Colors.grey.shade500, Colors.grey.shade400],
+                              colors: lit
+                                  ? const [
+                                      Color(0xFFFF6B35),
+                                      Color(0xFFFFB441),
+                                    ]
+                                  : [
+                                      Colors.grey.shade500,
+                                      Colors.grey.shade400,
+                                    ],
                             ),
                             borderRadius: BorderRadius.circular(14),
+                            boxShadow: lit
+                                ? [
+                                    BoxShadow(
+                                      color: const Color(0xFFFF6B35)
+                                          .withValues(alpha: 0.45),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Icon(
                             _info.listenedToday
@@ -96,7 +151,9 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                                 style: TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
-                                  color: HomePageTheme.inkPrimary,
+                                  color: lit
+                                      ? Colors.white
+                                      : HomePageTheme.inkPrimary,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -105,7 +162,11 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                                     ? AppTexts.streakKeepGoing
                                     : AppTexts.streakListenToday,
                                 style: TextStyle(
-                                  color: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
+                                  color: lit
+                                      ? const Color(0xFFFFD7A8)
+                                      : HomePageTheme.inkPrimary.withValues(
+                                          alpha: 0.55,
+                                        ),
                                   fontSize: 13,
                                 ),
                               ),
@@ -119,8 +180,17 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.amber.withValues(alpha: 0.12),
+                              color: lit
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : AppColors.amber.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
+                              border: lit
+                                  ? Border.all(
+                                      color: AppColors.amberTwo.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                    )
+                                  : null,
                             ),
                             child: Column(
                               children: [
@@ -128,15 +198,21 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                                   AppTexts.streakBest,
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: HomePageTheme.inkPrimary.withValues(alpha: 0.5),
+                                    color: lit
+                                        ? Colors.white.withValues(alpha: 0.55)
+                                        : HomePageTheme.inkPrimary.withValues(
+                                            alpha: 0.5,
+                                          ),
                                   ),
                                 ),
                                 Text(
                                   '${_info.longestStreak}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
-                                    color: AppColors.amberTwo,
+                                    color: lit
+                                        ? AppColors.amberTwo
+                                        : AppColors.amberTwo,
                                   ),
                                 ),
                               ],
@@ -149,8 +225,10 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: List.generate(7, (i) {
                         final active = _info.last7DaysActive[i];
-                        final day = DateTime.now().subtract(Duration(days: 6 - i));
-                        final label = _weekdayShort(context, day.weekday);
+                        final day = DateTime.now().subtract(
+                          Duration(days: 6 - i),
+                        );
+                        final label = streakWeekdayShort(context, day.weekday);
                         return Column(
                           children: [
                             AnimatedContainer(
@@ -160,16 +238,28 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: active
-                                    ? AppColors.primary2
-                                    : HomePageTheme.canvas,
+                                    ? (lit
+                                          ? AppColors.amberTwo
+                                          : AppColors.primary2)
+                                    : (lit
+                                          ? Colors.white.withValues(alpha: 0.08)
+                                          : HomePageTheme.canvas),
                                 border: active
                                     ? null
-                                    : Border.all(color: HomePageTheme.hairline),
+                                    : Border.all(
+                                        color: lit
+                                            ? Colors.white.withValues(
+                                                alpha: 0.18,
+                                              )
+                                            : HomePageTheme.hairline,
+                                      ),
                               ),
                               child: active
-                                  ? const Icon(
+                                  ? Icon(
                                       Icons.check_rounded,
-                                      color: Colors.white,
+                                      color: lit
+                                          ? const Color(0xFF3A1208)
+                                          : Colors.white,
                                       size: 16,
                                     )
                                   : null,
@@ -180,25 +270,43 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: HomePageTheme.inkPrimary.withValues(alpha: 0.45),
+                                color: lit
+                                    ? Colors.white.withValues(alpha: 0.55)
+                                    : HomePageTheme.inkPrimary.withValues(
+                                        alpha: 0.45,
+                                      ),
                               ),
                             ),
                           ],
                         );
                       }),
                     ),
+                    if (lit) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _shareStreak,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.amberTwo,
+                            foregroundColor: const Color(0xFF3A1208),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          icon: const Icon(Icons.ios_share_rounded, size: 18),
+                          label: Text(
+                            AppTexts.share,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
         ),
       ],
     );
-  }
-
-  String _weekdayShort(BuildContext context, int weekday) {
-    const en = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    const ar = ['ن', 'ث', 'ر', 'خ', 'ج', 'س', 'ح'];
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
-    final labels = isAr ? ar : en;
-    return labels[(weekday - 1) % 7];
   }
 }

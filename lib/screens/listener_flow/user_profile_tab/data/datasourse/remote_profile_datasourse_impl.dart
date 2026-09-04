@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
@@ -5,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
+import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
@@ -339,10 +341,16 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
           'completedList': completedList,
         }, SetOptions(merge: true));
       }
+      unawaited(
+        ChallengesStore().recordCompletion(userId, userProgress.uuid),
+      );
     } else {
       await docRef.set({
         'completedList': [userProgress.toMap()],
       });
+      unawaited(
+        ChallengesStore().recordCompletion(userId, userProgress.uuid),
+      );
     }
   }
 

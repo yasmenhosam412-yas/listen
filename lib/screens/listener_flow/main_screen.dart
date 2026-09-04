@@ -23,6 +23,8 @@ import 'package:liste/screens/listener_flow/offline_library/presentation/offline
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
+import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
+import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
 import 'package:liste/screens/listener_flow/writers_tab/presentation/writers_tab.dart';
@@ -47,6 +49,7 @@ class MainScreenListener extends StatefulWidget {
   final String? type;
   final String? channelId;
   final String? articleId;
+  final String? open;
 
   const MainScreenListener({
     super.key,
@@ -55,6 +58,7 @@ class MainScreenListener extends StatefulWidget {
     this.type,
     this.channelId,
     this.articleId,
+    this.open,
   });
 
   @override
@@ -82,6 +86,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   int _lastSavedSeconds = -1;
   bool _streakRecordedThisSession = false;
+  Duration? _trackedDuration;
+  int _audioLoadGen = 0;
 
   Offset? _fabOffset;
   Offset? _fabPointerStart;
@@ -147,6 +153,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
           ),
         );
       }
+
+      if (widget.open == 'challenges') {
+        openChallengesPage(context);
+      }
     });
   }
 
@@ -177,6 +187,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
         currentIndex = 2;
         _tabEverOpened[2] = true;
         _tabPageCache[2] = null;
+      });
+    }
+    if (widget.open == 'challenges' && oldWidget.open != 'challenges') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        openChallengesPage(context);
       });
     }
   }
@@ -235,7 +251,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
       case 2:
         return WritersTab(openArticleId: widget.articleId);
       case 3:
-        return QuranTab(key: _quranTabKey, onSelectNew: _onSelectNewPodcast);
+        return QuranTab(
+          key: _quranTabKey,
+          onSelectNew: _onSelectNewPodcast,
+          playingQuranSurah: () {
+            final current = currentPodcast;
+            if (current == null || !isQuranEpisode(current)) return null;
+            return quranSurahNumber(current);
+          },
+        );
       case 4:
         return FavScreen(onSelectNew: _onSelectNewPodcast);
       case 5:
@@ -250,16 +274,35 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _listenToAudioHandler() {
     _playbackStateSub = audioHandler.playbackState.listen((state) async {
-      if (state.processingState != AudioProcessingState.completed) return;
-      final episode = _resolveFinishedEpisode(state);
+      if (state.processingState == AudioProcessingState.completed) {
+        final episode = _resolveFinishedEpisode(state);
+        if (episode != null) {
+          await _onEpisodeFinished(episode, state);
+        }
+        return;
+      }
+      if (!state.playing) return;
+      final episode = currentPodcast ?? _resolveFinishedEpisode(state);
       if (episode == null) return;
-      await _onEpisodeFinished(episode, state);
+      _maybeFinishFromPosition(episode, state.position);
     });
   }
 
   void _listenToActiveEpisodeChanges() {
     _mediaItemSub = audioHandler.mediaItem.listen((item) {
       if (!mounted || item == null) return;
+      final newUuid = (item.extras?['uuid'] as String?)?.trim() ?? '';
+      final previous = currentPodcast;
+      if (previous != null &&
+          previous.uuid.isNotEmpty &&
+          newUuid.isNotEmpty &&
+          previous.uuid != newUuid) {
+        _maybeFinishFromPosition(
+          previous,
+          Duration(seconds: _lastSavedSeconds.clamp(0, 1 << 30)),
+          duration: _trackedDuration,
+        );
+      }
       _syncFromAudioHandler(item: item);
     });
   }
@@ -376,12 +419,37 @@ class _MainScreenListenerState extends State<MainScreenListener>
     return index < queue.length - 1;
   }
 
+  bool _isEffectivelyFinished(Duration position, Duration? duration) {
+    if (duration == null || duration.inSeconds < 10) return false;
+    if (position.inSeconds <= 0) return false;
+    if (position >= duration) return true;
+    final remaining = duration - position;
+    if (remaining.inSeconds <= 12) return true;
+    return position.inMilliseconds / duration.inMilliseconds >= 0.9;
+  }
+
+  void _maybeFinishFromPosition(
+    EpisodeModel episode,
+    Duration position, {
+    Duration? duration,
+  }) {
+    if (_lastCompletedEpisodeUuid == episode.uuid) return;
+    if (!_isEffectivelyFinished(
+      position,
+      duration ?? _currentAudioDuration(),
+    )) {
+      return;
+    }
+    unawaited(_onEpisodeFinished(episode, audioHandler.playbackState.value));
+  }
+
   /// Called when a single episode ends — not when an entire series/queue is done.
   Future<void> _onEpisodeFinished(
     EpisodeModel episode,
     PlaybackState state, {
     bool stopPlayback = false,
   }) async {
+    if (episode.uuid.isEmpty) return;
     if (_lastCompletedEpisodeUuid == episode.uuid) return;
     _lastCompletedEpisodeUuid = episode.uuid;
 
@@ -403,6 +471,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
+      unawaited(ChallengesStore().recordCompletion(uid, episode.uuid));
       context.read<ProfileBloc>().add(
         SaveUserCompletedEvent(
           UserProgressModel(
@@ -466,6 +535,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
     Duration progress,
     List<EpisodeModel> episodes,
   ) {
+    if (isQuranEpisode(podcast)) {
+      final premium = context.read<PremiumCubit>().state.isPremium;
+      podcast = accessibleQuranEpisode(podcast, isPremium: premium);
+      episodes = [
+        for (final episode in episodes)
+          accessibleQuranEpisode(episode, isPremium: premium),
+      ];
+    }
     final alreadyCurrent =
         currentPodcast?.uuid == podcast.uuid && showMiniPlayer;
     if (alreadyCurrent) {
@@ -488,9 +565,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
     List<EpisodeModel> episodes,
   ) {
     _lastCompletedEpisodeUuid = null;
+    var playlist = episodes;
+    if (isQuranEpisode(podcast)) {
+      final selected = episodes.where(isQuranEpisode).toList();
+      playlist = selected.length > 1
+          ? selected
+          : allQuranSurahEpisodes(reciter: reciterForEpisode(podcast));
+    }
     setState(() {
       currentPodcast = podcast;
-      currentPodcastEpisodes = episodes;
+      currentPodcastEpisodes = playlist;
       showMiniPlayer = true;
     });
 
@@ -535,13 +619,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   void _hydrateQuranQueue(EpisodeModel episode) {
-    if (currentPodcastEpisodes.length >= 114 &&
-        currentPodcastEpisodes.any((e) => e.uuid == episode.uuid)) {
-      return;
-    }
-    final all = allQuranSurahEpisodes();
+    final reciter = reciterForEpisode(episode);
+    final alreadyThisReciter =
+        currentPodcastEpisodes.length >= 114 &&
+        currentPodcastEpisodes.any((e) => e.uuid == episode.uuid) &&
+        reciterForEpisode(currentPodcastEpisodes.first).id == reciter.id;
+    if (alreadyThisReciter) return;
+    final all = allQuranSurahEpisodes(reciter: reciter);
     setState(() => currentPodcastEpisodes = all);
-    _growPlaybackQueue(all, episode);
+    // _loadAudio owns the player queue so two reciters never overlap.
   }
 
   void _syncEpisodesFromHomeState(HomeState state) {
@@ -611,7 +697,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
     int progress = 0,
     bool autoPlay = true,
   }) async {
+    final gen = ++_audioLoadGen;
     try {
+      await audioHandler.stopEngine();
+      if (gen != _audioLoadGen) return;
+
       final playlist = currentPodcastEpisodes
           .where((e) => e.mediaUrl.trim().isNotEmpty)
           .toList();
@@ -642,14 +732,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
             ? (startIndex < 0 ? 0 : startIndex)
             : 0;
 
-        await audioHandler.updateQueue(mediaItems);
-        await audioHandler.player.seek(
-          Duration(seconds: progress),
-          index: playIndex,
+        if (gen != _audioLoadGen) return;
+        await audioHandler.replaceQueue(
+          mediaItems,
+          initialIndex: playIndex,
+          initialPosition: Duration(seconds: progress),
+          play: canAutoPlay,
         );
+        if (gen != _audioLoadGen) return;
 
         if (canAutoPlay) {
-          await audioHandler.play();
           _startProgressSaving(podcast.uuid);
         } else if (autoPlay) {
           Toasts.displayToast(AppTexts.maxVolume, backGround: Colors.orange);
@@ -661,8 +753,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
       if (autoPlay) {
         final vol = await SystemVolume.getVolume();
+        if (gen != _audioLoadGen) return;
         if (vol > 0.0) {
           await audioHandler.updateMediaItem(mediaItem);
+          if (gen != _audioLoadGen) return;
           _startProgressSaving(podcast.uuid);
         } else {
           await audioHandler.setMediaItemWithoutPlay(mediaItem);
@@ -672,6 +766,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         await audioHandler.setMediaItemWithoutPlay(mediaItem);
       }
     } catch (e) {
+      if (gen != _audioLoadGen) return;
       Toasts.displayToast(
         AppTexts.problemLoadingPodcast,
         backGround: Colors.red,
@@ -753,6 +848,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   void _saveProgress(EpisodeModel podcast, Duration position) {
     _lastSavedSeconds = position.inSeconds;
+    _trackedDuration = _currentAudioDuration();
     _progressStore.saveProgress(podcast.uuid, position);
     _maybeRecordListeningStreak(position);
 
@@ -782,6 +878,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ),
       ),
     );
+    _maybeFinishFromPosition(podcast, position);
   }
 
   @override

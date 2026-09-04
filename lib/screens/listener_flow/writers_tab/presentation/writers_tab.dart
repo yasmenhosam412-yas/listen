@@ -1,11 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/controller/articles_cubit.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/pages/article_editor_page.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/pages/article_reader_page.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_card.dart';
 
@@ -35,6 +39,29 @@ class _WritersTabBody extends StatefulWidget {
 class _WritersTabBodyState extends State<_WritersTabBody> {
   String _query = '';
   bool _openedDeepLink = false;
+  bool _openingEditor = false;
+
+  Future<void> _openNewArticle() async {
+    if (_openingEditor) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+
+    final cubit = context.read<ArticlesCubit>();
+    final premium = CreatorAccess.isPremium(context);
+
+    setState(() => _openingEditor = true);
+    try {
+      final count = premium ? 0 : await cubit.countMine(uid);
+      if (!mounted) return;
+      if (!CreatorAccess.guardArticle(context, articleCount: count)) return;
+      await ArticleEditorPage.open(context);
+    } finally {
+      if (mounted) setState(() => _openingEditor = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,14 +88,48 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  AppTexts.navWriters,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: HomePageTheme.inkPrimary,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        AppTexts.navWriters,
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: HomePageTheme.inkPrimary,
+                        ),
+                      ),
+                    ),
+                    Material(
+                      color: HomePageTheme.inkPrimary,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        onTap: _openingEditor ? null : _openNewArticle,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Tooltip(
+                          message: AppTexts.newArticle,
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: _openingEditor
+                                ? Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: HomePageTheme.canvas,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.add_rounded,
+                                    color: HomePageTheme.canvas,
+                                    size: 24,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -125,8 +186,19 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
             child: BlocConsumer<ArticlesCubit, ArticlesState>(
               listenWhen: (prev, curr) =>
                   prev.requestState != curr.requestState ||
-                  prev.articles != curr.articles,
-              listener: (context, state) => _maybeOpenDeepLink(context, state),
+                  prev.articles != curr.articles ||
+                  prev.error != curr.error ||
+                  prev.successMessage != curr.successMessage,
+              listener: (context, state) {
+                if (state.error != null && state.error!.isNotEmpty) {
+                  Toasts.displayToast(state.error!);
+                }
+                if (state.successMessage != null &&
+                    state.successMessage!.isNotEmpty) {
+                  Toasts.displayToast(state.successMessage!);
+                }
+                _maybeOpenDeepLink(context, state);
+              },
               builder: (context, state) {
                 if (state.requestState == RequestState.loading &&
                     state.articles.isEmpty) {
@@ -160,6 +232,17 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                               color: HomePageTheme.inkPrimary,
                             ),
                           ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed:
+                                _openingEditor ? null : _openNewArticle,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: HomePageTheme.inkPrimary,
+                              foregroundColor: HomePageTheme.canvas,
+                            ),
+                            icon: const Icon(Icons.edit_rounded, size: 18),
+                            label: Text(AppTexts.newArticle),
+                          ),
                         ],
                       ),
                     ),
@@ -176,12 +259,23 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final article = articles[index];
+                      final uid = FirebaseAuth.instance.currentUser?.uid;
+                      final mine = uid != null && uid == article.authorId;
                       return ArticleCard(
                         article: article,
                         onTap: () => ArticleReaderPage.open(context, article),
                         onLike: () => ArticleInteractions.like(context, article),
                         onComment: () =>
                             ArticleInteractions.comment(context, article),
+                        onEdit: mine
+                            ? () => ArticleEditorPage.open(
+                                  context,
+                                  article: article,
+                                )
+                            : null,
+                        onDelete: mine
+                            ? () => _confirmDelete(article)
+                            : null,
                       );
                     },
                   ),
@@ -192,6 +286,33 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
         ],
       ),
     );
+  }
+
+  Future<void> _confirmDelete(Article article) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HomePageTheme.surface,
+        title: Text(AppTexts.deleteArticle),
+        content: Text(AppTexts.confirmDeleteArticle),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppTexts.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: HomePageTheme.inkPrimary,
+              foregroundColor: HomePageTheme.canvas,
+            ),
+            child: Text(AppTexts.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await context.read<ArticlesCubit>().delete(article);
   }
 
   void _maybeOpenDeepLink(BuildContext context, ArticlesState state) {

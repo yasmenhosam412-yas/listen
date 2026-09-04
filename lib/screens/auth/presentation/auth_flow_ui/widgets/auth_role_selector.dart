@@ -4,7 +4,7 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 
-/// Listener / talker / writer toggle used on login and signup.
+/// Listener / talker toggle used on login and signup.
 class AuthRoleSelector extends StatelessWidget {
   const AuthRoleSelector({
     super.key,
@@ -62,17 +62,6 @@ class AuthRoleSelector extends StatelessWidget {
               accent: accent,
               accentSecondary: accentSecondary,
               onTap: () => onChanged(UserType.talker),
-            ),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: _RoleTab(
-              label: AppTexts.roleWriter,
-              icon: Icons.article_outlined,
-              selected: selected == UserType.writer,
-              accent: accent,
-              accentSecondary: accentSecondary,
-              onTap: () => onChanged(UserType.writer),
             ),
           ),
         ],

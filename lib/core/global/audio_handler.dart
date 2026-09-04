@@ -10,6 +10,8 @@ class PodcastAudioHandler extends BaseAudioHandler
   final PodcastProgressStore _progressStore = PodcastProgressStore();
   Timer? _progressTimer;
   ConcatenatingAudioSource _playlist = ConcatenatingAudioSource(children: []);
+  int _sourceEpoch = 0;
+  Future<void> _queueOp = Future.value();
 
   PodcastAudioHandler() {
     _notifyAudioHandlerAboutPlaybackEvents();
@@ -235,8 +237,99 @@ class PodcastAudioHandler extends BaseAudioHandler
     }
   }
 
+  /// Stops the engine without tearing down the audio_service session.
+  Future<void> stopEngine() async {
+    _sourceEpoch++;
+    try {
+      await _player.pause();
+      await _player.stop();
+    } catch (e) {
+      debugPrint('stopEngine: $e');
+    }
+  }
+
+  Future<void> _runQueueOp(Future<void> Function(int epoch) op) {
+    final epoch = ++_sourceEpoch;
+    final done = Completer<void>();
+    _queueOp = _queueOp.catchError((_) {}).then((_) async {
+      try {
+        if (epoch == _sourceEpoch) {
+          await op(epoch);
+        }
+      } catch (e) {
+        debugPrint('Queue op: $e');
+      } finally {
+        if (!done.isCompleted) done.complete();
+      }
+    });
+    return done.future;
+  }
+
+  /// Full playlist replace. Callers that will seek/play themselves should
+  /// pass [play] false so two sources never overlap.
+  Future<void> replaceQueue(
+    List<MediaItem> items, {
+    int initialIndex = 0,
+    Duration initialPosition = Duration.zero,
+    bool play = false,
+  }) {
+    return _runQueueOp(
+      (epoch) => _replaceQueueLocked(
+        items,
+        epoch,
+        initialIndex: initialIndex,
+        initialPosition: initialPosition,
+        play: play,
+      ),
+    );
+  }
+
+  Future<void> _replaceQueueLocked(
+    List<MediaItem> items,
+    int epoch, {
+    required int initialIndex,
+    required Duration initialPosition,
+    required bool play,
+  }) async {
+    queue.add(items);
+    try {
+      await _player.stop();
+      if (epoch != _sourceEpoch) return;
+      if (items.isEmpty) {
+        _playlist = ConcatenatingAudioSource(children: const []);
+        return;
+      }
+      _playlist = ConcatenatingAudioSource(
+        children: items.map(_sourceFor).toList(),
+        useLazyPreparation: true,
+      );
+      final idx = initialIndex.clamp(0, items.length - 1);
+      await _player.setAudioSource(
+        _playlist,
+        initialIndex: idx,
+        initialPosition: initialPosition,
+        preload: true,
+      );
+      if (epoch != _sourceEpoch) return;
+      if (play) {
+        await _player.play();
+      }
+    } catch (e) {
+      if (e.toString().contains('abort') ||
+          e.toString().contains('Connection aborted')) {
+        debugPrint('Audio source replace interrupted (expected): $e');
+      } else {
+        debugPrint('Error replacing audio source: $e');
+      }
+    }
+  }
+
   @override
-  Future<void> updateQueue(List<MediaItem> queue) async {
+  Future<void> updateQueue(List<MediaItem> queue) {
+    return _runQueueOp((epoch) => _updateQueueLocked(queue, epoch));
+  }
+
+  Future<void> _updateQueueLocked(List<MediaItem> queue, int epoch) async {
     final oldQueue = this.queue.value;
     if (listEquals(oldQueue, queue)) return;
 
@@ -265,34 +358,20 @@ class PodcastAudioHandler extends BaseAudioHandler
       }
     }
 
-    this.queue.add(queue);
-
-    final sources = queue.map(_sourceFor).toList();
+    if (epoch != _sourceEpoch) return;
 
     int nextIndex = -1;
     if (currentId != null) {
       nextIndex = queue.indexWhere((item) => item.id == currentId);
     }
 
-    try {
-      _playlist = ConcatenatingAudioSource(children: sources);
-      await _player.setAudioSource(
-        _playlist,
-        initialIndex: nextIndex != -1 ? nextIndex : null,
-        initialPosition: nextIndex != -1 ? currentPosition : null,
-        preload: true,
-      );
-      if (wasPlaying) {
-        _player.play();
-      }
-    } catch (e) {
-      if (e.toString().contains('abort') ||
-          e.toString().contains('Connection aborted')) {
-        debugPrint("Audio source update interrupted (expected): $e");
-      } else {
-        debugPrint("Error updating audio source: $e");
-      }
-    }
+    await _replaceQueueLocked(
+      queue,
+      epoch,
+      initialIndex: nextIndex != -1 ? nextIndex : 0,
+      initialPosition: nextIndex != -1 ? currentPosition : Duration.zero,
+      play: wasPlaying,
+    );
   }
 
   AudioSource _sourceFor(MediaItem item) {

@@ -2,18 +2,17 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:liste/core/monetization/premium_profile_card.dart';
-import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/widgets/custom_elevated_button.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/screens/listener_flow/challenges/presentation/profile_challenge_card.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_state.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/pages/offline_library_screen.dart';
-import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_library_entry_card.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
@@ -21,20 +20,18 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/contro
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/completed_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/in_progress_screen.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/challenges_section.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/daily_listening_goal_card.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/create_plan.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_motivation_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_articles_sheet.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_features_grid.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_loading_skeleton.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/rate_app_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/user_plan_list.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/weekly_insights_card.dart';
+import 'package:liste/screens/talker_flow/writer_tab/data/articles_store.dart';
 
 class ListenerProfilePage extends StatefulWidget {
   final Function(
@@ -58,13 +55,20 @@ class ListenerProfilePage extends StatefulWidget {
 
 class _ListenerProfilePageState extends State<ListenerProfilePage> {
   int _streakRefreshKey = 0;
-  int _currentStreak = 0;
+  int _articleCount = 0;
   final GlobalKey _planSectionKey = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     refresh();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> refresh() async {
@@ -75,36 +79,65 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
       context.read<ProfileBloc>().add(GetUserProgressEvent());
       context.read<ProfileBloc>().add(GetUserCompletedEvent());
     }
-    final streak = await ListeningStreakStore().getInfo();
+    var articleCount = 0;
+    if (uid != null && uid.isNotEmpty) {
+      try {
+        articleCount = (await ArticlesStore().fetchMine(uid)).length;
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _streakRefreshKey++;
-      _currentStreak = streak.currentStreak;
+      _articleCount = articleCount;
     });
   }
 
-  int _weekCompletedCount(ProfileState state) {
-    final list = state.userCompltedModel;
-    if (list == null || list.isEmpty) return 0;
-    final now = DateTime.now();
-    final weekStart = now.subtract(Duration(days: now.weekday - 1));
-    final start = DateTime(weekStart.year, weekStart.month, weekStart.day);
-    return list.where((e) {
-      final at = e.updatedAt;
-      if (at == null) return false;
-      return !at.isBefore(start);
-    }).length;
+  Future<void> _openPlan() async {
+    final state = context.read<ProfileBloc>().state;
+    final plan = state.userPlan;
+    if (plan == null || plan.isEmpty) {
+      final created = await createPlan(
+        context,
+        _genresFrom(state.userModel?.listeningCategories ?? []),
+      );
+      if (created == true && mounted) await refresh();
+      return;
+    }
+    await _scrollToPlan();
   }
 
-  void _scrollToPlan() {
-    final ctx = _planSectionKey.currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
+  Future<void> _scrollToPlan() async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final target = _planSectionKey.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+      return;
+    }
+    if (!_scrollController.hasClients) return;
+    await _scrollController.animateTo(
+      _scrollController.position.maxScrollExtent,
       duration: const Duration(milliseconds: 420),
       curve: Curves.easeOutCubic,
-      alignment: 0.1,
     );
+  }
+
+  List<Genre> _genresFrom(List<String> names) {
+    final genres = <Genre>{};
+    for (final name in names) {
+      for (final cat in ListeningCategory.values) {
+        if (cat.name == name || cat.displayName == name) {
+          genres.addAll(cat.genres);
+          break;
+        }
+      }
+    }
+    return genres.toList();
   }
 
   void _openInProgress(ProfileState state) {
@@ -149,11 +182,10 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                   return _buildErrorState(state);
                 }
 
-                final completedCount = state.userCompltedModel?.length ?? 0;
-                final inProgressCount = state.userProgressModel?.length ?? 0;
-                final planCount = state.userPlan?.length ?? 0;
+                final categories = state.userModel?.listeningCategories ?? [];
 
                 return CustomScrollView(
+                  controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     ProfileAppBar(
@@ -185,23 +217,15 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                         delegate: SliverChildListDelegate([
                           LevelBadge(state: state),
                           const SizedBox(height: 16),
-                          const PremiumProfileCard(),
-                          const SizedBox(height: 16),
-                          ListeningMotivationCard(
-                            completedCount: completedCount,
-                            planCount: planCount,
-                            inProgressCount: inProgressCount,
-                            onContinue: inProgressCount > 0
-                                ? () => _openInProgress(state)
-                                : null,
-                            onOpenPlan: planCount > 0 ? _scrollToPlan : null,
-                          ),
+                          const ProfileChallengeCard(),
                           const SizedBox(height: 16),
                           BlocBuilder<OfflineLibraryCubit, OfflineLibraryState>(
                             builder: (context, offline) {
-                              return OfflineLibraryEntryCard(
-                                count: offline.count,
-                                onTap: () {
+                              return ProfileFeaturesGrid(
+                                offlineCount: offline.count,
+                                articleCount: _articleCount,
+                                categories: categories,
+                                onOpenDownloads: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
                                       builder: (_) => OfflineLibraryScreen(
@@ -210,81 +234,61 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                     ),
                                   );
                                 },
+                                onOpenArticles: () async {
+                                  await showProfileArticlesSheet(context);
+                                  if (!mounted) return;
+                                  refresh();
+                                },
+                                onOpenPlan: _openPlan,
                               );
                             },
                           ),
                           const SizedBox(height: 16),
                           ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
-                          const SizedBox(height: 16),
-                          DailyListeningGoalCard(
-                            completedEpisodes: state.userCompltedModel,
-                            inProgressCount: inProgressCount,
-                            onContinue: inProgressCount > 0
-                                ? () => _openInProgress(state)
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          ChallengesSection(
-                            completedEpisodes: completedCount,
-                            weekCompleted: _weekCompletedCount(state),
-                            currentStreak: _currentStreak,
-                          ),
-                          const SizedBox(height: 16),
-                          WeeklyInsightsCard(
-                            completedEpisodes: state.userCompltedModel,
-                            inProgressCount: inProgressCount,
-                            onContinueListening: inProgressCount > 0
-                                ? () => _openInProgress(state)
-                                : null,
-                          ),
-                          const SizedBox(height: 16),
-                          InterestsSection(
-                            categories:
-                                state.userModel?.listeningCategories ?? [],
-                          ),
-                          const SizedBox(height: 16),
-                          BecomeTalkerBanner(
-                            categories:
-                                state.userModel?.listeningCategories ?? [],
-                          ),
-                          const SizedBox(height: 16),
-                          const RateAppCard(),
+                          const SizedBox(height: 20),
+                          InterestsSection(categories: categories),
                           const SizedBox(height: 20),
                           KeyedSubtree(
                             key: _planSectionKey,
-                            child: SectionHeader(
-                              title: AppTexts.listeningPlan,
-                              trailing: state.userPlan?.isNotEmpty == true
-                                  ? '${state.userPlan!.length} ${AppTexts.items}'
-                                  : null,
-                              trailingIcon: state.userPlan?.isNotEmpty == true
-                                  ? Icons.play_circle_fill_rounded
-                                  : null,
-                              onTrailingTap: state.userPlan?.isNotEmpty == true
-                                  ? () {
-                                      if (state.userPlan!.isNotEmpty) {
-                                        _onEpisodeSelected(
-                                          state.userPlan!.first,
-                                          Duration.zero,
-                                          state.userPlan!,
-                                        );
-                                      }
-                                    }
-                                  : null,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SectionHeader(
+                                  title: AppTexts.listeningPlan,
+                                  trailing: state.userPlan?.isNotEmpty == true
+                                      ? '${state.userPlan!.length} ${AppTexts.items}'
+                                      : AppTexts.createPlan,
+                                  trailingIcon: state.userPlan?.isNotEmpty == true
+                                      ? Icons.play_circle_fill_rounded
+                                      : Icons.add_rounded,
+                                  onTrailingTap: state.userPlan?.isNotEmpty == true
+                                      ? () {
+                                          if (state.userPlan!.isNotEmpty) {
+                                            _onEpisodeSelected(
+                                              state.userPlan!.first,
+                                              Duration.zero,
+                                              state.userPlan!,
+                                            );
+                                          }
+                                        }
+                                      : _openPlan,
+                                ),
+                                const SizedBox(height: 12),
+                                (state.userPlan == null ||
+                                        state.userPlan!.isEmpty)
+                                    ? NoPlanSection(onCreate: _openPlan)
+                                    : UserPlanList(
+                                        state: state,
+                                        onEpisodeSelected: _onEpisodeSelected,
+                                        onDeleteTap: (episode) =>
+                                            _showDeleteConfirmDialog(
+                                              context,
+                                              episode,
+                                            ),
+                                      ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          (state.userPlan == null || state.userPlan!.isEmpty)
-                              ? const NoPlanSection()
-                              : UserPlanList(
-                                  state: state,
-                                  onEpisodeSelected: _onEpisodeSelected,
-                                  onDeleteTap: (episode) =>
-                                      _showDeleteConfirmDialog(
-                                        context,
-                                        episode,
-                                      ),
-                                ),
                         ]),
                       ),
                     ),

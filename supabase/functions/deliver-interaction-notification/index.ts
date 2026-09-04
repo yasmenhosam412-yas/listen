@@ -20,6 +20,7 @@ type InteractionPayload = {
   publisherId?: string
   episodeId?: string
   articleId?: string
+  challengeId?: string
   title?: string
   body?: string
 }
@@ -172,9 +173,97 @@ Deno.serve(async (req) => {
     const publisherId = (payload.publisherId ?? '').trim()
     const episodeId = (payload.episodeId ?? '').trim()
     const articleId = (payload.articleId ?? '').trim()
+    const challengeId = (payload.challengeId ?? '').trim()
     const title = (payload.title ?? '').trim() || 'Notification'
     const body = (payload.body ?? '').trim()
     const isArticle = articleId.length > 0
+    const challengeKinds = new Set([
+      'challenge_invite',
+      'challenge_accepted',
+      'challenge_declined',
+      'challenge_cancelled',
+      'challenge_completed',
+    ])
+    const isChallenge = challengeKinds.has(kind)
+
+    if (isChallenge) {
+      if (!recipientId || !challengeId) {
+        return jsonResponse({ error: 'recipientId and challengeId required' }, 400)
+      }
+      if (user.uid === recipientId) {
+        return jsonResponse({ ok: true, skipped: true, reason: 'self' })
+      }
+
+      const accessToken = await getGoogleAccessToken(sa)
+      const challengeDoc = await getFirestorePath(
+        projectId,
+        accessToken,
+        `listening_challenges/${encodeURIComponent(challengeId)}`,
+      )
+      const fields = challengeDoc?.fields
+      if (!challengeDoc || !fields) {
+        return jsonResponse({ error: 'challenge not found' }, 403)
+      }
+      const hostId = firestoreString(fields.hostId)
+      const opponentId = firestoreString(fields.opponentId)
+      const status = firestoreString(fields.status)
+      const actorIsHost = user.uid === hostId
+      const actorIsOpponent = user.uid === opponentId
+      if (!actorIsHost && !actorIsOpponent) {
+        return jsonResponse({ error: 'not a participant' }, 403)
+      }
+      const otherId = actorIsHost ? opponentId : hostId
+      if (recipientId !== otherId) {
+        return jsonResponse({ error: 'recipient must be the other duelist' }, 403)
+      }
+      if (kind === 'challenge_invite' && (!actorIsHost || status !== 'pending')) {
+        return jsonResponse({ error: 'invite not valid' }, 403)
+      }
+      if (kind === 'challenge_accepted' && (!actorIsOpponent || status !== 'active')) {
+        return jsonResponse({ error: 'accept not valid' }, 403)
+      }
+      if (kind === 'challenge_declined' && (!actorIsOpponent || status !== 'declined')) {
+        return jsonResponse({ error: 'decline not valid' }, 403)
+      }
+      if (kind === 'challenge_cancelled' && (!actorIsHost || status !== 'cancelled')) {
+        return jsonResponse({ error: 'cancel not valid' }, 403)
+      }
+      if (kind === 'challenge_completed' && status !== 'completed') {
+        return jsonResponse({ error: 'challenge not completed' }, 403)
+      }
+
+      const topic = `user_${recipientId}`
+      const fcmData: Record<string, string> = {
+        type: kind,
+        kind,
+        challengeId,
+        contentType: 'challenge',
+        title,
+        body,
+      }
+      const fcmRes = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            message: {
+              topic,
+              notification: { title, body },
+              data: fcmData,
+            },
+          }),
+        },
+      )
+      const fcmJson = await fcmRes.json()
+      if (!fcmRes.ok) {
+        return jsonResponse({ error: 'fcm_failed', details: fcmJson }, 502)
+      }
+      return jsonResponse({ ok: true, topic, fcm: fcmJson })
+    }
 
     if (!['like', 'comment', 'reply'].includes(kind)) {
       return jsonResponse({ error: 'invalid kind' }, 400)

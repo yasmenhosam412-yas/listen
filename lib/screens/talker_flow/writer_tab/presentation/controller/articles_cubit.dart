@@ -70,6 +70,13 @@ class ArticlesCubit extends Cubit<ArticlesState> {
 
   Future<void> refresh() => _load();
 
+  Future<int> countMine(String authorId) async {
+    if (authorId.isEmpty) return 0;
+    if (_mineOnly && _authorId == authorId) return state.articles.length;
+    final mine = await _store.fetchMine(authorId, viewerId: _viewerId);
+    return mine.length;
+  }
+
   Future<void> _load() async {
     emit(
       state.copyWith(

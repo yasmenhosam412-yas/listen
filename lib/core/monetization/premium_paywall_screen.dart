@@ -200,6 +200,7 @@ class _BenefitsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <(IconData, String)>[
       (Icons.block_rounded, AppTexts.premiumBenefitAds),
+      (Icons.record_voice_over_rounded, AppTexts.premiumBenefitReciters),
       (Icons.download_for_offline_rounded, AppTexts.premiumBenefitDownloads),
       (Icons.mic_none_rounded, AppTexts.premiumBenefitCreator),
       (Icons.timer_rounded, AppTexts.premiumBenefitTimer),

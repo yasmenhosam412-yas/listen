@@ -127,7 +127,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           emit(
             AuthState(
               requestState: RequestState.loaded,
-              userType: r.type,
+              userType: _normalizedAuthType(r.type),
               categories: r.categories,
             ),
           );
@@ -144,7 +144,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         (session) => emit(
           AuthState(
             requestState: RequestState.loaded,
-            userType: session.type,
+            userType: _normalizedAuthType(session.type),
             categories: session.categories,
           ),
         ),
@@ -167,9 +167,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required UserModel user,
     required String selectedType,
   }) async {
-    final accountType = user.type;
+    final accountType = _normalizedAuthType(user.type);
+    final chosenType = _normalizedAuthType(selectedType);
 
-    if (accountType.isNotEmpty && accountType != selectedType) {
+    if (accountType.isNotEmpty && accountType != chosenType) {
       try {
         await AppSessionReset.signOutAuthProviders();
       } catch (_) {}
@@ -178,15 +179,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           requestState: RequestState.error,
           error: accountType == 'listener'
               ? 'role_mismatch_listener'
-              : accountType == 'writer'
-                  ? 'role_mismatch_writer'
-                  : 'role_mismatch_talker',
+              : 'role_mismatch_talker',
         ),
       );
       return;
     }
 
-    final type = accountType.isNotEmpty ? accountType : selectedType;
+    final type = accountType.isNotEmpty ? accountType : chosenType;
     final resolvedUser = UserModel(
       id: user.id,
       username: user.username,
@@ -213,4 +212,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       ),
     );
   }
+
+  /// Auth only supports listener and talker. Legacy writer accounts map to talker.
+  static String _normalizedAuthType(String type) =>
+      type == 'writer' ? 'talker' : type;
 }

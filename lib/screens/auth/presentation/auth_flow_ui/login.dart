@@ -67,11 +67,7 @@ class _LoginState extends State<Login> {
       return;
     }
     if (isCreatorUserType(type)) {
-      final writer = type == UserType.writer.name;
-      context.go(
-        writer ? '${Routes.talkerHome}?mode=writer' : Routes.talkerHome,
-        extra: cats,
-      );
+      context.go(Routes.talkerHome, extra: cats);
       return;
     }
     context.go(Routes.login);

@@ -879,6 +879,9 @@ class AppTexts {
 
   static String get notificationKindArticle => "notification_kind_article".tr();
 
+  static String get notificationKindChallenge =>
+      "notification_kind_challenge".tr();
+
   static String get noSignal => "no_signal".tr();
 
   static String get couldNotOpenThisVideo => "could_not_open_this_video".tr();
@@ -1110,6 +1113,13 @@ class AppTexts {
 
   static String get quranBrowseByJuz => "quran_browse_by_juz".tr();
 
+  static String get quranReciter => "quran_reciter".tr();
+
+  static String quranReciterPremiumHint(int free, int premium) =>
+      "quran_reciter_premium_hint".tr(
+        namedArgs: {'free': '$free', 'premium': '$premium'},
+      );
+
   static String get quranJuzAll => "quran_juz_all".tr();
 
   static String quranJuzN(int n) => "quran_juz_n".tr(namedArgs: {'n': '$n'});
@@ -1220,6 +1230,21 @@ class AppTexts {
 
   static String get streakBest => "streak_best".tr();
 
+  static String streakShare(int n) => "streak_share".tr(
+    namedArgs: {'n': '$n', 'app': appName},
+  );
+
+  static String get streakShareTitle => "streak_share_title".tr();
+
+  static String get streakShareSubtitle => "streak_share_subtitle".tr();
+
+  static String get streakShareImage => "streak_share_image".tr();
+
+  static String get streakShareFailed => "streak_share_failed".tr();
+
+  static String streakShareFooter(String app) =>
+      "streak_share_footer".tr(namedArgs: {'app': app});
+
   static String get weeklyInsights => "weekly_insights".tr();
 
   static String get insightsThisWeek => "insights_this_week".tr();
@@ -1264,6 +1289,153 @@ class AppTexts {
   static String get profileMotivationDiscover =>
       "profile_motivation_discover".tr();
 
+  static String get profileFeatures => "profile_features".tr();
+
+  static String get profileMyArticles => "profile_my_articles".tr();
+
+  static String get profileMyArticlesEmpty => "profile_my_articles_empty".tr();
+
+  static String profileMyArticlesCount(int count) =>
+      "profile_my_articles_count".tr(namedArgs: {'count': '$count'});
+
+  static String get challengeDuel => "challenge_duel".tr();
+
+  static String get challengeNew => "challenge_new".tr();
+
+  static String get challengeIncoming => "challenge_incoming".tr();
+
+  static String challengeIncomingCount(int n) =>
+      "challenge_incoming_count".tr(namedArgs: {'n': '$n'});
+
+  static String get challengeActive => "challenge_active".tr();
+
+  static String get challengeWaitingTitle => "challenge_waiting_title".tr();
+
+  static String challengeWaiting(String name) =>
+      "challenge_waiting".tr(namedArgs: {'name': name});
+
+  static String get challengeHistory => "challenge_history".tr();
+
+  static String get challengeEmpty => "challenge_empty".tr();
+
+  static String get challengeDuelHint => "challenge_duel_hint".tr();
+
+  static String get challengePickOpponent => "challenge_pick_opponent".tr();
+
+  static String get challengeSearchUsers => "challenge_search_users".tr();
+
+  static String get challengeNoUsers => "challenge_no_users".tr();
+
+  static String get challengeTarget => "challenge_target".tr();
+
+  static String challengeTargetN(int n) =>
+      "challenge_target_n".tr(namedArgs: {'n': '$n'});
+
+  static String get challengeDuration => "challenge_duration".tr();
+
+  static String challengeDurationHours(int n) =>
+      "challenge_duration_hours".tr(namedArgs: {'n': '$n'});
+
+  static String challengeDurationDays(int n) =>
+      "challenge_duration_days".tr(namedArgs: {'n': '$n'});
+
+  static String get challengeSend => "challenge_send".tr();
+
+  static String get challengeSent => "challenge_sent".tr();
+
+  static String get challengeAccept => "challenge_accept".tr();
+
+  static String get challengeDecline => "challenge_decline".tr();
+
+  static String get challengeCancel => "challenge_cancel".tr();
+
+  static String get challengeYou => "challenge_you".tr();
+
+  static String get challengeVs => "challenge_vs".tr();
+
+  static String get challengeWon => "challenge_won".tr();
+
+  static String get challengeLost => "challenge_lost".tr();
+
+  static String get challengeDraw => "challenge_draw".tr();
+
+  static String challengeScore(int mine, int theirs) => "challenge_score".tr(
+        namedArgs: {'mine': '$mine', 'theirs': '$theirs'},
+      );
+
+  static String challengeProgress(int score, int target) =>
+      "challenge_progress".tr(
+        namedArgs: {'score': '$score', 'target': '$target'},
+      );
+
+  static String challengeTimeLeft(String time) =>
+      "challenge_time_left".tr(namedArgs: {'time': time});
+
+  static String challengeTimeLeftDays(int days, int hours) =>
+      "challenge_time_left_days".tr(
+        namedArgs: {'days': '$days', 'hours': '$hours'},
+      );
+
+  static String challengeTimeLeftHours(int hours, int minutes) =>
+      "challenge_time_left_hours".tr(
+        namedArgs: {'hours': '$hours', 'minutes': '$minutes'},
+      );
+
+  static String get challengeExpired => "challenge_expired".tr();
+
+  static String get challengeCannotSelf => "challenge_cannot_self".tr();
+
+  static String get challengeLimit => "challenge_limit".tr();
+
+  static String get challengeAlreadyOpen => "challenge_already_open".tr();
+
+  static String get challengeAccepted => "challenge_accepted".tr();
+
+  static String get challengeDeclined => "challenge_declined".tr();
+
+  static String get challengeTileSubtitle => "challenge_tile_subtitle".tr();
+
+  static String get challengeNotifInviteTitle =>
+      "challenge_notif_invite_title".tr();
+
+  static String challengeNotifInviteBody(String name) =>
+      "challenge_notif_invite_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifAcceptedTitle =>
+      "challenge_notif_accepted_title".tr();
+
+  static String challengeNotifAcceptedBody(String name) =>
+      "challenge_notif_accepted_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifDeclinedTitle =>
+      "challenge_notif_declined_title".tr();
+
+  static String challengeNotifDeclinedBody(String name) =>
+      "challenge_notif_declined_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifCancelledTitle =>
+      "challenge_notif_cancelled_title".tr();
+
+  static String challengeNotifCancelledBody(String name) =>
+      "challenge_notif_cancelled_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifWonTitle => "challenge_notif_won_title".tr();
+
+  static String challengeNotifWonBody(String name) =>
+      "challenge_notif_won_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifLostTitle =>
+      "challenge_notif_lost_title".tr();
+
+  static String challengeNotifLostBody(String name) =>
+      "challenge_notif_lost_body".tr(namedArgs: {'name': name});
+
+  static String get challengeNotifDrawTitle =>
+      "challenge_notif_draw_title".tr();
+
+  static String challengeNotifDrawBody(String name) =>
+      "challenge_notif_draw_body".tr(namedArgs: {'name': name});
+
   static String get challengeWeeklyWarrior => "challenge_weekly_warrior".tr();
 
   static String get challengeWeeklyWarriorDesc =>
@@ -1297,6 +1469,10 @@ class AppTexts {
   static String get premiumBenefitTimer => "premium_benefit_timer".tr();
 
   static String get premiumBenefitCreator => "premium_benefit_creator".tr();
+
+  static String get premiumBenefitReciters => "premium_benefit_reciters".tr();
+
+  static String get premiumReciterLocked => "premium_reciter_locked".tr();
 
   static String premiumCreatorEpisodeLimit(int max) =>
       "premium_creator_episode_limit".tr(namedArgs: {'max': '$max'});

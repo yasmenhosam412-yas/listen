@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
@@ -255,7 +256,9 @@ class _FavScreenState extends State<FavScreen> {
     var queue = _longestQueue(podcast, episodes);
 
     if (isQuranEpisode(podcast)) {
-      queue = allQuranSurahEpisodes();
+      final premium = context.read<PremiumCubit>().state.isPremium;
+      podcast = accessibleQuranEpisode(podcast, isPremium: premium);
+      queue = allQuranSurahEpisodes(reciter: reciterForEpisode(podcast));
     } else {
       final cached = _queueFromHomeBloc(podcast);
       if (cached.length > queue.length) queue = cached;

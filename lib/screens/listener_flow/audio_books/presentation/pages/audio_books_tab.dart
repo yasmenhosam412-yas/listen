@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_state.dart';
+import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/scroll_to_top_button.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_empty_state.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_header.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_juz_filters.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_reciter_filters.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_playlist_bar.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_search_bar.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/quran_surah_tile.dart';
@@ -22,8 +29,13 @@ class QuranTab extends StatefulWidget {
     Duration duration,
     List<EpisodeModel> episodes,
   ) onSelectNew;
+  final int? Function()? playingQuranSurah;
 
-  const QuranTab({super.key, required this.onSelectNew});
+  const QuranTab({
+    super.key,
+    required this.onSelectNew,
+    this.playingQuranSurah,
+  });
 
   @override
   State<QuranTab> createState() => QuranTabState();
@@ -33,6 +45,7 @@ class QuranTabState extends State<QuranTab> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   int? _selectedJuz;
+  QuranReciter _reciter = QuranReciterStore.selected;
   List<int> filteredSurahIndices = List.generate(114, (index) => index + 1);
   bool _selectionMode = false;
   final Set<int> _selectedSurahs = {};
@@ -42,6 +55,47 @@ class QuranTabState extends State<QuranTab> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _loadReciter();
+  }
+
+  Future<void> _loadReciter() async {
+    await QuranReciterStore.load();
+    if (!mounted) return;
+    _applyAccessibleReciter(QuranReciterStore.selected);
+  }
+
+  bool get _isPremium {
+    try {
+      return context.read<PremiumCubit>().state.isPremium;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _applyAccessibleReciter(QuranReciter reciter) {
+    final next = reciter.isLockedFor(_isPremium)
+        ? kDefaultQuranReciter
+        : reciter;
+    setState(() => _reciter = next);
+    if (next.id != QuranReciterStore.selected.id) {
+      QuranReciterStore.setReciter(next);
+    }
+  }
+
+  Future<void> _onReciterSelected(QuranReciter reciter) async {
+    if (reciter.isLockedFor(_isPremium)) {
+      Toasts.displayToast(AppTexts.premiumReciterLocked);
+      if (mounted) context.push(Routes.premium);
+      return;
+    }
+    if (_reciter.id == reciter.id) return;
+    setState(() => _reciter = reciter);
+    await QuranReciterStore.setReciter(reciter);
+    if (!mounted) return;
+    final surah = widget.playingQuranSurah?.call();
+    if (surah != null) {
+      _playSingle(surah);
+    }
   }
 
   @override
@@ -107,11 +161,16 @@ class QuranTabState extends State<QuranTab> {
     _applyFilters();
   }
 
-  EpisodeModel _episodeForSurah(int surahNumber) => episodeForSurah(surahNumber);
+  EpisodeModel _episodeForSurah(int surahNumber) =>
+      episodeForSurah(surahNumber, reciter: _reciter);
 
   void _playSingle(int surahNumber) {
-    final episode = episodeForSurah(surahNumber);
-    widget.onSelectNew(episode, Duration.zero, allQuranSurahEpisodes());
+    final episode = _episodeForSurah(surahNumber);
+    widget.onSelectNew(
+      episode,
+      Duration.zero,
+      allQuranSurahEpisodes(reciter: _reciter),
+    );
   }
 
   void _enterSelectionMode([int? initialSurah]) {
@@ -180,9 +239,18 @@ class QuranTabState extends State<QuranTab> {
     final listBottomPadding =
         _selectionMode ? navClearance + playlistBarHeight + 16 : navClearance + 24;
 
-    return Theme(
-      data: HomePageTheme.pageTheme(context),
-      child: Scaffold(
+    return BlocListener<PremiumCubit, PremiumState>(
+      listenWhen: (prev, next) => prev.isPremium != next.isPremium,
+      listener: (context, state) {
+        if (!state.isPremium && _reciter.requiresPremium) {
+          _applyAccessibleReciter(kDefaultQuranReciter);
+          final surah = widget.playingQuranSurah?.call();
+          if (surah != null) _playSingle(surah);
+        }
+      },
+      child: Theme(
+        data: HomePageTheme.pageTheme(context),
+        child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
         body: Stack(
           children: [
@@ -226,6 +294,12 @@ class QuranTabState extends State<QuranTab> {
                       query: _searchController.text,
                       onChanged: _filterSurahs,
                       onClear: _clearSearch,
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: QuranReciterFilters(
+                      selected: _reciter,
+                      onSelected: _onReciterSelected,
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -332,6 +406,7 @@ class QuranTabState extends State<QuranTab> {
               ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -325,6 +325,7 @@ class NotificationService {
       'episodeId',
       'uuid',
       'articleId',
+      'challengeId',
       'channelId',
       'podcastId',
       'type',
@@ -345,6 +346,7 @@ class NotificationService {
     void go() {
       final episodeId = data['episodeId'] ?? data['uuid'];
       final articleId = data['articleId']?.toString() ?? '';
+      final challengeId = data['challengeId']?.toString() ?? '';
       final channelRaw = data['channelId'] ?? data['podcastId'];
       final channelId = channelRaw?.toString() ?? '';
       final kind = (data['kind'] ?? data['type'])?.toString() ?? '';
@@ -356,6 +358,21 @@ class NotificationService {
                 : kind);
       // Bust GoRouter page reuse when reopening the same episode from inbox.
       final nav = DateTime.now().millisecondsSinceEpoch.toString();
+
+      if (contentType == 'challenge' ||
+          kind.startsWith('challenge') ||
+          challengeId.isNotEmpty) {
+        AppRouter.instance.router.go(
+          Uri(
+            path: Routes.listenerHome,
+            queryParameters: {
+              'open': 'challenges',
+              'nav': nav,
+            },
+          ).toString(),
+        );
+        return;
+      }
 
       if (articleId.isNotEmpty || contentType == 'article') {
         AppRouter.instance.router.go(
@@ -452,6 +469,10 @@ class NotificationService {
     return data['articleId']?.toString().trim() ?? '';
   }
 
+  static String _inboxChallengeId(Map<String, dynamic> data) {
+    return data['challengeId']?.toString().trim() ?? '';
+  }
+
   static String _inboxKind(Map<String, dynamic> data) {
     return (data['kind'] ?? data['type'])?.toString().trim() ?? '';
   }
@@ -487,6 +508,7 @@ class NotificationService {
     final flat = _flattenInboxData(data);
     final episodeId = _inboxEpisodeId(flat);
     final articleId = _inboxArticleId(flat);
+    final challengeId = _inboxChallengeId(flat);
     final kind = _inboxKind(flat);
     final now = DateTime.now().millisecondsSinceEpoch;
     final isDuplicate = current.any((row) {
@@ -495,12 +517,17 @@ class NotificationService {
           episodeId.isNotEmpty && _inboxEpisodeId(existing) == episodeId;
       final sameArticle =
           articleId.isNotEmpty && _inboxArticleId(existing) == articleId;
+      final sameChallenge =
+          challengeId.isNotEmpty && _inboxChallengeId(existing) == challengeId;
       final sameKind = kind.isEmpty || _inboxKind(existing) == kind;
       final ts = row['timestamp'];
       final recent = ts is int && (now - ts).abs() < const Duration(hours: 12).inMilliseconds;
-      if ((sameEpisode || sameArticle) && sameKind && recent) return true;
+      if ((sameEpisode || sameArticle || sameChallenge) && sameKind && recent) {
+        return true;
+      }
       if (episodeId.isEmpty &&
           articleId.isEmpty &&
+          challengeId.isEmpty &&
           (row['title']?.toString() ?? '') == title &&
           (row['body']?.toString() ?? '') == body &&
           recent) {
@@ -518,6 +545,7 @@ class NotificationService {
       if (episodeId.isNotEmpty) 'episodeId': episodeId,
       if (episodeId.isNotEmpty) 'uuid': episodeId,
       if (articleId.isNotEmpty) 'articleId': articleId,
+      if (challengeId.isNotEmpty) 'challengeId': challengeId,
       if ((flat['channelId'] ?? flat['podcastId']) != null)
         'channelId': flat['channelId'] ?? flat['podcastId'],
       if ((flat['podcastId'] ?? flat['channelId']) != null)
@@ -733,6 +761,24 @@ class NotificationService {
     );
   }
 
+  /// Push to the other duelist on invite / accept / decline / result.
+  Future<void> notifyChallenge({
+    required String kind,
+    required String recipientId,
+    required String challengeId,
+    required String title,
+    required String body,
+  }) {
+    return _deliverInteractionNotification(
+      kind: kind,
+      recipientId: recipientId,
+      publisherId: recipientId,
+      challengeId: challengeId,
+      title: title,
+      body: body,
+    );
+  }
+
   Future<void> _deliverInteractionNotification({
     required String kind,
     required String recipientId,
@@ -741,12 +787,14 @@ class NotificationService {
     required String body,
     String episodeId = '',
     String articleId = '',
+    String challengeId = '',
   }) async {
     final actorId = FirebaseAuth.instance.currentUser?.uid;
-    if (actorId == null ||
-        recipientId.isEmpty ||
-        publisherId.isEmpty ||
-        (episodeId.isEmpty && articleId.isEmpty)) {
+    if (actorId == null || recipientId.isEmpty) {
+      return;
+    }
+    if (challengeId.isEmpty && publisherId.isEmpty) return;
+    if (episodeId.isEmpty && articleId.isEmpty && challengeId.isEmpty) {
       return;
     }
     if (actorId == recipientId) return;
@@ -768,6 +816,7 @@ class NotificationService {
           'publisherId': publisherId,
           if (articleId.isNotEmpty) 'articleId': articleId,
           if (episodeId.isNotEmpty) 'episodeId': episodeId,
+          if (challengeId.isNotEmpty) 'challengeId': challengeId,
           'title': trimmedTitle.isEmpty ? 'Notification' : trimmedTitle,
           'body': trimmedBody,
         },
