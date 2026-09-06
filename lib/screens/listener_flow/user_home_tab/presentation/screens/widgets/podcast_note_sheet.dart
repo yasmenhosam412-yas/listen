@@ -1,15 +1,21 @@
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/get_user_data_by_uid.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/episode_share.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/controller/articles_cubit.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_image.dart';
 import 'package:uuid/uuid.dart';
 
 class PodcastNoteSheet extends StatefulWidget {
@@ -30,6 +36,9 @@ class PodcastNoteSheet extends StatefulWidget {
     required String episodeTitle,
     String sourceName = '',
   }) {
+    if (!CreatorAccess.guardNote(context)) {
+      return Future.value();
+    }
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -53,15 +62,58 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
   late final TextEditingController _title;
   late final TextEditingController _body;
   bool _saving = false;
+  File? _pickedImage;
 
   @override
   void initState() {
     super.initState();
-    final episode = widget.episodeTitle.trim();
-    _title = TextEditingController(
-      text: episode.isEmpty ? '' : AppTexts.podcastNoteDefaultTitle(episode),
-    );
+    _title = TextEditingController(text: _readyTitle());
     _body = TextEditingController();
+  }
+
+  String _podcastName() {
+    final fromEpisode = widget.episode.podcastName.trim();
+    if (fromEpisode.isNotEmpty) return fromEpisode;
+    try {
+      final home = context.read<HomeBloc>().state;
+      final id = widget.episode.uuid;
+      final uid = (widget.episode.userId ?? '').trim();
+      bool matches(PodcastSeriesModel series) {
+        if (uid.isNotEmpty && series.uuid == uid) return true;
+        return series.episodes.any((e) => e.uuid == id);
+      }
+
+      for (final series in home.popularContentModel?.podcastSeries ?? const []) {
+        if (matches(series) && series.name.trim().isNotEmpty) {
+          return series.name.trim();
+        }
+      }
+      for (final series in home.searchResult ?? const []) {
+        if (matches(series) && series.name.trim().isNotEmpty) {
+          return series.name.trim();
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  String _readyTitle() {
+    final podcast = _podcastName();
+    if (podcast.isNotEmpty) {
+      return AppTexts.podcastNoteDefaultTitle(podcast);
+    }
+    final episode = widget.episodeTitle.trim();
+    if (episode.isNotEmpty) {
+      return AppTexts.podcastNoteDefaultTitle(episode);
+    }
+    return AppTexts.podcastNoteTitle;
+  }
+
+  Future<void> _pickImage() async {
+    if (_saving) return;
+    final file = await pickArticleImage();
+    if (file == null || !mounted) return;
+    setState(() => _pickedImage = file);
   }
 
   @override
@@ -73,9 +125,11 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
 
   String _shareUrl() {
     if (widget.episode.uuid.isEmpty) return '';
-    final encodedAudioUrl = Uri.encodeComponent(widget.episode.mediaUrl);
-    return 'https://liste-2556d.web.app/index.html'
-        '?uuid=${widget.episode.uuid}&audioUrl=$encodedAudioUrl';
+    return EpisodeShare.urlFor(
+      widget.episode,
+      title: widget.episodeTitle,
+      source: widget.sourceName,
+    );
   }
 
   Future<void> _publish() async {
@@ -94,6 +148,7 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
     }
 
     setState(() => _saving = true);
+    try {
     var authorName = '';
     final profile = await GetUserDataByUID(uid: user.uid).call();
     if (!mounted) return;
@@ -108,6 +163,12 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
           : AppTexts.creatorWriter;
     }
 
+    var imageUrl = '';
+    if (_pickedImage != null) {
+      imageUrl = await CloudinaryService.uploadImage(_pickedImage!.path);
+      if (!mounted) return;
+    }
+
     final article = Article(
       id: const Uuid().v4(),
       title: title,
@@ -117,8 +178,13 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
       authorName: authorName,
       sourceEpisodeId: widget.episode.uuid,
       sourceEpisodeTitle: widget.episodeTitle.trim(),
-      sourceName: widget.sourceName.trim(),
+      sourceName: () {
+        final podcast = _podcastName();
+        if (podcast.isNotEmpty) return podcast;
+        return widget.sourceName.trim();
+      }(),
       sourceUrl: _shareUrl(),
+      imageUrl: imageUrl,
     );
 
     final ok = await context.read<ArticlesCubit>().save(
@@ -140,6 +206,11 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
     }
     Toasts.displayToast(AppTexts.podcastNoteShared);
     Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      Toasts.displayToast(e.toString());
+    }
   }
 
   @override
@@ -194,40 +265,29 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: HomePageTheme.canvas,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: PlayerTheme.hairline),
-                  ),
-                  child: Text(
-                    widget.episodeTitle.trim().isEmpty
-                        ? AppTexts.podcastNoteTitle
-                        : AppTexts.articleAboutEpisode(widget.episodeTitle.trim()),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: PlayerTheme.ink,
-                    ),
-                  ),
+                ArticleImageField(
+                  file: _pickedImage,
+                  onPick: _pickImage,
+                  onRemove: _pickedImage == null
+                      ? null
+                      : () => setState(() => _pickedImage = null),
+                  enabled: !_saving,
+                  height: 140,
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _title,
                   textDirection: direction,
                   style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                     color: PlayerTheme.ink,
                   ),
                   decoration: InputDecoration(
+                    prefixIcon: Icon(
+                      Icons.graphic_eq_rounded,
+                      color: PlayerTheme.inkMuted,
+                    ),
                     hintText: AppTexts.articleTitleHint,
                     hintStyle: TextStyle(
                       color: PlayerTheme.ink.withValues(alpha: 0.35),
@@ -251,8 +311,8 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
                       ),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                      horizontal: 12,
+                      vertical: 10,
                     ),
                   ),
                 ),
@@ -260,6 +320,7 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
                 TextField(
                     controller: _body,
                     textDirection: direction,
+                    autofocus: true,
                     minLines: 6,
                     maxLines: 10,
                     keyboardType: TextInputType.multiline,

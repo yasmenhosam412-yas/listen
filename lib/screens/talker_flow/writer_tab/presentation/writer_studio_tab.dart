@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -42,30 +43,31 @@ class _WriterStudioBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottomPad =
         TalkerBottomNavBar.clearance(MediaQuery.paddingOf(context).bottom);
-    final premium = CreatorAccess.isPremium(context);
+    final premium = context.watch<PremiumCubit>().state.isPremium;
+    final articleCount = context.watch<ArticlesCubit>().state.articles.length;
 
     return Column(
       children: [
         TalkerPageHeader(
           icon: Icons.edit_note_rounded,
           title: AppTexts.writerStudio,
-          subtitle: premium
-              ? AppTexts.writerStudioHint
-              : AppTexts.premiumCreatorArticleQuota(
-                  context.watch<ArticlesCubit>().state.articles.length,
-                  MonetizationConfig.freeCreatorArticleLimit,
-                ),
+          subtitle: AppTexts.writerStudioHint,
           actions: [
             TalkerIconButton(
               icon: Icons.add_rounded,
               tooltip: AppTexts.newArticle,
-              onTap: () => _openNewArticle(
-                context,
-                context.read<ArticlesCubit>().state.articles.length,
-              ),
+              onTap: () => _openNewArticle(context, articleCount),
             ),
           ],
         ),
+        if (!premium)
+          TalkerQuotaBanner(
+            label: AppTexts.premiumCreatorArticleQuota(
+              articleCount,
+              MonetizationConfig.freeCreatorArticleLimit,
+            ),
+            onTap: () => CreatorAccess.openPaywall(context),
+          ),
         Expanded(
           child: BlocConsumer<ArticlesCubit, ArticlesState>(
             listenWhen: (prev, curr) =>

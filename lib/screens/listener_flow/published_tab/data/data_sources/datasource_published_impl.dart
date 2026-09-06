@@ -50,12 +50,15 @@ class DataSourcePublishImpl extends DataSourcePublished {
             }
             if (episodesSnap.docs.isEmpty) return null;
 
+            final podcastName =
+                (podcastDoc.data()['podcastName'] ?? '').toString().trim();
             final episodes = <Map<String, dynamic>>[];
             for (final doc in episodesSnap.docs) {
               try {
                 final data = Map<String, dynamic>.from(doc.data());
                 data['userId'] = podcastDoc.id;
                 data['uuid'] = doc.id;
+                if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
                 episodes.add(EpisodeModel.fromJson(data).toJson());
               } catch (_) {}
             }

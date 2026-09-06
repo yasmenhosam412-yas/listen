@@ -22,6 +22,7 @@ import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_brand.dart';
 import 'package:liste/core/theme/app_theme.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
@@ -308,7 +309,15 @@ class _MainAppState extends State<MainApp> {
                 textDirection: isArabic
                     ? ui.TextDirection.rtl
                     : ui.TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
+                child: _VideoOverlayBackBinder(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      const VideoOverlayHost(),
+                    ],
+                  ),
+                ),
               ),
             );
           },
@@ -316,4 +325,67 @@ class _MainAppState extends State<MainApp> {
       },
     );
   }
+}
+
+class _VideoOverlayBackBinder extends StatefulWidget {
+  const _VideoOverlayBackBinder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_VideoOverlayBackBinder> createState() => _VideoOverlayBackBinderState();
+}
+
+class _VideoOverlayBackBinderState extends State<_VideoOverlayBackBinder> {
+  ChildBackButtonDispatcher? _dispatcher;
+  var _callbackAttached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    VideoOverlay.backBlocked.addListener(_syncDispatcher);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncDispatcher());
+  }
+
+  @override
+  void dispose() {
+    VideoOverlay.backBlocked.removeListener(_syncDispatcher);
+    _detachCallback();
+    _forgetDispatcher();
+    super.dispose();
+  }
+
+  void _detachCallback() {
+    if (!_callbackAttached) return;
+    _dispatcher?.removeCallback(VideoOverlay.handleRootBack);
+    _callbackAttached = false;
+  }
+
+  void _forgetDispatcher() {
+    final dispatcher = _dispatcher;
+    if (dispatcher == null) return;
+    dispatcher.parent.forget(dispatcher);
+  }
+
+  void _syncDispatcher() {
+    final navContext = AppRouter.instance.navigatorKey.currentContext;
+    if (navContext == null || !navContext.mounted) return;
+    final parent = Router.maybeOf(navContext)?.backButtonDispatcher;
+    if (parent == null) return;
+
+    _dispatcher ??= parent.createChildBackButtonDispatcher();
+    if (VideoOverlay.backBlocked.value) {
+      _dispatcher!.takePriority();
+      if (!_callbackAttached) {
+        _dispatcher!.addCallback(VideoOverlay.handleRootBack);
+        _callbackAttached = true;
+      }
+    } else {
+      _detachCallback();
+      _forgetDispatcher();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

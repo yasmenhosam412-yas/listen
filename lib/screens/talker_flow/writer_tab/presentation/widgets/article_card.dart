@@ -9,7 +9,9 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/controller/articles_cubit.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/open_source_episode.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_comments_sheet.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_image.dart';
 
 class ArticleCard extends StatelessWidget {
   const ArticleCard({
@@ -59,7 +61,18 @@ class ArticleCard extends StatelessWidget {
                     ? Radius.zero
                     : Radius.circular(HomePageTheme.radiusLg),
               ),
-              child: Padding(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (article.hasImage)
+                    ArticleCover(
+                      url: article.imageUrl,
+                      height: 168,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(HomePageTheme.radiusLg),
+                      ),
+                    ),
+                  Padding(
                 padding: EdgeInsets.fromLTRB(
                   16,
                   16,
@@ -128,21 +141,6 @@ class ArticleCard extends StatelessWidget {
                         color: HomePageTheme.inkPrimary,
                       ),
                     ),
-                    if (article.hasSourceEpisode) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        AppTexts.articleAboutEpisode(
-                          article.sourceEpisodeTitle.trim(),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: HomePageTheme.inkMuted,
-                        ),
-                      ),
-                    ],
                     if (article.excerpt.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -173,7 +171,14 @@ class ArticleCard extends StatelessWidget {
                   ],
                 ),
               ),
+                ],
+              ),
             ),
+            if (article.hasSourceEpisode)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: _SourceEpisodeLink(article: article),
+              ),
             if (showInteractions)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
@@ -317,6 +322,70 @@ class _InteractionChip extends StatelessWidget {
                   color: tint,
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceEpisodeLink extends StatelessWidget {
+  const _SourceEpisodeLink({required this.article});
+
+  final Article article;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = article.sourceEpisodeTitle.trim();
+    final label = title.isEmpty ? AppTexts.playSourceEpisode : title;
+    final canOpen = article.canOpenSourceEpisode;
+
+    return Material(
+      color: HomePageTheme.surfaceMuted,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: canOpen
+            ? () => openArticleSourceEpisode(context, article)
+            : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              Icon(
+                canOpen
+                    ? Icons.play_circle_fill_rounded
+                    : Icons.graphic_eq_rounded,
+                size: 18,
+                color: canOpen
+                    ? HomePageTheme.accentDeep
+                    : HomePageTheme.inkMuted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: canOpen
+                        ? HomePageTheme.inkPrimary
+                        : HomePageTheme.inkMuted,
+                  ),
+                ),
+              ),
+              if (canOpen && title.isNotEmpty)
+                Text(
+                  AppTexts.playSourceEpisode,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: HomePageTheme.accentDeep,
+                  ),
+                ),
             ],
           ),
         ),

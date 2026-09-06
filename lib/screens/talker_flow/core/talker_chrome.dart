@@ -123,6 +123,75 @@ class TalkerIconButton extends StatelessWidget {
   }
 }
 
+class TalkerQuotaBanner extends StatelessWidget {
+  const TalkerQuotaBanner({
+    super.key,
+    required this.label,
+    this.onTap,
+    this.padded = true,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool padded;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = HomePageTheme.isDark;
+    return Padding(
+      padding: padded
+          ? const EdgeInsets.fromLTRB(16, 0, 16, 12)
+          : EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+            decoration: BoxDecoration(
+              color: dark
+                  ? const Color(0xFFE89A2D).withValues(alpha: 0.16)
+                  : const Color(0xFFFFF4E0),
+              borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
+              border: Border.all(
+                color: const Color(0xFFE89A2D).withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.workspace_premium_rounded,
+                  size: 18,
+                  color: Color(0xFFE89A2D),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: dark
+                          ? const Color(0xFFFFD78A)
+                          : const Color(0xFF8A5A12),
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: const Color(0xFFE89A2D).withValues(alpha: 0.8),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class TalkerInkButton extends StatelessWidget {
   const TalkerInkButton({
     super.key,

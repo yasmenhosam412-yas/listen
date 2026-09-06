@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
+import 'package:liste/core/monetization/creator_access.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -377,6 +380,14 @@ class _PodcastSearchField extends StatelessWidget {
           title: AppTexts.podcastsE,
           subtitle: AppTexts.yourPodcastsAppearHere,
         ),
+        if (!context.watch<PremiumCubit>().state.isPremium)
+          TalkerQuotaBanner(
+            label: AppTexts.premiumCreatorEpisodeQuota(
+              context.watch<PodcastBloc>().state.published.length,
+              MonetizationConfig.freeCreatorEpisodeLimit,
+            ),
+            onTap: () => CreatorAccess.openPaywall(context),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: DecoratedBox(

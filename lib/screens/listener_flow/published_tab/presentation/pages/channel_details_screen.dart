@@ -46,7 +46,6 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
   late final ChannelDetailsController _controller;
   final ScrollController _scrollController = ScrollController();
 
-  /// Avoid double-taps starting duplicate loads / double pops.
   bool _playTransitionInFlight = false;
   String? _selectedEpisodeCategory;
 
@@ -173,22 +172,15 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
       source: latestRaw.contentType == ContentType.rss ? 'RSS' : 'Published',
     );
     final visible = _visibleEpisodes(_controller.episodes);
-    final shouldOpenVideoOverlay =
-        (latest.contentType == ContentType.youtube ||
-            latest.contentType == ContentType.video) &&
-        latest.mediaUrl.trim().isNotEmpty;
-    if (shouldOpenVideoOverlay) {
+    if (VideoOverlay.opensFor(latest)) {
       _playTransitionInFlight = true;
       HapticFeedback.lightImpact();
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => VideoOverlay(
-          activeVideoEpisode: latest,
-          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(latest),
-        ),
-      ).whenComplete(() {
-        if (mounted) _playTransitionInFlight = false;
-      });
+      VideoOverlay.show(
+        context,
+        latest,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(latest),
+      );
+      _endPlayTransitionSoon();
       return;
     }
 
@@ -268,11 +260,14 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                 parent: AlwaysScrollableScrollPhysics(),
               ),
               slivers: [
-                ChannelDetailsHero(series: widget.series, topPadding: topPad),
+                ChannelDetailsHero(
+                  series: widget.series,
+                  topPadding: topPad,
+                ),
                 SliverToBoxAdapter(
                   child: ChannelInfo(
                     series: widget.series,
-                    episodeCount: episodes.length,
+                    episodeCount: _controller.episodeCount,
                   ),
                 ),
                 if (categories.isNotEmpty)
@@ -290,7 +285,9 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                   ),
                 SliverToBoxAdapter(
                   child: ChannelEpisodesHeader(
-                    episodeCount: visibleEpisodes.length,
+                    episodeCount: _selectedEpisodeCategory == null
+                        ? _controller.episodeCount
+                        : visibleEpisodes.length,
                   ),
                 ),
                 SliverPadding(

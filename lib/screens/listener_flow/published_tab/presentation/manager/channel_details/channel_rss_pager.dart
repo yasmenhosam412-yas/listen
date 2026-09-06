@@ -7,10 +7,10 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_co
 
 /// Dedupes RSS items against already-published episodes and pages them in.
 class ChannelRssPager {
-  ChannelRssPager({this.pageSize = 20, this.fetchLimit = 100});
+  ChannelRssPager({this.pageSize = 40, this.fetchLimit});
 
   final int pageSize;
-  final int fetchLimit;
+  final int? fetchLimit;
 
   final List<EpisodeModel> buffer = [];
   final Set<String> knownUuids = {};
@@ -34,7 +34,8 @@ class ChannelRssPager {
     return RssParser.parseRss(feedUrl, userId: userId, limit: fetchLimit);
   }
 
-  /// Adds unseen RSS rows to [buffer]. Returns the first page to show immediately.
+  /// Adds unseen RSS rows to [buffer]. Returns every new item so the
+  /// channel can show the full feed, not only the first page.
   List<EpisodeModel> ingestParsed({
     required List<EpisodeModel> parsed,
     required int visibleCount,
@@ -42,7 +43,6 @@ class ChannelRssPager {
     required EpisodeModel Function(EpisodeModel episode) decorate,
   }) {
     final toAppend = <EpisodeModel>[];
-    var virtualVisibleCount = visibleCount;
     for (final episode in parsed) {
       if (!episode.isListableEpisode) continue;
       final mediaId = stableIdFromMediaUrl(episode.mediaUrl);
@@ -53,11 +53,7 @@ class ChannelRssPager {
       knownUuids.add(episode.uuid);
       if (mediaId.isNotEmpty) knownUuids.add(mediaId);
       buffer.add(episode);
-      final rssShown = virtualVisibleCount - publishedCount;
-      if (rssShown < pageSize) {
-        toAppend.add(decorate(episode));
-        virtualVisibleCount++;
-      }
+      toAppend.add(decorate(episode));
     }
     return toAppend;
   }

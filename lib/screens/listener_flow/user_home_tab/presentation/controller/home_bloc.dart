@@ -644,9 +644,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
     response.fold(
       (f) => emit(state.copyWith(deepState: RequestState.error)),
-      (res) => emit(
-        state.copyWith(deepState: RequestState.loaded, deepEpisode: res),
-      ),
+      (res) {
+        if (res == null) {
+          emit(state.copyWith(deepState: RequestState.error));
+          return;
+        }
+        emit(
+          state.copyWith(deepState: RequestState.loaded, deepEpisode: res),
+        );
+      },
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/downloaded_episode.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
@@ -73,12 +74,21 @@ class OfflineLibraryCubit extends Cubit<OfflineLibraryState> {
     return episode.mediaUrl;
   }
 
-  Future<bool> download(EpisodeModel episode) async {
+  bool atFreeLimit({required bool isPremium}) {
+    if (isPremium) return false;
+    return state.slotCount >= MonetizationConfig.freeOfflineDownloadLimit;
+  }
+
+  Future<bool> download(
+    EpisodeModel episode, {
+    bool isPremium = false,
+  }) async {
     await _ready;
     if (!canDownload(episode)) return false;
     if (state.isDownloaded(episode.uuid) || state.isDownloading(episode.uuid)) {
       return state.isDownloaded(episode.uuid);
     }
+    if (atFreeLimit(isPremium: isPremium)) return false;
 
     final uuid = episode.uuid;
     final ext = OfflineLibraryStore.extensionFromUrl(episode.mediaUrl);

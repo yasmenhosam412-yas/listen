@@ -21,6 +21,8 @@ type InteractionPayload = {
   episodeId?: string
   articleId?: string
   challengeId?: string
+  cheerId?: string
+  cheerKind?: string
   title?: string
   body?: string
 }
@@ -174,6 +176,8 @@ Deno.serve(async (req) => {
     const episodeId = (payload.episodeId ?? '').trim()
     const articleId = (payload.articleId ?? '').trim()
     const challengeId = (payload.challengeId ?? '').trim()
+    const cheerId = (payload.cheerId ?? payload.challengeId ?? '').trim()
+    const cheerKind = (payload.cheerKind ?? '').trim()
     const title = (payload.title ?? '').trim() || 'Notification'
     const body = (payload.body ?? '').trim()
     const isArticle = articleId.length > 0
@@ -185,6 +189,7 @@ Deno.serve(async (req) => {
       'challenge_completed',
     ])
     const isChallenge = challengeKinds.has(kind)
+    const isCheer = kind === 'listener_cheer' || kind.startsWith('listener_cheer_')
 
     if (isChallenge) {
       if (!recipientId || !challengeId) {
@@ -238,6 +243,70 @@ Deno.serve(async (req) => {
         kind,
         challengeId,
         contentType: 'challenge',
+        title,
+        body,
+      }
+      const fcmRes = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            message: {
+              topic,
+              notification: { title, body },
+              data: fcmData,
+            },
+          }),
+        },
+      )
+      const fcmJson = await fcmRes.json()
+      if (!fcmRes.ok) {
+        return jsonResponse({ error: 'fcm_failed', details: fcmJson }, 502)
+      }
+      return jsonResponse({ ok: true, topic, fcm: fcmJson })
+    }
+
+    if (isCheer) {
+      if (!recipientId || !cheerId) {
+        return jsonResponse({ error: 'recipientId and cheerId required' }, 400)
+      }
+      if (user.uid === recipientId) {
+        return jsonResponse({ ok: true, skipped: true, reason: 'self' })
+      }
+
+      const accessToken = await getGoogleAccessToken(sa)
+      const cheerDoc = await getFirestorePath(
+        projectId,
+        accessToken,
+        `listener_cheers/${encodeURIComponent(cheerId)}`,
+      )
+      const fields = cheerDoc?.fields
+      if (!cheerDoc || !fields) {
+        return jsonResponse({ error: 'cheer not found' }, 403)
+      }
+      const fromId = firestoreString(fields.fromId)
+      const toId = firestoreString(fields.toId)
+      if (fromId !== user.uid) {
+        return jsonResponse({ error: 'not the sender' }, 403)
+      }
+      if (toId !== recipientId) {
+        return jsonResponse({ error: 'recipient mismatch' }, 403)
+      }
+
+      const storedKind = firestoreString(fields.kind)
+      const fcmKind = storedKind
+        ? `listener_cheer_${storedKind}`
+        : (cheerKind ? `listener_cheer_${cheerKind}` : 'listener_cheer')
+      const topic = `user_${recipientId}`
+      const fcmData: Record<string, string> = {
+        type: fcmKind,
+        kind: fcmKind,
+        cheerId,
+        contentType: 'listener_cheer',
         title,
         body,
       }

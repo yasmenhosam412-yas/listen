@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class SectionHeader extends StatelessWidget {

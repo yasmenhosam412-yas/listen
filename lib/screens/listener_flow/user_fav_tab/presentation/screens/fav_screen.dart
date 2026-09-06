@@ -232,9 +232,10 @@ class _FavScreenState extends State<FavScreen> {
   }
 
   void _showVideoOverlay(EpisodeModel episode) {
-    showDialog(
-      context: context,
-      builder: (context) => VideoOverlay(activeVideoEpisode: episode),
+    VideoOverlay.show(
+      context,
+      episode,
+      useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(episode),
     );
   }
 
@@ -242,7 +243,7 @@ class _FavScreenState extends State<FavScreen> {
     EpisodeModel podcast,
     List<EpisodeModel> episodes,
   ) async {
-    if (podcast.contentType == ContentType.youtube) {
+    if (VideoOverlay.opensFor(podcast)) {
       _showVideoOverlay(podcast);
       return;
     }

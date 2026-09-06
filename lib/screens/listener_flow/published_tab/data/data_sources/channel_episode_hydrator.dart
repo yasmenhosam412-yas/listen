@@ -49,11 +49,17 @@ class ChannelEpisodeHydrator {
     }
 
     final episodes = <EpisodeModel>[];
+    var podcastName = '';
+    try {
+      final pod = await _firestore.collection('podcasts').doc(publisherId).get();
+      podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
+    } catch (_) {}
     for (final doc in snap.docs) {
       try {
         final data = Map<String, dynamic>.from(doc.data());
         data['uuid'] = doc.id;
         data['userId'] = publisherId;
+        if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
         episodes.add(EpisodeModel.fromJson(data));
       } catch (_) {}
     }

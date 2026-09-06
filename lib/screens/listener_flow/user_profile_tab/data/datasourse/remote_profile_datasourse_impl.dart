@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/listening_leaderboard_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/datasourse/remote_profile_datasourse.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/data/models/user_plan.dart';
@@ -330,6 +331,12 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
         await docRef.set({
           'completedList': completedList,
         }, SetOptions(merge: true));
+        unawaited(
+          ListeningLeaderboardStore().recordCompletion(
+            userId,
+            userProgress.uuid,
+          ),
+        );
       } else {
         final index = completedList.indexWhere(
           (item) => item['uuid'] == userProgress.uuid,
@@ -350,6 +357,12 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
       });
       unawaited(
         ChallengesStore().recordCompletion(userId, userProgress.uuid),
+      );
+      unawaited(
+        ListeningLeaderboardStore().recordCompletion(
+          userId,
+          userProgress.uuid,
+        ),
       );
     }
   }

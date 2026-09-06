@@ -23,13 +23,18 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_genre_filters.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_lucky_wheel.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_mood_mix.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_top_listeners.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_grid.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_talkers_section.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/pages/channel_details_screen.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/talker_episodes_sheet.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/become_talker_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -306,6 +311,57 @@ class PodcastHomePageAllCategoriesState
     _startPlayback(resolved, Duration.zero, queue);
   }
 
+  void _openTalkerSeries(PodcastSeriesModel series) {
+    TalkerEpisodesSheet.show(
+      context,
+      series: series,
+      episodes: series.episodes,
+      onSelected: _onTalkerEpisodeSelected,
+      onOpenChannel: () => _pushTalkerChannel(series),
+    );
+  }
+
+  void _pushTalkerChannel(PodcastSeriesModel series) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChannelDetailsScreen(
+          series: series,
+          onSelectNew: widget.onSelectNew,
+          userId: (series.userId?.isNotEmpty == true)
+              ? series.userId!
+              : series.uuid,
+        ),
+      ),
+    );
+  }
+
+  void _onTalkerEpisodeSelected(
+    EpisodeModel episode,
+    List<EpisodeModel> queue,
+  ) {
+    final sourced = [
+      for (final item in queue)
+        item.copyWith(
+          source: item.contentType == ContentType.rss ? 'RSS' : 'Published',
+        ),
+    ];
+    final latest = sourced.firstWhere(
+      (item) => item.uuid == episode.uuid,
+      orElse: () => episode.copyWith(
+        source: episode.contentType == ContentType.rss ? 'RSS' : 'Published',
+      ),
+    );
+    if (VideoOverlay.opensFor(latest)) {
+      VideoOverlay.show(
+        context,
+        latest,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(latest),
+      );
+      return;
+    }
+    _onPodcastSelected(latest, sourced);
+  }
+
   Future<void> _onContinueListeningResume(LastListenEntity last) async {
     if (_playTransitionInFlight) return;
 
@@ -514,9 +570,9 @@ class PodcastHomePageAllCategoriesState
                                 ),
                               ),
                             SliverToBoxAdapter(
-                              child: HomeLuckyWheel(
+                              child: HomeMoodMix(
                                 key: ValueKey(
-                                  'lucky_wheel_${favedCats.join('|')}',
+                                  'mood_mix_${favedCats.join('|')}',
                                 ),
                                 favedCats: favedCats,
                                 seriesList: seriesList.isNotEmpty
@@ -529,10 +585,17 @@ class PodcastHomePageAllCategoriesState
                                 onPlay: _onPodcastSelected,
                               ),
                             ),
+                            const SliverToBoxAdapter(child: HomeTopListeners()),
                             SliverToBoxAdapter(
                               child: HomeGenreFilters(
                                 selected: _selectedCategory,
                                 onSelected: _onGenreSelected,
+                              ),
+                            ),
+                            SliverToBoxAdapter(
+                              child: HomeTalkersSection(
+                                selectedCategory: _selectedCategory,
+                                onOpenSeries: _openTalkerSeries,
                               ),
                             ),
                             const SliverToBoxAdapter(child: HomeReminderyAd()),

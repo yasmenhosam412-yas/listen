@@ -26,7 +26,10 @@ The script deploys both functions. To deploy only this one:
 | `challenge_declined` | host | opponent who declined |
 | `challenge_cancelled` | opponent | host who cancelled |
 | `challenge_completed` | the other duelist | participant after win / draw / time-up |
+| `listener_cheer` | the boosted listener | sender of congrats / support / on fire / keep going |
 
 For articles, send `articleId` (and omit `episodeId`). The function checks `articles/{articleId}.likedBy` or `.commentedBy`.
 
 For challenges, send `challengeId`. The function checks `listening_challenges/{challengeId}` and that the sender is a participant.
+
+For listener boosts, send `cheerId`. The function checks `listener_cheers/{cheerId}` (`fromId` = sender, `toId` = recipient) and pushes to topic `user_{recipientId}`.

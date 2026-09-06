@@ -28,6 +28,8 @@ abstract final class CreatorAccess {
     return articleCount < MonetizationConfig.freeCreatorArticleLimit;
   }
 
+  static bool canPublishNote(BuildContext context) => isPremium(context);
+
   static void openPaywall(BuildContext context) {
     context.push(Routes.premium);
   }
@@ -61,6 +63,13 @@ abstract final class CreatorAccess {
         MonetizationConfig.freeCreatorArticleLimit,
       ),
     );
+    openPaywall(context);
+    return false;
+  }
+
+  static bool guardNote(BuildContext context) {
+    if (canPublishNote(context)) return true;
+    Toasts.displayToast(AppTexts.premiumCreatorNoteLimit);
     openPaywall(context);
     return false;
   }

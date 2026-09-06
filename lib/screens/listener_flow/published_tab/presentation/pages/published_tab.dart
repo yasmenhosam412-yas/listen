@@ -23,6 +23,8 @@ import '../../../user_fav_tab/presentation/controller/fav_state.dart';
 import '../manager/publish_bloc.dart';
 import '../manager/publish_event.dart';
 import '../manager/publish_state.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/talker_episodes_sheet.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'channel_details_screen.dart';
 
 class PublishedTab extends StatefulWidget {
@@ -214,12 +216,23 @@ class _PublishedTabState extends State<PublishedTab>
         )
         ? displayEpisodes
         : [...displayEpisodes, ...rssPlaceholders];
+    final opened = series.copyWith(episodes: channelEpisodes);
 
+    TalkerEpisodesSheet.show(
+      context,
+      series: opened,
+      episodes: displayEpisodes,
+      onSelected: (episode, queue) => _onTalkerEpisodeSelected(episode, queue),
+      onOpenChannel: () => _pushChannelDetails(opened),
+    );
+  }
+
+  void _pushChannelDetails(PodcastSeriesModel series) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => ChannelDetailsScreen(
-          series: series.copyWith(episodes: channelEpisodes),
+          series: series,
           onSelectNew: widget.onSelectNew,
           userId: (series.userId?.isNotEmpty == true)
               ? series.userId!
@@ -227,6 +240,33 @@ class _PublishedTabState extends State<PublishedTab>
         ),
       ),
     );
+  }
+
+  void _onTalkerEpisodeSelected(
+    EpisodeModel episode,
+    List<EpisodeModel> queue,
+  ) {
+    final sourced = [
+      for (final item in queue)
+        item.copyWith(
+          source: item.contentType == ContentType.rss ? 'RSS' : 'Published',
+        ),
+    ];
+    final latest = sourced.firstWhere(
+      (item) => item.uuid == episode.uuid,
+      orElse: () => episode.copyWith(
+        source: episode.contentType == ContentType.rss ? 'RSS' : 'Published',
+      ),
+    );
+    if (VideoOverlay.opensFor(latest)) {
+      VideoOverlay.show(
+        context,
+        latest,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(latest),
+      );
+      return;
+    }
+    widget.onSelectNew(latest, Duration.zero, sourced);
   }
 
   @override

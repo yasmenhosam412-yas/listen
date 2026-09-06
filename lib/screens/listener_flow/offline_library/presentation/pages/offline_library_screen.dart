@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/downloaded_episode.dart';
@@ -103,12 +105,22 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen> {
           bottom: false,
           child: BlocBuilder<OfflineLibraryCubit, OfflineLibraryState>(
             builder: (context, state) {
+              final premium = context.watch<PremiumCubit>().state.isPremium;
               final visible = _filtered(state.items);
               return Column(
                 children: [
                   OfflineLibraryHeader(
                     itemCount: state.count,
                     storageLabel: _formatBytes(state.totalBytes),
+                    quotaLabel: premium
+                        ? null
+                        : AppTexts.offlineFreeQuota(
+                            state.slotCount.clamp(
+                              0,
+                              MonetizationConfig.freeOfflineDownloadLimit,
+                            ),
+                            MonetizationConfig.freeOfflineDownloadLimit,
+                          ),
                   ),
                   if (state.items.isNotEmpty)
                     FavSearchBar(

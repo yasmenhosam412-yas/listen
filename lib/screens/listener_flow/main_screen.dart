@@ -22,7 +22,6 @@ import 'package:liste/screens/listener_flow/offline_library/offline_playback.dar
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
-import 'package:liste/screens/listener_flow/published_tab/presentation/pages/published_tab.dart';
 import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
@@ -67,8 +66,8 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin {
-  final List<bool> _tabEverOpened = [true, false, false, false, false, false];
-  final List<Widget?> _tabPageCache = List<Widget?>.filled(6, null);
+  final List<bool> _tabEverOpened = [true, false, false, false, false];
+  final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
   final GlobalKey<PodcastHomePageAllCategoriesState> _homeTabKey =
       GlobalKey<PodcastHomePageAllCategoriesState>();
   final GlobalKey<QuranTabState> _quranTabKey = GlobalKey<QuranTabState>();
@@ -82,6 +81,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
   StreamSubscription<PlaybackState>? _playbackStateSub;
   StreamSubscription<MediaItem?>? _mediaItemSub;
   String? _lastHandledEpisodeId;
+  String? _lastUnavailableToastId;
   String? _lastCompletedEpisodeUuid;
 
   int _lastSavedSeconds = -1;
@@ -119,8 +119,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final articleId = _deeplinkArticleId;
     if (articleId != null) {
-      currentIndex = 2;
-      _tabEverOpened[2] = true;
+      currentIndex = 1;
+      _tabEverOpened[1] = true;
     }
 
     _listenToAudioHandler();
@@ -170,6 +170,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     final prev = oldWidget.episodeId?.trim();
     final prevDeep = (prev == null || prev.isEmpty) ? null : prev;
     if (newId != null && newId != prevDeep) {
+      _lastUnavailableToastId = null;
       context.read<HomeBloc>().add(
         GetPodcastDeepEvent(
           uuid: newId,
@@ -184,9 +185,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
         (prevArticle == null || prevArticle.isEmpty) ? null : prevArticle;
     if (newArticle != null && newArticle != prevArticleId) {
       setState(() {
-        currentIndex = 2;
-        _tabEverOpened[2] = true;
-        _tabPageCache[2] = null;
+        currentIndex = 1;
+        _tabEverOpened[1] = true;
+        _tabPageCache[1] = null;
       });
     }
     if (widget.open == 'challenges' && oldWidget.open != 'challenges') {
@@ -221,7 +222,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       _homeTabKey.currentState?.scrollToTop();
       return;
     }
-    if (index == 3) {
+    if (index == 2) {
       _quranTabKey.currentState?.scrollToTop();
     }
   }
@@ -240,17 +241,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
           favedCats: widget.categories,
         );
       case 1:
-        return PublishedTab(
-          onSelectNew: _onSelectNewPodcast,
-          onComplete: (episode, _) => _onEpisodeFinished(
-            episode,
-            audioHandler.playbackState.value,
-            stopPlayback: true,
-          ),
-        );
-      case 2:
         return WritersTab(openArticleId: widget.articleId);
-      case 3:
+      case 2:
         return QuranTab(
           key: _quranTabKey,
           onSelectNew: _onSelectNewPodcast,
@@ -260,12 +252,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
             return quranSurahNumber(current);
           },
         );
-      case 4:
+      case 3:
         return FavScreen(onSelectNew: _onSelectNewPodcast);
-      case 5:
+      case 4:
         return ListenerProfilePage(
           onSelectNew: _onSelectNewPodcast,
-          onOpenFavourites: () => changeTap(4),
+          onOpenFavourites: () => changeTap(3),
         );
       default:
         return const SizedBox.shrink();
@@ -408,6 +400,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
       source: item.extras?['source'] as String?,
       userId: item.extras?['userId'] as String?,
       contentType: contentType,
+      podcastName: () {
+        final extra = (item.extras?['podcastName'] as String? ?? '').trim();
+        if (extra.isNotEmpty) return extra;
+        final album = (item.album ?? '').trim();
+        if (album.isNotEmpty && album.toLowerCase() != 'listen') return album;
+        return '';
+      }(),
     );
   }
 
@@ -507,13 +506,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     }
   }
 
-  bool _episodeOpensInVideoOverlay(EpisodeModel ep) {
-    if (ep.contentType == ContentType.youtube) {
-      return true;
-    }
-    final u = ep.mediaUrl.toLowerCase();
-    return u.contains('youtube.com') || u.contains('youtu.be');
-  }
+  bool _episodeOpensInVideoOverlay(EpisodeModel ep) => VideoOverlay.opensFor(ep);
 
   void _openDeepLinkedEpisode(EpisodeModel ep) {
     if (_episodeOpensInVideoOverlay(ep)) {
@@ -907,6 +900,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 }
               }
 
+              if (state.deepState == RequestState.error) {
+                final targetId = _deeplinkEpisodeId;
+                if (targetId != null &&
+                    _lastUnavailableToastId != targetId) {
+                  _lastUnavailableToastId = targetId;
+                  Toasts.displayToast(AppTexts.episodeUnavailable);
+                }
+              }
+
               if (currentPodcast != null) {
                 _syncEpisodesFromHomeState(state);
               }
@@ -954,7 +956,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 _tabSlot(2),
                 _tabSlot(3),
                 _tabSlot(4),
-                _tabSlot(5),
               ],
             ),
             if (showMiniPlayer && currentPodcast != null)
@@ -962,7 +963,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 podcast: currentPodcast!,
                 togglePlayback: _toggleMiniPlayerPlayback,
                 bottomPadding: bottomPadding,
-                height: screenHeight * 0.2,
+                height: screenHeight * 0.25,
                 onHide: () => setState(() => showMiniPlayer = false),
                 episodes: currentPodcastEpisodes,
                 source: currentPodcast!.source ?? "Podcast",

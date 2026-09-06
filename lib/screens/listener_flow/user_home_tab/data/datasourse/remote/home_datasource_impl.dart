@@ -370,13 +370,18 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
           .limit(page * limitPerPage);
       final snap = await query.get();
       if (snap.docs.isEmpty) return [];
+      var podcastName = '';
+      try {
+        final pod = await firestore.collection('podcasts').doc(id).get();
+        podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
+      } catch (_) {}
       final start = (page - 1) * limitPerPage;
       if (start >= snap.docs.length) return [];
-      return snap.docs
-          .skip(start)
-          .take(limitPerPage)
-          .map((doc) => EpisodeModel.fromJson(_prepareFirebaseData(doc, id)))
-          .toList();
+      return snap.docs.skip(start).take(limitPerPage).map((doc) {
+        final data = _prepareFirebaseData(doc, id);
+        if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
+        return EpisodeModel.fromJson(data);
+      }).toList();
     }
 
     final direct = await fromChannel(channelId);
@@ -405,6 +410,7 @@ query GetPodcastEpisode(\$uuid: ID!) {
     imageUrl
     podcastSeries {
       uuid
+      name
     }
   }
 }
@@ -422,6 +428,10 @@ query GetPodcastEpisode(\$uuid: ID!) {
       final seriesData = episodeJson['podcastSeries'] as Map<String, dynamic>?;
       if (seriesData != null) {
         episodeJson['userId'] = seriesData['uuid'];
+        final seriesName = (seriesData['name'] ?? '').toString().trim();
+        if (seriesName.isNotEmpty) {
+          episodeJson['podcastName'] = seriesName;
+        }
       }
 
       return EpisodeModel.fromJson(episodeJson);
@@ -499,7 +509,9 @@ query GetPodcastEpisode(\$uuid: ID!) {
             .get();
 
         if (direct.exists && direct.data() != null) {
-          return EpisodeModel.fromJson(_prepareFirebaseData(direct, channelId));
+          final data = _prepareFirebaseData(direct, channelId);
+          await _stampPodcastName(data, channelId);
+          return EpisodeModel.fromJson(data);
         }
       }
 
@@ -511,21 +523,24 @@ query GetPodcastEpisode(\$uuid: ID!) {
 
       if (groupUUID.docs.isNotEmpty) {
         final doc = groupUUID.docs.first;
-        return EpisodeModel.fromJson(
-          _prepareFirebaseData(doc, doc.reference.parent.parent?.id),
-        );
+        final channelId = doc.reference.parent.parent?.id;
+        final data = _prepareFirebaseData(doc, channelId);
+        await _stampPodcastName(data, channelId);
+        return EpisodeModel.fromJson(data);
       }
 
       final seriesDoc = await firestore.collection("podcasts").doc(uid).get();
       if (seriesDoc.exists) {
+        final podcastName =
+            (seriesDoc.data()?['podcastName'] ?? '').toString().trim();
         final eps = await seriesDoc.reference
             .collection("episodes_published")
             .limit(1)
             .get();
         if (eps.docs.isNotEmpty) {
-          return EpisodeModel.fromJson(
-            _prepareFirebaseData(eps.docs.first, uid),
-          );
+          final data = _prepareFirebaseData(eps.docs.first, uid);
+          if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
+          return EpisodeModel.fromJson(data);
         }
       }
     } catch (e) {
@@ -545,5 +560,18 @@ query GetPodcastEpisode(\$uuid: ID!) {
     data['userId'] ??= channelId;
     data['source'] = "Published";
     return data;
+  }
+
+  Future<void> _stampPodcastName(
+    Map<String, dynamic> data,
+    String? channelId,
+  ) async {
+    if ((data['podcastName'] ?? '').toString().trim().isNotEmpty) return;
+    if (channelId == null || channelId.isEmpty) return;
+    try {
+      final pod = await firestore.collection('podcasts').doc(channelId).get();
+      final name = (pod.data()?['podcastName'] ?? '').toString().trim();
+      if (name.isNotEmpty) data['podcastName'] = name;
+    } catch (_) {}
   }
 }

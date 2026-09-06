@@ -40,7 +40,16 @@ class ChannelDetailsController extends ChangeNotifier {
   List<EpisodeModel> get episodes => _episodes;
   bool get isLoadingRss => _isLoadingRss;
   bool get showRssPlaceholder => _isLoadingRss && _rss.buffer.isEmpty;
-  int get episodeCount => _episodes.length;
+  int get episodeCount {
+    final ids = <String>{};
+    for (final episode in _episodes) {
+      if (episode.isListableEpisode) ids.add(episode.uuid);
+    }
+    for (final episode in _rss.buffer) {
+      if (episode.isListableEpisode) ids.add(episode.uuid);
+    }
+    return ids.length;
+  }
 
   String get publisherId {
     final userId = series.userId;

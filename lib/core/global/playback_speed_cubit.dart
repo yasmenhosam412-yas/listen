@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PlaybackSpeedState extends Equatable {
@@ -17,7 +18,16 @@ class PlaybackSpeedCubit extends Cubit<PlaybackSpeedState> {
   }
 
   static const String _speedKey = 'playback_speed';
-  static const List<double> presets = [1.0, 1.25, 1.5, 2.0];
+  static const List<double> freePresets =
+      MonetizationConfig.freePlaybackSpeeds;
+  static const List<double> premiumPresets =
+      MonetizationConfig.premiumPlaybackSpeeds;
+  static const List<double> presets = [
+    ...freePresets,
+    ...premiumPresets,
+  ];
+
+  static bool isPremiumOnly(double speed) => premiumPresets.contains(speed);
 
   Future<void> _loadSpeed() async {
     final prefs = await SharedPreferences.getInstance();

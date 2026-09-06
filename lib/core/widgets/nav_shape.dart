@@ -31,11 +31,6 @@ class ListenerBottomNavBar extends StatelessWidget {
       labelKey: _NavLabel.home,
     ),
     _NavSpec(
-      icon: Icons.groups_outlined,
-      activeIcon: Icons.groups_rounded,
-      labelKey: _NavLabel.community,
-    ),
-    _NavSpec(
       icon: Icons.article_outlined,
       activeIcon: Icons.article_rounded,
       labelKey: _NavLabel.writers,
@@ -111,7 +106,7 @@ class ListenerBottomNavBar extends StatelessWidget {
   }
 }
 
-enum _NavLabel { home, community, writers, quran, favourites, profile }
+enum _NavLabel { home, writers, quran, favourites, profile }
 
 class _NavSpec {
   const _NavSpec({
@@ -128,8 +123,6 @@ class _NavSpec {
     switch (labelKey) {
       case _NavLabel.home:
         return AppTexts.navHome;
-      case _NavLabel.community:
-        return AppTexts.navCommunity;
       case _NavLabel.writers:
         return AppTexts.navWriters;
       case _NavLabel.quran:

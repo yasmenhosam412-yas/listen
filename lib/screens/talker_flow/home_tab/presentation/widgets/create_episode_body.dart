@@ -29,8 +29,11 @@ class CreateEpisodeBody extends StatelessWidget {
   final Function(String) onDriveLinkChanged;
   final VoidCallback onPublish;
   final String? episodeQuotaLabel;
+  final VoidCallback? onQuotaTap;
   final bool rssLocked;
   final VoidCallback? onRssLocked;
+  final bool publishLocked;
+  final VoidCallback? onPublishLocked;
 
   const CreateEpisodeBody({
     super.key,
@@ -49,8 +52,11 @@ class CreateEpisodeBody extends StatelessWidget {
     required this.onDriveLinkChanged,
     required this.onPublish,
     this.episodeQuotaLabel,
+    this.onQuotaTap,
     this.rssLocked = false,
     this.onRssLocked,
+    this.publishLocked = false,
+    this.onPublishLocked,
   });
 
   @override
@@ -64,16 +70,12 @@ class CreateEpisodeBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (episodeQuotaLabel != null) ...[
-            Text(
-              episodeQuotaLabel!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: HomePageTheme.inkMuted,
-              ),
+            TalkerQuotaBanner(
+              label: episodeQuotaLabel!,
+              onTap: onQuotaTap,
+              padded: false,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
           ],
           ContentTypeSelector(
             selectedType: contentType,
@@ -139,8 +141,17 @@ class CreateEpisodeBody extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           TalkerInkButton(
-            label: isPublishing ? AppTexts.loading : 'Publish Content',
-            onPressed: isPublishing ? null : onPublish,
+            label: isPublishing
+                ? AppTexts.loading
+                : publishLocked
+                    ? AppTexts.premiumCta
+                    : 'Publish Content',
+            icon: publishLocked ? Icons.lock_rounded : null,
+            onPressed: isPublishing
+                ? null
+                : publishLocked
+                    ? onPublishLocked
+                    : onPublish,
             enabled: !isPublishing,
           ),
           const SizedBox(height: 12),

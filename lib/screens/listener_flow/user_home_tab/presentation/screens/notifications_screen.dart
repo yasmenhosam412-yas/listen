@@ -4,6 +4,7 @@ import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/listener_cheers_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _loadNotifications() async {
     await NotificationService.syncSuggestionBroadcastsIntoInbox();
+    await ListenerCheersStore.syncIncomingIntoInbox();
     final data = await NotificationService.getInboxNotifications();
     if (!mounted) return;
     setState(() {
@@ -125,6 +127,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           accent: const Color(0xFFE85D04),
           label: AppTexts.notificationKindChallenge,
         );
+      case 'listener_cheer':
+      case 'listener_cheer_congrats':
+      case 'listener_cheer_support':
+      case 'listener_cheer_fire':
+      case 'listener_cheer_keepGoing':
+        return _NoticeStyle(
+          icon: Icons.favorite_rounded,
+          accent: const Color(0xFFE53935),
+          label: AppTexts.notificationKindCheer,
+        );
       default:
         return _NoticeStyle(
           icon: Icons.notifications_rounded,
@@ -167,9 +179,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void _openItem(Map<String, dynamic> item) {
     final payload = NotificationService.payloadFromInboxRow(item);
     final kind = _kindOf(item);
+    if (kind.startsWith('listener_cheer')) {
+      return;
+    }
     final challengeId = payload['challengeId'];
     if (kind.startsWith('challenge') ||
-        (challengeId != null && challengeId.toString().isNotEmpty)) {
+        (challengeId != null &&
+            challengeId.toString().isNotEmpty &&
+            !kind.startsWith('listener_cheer'))) {
       NotificationService.navigateFromNotificationPayload(payload);
       return;
     }

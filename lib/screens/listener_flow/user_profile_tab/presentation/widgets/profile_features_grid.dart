@@ -119,7 +119,7 @@ class ProfileFeaturesGrid extends StatelessWidget {
                     title: AppTexts.premium,
                     subtitle: premium
                         ? AppTexts.premiumActiveTitle
-                        : AppTexts.premiumCardSubtitle,
+                        : AppTexts.premiumSamePrice,
                     onTap: () => context.push(Routes.premium),
                   ),
                   _FeatureTileData(

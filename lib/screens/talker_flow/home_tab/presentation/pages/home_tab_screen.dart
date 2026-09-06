@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -364,7 +366,16 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                               buildWhen: (prev, curr) =>
                                   prev.published != curr.published,
                               builder: (context, podcastState) {
-                                return CreateEpisodeBody(
+                                return BlocBuilder<PremiumCubit, PremiumState>(
+                                  buildWhen: (prev, next) =>
+                                      prev.isPremium != next.isPremium,
+                                  builder: (context, premiumState) {
+                                    final atLimit =
+                                        !CreatorAccess.canPublishEpisode(
+                                      context,
+                                      podcastState.published.length,
+                                    );
+                                    return CreateEpisodeBody(
                                   contentType: _contentType,
                                   selectedImage: _selectedImage,
                                   selectedFile: _selectedFile,
@@ -378,18 +389,29 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                     state.podcastModel?.podcastCategory,
                                   ),
                                   isPublishing: isActionLoading,
-                                  episodeQuotaLabel: CreatorAccess.isPremium(context)
+                                  episodeQuotaLabel: premiumState.isPremium
                                       ? null
                                       : AppTexts.premiumCreatorEpisodeQuota(
                                           podcastState.published.length,
                                           MonetizationConfig
                                               .freeCreatorEpisodeLimit,
                                         ),
+                                  onQuotaTap: premiumState.isPremium
+                                      ? null
+                                      : () => CreatorAccess.openPaywall(context),
                                   rssLocked: !CreatorAccess.canUseRss(context),
                                   onRssLocked: () => CreatorAccess.guardEpisode(
                                     context,
                                     publishedCount: podcastState.published.length,
                                     isRss: true,
+                                  ),
+                                  publishLocked: atLimit,
+                                  onPublishLocked: () =>
+                                      CreatorAccess.guardEpisode(
+                                    context,
+                                    publishedCount:
+                                        podcastState.published.length,
+                                    isRss: _contentType == ContentType.rss,
                                   ),
                                   onTypeChanged: (t) => setState(() {
                                     _contentType = t;
@@ -408,6 +430,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                   },
                                   onDriveLinkChanged: (v) =>
                                       _driveLinkController.text = v,
+                                );
+                                  },
                                 );
                               },
                             )

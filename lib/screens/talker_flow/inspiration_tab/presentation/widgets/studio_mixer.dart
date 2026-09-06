@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -25,26 +26,34 @@ class StudioMixer extends StatelessWidget {
         MixerCard(
           icon: Icons.graphic_eq_rounded,
           title: AppTexts.clarityBoost,
-          isActive: selectedEffects.contains("e_volume:max,e_volume:10"),
-          onTap: () => onToggleEffect("e_volume:max,e_volume:10"),
+          isActive: selectedEffects.contains(
+            MonetizationConfig.studioEffectClarity,
+          ),
+          onTap: () => onToggleEffect(MonetizationConfig.studioEffectClarity),
         ),
         MixerCard(
           icon: Icons.record_voice_over_rounded,
           title: AppTexts.radioDeep,
-          isActive: selectedEffects.contains("e_pitch:-8,e_volume:30"),
-          onTap: () => onToggleEffect("e_pitch:-8,e_volume:30"),
+          isActive: selectedEffects.contains(
+            MonetizationConfig.studioEffectRadio,
+          ),
+          onTap: () => onToggleEffect(MonetizationConfig.studioEffectRadio),
         ),
         MixerCard(
           icon: Icons.bolt_rounded,
           title: AppTexts.dynamicPace,
-          isActive: selectedEffects.contains("e_accelerate:5"),
-          onTap: () => onToggleEffect("e_accelerate:5"),
+          isActive: selectedEffects.contains(
+            MonetizationConfig.studioEffectPace,
+          ),
+          onTap: () => onToggleEffect(MonetizationConfig.studioEffectPace),
         ),
         MixerCard(
           icon: Icons.waves_rounded,
           title: AppTexts.proStudioReverb,
-          isActive: selectedEffects.contains("e_echo:20"),
-          onTap: () => onToggleEffect("e_echo:20"),
+          isActive: selectedEffects.contains(
+            MonetizationConfig.studioEffectReverb,
+          ),
+          onTap: () => onToggleEffect(MonetizationConfig.studioEffectReverb),
         ),
       ],
     );

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
@@ -16,10 +18,20 @@ class VideoOverlay extends StatefulWidget {
   /// URLs get the cabinet UI; plain MP4/HLS episodes use [televisionChrome] false.
   final bool useTelevisionChrome;
 
+  /// Shrinks the player into a corner so the screen behind stays usable.
+  final bool minimized;
+  final VoidCallback? onMinimize;
+  final VoidCallback? onExpand;
+  final VoidCallback? onClose;
+
   VideoOverlay({
     super.key,
     required this.activeVideoEpisode,
     bool? useTelevisionChrome,
+    this.minimized = false,
+    this.onMinimize,
+    this.onExpand,
+    this.onClose,
   }) : useTelevisionChrome =
             useTelevisionChrome ?? useTelevisionChromeFor(activeVideoEpisode);
 
@@ -29,34 +41,126 @@ class VideoOverlay extends StatefulWidget {
     return id != null && id.isNotEmpty;
   }
 
+  /// YouTube stays in the overlay. Uploaded video episodes play as audio
+  /// in the mini player, same as favourites.
+  static bool opensFor(EpisodeModel ep) {
+    if (ep.mediaUrl.trim().isEmpty) return false;
+    if (ep.contentType == ContentType.youtube) return true;
+    return useTelevisionChromeFor(ep);
+  }
+
+  static final ValueNotifier<EpisodeModel?> _episode = ValueNotifier(null);
+  static bool? _chrome;
+  static Completer<void>? _shown;
+
   static Future<void> show(
     BuildContext context,
     EpisodeModel episode, {
     bool? useTelevisionChrome,
   }) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: Colors.transparent,
-      useSafeArea: false,
-      builder: (_) => VideoOverlay(
-        activeVideoEpisode: episode,
-        useTelevisionChrome: useTelevisionChrome,
-      ),
-    );
+    if (!context.mounted) return Future.value();
+    final pending = _shown;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
+    _chrome = useTelevisionChrome;
+    _shown = Completer<void>();
+    _episode.value = episode;
+    return _shown!.future;
+  }
+
+  static void dismiss() {
+    _episode.value = null;
+    _chrome = null;
+    backBlocked.value = false;
+    final pending = _shown;
+    _shown = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete();
+    }
+  }
+
+  /// True while a fullscreen player should consume the system back button.
+  static final ValueNotifier<bool> backBlocked = ValueNotifier(false);
+
+  static Future<bool> handleRootBack() async {
+    return _VideoOverlayState.handleRootBack();
   }
 
   @override
   State<VideoOverlay> createState() => _VideoOverlayState();
 }
 
+/// Sits above the navigator so a minimized player stays while switching tabs.
+class VideoOverlayHost extends StatefulWidget {
+  const VideoOverlayHost({super.key});
+
+  @override
+  State<VideoOverlayHost> createState() => _VideoOverlayHostState();
+}
+
+class _VideoOverlayHostState extends State<VideoOverlayHost> {
+  late final OverlayEntry _entry = OverlayEntry(
+    opaque: false,
+    maintainState: true,
+    builder: (context) => const _VideoOverlayLayer(),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Overlay(
+      clipBehavior: Clip.none,
+      initialEntries: [_entry],
+    );
+  }
+}
+
+class _VideoOverlayLayer extends StatelessWidget {
+  const _VideoOverlayLayer();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<EpisodeModel?>(
+      valueListenable: VideoOverlay._episode,
+      builder: (context, episode, _) {
+        if (episode == null) {
+          return const IgnorePointer(child: SizedBox.shrink());
+        }
+        return VideoOverlay(
+          key: ValueKey(episode.uuid),
+          activeVideoEpisode: episode,
+          useTelevisionChrome: VideoOverlay._chrome,
+          onClose: VideoOverlay.dismiss,
+        );
+      },
+    );
+  }
+}
+
 class _VideoOverlayState extends State<VideoOverlay> {
+  static _VideoOverlayState? _active;
+
+  static Future<bool> handleRootBack() async {
+    final state = _active;
+    if (state == null || !state.mounted) return false;
+    if (state._isMinimized) return false;
+    if (state._locked) return true;
+    state._minimize();
+    return true;
+  }
+
   VideoPlayerController? _videoPlayerController;
   ChewieController? _chewieController;
   YoutubePlayerController? _youtubeController;
   bool _isInitialized = false;
   bool _initFailed = false;
   bool _locked = false;
+  bool _localMinimized = false;
+  double? _pipLeft;
+  double? _pipTop;
+  Offset? _pipPointerStart;
+  Offset? _pipPosAtPointerDown;
+  bool _pipDidDrag = false;
 
   bool _episodeUsesYoutubePlayer(EpisodeModel ep) {
     final id = YoutubePlayer.convertUrlToId(ep.mediaUrl.trim());
@@ -66,7 +170,9 @@ class _VideoOverlayState extends State<VideoOverlay> {
   @override
   void initState() {
     super.initState();
+    _active = this;
     _initializePlayer();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _publishBackState());
   }
 
   Future<void> _initializePlayer() async {
@@ -146,21 +252,58 @@ class _VideoOverlayState extends State<VideoOverlay> {
     );
   }
 
+  bool get _isMinimized =>
+      widget.onMinimize != null ? widget.minimized : _localMinimized;
+
+  void _publishBackState() {
+    final blocked = mounted && !_isMinimized;
+    if (VideoOverlay.backBlocked.value != blocked) {
+      VideoOverlay.backBlocked.value = blocked;
+    }
+  }
+
   void _close() {
-    Navigator.of(context).maybePop();
+    if (widget.onClose != null) {
+      widget.onClose!();
+      return;
+    }
+    Navigator.maybeOf(context)?.maybePop();
+  }
+
+  void _minimize() {
+    if (_locked) return;
+    widget.onMinimize?.call();
+    if (widget.onMinimize == null && mounted) {
+      setState(() {
+        _localMinimized = true;
+        _locked = false;
+      });
+    }
+    _publishBackState();
+  }
+
+  void _expand() {
+    widget.onExpand?.call();
+    if (widget.onExpand == null && mounted) {
+      setState(() => _localMinimized = false);
+    }
+    _publishBackState();
   }
 
   Widget _buildPlainFullscreen(
     BuildContext context,
     double maxPlayerH,
     bool isYoutube,
+    Widget player,
   ) {
     final ep = widget.activeVideoEpisode;
-    final screen = MediaQuery.sizeOf(context);
-    final playerMaxH = math.max(maxPlayerH, screen.height * 0.72);
 
     return PopScope(
-      canPop: !_locked,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _locked) return;
+        _minimize();
+      },
       child: Material(
         color: Colors.black,
         child: Stack(
@@ -182,6 +325,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
                       isYoutube: isYoutube,
                       locked: _locked,
                       onToggleLock: () => setState(() => _locked = !_locked),
+                      onMinimize: _minimize,
                       onClose: _close,
                     ),
                   ),
@@ -191,7 +335,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 960),
-                          child: _buildScreenContent(context, playerMaxH, isYoutube),
+                          child: player,
                         ),
                       ),
                     ),
@@ -201,7 +345,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
                     child: Text(
                       _locked
                           ? 'Locked — tap lock to unlock or power to exit.'
-                          : 'Tap dimmed area to close, or use power.',
+                          : 'Minimize to keep watching, or tap dimmed area to close.',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.38),
                         fontSize: 11,
@@ -221,6 +365,10 @@ class _VideoOverlayState extends State<VideoOverlay> {
 
   @override
   void dispose() {
+    if (_active == this) {
+      _active = null;
+      VideoOverlay.backBlocked.value = false;
+    }
     _videoPlayerController?.dispose();
     _chewieController?.dispose();
     _youtubeController?.dispose();
@@ -234,12 +382,38 @@ class _VideoOverlayState extends State<VideoOverlay> {
     final screen = MediaQuery.sizeOf(context);
     final maxPlayerH = screen.height * 0.5;
 
+    if (_isMinimized) {
+      return _buildMinimized(context, isYoutube);
+    }
+    return _buildFullscreen(context, ep, isYoutube, screen, maxPlayerH);
+  }
+
+  Widget _buildFullscreen(
+    BuildContext context,
+    EpisodeModel ep,
+    bool isYoutube,
+    Size screen,
+    double maxPlayerH,
+  ) {
     if (!widget.useTelevisionChrome) {
-      return _buildPlainFullscreen(context, maxPlayerH, isYoutube);
+      return _buildPlainFullscreen(
+        context,
+        maxPlayerH,
+        isYoutube,
+        _buildScreenContent(
+          context,
+          math.max(maxPlayerH, screen.height * 0.72),
+          isYoutube,
+        ),
+      );
     }
 
     return PopScope(
-      canPop: !_locked,
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _locked) return;
+        _minimize();
+      },
       child: Material(
         color: Colors.transparent,
         child: Stack(
@@ -279,6 +453,7 @@ class _VideoOverlayState extends State<VideoOverlay> {
                           locked: _locked,
                           onToggleLock: () =>
                               setState(() => _locked = !_locked),
+                          onMinimize: _minimize,
                           onClose: _close,
                         ),
                         const SizedBox(height: 10),
@@ -315,11 +490,200 @@ class _VideoOverlayState extends State<VideoOverlay> {
     );
   }
 
+  static const _pipDragSlop = 8.0;
+
+  Offset _clampPipOffset(
+    Offset offset, {
+    required Size screen,
+    required EdgeInsets padding,
+    required double width,
+    required double height,
+  }) {
+    const margin = 12.0;
+    final navClearance = ListenerBottomNavBar.clearance(padding.bottom);
+    final minLeft = padding.left + margin;
+    final maxLeft = math.max(minLeft, screen.width - width - padding.right - margin);
+    final minTop = padding.top + margin;
+    final maxTop = math.max(minTop, screen.height - height - navClearance);
+    return Offset(
+      offset.dx.clamp(minLeft, maxLeft),
+      offset.dy.clamp(minTop, maxTop),
+    );
+  }
+
+  Widget _buildMinimized(BuildContext context, bool isYoutube) {
+    final media = MediaQuery.of(context);
+    final screen = media.size;
+    final padding = media.padding;
+    final width = (screen.width * 0.46).clamp(196.0, 280.0);
+    const headerHeight = 44.0;
+    final playerHeight = width * 9 / 16;
+    final height = headerHeight + playerHeight;
+    final defaultOffset = _clampPipOffset(
+      Offset(screen.width, screen.height),
+      screen: screen,
+      padding: padding,
+      width: width,
+      height: height,
+    );
+    final pos = _clampPipOffset(
+      Offset(_pipLeft ?? defaultOffset.dx, _pipTop ?? defaultOffset.dy),
+      screen: screen,
+      padding: padding,
+      width: width,
+      height: height,
+    );
+    final ep = widget.activeVideoEpisode;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          left: pos.dx,
+          top: pos.dy,
+          width: width,
+          child: Material(
+            color: const Color(0xFF111318),
+            elevation: 16,
+            shadowColor: Colors.black.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: headerHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 2, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Listener(
+                            behavior: HitTestBehavior.opaque,
+                            onPointerDown: (event) {
+                              _pipPointerStart = event.position;
+                              _pipPosAtPointerDown = pos;
+                              _pipDidDrag = false;
+                            },
+                            onPointerMove: (event) {
+                              final start = _pipPointerStart;
+                              if (start == null) return;
+                              final delta = event.position - start;
+                              if (!_pipDidDrag &&
+                                  delta.distance < _pipDragSlop) {
+                                return;
+                              }
+                              _pipDidDrag = true;
+                              final next = _clampPipOffset(
+                                (_pipPosAtPointerDown ?? defaultOffset) +
+                                    delta,
+                                screen: screen,
+                                padding: padding,
+                                width: width,
+                                height: height,
+                              );
+                              setState(() {
+                                _pipLeft = next.dx;
+                                _pipTop = next.dy;
+                              });
+                            },
+                            onPointerUp: (_) {
+                              _pipPointerStart = null;
+                              _pipPosAtPointerDown = null;
+                              _pipDidDrag = false;
+                            },
+                            onPointerCancel: (_) {
+                              _pipPointerStart = null;
+                              _pipPosAtPointerDown = null;
+                              _pipDidDrag = false;
+                            },
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.drag_indicator_rounded,
+                                  color: Colors.white38,
+                                  size: 18,
+                                ),
+                                Icon(
+                                  isYoutube
+                                      ? Icons.play_circle_filled_rounded
+                                      : Icons.hd_rounded,
+                                  color: isYoutube
+                                      ? const Color(0xFFFF4444)
+                                      : AppColors.amber,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    ep.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: AppTexts.videoPlayerExpand,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          onPressed: _expand,
+                          icon: const Icon(
+                            Icons.open_in_full_rounded,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: AppTexts.close,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          onPressed: _close,
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                _buildScreenContent(
+                  context,
+                  playerHeight,
+                  isYoutube,
+                  compact: true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildScreenContent(
     BuildContext context,
     double maxPlayerH,
-    bool isYoutube,
-  ) {
+    bool isYoutube, {
+    bool compact = false,
+  }) {
     if (_initFailed) {
       return _buildErrorState();
     }
@@ -334,34 +698,69 @@ class _VideoOverlayState extends State<VideoOverlay> {
       child: isYoutube
           ? AspectRatio(
               aspectRatio: 16 / 9,
-              child: Builder(
-                builder: (context) {
-                  final barColors = ProgressBarColors(
-                    playedColor: AppColors.amber,
-                    handleColor: AppColors.amberTwo,
-                    bufferedColor: Colors.white.withValues(alpha: 0.35),
-                    backgroundColor: Colors.white.withValues(alpha: 0.12),
-                  );
-                  return YoutubePlayer(
-                    controller: _youtubeController!,
-                    showVideoProgressIndicator: true,
-                    progressIndicatorColor: AppColors.amber,
-                    progressColors: barColors,
-                    bottomActions: [
-                      const SizedBox(width: 14),
-                      const CurrentPosition(),
-                      const SizedBox(width: 8),
-                      ProgressBar(isExpanded: true, colors: barColors),
-                      const RemainingDuration(),
-                      const PlaybackSpeedButton(),
-                    ],
-                  );
-                },
+              child: YoutubePlayer(
+                controller: _youtubeController!,
+                showVideoProgressIndicator: true,
+                progressIndicatorColor: AppColors.amber,
+                progressColors: ProgressBarColors(
+                  playedColor: AppColors.amber,
+                  handleColor: AppColors.amberTwo,
+                  bufferedColor: Colors.white.withValues(alpha: 0.35),
+                  backgroundColor: Colors.white.withValues(alpha: 0.12),
+                ),
+                topActions: const [SizedBox(width: 8)],
+                bottomActions: compact
+                    ? [
+                        const SizedBox(width: 6),
+                        ProgressBar(
+                          isExpanded: true,
+                          colors: ProgressBarColors(
+                            playedColor: AppColors.amber,
+                            handleColor: AppColors.amberTwo,
+                            bufferedColor: Colors.white.withValues(alpha: 0.35),
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ]
+                    : [
+                        const SizedBox(width: 14),
+                        const CurrentPosition(),
+                        const SizedBox(width: 8),
+                        ProgressBar(
+                          isExpanded: true,
+                          colors: ProgressBarColors(
+                            playedColor: AppColors.amber,
+                            handleColor: AppColors.amberTwo,
+                            bufferedColor: Colors.white.withValues(alpha: 0.35),
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.12,
+                            ),
+                          ),
+                        ),
+                        const RemainingDuration(),
+                        const PlaybackSpeedButton(),
+                      ],
               ),
             )
           : AspectRatio(
               aspectRatio: _chewieController!.aspectRatio ?? (16 / 9),
-              child: Chewie(controller: _chewieController!),
+              child: compact
+                  ? GestureDetector(
+                      onTap: () {
+                        final player = _videoPlayerController;
+                        if (player == null) return;
+                        if (player.value.isPlaying) {
+                          player.pause();
+                        } else {
+                          player.play();
+                        }
+                      },
+                      child: VideoPlayer(_videoPlayerController!),
+                    )
+                  : Chewie(controller: _chewieController!),
             ),
     );
   }
@@ -454,6 +853,7 @@ class _TopControlBar extends StatelessWidget {
   final bool isYoutube;
   final bool locked;
   final VoidCallback onToggleLock;
+  final VoidCallback onMinimize;
   final VoidCallback onClose;
 
   const _TopControlBar({
@@ -461,6 +861,7 @@ class _TopControlBar extends StatelessWidget {
     required this.isYoutube,
     required this.locked,
     required this.onToggleLock,
+    required this.onMinimize,
     required this.onClose,
   });
 
@@ -491,6 +892,35 @@ class _TopControlBar extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          const SizedBox(width: 6),
+          Tooltip(
+            message: AppTexts.videoPlayerMinimize,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: locked ? null : onMinimize,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white.withValues(alpha: 0.08),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.picture_in_picture_alt_rounded,
+                    color: locked ? Colors.white38 : Colors.white70,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Tooltip(
             message: locked
                 ? 'Unlock — tap dimmed area outside to close'
@@ -720,7 +1150,7 @@ class _HintBar extends StatelessWidget {
             child: Text(
               locked
                   ? 'Locked — dim area won\'t close. Tap lock to unlock, or power to exit.'
-                  : 'Tap dimmed area outside the TV to close, or use power.',
+                  : 'Minimize to keep watching while you browse, or tap outside to close.',
               style: TextStyle(
                 color: Colors.white.withValues(alpha: 0.38),
                 fontSize: 11,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/episode_share.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../home_page_utils.dart';
@@ -66,12 +67,9 @@ class PlayerActions extends StatelessWidget {
             label: AppTexts.share,
             onTap: () {
               if (displayEpisode.uuid.isNotEmpty) {
-                final encodedAudioUrl = Uri.encodeComponent(
-                  displayEpisode.mediaUrl,
+                Share.share(
+                  EpisodeShare.urlFor(displayEpisode, source: source),
                 );
-                final link =
-                    "https://liste-2556d.web.app/index.html?uuid=${displayEpisode.uuid}&audioUrl=$encodedAudioUrl";
-                Share.share(link);
               }
             },
           ),

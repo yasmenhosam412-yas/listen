@@ -159,9 +159,9 @@ ListeningCategory? resolveListeningCategory(String raw) {
   return null;
 }
 
-/// Favourite listening categories for the lucky wheel.
+/// Favourite listening categories for discovery features.
 /// Shows only the user's favourites when available; otherwise a default mix.
-List<ListeningCategory> luckyWheelCategories(List<String> favedCats) {
+List<ListeningCategory> discoveryCategories(List<String> favedCats) {
   final resolved = <ListeningCategory>[];
   for (final name in favedCats) {
     final cat = resolveListeningCategory(name);
@@ -181,13 +181,77 @@ List<ListeningCategory> luckyWheelCategories(List<String> favedCats) {
   ];
 }
 
+/// Listening moods for Mood Mix — each maps to a cluster of categories.
+enum ListenMood { chill, laugh, curious, grow, stories, focus }
+
+List<ListeningCategory> categoriesForMood(ListenMood mood) {
+  switch (mood) {
+    case ListenMood.chill:
+      return const [
+        ListeningCategory.music,
+        ListeningCategory.arts,
+        ListeningCategory.spirituality,
+        ListeningCategory.societyAndCulture,
+        ListeningCategory.health,
+      ];
+    case ListenMood.laugh:
+      return const [ListeningCategory.comedy];
+    case ListenMood.curious:
+      return const [
+        ListeningCategory.science,
+        ListeningCategory.technology,
+        ListeningCategory.history,
+        ListeningCategory.news,
+        ListeningCategory.education,
+      ];
+    case ListenMood.grow:
+      return const [
+        ListeningCategory.selfImprovement,
+        ListeningCategory.education,
+        ListeningCategory.business,
+        ListeningCategory.health,
+        ListeningCategory.languageLearning,
+      ];
+    case ListenMood.stories:
+      return const [
+        ListeningCategory.fiction,
+        ListeningCategory.trueCrime,
+        ListeningCategory.tvAndFilm,
+        ListeningCategory.history,
+        ListeningCategory.societyAndCulture,
+      ];
+    case ListenMood.focus:
+      return const [
+        ListeningCategory.education,
+        ListeningCategory.technology,
+        ListeningCategory.business,
+        ListeningCategory.science,
+        ListeningCategory.languageLearning,
+      ];
+  }
+}
+
+/// Prefer a mood category that also sits in the user's favourites.
+ListeningCategory pickMoodCategory({
+  required ListenMood mood,
+  required List<String> favedCats,
+  Random? random,
+}) {
+  final rnd = random ?? Random();
+  final favs = discoveryCategories(favedCats);
+  final moodCats = categoriesForMood(mood);
+  final preferred = moodCats.where(favs.contains).toList();
+  final pool = preferred.isNotEmpty ? preferred : moodCats;
+  return pool[rnd.nextInt(pool.length)];
+}
+
 bool seriesMatchesCategory(PodcastSeriesModel series, ListeningCategory cat) {
   final genreNames = cat.genres.map((g) => g.name).toSet();
   return series.genres.any(genreNames.contains);
 }
 
 /// Pick a random series that matches [category] only (no cross-category fallback).
-PodcastSeriesModel? pickLuckySeries({
+PodcastSeriesModel? pickSurpriseSeries({
   required List<PodcastSeriesModel> seriesList,
   required ListeningCategory category,
   Random? random,
@@ -203,7 +267,59 @@ PodcastSeriesModel? pickLuckySeries({
   return matched[rnd.nextInt(matched.length)];
 }
 
-EpisodeModel luckyEpisodeFromSeries(PodcastSeriesModel series) {
+bool talkerSeriesMatchesCategory(
+  PodcastSeriesModel series,
+  ListeningCategory cat,
+) {
+  final tokens = <String>{
+    cat.name.toLowerCase(),
+    cat.displayName.toLowerCase(),
+    cat.arabicName.toLowerCase(),
+    ...cat.genres.map((g) => g.name.toLowerCase()),
+  };
+
+  bool matchesToken(String raw) {
+    final token = raw.trim();
+    if (token.isEmpty) return false;
+    if (tokens.contains(token.toLowerCase())) return true;
+    return resolveListeningCategory(token) == cat;
+  }
+
+  for (final genre in series.genres) {
+    if (matchesToken(genre)) return true;
+  }
+  for (final episode in series.episodes) {
+    if (matchesToken(episode.categoryName)) return true;
+  }
+  return false;
+}
+
+List<PodcastSeriesModel> talkerSeriesForHome({
+  required List<PodcastSeriesModel> published,
+  required ListeningCategory? selectedCategory,
+  int limit = 24,
+}) {
+  final pool = published
+      .where((series) => series.uuid.trim().isNotEmpty)
+      .toList();
+  if (pool.isEmpty) return const [];
+
+  final matched = selectedCategory == null
+      ? pool
+      : pool
+          .where((series) => talkerSeriesMatchesCategory(series, selectedCategory))
+          .toList();
+
+  matched.sort((a, b) {
+    final rating = b.avgRating.compareTo(a.avgRating);
+    if (rating != 0) return rating;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  });
+  if (matched.length <= limit) return matched;
+  return matched.take(limit).toList();
+}
+
+EpisodeModel surpriseEpisodeFromSeries(PodcastSeriesModel series) {
   final playable = series.episodes.where((e) => e.hasPlayableMedia).toList();
   if (playable.isNotEmpty) {
     return playable[Random().nextInt(playable.length)];

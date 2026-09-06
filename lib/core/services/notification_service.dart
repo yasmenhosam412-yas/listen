@@ -359,6 +359,16 @@ class NotificationService {
       // Bust GoRouter page reuse when reopening the same episode from inbox.
       final nav = DateTime.now().millisecondsSinceEpoch.toString();
 
+      if (kind.startsWith('listener_cheer')) {
+        AppRouter.instance.router.go(
+          Uri(
+            path: Routes.listenerHome,
+            queryParameters: {'nav': nav},
+          ).toString(),
+        );
+        return;
+      }
+
       if (contentType == 'challenge' ||
           kind.startsWith('challenge') ||
           challengeId.isNotEmpty) {
@@ -761,6 +771,33 @@ class NotificationService {
     );
   }
 
+  /// Push a congrats / support boost from one listener to another.
+  Future<void> notifyListenerCheer({
+    required String recipientId,
+    required String cheerId,
+    required String title,
+    required String body,
+    String cheerKind = '',
+  }) async {
+    final sent = await _deliverInteractionNotification(
+      kind: 'listener_cheer',
+      recipientId: recipientId,
+      publisherId: recipientId,
+      cheerId: cheerId,
+      cheerKind: cheerKind,
+      title: title,
+      body: body,
+    );
+    if (sent) return;
+    await _deliverCheerViaUserTopic(
+      recipientId: recipientId,
+      cheerId: cheerId,
+      cheerKind: cheerKind,
+      title: title,
+      body: body,
+    );
+  }
+
   /// Push to the other duelist on invite / accept / decline / result.
   Future<void> notifyChallenge({
     required String kind,
@@ -779,7 +816,7 @@ class NotificationService {
     );
   }
 
-  Future<void> _deliverInteractionNotification({
+  Future<bool> _deliverInteractionNotification({
     required String kind,
     required String recipientId,
     required String publisherId,
@@ -788,25 +825,34 @@ class NotificationService {
     String episodeId = '',
     String articleId = '',
     String challengeId = '',
+    String cheerId = '',
+    String cheerKind = '',
   }) async {
     final actorId = FirebaseAuth.instance.currentUser?.uid;
     if (actorId == null || recipientId.isEmpty) {
-      return;
+      return false;
     }
-    if (challengeId.isEmpty && publisherId.isEmpty) return;
-    if (episodeId.isEmpty && articleId.isEmpty && challengeId.isEmpty) {
-      return;
+    if (challengeId.isEmpty &&
+        publisherId.isEmpty &&
+        cheerId.isEmpty) {
+      return false;
     }
-    if (actorId == recipientId) return;
-    if (!isSupabaseReady) return;
+    if (episodeId.isEmpty &&
+        articleId.isEmpty &&
+        challengeId.isEmpty &&
+        cheerId.isEmpty) {
+      return false;
+    }
+    if (actorId == recipientId) return false;
+    if (!isSupabaseReady) return false;
 
     final trimmedTitle = title.trim();
     final trimmedBody = body.trim();
-    if (trimmedTitle.isEmpty && trimmedBody.isEmpty) return;
+    if (trimmedTitle.isEmpty && trimmedBody.isEmpty) return false;
 
     try {
       final idToken = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (idToken == null || idToken.isEmpty) return;
+      if (idToken == null || idToken.isEmpty) return false;
 
       final response = await Supabase.instance.client.functions.invoke(
         'deliver-interaction-notification',
@@ -817,23 +863,28 @@ class NotificationService {
           if (articleId.isNotEmpty) 'articleId': articleId,
           if (episodeId.isNotEmpty) 'episodeId': episodeId,
           if (challengeId.isNotEmpty) 'challengeId': challengeId,
+          if (cheerId.isNotEmpty) 'cheerId': cheerId,
+          if (cheerKind.isNotEmpty) 'cheerKind': cheerKind,
           'title': trimmedTitle.isEmpty ? 'Notification' : trimmedTitle,
           'body': trimmedBody,
         },
         headers: {'Authorization': 'Bearer $idToken'},
       );
-      if (kDebugMode && (response.status < 200 || response.status >= 300)) {
+      final ok = response.status >= 200 && response.status < 300;
+      if (!ok && kDebugMode) {
         if (kDebugMode) {
           print(
-            'deliver-interaction-notification status=${response.status} '
-            'data=${response.data}',
-          );
+          'deliver-interaction-notification status=${response.status} '
+          'data=${response.data}',
+        );
         }
       }
+      return ok;
     } catch (e, st) {
       if (kDebugMode) {
         print('deliver-interaction-notification error: $e\n$st');
       }
+      return false;
     }
   }
 
@@ -1097,6 +1148,55 @@ class NotificationService {
         print('queueListenerSuggestion error: $e\n$st');
       }
       return NewEpisodeNotifyResult.failed;
+    }
+  }
+
+  Future<void> _deliverCheerViaUserTopic({
+    required String recipientId,
+    required String cheerId,
+    required String cheerKind,
+    required String title,
+    required String body,
+  }) async {
+    final fromId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (fromId.isEmpty || recipientId.isEmpty || cheerId.isEmpty) return;
+
+    final trimmedTitle = title.trim().isEmpty
+        ? AppTexts.homeTopListenersCheerNotifTitle
+        : title.trim();
+    final trimmedBody = body.trim();
+    if (trimmedBody.isEmpty) return;
+
+    final kind = cheerKind.trim().isEmpty
+        ? 'listener_cheer'
+        : 'listener_cheer_$cheerKind';
+    final docId = 'cheer_$cheerId';
+    try {
+      await FirebaseFirestore.instance
+          .collection(_broadcastCollection)
+          .doc(docId)
+          .set({
+        'topic': userInboxTopic(recipientId),
+        'title': trimmedTitle,
+        'body': trimmedBody,
+        'kind': 'listener_cheer',
+        'publisherUserId': fromId,
+        'data': {
+          'kind': kind,
+          'type': kind,
+          'cheerId': cheerId,
+          'contentType': 'listener_cheer',
+          'title': trimmedTitle,
+          'body': trimmedBody,
+        },
+        'createdAt': FieldValue.serverTimestamp(),
+        'status': 'pending',
+      });
+      await _deliverBroadcastViaSupabase(docId);
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('deliver cheer via user topic failed: $e\n$st');
+      }
     }
   }
 

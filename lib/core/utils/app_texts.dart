@@ -152,19 +152,95 @@ class AppTexts {
 
   static String get homePlayNow => 'home_play_now'.tr();
 
-  static String get homeLuckyWheel => 'home_lucky_wheel'.tr();
+  static String get homeMoodMix => 'home_mood_mix'.tr();
 
-  static String get homeLuckyWheelHint => 'home_lucky_wheel_hint'.tr();
+  static String get homeMoodMixHint => 'home_mood_mix_hint'.tr();
 
-  static String get homeLuckyWheelSpin => 'home_lucky_wheel_spin'.tr();
+  static String get homeMoodMixIdle => 'home_mood_mix_idle'.tr();
 
-  static String get homeLuckyWheelSpinning => 'home_lucky_wheel_spinning'.tr();
+  static String get homeMoodMixFinding => 'home_mood_mix_finding'.tr();
 
-  static String get homeLuckyWheelResult => 'home_lucky_wheel_result'.tr();
+  static String get homeMoodMixResult => 'home_mood_mix_result'.tr();
 
-  static String get homeLuckyWheelEmpty => 'home_lucky_wheel_empty'.tr();
+  static String get homeMoodMixEmpty => 'home_mood_mix_empty'.tr();
 
-  static String get homeLuckyWheelAgain => 'home_lucky_wheel_again'.tr();
+  static String get homeMoodMixAgain => 'home_mood_mix_again'.tr();
+
+  static String get homeMoodChill => 'home_mood_chill'.tr();
+
+  static String get homeMoodLaugh => 'home_mood_laugh'.tr();
+
+  static String get homeMoodCurious => 'home_mood_curious'.tr();
+
+  static String get homeMoodGrow => 'home_mood_grow'.tr();
+
+  static String get homeMoodStories => 'home_mood_stories'.tr();
+
+  static String get homeMoodFocus => 'home_mood_focus'.tr();
+
+  static String get homeTopListeners => 'home_top_listeners'.tr();
+
+  static String get homeTopListenersHint => 'home_top_listeners_hint'.tr();
+
+  static String get homeTopListenersToday => 'home_top_listeners_today'.tr();
+
+  static String get homeTopListenersThreeDays =>
+      'home_top_listeners_three_days'.tr();
+
+  static String get homeTopListenersWeek => 'home_top_listeners_week'.tr();
+
+  static String get homeTopListenersEmpty => 'home_top_listeners_empty'.tr();
+
+  static String get homeTopListenersYou => 'home_top_listeners_you'.tr();
+
+  static String homeTopListenersEpisodes(int count) => count == 1
+      ? 'home_top_listeners_episode'.tr(namedArgs: {'count': '$count'})
+      : 'home_top_listeners_episodes'.tr(namedArgs: {'count': '$count'});
+
+  static String get homeTopListenersCheerTitle =>
+      'home_top_listeners_cheer_title'.tr();
+
+  static String get homeTopListenersCheerHint =>
+      'home_top_listeners_cheer_hint'.tr();
+
+  static String get homeTopListenersCheerCongrats =>
+      'home_top_listeners_cheer_congrats'.tr();
+
+  static String get homeTopListenersCheerSupport =>
+      'home_top_listeners_cheer_support'.tr();
+
+  static String get homeTopListenersCheerFire =>
+      'home_top_listeners_cheer_fire'.tr();
+
+  static String get homeTopListenersCheerKeepGoing =>
+      'home_top_listeners_cheer_keep_going'.tr();
+
+  static String get homeTopListenersCheerSent =>
+      'home_top_listeners_cheer_sent'.tr();
+
+  static String get homeTopListenersCheerAlready =>
+      'home_top_listeners_cheer_already'.tr();
+
+  static String get homeTopListenersCheerFailed =>
+      'home_top_listeners_cheer_failed'.tr();
+
+  static String get homeTopListenersCheerSelf =>
+      'home_top_listeners_cheer_self'.tr();
+
+  static String get homeTopListenersCheerNotifTitle =>
+      'home_top_listeners_cheer_notif_title'.tr();
+
+  static String homeTopListenersCheerCongratsBody(String name) =>
+      'home_top_listeners_cheer_congrats_body'.tr(namedArgs: {'name': name});
+
+  static String homeTopListenersCheerSupportBody(String name) =>
+      'home_top_listeners_cheer_support_body'.tr(namedArgs: {'name': name});
+
+  static String homeTopListenersCheerFireBody(String name) =>
+      'home_top_listeners_cheer_fire_body'.tr(namedArgs: {'name': name});
+
+  static String homeTopListenersCheerKeepGoingBody(String name) =>
+      'home_top_listeners_cheer_keep_going_body'.tr(namedArgs: {'name': name});
 
   static String homeSavedChip(int count) =>
       'home_saved_chip'.tr(namedArgs: {'count': '$count'});
@@ -186,6 +262,11 @@ class AppTexts {
   static String get scrollToTop => 'scroll_to_top'.tr();
 
   static String get navCommunity => 'nav_community'.tr();
+
+  static String get homeTalkersSection => 'home_talkers_section'.tr();
+
+  static String homeTalkersInCategory(String category) =>
+      'home_talkers_in_category'.tr(namedArgs: {'category': category});
 
   static String get navWriters => 'nav_writers'.tr();
 
@@ -220,6 +301,10 @@ class AppTexts {
   static String get allEpisodes2 => "allEpisodes2".tr();
 
   static String get close => "close".tr();
+
+  static String get videoPlayerMinimize => "video_player_minimize".tr();
+
+  static String get videoPlayerExpand => "video_player_expand".tr();
 
   static String get addToFav => "addedToFavs".tr();
 
@@ -882,6 +967,8 @@ class AppTexts {
   static String get notificationKindChallenge =>
       "notification_kind_challenge".tr();
 
+  static String get notificationKindCheer => "notification_kind_cheer".tr();
+
   static String get noSignal => "no_signal".tr();
 
   static String get couldNotOpenThisVideo => "could_not_open_this_video".tr();
@@ -1464,13 +1551,56 @@ class AppTexts {
 
   static String get premiumBenefitAds => "premium_benefit_ads".tr();
 
+  static String get premiumBenefitAdsDetail => "premium_benefit_ads_detail".tr();
+
   static String get premiumBenefitDownloads => "premium_benefit_downloads".tr();
+
+  static String get premiumBenefitDownloadsDetail =>
+      "premium_benefit_downloads_detail".tr();
 
   static String get premiumBenefitTimer => "premium_benefit_timer".tr();
 
+  static String get premiumBenefitTimerDetail =>
+      "premium_benefit_timer_detail".tr();
+
   static String get premiumBenefitCreator => "premium_benefit_creator".tr();
 
+  static String get premiumBenefitCreatorDetail =>
+      "premium_benefit_creator_detail".tr();
+
   static String get premiumBenefitReciters => "premium_benefit_reciters".tr();
+
+  static String get premiumBenefitRecitersDetail =>
+      "premium_benefit_reciters_detail".tr();
+
+  static String get premiumBenefitSpeed => "premium_benefit_speed".tr();
+
+  static String get premiumBenefitSpeedDetail =>
+      "premium_benefit_speed_detail".tr();
+
+  static String get premiumBenefitBadge => "premium_benefit_badge".tr();
+
+  static String get premiumBenefitBadgeDetail =>
+      "premium_benefit_badge_detail".tr();
+
+  static String get premiumIncluded => "premium_included".tr();
+
+  static String premiumDailyPrice(int price) =>
+      "premium_daily_price".tr(namedArgs: {'price': '$price'});
+
+  static String get premiumSamePrice => "premium_same_price".tr();
+
+  static String get premiumPerkAds => "premium_perk_ads".tr();
+
+  static String get premiumPerkReciters => "premium_perk_reciters".tr();
+
+  static String get premiumPerkOffline => "premium_perk_offline".tr();
+
+  static String get premiumPerkStudio => "premium_perk_studio".tr();
+
+  static String get premiumPerkTimer => "premium_perk_timer".tr();
+
+  static String get premiumPerkSpeed => "premium_perk_speed".tr();
 
   static String get premiumReciterLocked => "premium_reciter_locked".tr();
 
@@ -1481,6 +1611,9 @@ class AppTexts {
       "premium_creator_article_limit".tr(namedArgs: {'max': '$max'});
 
   static String get premiumCreatorRssLimit => "premium_creator_rss_limit".tr();
+
+  static String get premiumCreatorNoteLimit =>
+      "premium_creator_note_limit".tr();
 
   static String premiumCreatorEpisodeQuota(int used, int max) =>
       "premium_creator_episode_quota".tr(
@@ -1540,6 +1673,11 @@ class AppTexts {
   static String get premiumStoreUnavailable => "premium_store_unavailable".tr();
 
   static String get premiumDownloadLimit => "premium_download_limit".tr();
+
+  static String offlineFreeQuota(int used, int max) =>
+      "offline_free_quota".tr(
+        namedArgs: {'used': '$used', 'max': '$max'},
+      );
 
   static String get storyAudioAdmin => "story_audio_admin".tr();
 
@@ -1605,6 +1743,34 @@ class AppTexts {
 
   static String get writersTabHint => "writers_tab_hint".tr();
 
+  static String get writersFeatured => "writers_featured".tr();
+
+  static String get writersLatest => "writers_latest".tr();
+
+  static String get writersWrite => "writers_write".tr();
+
+  static String get writersMine => "writers_mine".tr();
+
+  static String get writersEditorsPick => "writers_editors_pick".tr();
+
+  static String get writersNoResults => "writers_no_results".tr();
+
+  static String get writersError => "writers_error".tr();
+
+  static String get writersSortLatest => "writers_sort_latest".tr();
+
+  static String get writersSortPopular => "writers_sort_popular".tr();
+
+  static String get writersSortRead => "writers_sort_read".tr();
+
+  static String writersPiecesCount(int count) => count == 1
+      ? "writers_piece_count".tr(namedArgs: {'count': '$count'})
+      : "writers_pieces_count".tr(namedArgs: {'count': '$count'});
+
+  static String writersAuthorsCount(int count) => count == 1
+      ? "writers_author_count".tr(namedArgs: {'count': '$count'})
+      : "writers_authors_count".tr(namedArgs: {'count': '$count'});
+
   static String get newArticle => "new_article".tr();
 
   static String get editArticle => "edit_article".tr();
@@ -1622,6 +1788,12 @@ class AppTexts {
   static String get articleTitleHint => "article_title_hint".tr();
 
   static String get articleBodyHint => "article_body_hint".tr();
+
+  static String get articleAddImage => "article_add_image".tr();
+
+  static String get articleChangeImage => "article_change_image".tr();
+
+  static String get articleRemoveImage => "article_remove_image".tr();
 
   static String get articleKindArticle => "article_kind_article".tr();
 
@@ -1645,11 +1817,17 @@ class AppTexts {
 
   static String get podcastNoteShared => "podcast_note_shared".tr();
 
-  static String podcastNoteDefaultTitle(String episode) =>
-      "podcast_note_default_title".tr(namedArgs: {'episode': episode});
+  static String podcastNoteDefaultTitle(String podcast) =>
+      "podcast_note_default_title".tr(
+        namedArgs: {'podcast': podcast, 'episode': podcast},
+      );
 
   static String articleAboutEpisode(String episode) =>
       "article_about_episode".tr(namedArgs: {'episode': episode});
+
+  static String get playSourceEpisode => "play_source_episode".tr();
+
+  static String get episodeUnavailable => "episode_unavailable".tr();
 
   static String articleWordCount(int count) =>
       "article_word_count".tr(namedArgs: {'count': '$count'});

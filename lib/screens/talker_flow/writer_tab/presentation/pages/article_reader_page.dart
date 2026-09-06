@@ -7,7 +7,9 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/controller/articles_cubit.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/pages/article_editor_page.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/open_source_episode.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_card.dart';
+import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_image.dart';
 
 class ArticleReaderPage extends StatelessWidget {
   const ArticleReaderPage({super.key, required this.article});
@@ -126,17 +128,69 @@ class _ReaderScaffold extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            if (article.hasImage) ...[
+              ArticleCover(url: article.imageUrl, height: 220),
+              const SizedBox(height: 16),
+            ],
             if (article.hasSourceEpisode)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  AppTexts.articleAboutEpisode(
-                    article.sourceEpisodeTitle.trim(),
-                  ),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: HomePageTheme.inkMuted,
+                child: Material(
+                  color: HomePageTheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    onTap: article.canOpenSourceEpisode
+                        ? () => openArticleSourceEpisode(context, article)
+                        : null,
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: HomePageTheme.hairline),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            article.canOpenSourceEpisode
+                                ? Icons.play_circle_fill_rounded
+                                : Icons.graphic_eq_rounded,
+                            color: article.canOpenSourceEpisode
+                                ? HomePageTheme.accentDeep
+                                : HomePageTheme.inkMuted,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              article.sourceEpisodeTitle.trim().isEmpty
+                                  ? AppTexts.playSourceEpisode
+                                  : article.sourceEpisodeTitle.trim(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: HomePageTheme.inkPrimary,
+                              ),
+                            ),
+                          ),
+                          if (article.canOpenSourceEpisode &&
+                              article.sourceEpisodeTitle.trim().isNotEmpty)
+                            Text(
+                              AppTexts.playSourceEpisode,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: HomePageTheme.accentDeep,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -25,6 +25,15 @@ class OfflineLibraryState extends Equatable {
 
   int get count => items.length;
 
+  /// Saved files plus downloads still in progress.
+  int get slotCount {
+    final ids = <String>{
+      ...items.map((e) => e.uuid),
+      ...downloading,
+    };
+    return ids.length;
+  }
+
   int get totalBytes => items.fold(0, (sum, item) => sum + item.bytes);
 
   bool isDownloaded(String uuid) => items.any((e) => e.uuid == uuid);

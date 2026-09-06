@@ -313,12 +313,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
 
                 if (isYoutubeEpisode && !_isYoutubeOverlayVisible) {
                   _isYoutubeOverlayVisible = true;
-                  WidgetsBinding.instance.addPostFrameCallback((_) async {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (!mounted) return;
-                    await showDialog<void>(
-                      context: context,
-                      builder: (context) =>
-                          VideoOverlay(activeVideoEpisode: displayEpisode),
+                    VideoOverlay.show(
+                      context,
+                      displayEpisode,
+                      useTelevisionChrome:
+                          VideoOverlay.useTelevisionChromeFor(displayEpisode),
                     );
                     if (!context.mounted) return;
                     Navigator.of(context).pop();

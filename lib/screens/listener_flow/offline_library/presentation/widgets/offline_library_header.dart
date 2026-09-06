@@ -8,16 +8,24 @@ class OfflineLibraryHeader extends StatelessWidget {
     super.key,
     required this.itemCount,
     required this.storageLabel,
+    this.quotaLabel,
   });
 
   final int itemCount;
   final String storageLabel;
+  final String? quotaLabel;
 
   @override
   Widget build(BuildContext context) {
     final subtitle = itemCount == 0
-        ? AppTexts.offlineLibraryEmptySubtitle
-        : AppTexts.offlineLibraryCount(itemCount, storageLabel);
+        ? [
+            if (quotaLabel != null) quotaLabel,
+            AppTexts.offlineLibraryEmptySubtitle,
+          ].join(' · ')
+        : [
+            if (quotaLabel != null) quotaLabel,
+            AppTexts.offlineLibraryCount(itemCount, storageLabel),
+          ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

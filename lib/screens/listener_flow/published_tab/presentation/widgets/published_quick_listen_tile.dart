@@ -141,10 +141,11 @@ class PublishedQuickListenTile extends StatelessWidget {
     final selected = episode.copyWith(
       source: episode.contentType == ContentType.rss ? 'RSS' : 'Published',
     );
-    if (episode.contentType == ContentType.youtube) {
-      showDialog(
-        context: context,
-        builder: (context) => VideoOverlay(activeVideoEpisode: selected),
+    if (VideoOverlay.opensFor(selected)) {
+      VideoOverlay.show(
+        context,
+        selected,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(selected),
       );
       return;
     }

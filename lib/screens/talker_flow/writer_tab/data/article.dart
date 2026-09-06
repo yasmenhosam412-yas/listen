@@ -23,6 +23,7 @@ class Article {
     this.sourceEpisodeTitle = '',
     this.sourceName = '',
     this.sourceUrl = '',
+    this.imageUrl = '',
   });
 
   final String id;
@@ -42,8 +43,14 @@ class Article {
   final String sourceEpisodeTitle;
   final String sourceName;
   final String sourceUrl;
+  final String imageUrl;
 
-  bool get hasSourceEpisode => sourceEpisodeTitle.trim().isNotEmpty;
+  bool get hasImage => imageUrl.trim().isNotEmpty;
+
+  bool get hasSourceEpisode =>
+      sourceEpisodeId.trim().isNotEmpty || sourceEpisodeTitle.trim().isNotEmpty;
+
+  bool get canOpenSourceEpisode => sourceEpisodeId.trim().isNotEmpty;
 
   String get excerpt {
     final compact = body.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -80,6 +87,7 @@ class Article {
     String? sourceEpisodeTitle,
     String? sourceName,
     String? sourceUrl,
+    String? imageUrl,
   }) {
     return Article(
       id: id,
@@ -99,6 +107,7 @@ class Article {
       sourceEpisodeTitle: sourceEpisodeTitle ?? this.sourceEpisodeTitle,
       sourceName: sourceName ?? this.sourceName,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 
@@ -166,6 +175,7 @@ class Article {
       sourceEpisodeTitle: (data['sourceEpisodeTitle'] ?? '').toString(),
       sourceName: (data['sourceName'] ?? '').toString(),
       sourceUrl: (data['sourceUrl'] ?? '').toString(),
+      imageUrl: (data['imageUrl'] ?? '').toString(),
     );
   }
 
@@ -188,6 +198,7 @@ class Article {
         'sourceEpisodeTitle': sourceEpisodeTitle.trim(),
       if (sourceName.trim().isNotEmpty) 'sourceName': sourceName.trim(),
       if (sourceUrl.trim().isNotEmpty) 'sourceUrl': sourceUrl.trim(),
+      'imageUrl': imageUrl.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     };
   }

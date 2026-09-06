@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -79,13 +79,16 @@ class OfflineDownloadButton extends StatelessWidget {
       return;
     }
     if (!context.read<PremiumCubit>().state.isPremium &&
-        cubit.state.count >= MonetizationConfig.freeOfflineDownloadLimit) {
+        cubit.atFreeLimit(isPremium: false)) {
       Toasts.displayToast(AppTexts.premiumDownloadLimit);
       if (context.mounted) context.push(Routes.premium);
       return;
     }
     Toasts.displayToast(AppTexts.downloadStarted);
-    final ok = await cubit.download(episode);
+    final ok = await cubit.download(
+      episode,
+      isPremium: context.read<PremiumCubit>().state.isPremium,
+    );
     if (ok) {
       Toasts.displayToast(AppTexts.downloadComplete);
     } else if (!cubit.state.isDownloading(episode.uuid) &&
@@ -99,44 +102,57 @@ class OfflineDownloadButton extends StatelessWidget {
     if (!context.read<OfflineLibraryCubit>().canDownload(episode)) {
       return const SizedBox.shrink();
     }
-    return BlocBuilder<OfflineLibraryCubit, OfflineLibraryState>(
-      buildWhen: (prev, next) {
-        final uuid = episode.uuid;
-        return prev.isDownloaded(uuid) != next.isDownloaded(uuid) ||
-            prev.isDownloading(uuid) != next.isDownloading(uuid) ||
-            prev.progress[uuid] != next.progress[uuid];
-      },
-      builder: (context, state) {
-        final uuid = episode.uuid;
-        final downloading = state.isDownloading(uuid);
-        final downloaded = state.isDownloaded(uuid);
-        final progress = state.progress[uuid] ?? 0;
+    return BlocBuilder<PremiumCubit, PremiumState>(
+      buildWhen: (prev, next) => prev.isPremium != next.isPremium,
+      builder: (context, _) {
+        return BlocBuilder<OfflineLibraryCubit, OfflineLibraryState>(
+          buildWhen: (prev, next) {
+            final uuid = episode.uuid;
+            return prev.isDownloaded(uuid) != next.isDownloaded(uuid) ||
+                prev.isDownloading(uuid) != next.isDownloading(uuid) ||
+                prev.progress[uuid] != next.progress[uuid] ||
+                prev.slotCount != next.slotCount;
+          },
+          builder: (context, state) {
+            final uuid = episode.uuid;
+            final downloading = state.isDownloading(uuid);
+            final downloaded = state.isDownloaded(uuid);
+            final progress = state.progress[uuid] ?? 0;
+            final locked = context.read<OfflineLibraryCubit>().atFreeLimit(
+                  isPremium: context.read<PremiumCubit>().state.isPremium,
+                ) &&
+                !downloaded &&
+                !downloading;
 
-        if (chip) {
-          return _Chip(
-            downloading: downloading,
-            downloaded: downloaded,
-            progress: progress,
-            onTap: () => _handleTap(context, state),
-          );
-        }
-
-        return Material(
-          color: HomePageTheme.canvas,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => _handleTap(context, state),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: _StatusIcon(
+            if (chip) {
+              return _Chip(
                 downloading: downloading,
                 downloaded: downloaded,
                 progress: progress,
-                size: 20,
+                locked: locked,
+                onTap: () => _handleTap(context, state),
+              );
+            }
+
+            return Material(
+              color: HomePageTheme.canvas,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _handleTap(context, state),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: _StatusIcon(
+                    downloading: downloading,
+                    downloaded: downloaded,
+                    progress: progress,
+                    locked: locked,
+                    size: 20,
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -148,12 +164,14 @@ class _Chip extends StatelessWidget {
     required this.downloading,
     required this.downloaded,
     required this.progress,
+    required this.locked,
     required this.onTap,
   });
 
   final bool downloading;
   final bool downloaded;
   final double progress;
+  final bool locked;
   final VoidCallback onTap;
 
   @override
@@ -183,6 +201,7 @@ class _Chip extends StatelessWidget {
                 downloading: downloading,
                 downloaded: downloaded,
                 progress: progress,
+                locked: locked,
                 size: 18,
               ),
               const SizedBox(width: 8),
@@ -207,12 +226,14 @@ class _StatusIcon extends StatelessWidget {
     required this.downloading,
     required this.downloaded,
     required this.progress,
+    required this.locked,
     required this.size,
   });
 
   final bool downloading;
   final bool downloaded;
   final double progress;
+  final bool locked;
   final double size;
 
   @override
@@ -234,6 +255,9 @@ class _StatusIcon extends StatelessWidget {
         size: size,
         color: AppColors.primary2,
       );
+    }
+    if (locked) {
+      return Icon(Icons.lock_rounded, size: size, color: AppColors.amberTwo);
     }
     return Icon(Icons.download_rounded, size: size, color: AppColors.primary2);
   }

@@ -115,6 +115,15 @@ class ArticlesCubit extends Cubit<ArticlesState> {
     );
     try {
       if (isNew && !isPremium) {
+        if (article.kind == ArticleKind.note) {
+          emit(
+            state.copyWith(
+              saving: false,
+              error: AppTexts.premiumCreatorNoteLimit,
+            ),
+          );
+          return false;
+        }
         final count = _mineOnly
             ? state.articles.length
             : (await _store.fetchMine(article.authorId)).length;

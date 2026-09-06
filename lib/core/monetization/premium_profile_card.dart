@@ -77,6 +77,41 @@ class PremiumProfileCard extends StatelessWidget {
                 ),
               ),
               if (!state.isPremium) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    AppTexts.premiumPerkAds,
+                    AppTexts.premiumPerkReciters,
+                    AppTexts.premiumPerkOffline,
+                    AppTexts.premiumPerkStudio,
+                    AppTexts.premiumPerkTimer,
+                    AppTexts.premiumPerkSpeed,
+                  ].map((label) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: HomePageTheme.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppColors.amber.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        label,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amberTwo,
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   AppTexts.premiumFromPrice(MonetizationConfig.monthlyPriceEgp),

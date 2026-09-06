@@ -5,12 +5,15 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
+import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'package:liste/screens/talker_flow/core/talker_nav.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/data/studio_draft.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/data/studio_draft_store.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/presentation/widgets/studio_drafts_list.dart';
@@ -327,6 +330,18 @@ class _InspirationTabState extends State<InspirationTab>
   Future<void> _uploadAndRedirect() async {
     if (_lastRecordPath == null) return;
 
+    var publishedCount = 0;
+    try {
+      publishedCount = context.read<PodcastBloc>().state.published.length;
+    } catch (_) {}
+    if (!CreatorAccess.guardEpisode(
+      context,
+      publishedCount: publishedCount,
+      isRss: false,
+    )) {
+      return;
+    }
+
     await _stopPreview();
     await _persistDraft(showToast: false);
 
@@ -372,13 +387,12 @@ class _InspirationTabState extends State<InspirationTab>
       return;
     }
 
-    setState(() {
-      if (_selectedEffects.contains(cloudinaryEffect)) {
-        _selectedEffects.remove(cloudinaryEffect);
-      } else {
-        _selectedEffects.add(cloudinaryEffect);
-      }
-    });
+    if (_selectedEffects.contains(cloudinaryEffect)) {
+      setState(() => _selectedEffects.remove(cloudinaryEffect));
+      return;
+    }
+
+    setState(() => _selectedEffects.add(cloudinaryEffect));
   }
 
   String _formatDuration(int seconds) {

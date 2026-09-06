@@ -50,8 +50,26 @@ abstract final class MonetizationConfig {
   static const int freeOfflineDownloadLimit = 3;
   static const int freeCreatorEpisodeLimit = 3;
   static const int freeCreatorArticleLimit = 3;
+
+  static const String studioEffectClarity = 'e_volume:max,e_volume:10';
+  static const String studioEffectRadio = 'e_pitch:-8,e_volume:30';
+  static const String studioEffectPace = 'e_accelerate:5';
+  static const String studioEffectReverb = 'e_echo:20';
   static const List<int> freeSleepTimerMinutes = [5, 10, 15];
-  static const List<int> premiumSleepTimerMinutes = [5, 10, 15, 30, 45, 60];
+  static const List<int> premiumSleepTimerMinutes = [
+    5,
+    10,
+    15,
+    30,
+    45,
+    60,
+    90,
+    120,
+  ];
+  static const List<double> freePlaybackSpeeds = [1.0, 1.25, 1.5, 2.0];
+  static const List<double> premiumPlaybackSpeeds = [0.75, 1.75, 2.5];
+
+  static int get yearlyDailyEgp => (yearlyPriceEgp / 365).ceil();
 
   /// Interstitials on podcast opens 2, 5, 8, … (skip the first, then every 3).
   static const int interstitialFirstAt = 2;

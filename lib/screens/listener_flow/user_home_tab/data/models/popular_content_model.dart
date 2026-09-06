@@ -184,6 +184,7 @@ class EpisodeModel extends Equatable {
   final bool isReviewed;
   final bool isViewed;
   final String categoryName;
+  final String podcastName;
 
   const EpisodeModel({
     required this.uuid,
@@ -206,6 +207,7 @@ class EpisodeModel extends Equatable {
     this.isReviewed = false,
     this.isViewed = false,
     this.categoryName = '',
+    this.podcastName = '',
   });
 
   int get likesCount => stats.likesCount;
@@ -247,6 +249,24 @@ class EpisodeModel extends Equatable {
         u.endsWith('.xml');
   }
 
+  static String podcastNameFromJson(Map<String, dynamic> json) {
+    final direct = (json['podcastName'] ??
+            json['seriesName'] ??
+            json['podcastSeriesName'] ??
+            '')
+        .toString()
+        .trim();
+    if (direct.isNotEmpty) return direct;
+    final series = json['podcastSeries'];
+    if (series is Map) {
+      final name = (series['name'] ?? series['podcastName'] ?? '')
+          .toString()
+          .trim();
+      if (name.isNotEmpty) return name;
+    }
+    return '';
+  }
+
   static String categoryNameFromJson(Map<String, dynamic> json) {
     final named = (json['categoryName'] ?? json['episodeCategory'] ?? '')
         .toString()
@@ -281,6 +301,7 @@ class EpisodeModel extends Equatable {
     bool? isReviewed,
     bool? isViewed,
     String? categoryName,
+    String? podcastName,
   }) {
     return EpisodeModel(
       uuid: uuid ?? this.uuid,
@@ -303,6 +324,7 @@ class EpisodeModel extends Equatable {
       isReviewed: isReviewed ?? this.isReviewed,
       isViewed: isViewed ?? this.isViewed,
       categoryName: categoryName ?? this.categoryName,
+      podcastName: podcastName ?? this.podcastName,
     );
   }
 
@@ -434,6 +456,7 @@ class EpisodeModel extends Equatable {
       isReviewed: json['isReviewed'] ?? false,
       isViewed: json['isViewed'] ?? false,
       categoryName: EpisodeModel.categoryNameFromJson(json),
+      podcastName: EpisodeModel.podcastNameFromJson(json),
     );
   }
 
@@ -459,6 +482,7 @@ class EpisodeModel extends Equatable {
       "isReviewed": isReviewed,
       "isViewed": isViewed,
       "categoryName": categoryName,
+      if (podcastName.trim().isNotEmpty) "podcastName": podcastName.trim(),
     };
   }
 
@@ -472,6 +496,7 @@ class EpisodeModel extends Equatable {
       'source': source,
       'userId': userId,
       'contentType': contentType.name,
+      if (podcastName.trim().isNotEmpty) 'podcastName': podcastName.trim(),
     };
   }
 
@@ -483,6 +508,7 @@ class EpisodeModel extends Equatable {
     isReviewed,
     isViewed,
     categoryName,
+    podcastName,
     ratingSum,
     ratingCount,
     stats,
@@ -580,11 +606,17 @@ class PodcastSeriesModel extends Equatable {
 
     final seriesUserId =
         (json['userId'] ?? json['podcastId'] ?? json['uuid'] ?? "").toString();
+    final seriesName = (json['name'] ?? json['podcastName'] ?? "").toString().trim();
 
     final episodes = episodesJson.map((e) {
       final map = Map<String, dynamic>.from(e);
       if (map['userId'] == null || map['userId'] == "") {
         map['userId'] = seriesUserId;
+      }
+      if (seriesName.isNotEmpty &&
+          (map['podcastName'] == null ||
+              map['podcastName'].toString().trim().isEmpty)) {
+        map['podcastName'] = seriesName;
       }
       return EpisodeModel.fromJson(map);
     }).toList();

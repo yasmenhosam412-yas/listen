@@ -3,24 +3,35 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/global/playback_speed_cubit.dart';
+import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
+import 'package:liste/core/utils/episode_share.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
-import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/network_image_url_optimizer.dart';
-import 'package:liste/core/global/sleep_timer_cubit.dart';
-import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
-import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/main.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
+import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/expanded_player.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
+import 'package:share_plus/share_plus.dart';
 
 class MiniPlayer extends StatefulWidget {
   final EpisodeModel podcast;
@@ -58,6 +69,13 @@ class _MiniPlayerState extends State<MiniPlayer> {
   void initState() {
     super.initState();
     _playbackSub = audioHandler.playbackState.listen(_onPlaybackStateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final fav = context.read<FavBloc>();
+      if (fav.state.requestState == RequestState.initial) {
+        fav.add(GetAllFav());
+      }
+    });
   }
 
   @override
@@ -135,7 +153,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                           _topProgress(currentMediaItem),
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+                              padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
                               child: Column(
                                 children: [
                                   _mainRow(
@@ -144,9 +162,14 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                     playing,
                                     isLoading,
                                   ),
-                                  const Spacer(),
-                                  _transportRow(isLoading, playing, currentMediaItem),
                                   const SizedBox(height: 4),
+                                  _toolsRow(context, currentMediaItem),
+                                  const Spacer(),
+                                  _transportRow(
+                                    isLoading,
+                                    playing,
+                                    currentMediaItem,
+                                  ),
                                 ],
                               ),
                             ),
@@ -257,20 +280,65 @@ class _MiniPlayerState extends State<MiniPlayer> {
         activeEpisode.contentType == ContentType.youtube &&
         activeEpisode.mediaUrl.trim().isNotEmpty;
     if (isYoutubeEpisode) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => VideoOverlay(activeVideoEpisode: activeEpisode),
+      VideoOverlay.show(
+        context,
+        activeEpisode,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(activeEpisode),
       );
       return;
     }
     _expandPlayer(context);
   }
 
+  Future<void> _seekBy(Duration delta) async {
+    HapticFeedback.selectionClick();
+    final pos = audioHandler.player.position;
+    final total = audioHandler.player.duration ?? Duration.zero;
+    var next = pos + delta;
+    if (next < Duration.zero) next = Duration.zero;
+    if (total > Duration.zero && next > total) next = total;
+    await audioHandler.seek(next);
+  }
+
+  void _cycleSpeed() {
+    final cubit = context.read<PlaybackSpeedCubit>();
+    final premium = context.read<PremiumCubit>().state.isPremium;
+    final options = <double>[
+      ...PlaybackSpeedCubit.freePresets,
+      if (premium) ...PlaybackSpeedCubit.premiumPresets,
+    ]..sort();
+    if (options.isEmpty) return;
+    final current = cubit.state.speed;
+    final index = options.indexOf(current);
+    final next = options[(index + 1) % options.length];
+    HapticFeedback.selectionClick();
+    cubit.setSpeed(next);
+  }
+
+  void _toggleFavorite(EpisodeModel episode) {
+    HapticFeedback.lightImpact();
+    context.read<FavBloc>().add(
+      ToggleFavEvent(episode: episode, podcastSerisec: widget.episodes),
+    );
+  }
+
+  void _shareEpisode(EpisodeModel episode) {
+    if (episode.uuid.isEmpty) return;
+    HapticFeedback.selectionClick();
+    Share.share(EpisodeShare.urlFor(episode, source: widget.source));
+  }
+
+  Future<void> _stopAndHide() async {
+    HapticFeedback.mediumImpact();
+    await audioHandler.pause();
+    widget.onHide?.call();
+  }
+
   Widget _topProgress(MediaItem? currentMediaItem) {
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
     final isYoutube = contentTypeStr == ContentType.youtube.name;
     if (isYoutube) {
-      return Container(height: 3, color: PlayerTheme.hairline);
+      return const SizedBox(height: 10);
     }
 
     return StreamBuilder<Duration>(
@@ -281,14 +349,17 @@ class _MiniPlayerState extends State<MiniPlayer> {
         final total = currentMediaItem?.duration ?? Duration.zero;
 
         if (total.inMilliseconds == 0) {
-          return Container(height: 3, color: PlayerTheme.hairline);
+          return const SizedBox(height: 10);
         }
 
         if (!_isDragging) {
           _sliderValue = position.inMilliseconds / total.inMilliseconds;
         }
 
-        return GestureDetector(
+        final progress = _sliderValue.clamp(0.0, 1.0);
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: GestureDetector(
           onHorizontalDragStart: (_) => _isDragging = true,
           onHorizontalDragUpdate: (d) {
             final box = context.findRenderObject() as RenderBox?;
@@ -318,23 +389,69 @@ class _MiniPlayerState extends State<MiniPlayer> {
             );
           },
           child: SizedBox(
-            height: 3,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Container(color: AppColors.primary2.withValues(alpha: 0.12)),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: _sliderValue.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: PlayerTheme.playGradient,
-                    ),
-                  ),
-                ),
-              ],
+            height: 10,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const thumb = 10.0;
+                  final trackWidth = constraints.maxWidth;
+                  final fillWidth = trackWidth * progress;
+                  final thumbLeft = (trackWidth - thumb) * progress;
+                  return Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Center(
+                        child: Container(
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary2.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          height: 4,
+                          width: fillWidth,
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: const BoxDecoration(
+                            gradient: PlayerTheme.playGradient,
+                            borderRadius: BorderRadius.horizontal(
+                              left: Radius.circular(99),
+                              right: Radius.circular(99),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: thumbLeft,
+                        top: 0,
+                        child: Container(
+                          width: thumb,
+                          height: thumb,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary2,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x332172B3),
+                                blurRadius: 4,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
+        ),
         );
       },
     );
@@ -368,53 +485,75 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
     final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
     final isYoutube = contentTypeStr == ContentType.youtube.name;
-    final statusLabel = isYoutube
-        ? AppTexts.youtubeVideo
-        : (playing ? AppTexts.nowPlaying : AppTexts.paused);
+    final active = _resolveActiveEpisode(currentMediaItem);
+    final sourceLabel = [
+      if (isYoutube) AppTexts.youtubeVideo,
+      if ((active.source ?? widget.source).trim().isNotEmpty)
+        (active.source ?? widget.source).trim(),
+    ].join(' · ');
+    final statusLabel = playing ? AppTexts.nowPlaying : AppTexts.paused;
 
     return InkWell(
       onTap: () => _openYoutubeOrExpand(context, currentMediaItem),
       borderRadius: BorderRadius.circular(14),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: imageUrl.isEmpty
-                ? const ColoredBox(
-                    color: Color(0xFFE8F0F8),
-                    child: SizedBox(
-                      width: 54,
-                      height: 54,
-                      child: Icon(
-                        Icons.graphic_eq_rounded,
-                        color: AppColors.primary2,
-                        size: 26,
-                      ),
-                    ),
-                  )
-                : CachedNetworkImage(
-                    imageUrl: imageUrl,
-                    width: 54,
-                    height: 54,
-                    fit: BoxFit.cover,
-                    memCacheWidth: 108,
-                    memCacheHeight: 108,
-                    placeholder: (_, __) => const ColoredBox(
-                      color: Color(0xFFE8F0F8),
-                      child: SizedBox(width: 54, height: 54),
-                    ),
-                    errorWidget: (_, __, ___) => const ColoredBox(
-                      color: Color(0xFFE8F0F8),
-                      child: SizedBox(
-                        width: 54,
-                        height: 54,
-                        child: Icon(
-                          Icons.graphic_eq_rounded,
-                          color: AppColors.primary2,
+          Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: imageUrl.isEmpty
+                    ? const ColoredBox(
+                        color: Color(0xFFE8F0F8),
+                        child: SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: Icon(
+                            Icons.graphic_eq_rounded,
+                            color: AppColors.primary2,
+                            size: 26,
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl: imageUrl,
+                        width: 52,
+                        height: 52,
+                        fit: BoxFit.cover,
+                        memCacheWidth: 108,
+                        memCacheHeight: 108,
+                        placeholder: (_, __) => const ColoredBox(
+                          color: Color(0xFFE8F0F8),
+                          child: SizedBox(width: 52, height: 52),
+                        ),
+                        errorWidget: (_, __, ___) => const ColoredBox(
+                          color: Color(0xFFE8F0F8),
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: Icon(
+                              Icons.graphic_eq_rounded,
+                              color: AppColors.primary2,
+                            ),
+                          ),
                         ),
                       ),
+              ),
+              if (playing)
+                Positioned(
+                  right: 4,
+                  bottom: 4,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
                     ),
                   ),
+                ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -432,71 +571,23 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: playing
-                        ? AppColors.primary2.withValues(alpha: 0.1)
-                        : PlayerTheme.canvas,
-                    borderRadius: BorderRadius.circular(20),
+                const SizedBox(height: 4),
+                Text(
+                  sourceLabel.isEmpty ? statusLabel : '$statusLabel · $sourceLabel',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: playing ? AppColors.primary2 : PlayerTheme.inkMuted,
                   ),
-                  child: Text(
-                    statusLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: playing ? AppColors.primary2 : PlayerTheme.inkMuted,
-                    ),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
           ),
-          BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
-            builder: (context, speedState) {
-              if (speedState.speed == 1.0) return const SizedBox.shrink();
-              final label = speedState.speed == speedState.speed.roundToDouble()
-                  ? '${speedState.speed.toInt()}x'
-                  : '${speedState.speed}x';
-              return Padding(
-                padding: const EdgeInsets.only(right: 2),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary2.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary2,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          BlocBuilder<SleepTimerCubit, SleepTimerState>(
-            builder: (context, sleepState) {
-              return IconButton(
-                tooltip: AppTexts.sleepTimerTitle,
-                visualDensity: VisualDensity.compact,
-                onPressed: () => showSleepTimerSheet(context),
-                icon: Icon(
-                  Icons.nightlight_round,
-                  color: sleepState.isActive
-                      ? AppColors.primary2
-                      : PlayerTheme.inkMuted,
-                  size: 20,
-                ),
-              );
-            },
-          ),
           _playButton(isLoading, playing, currentMediaItem),
           IconButton(
+            tooltip: AppTexts.nowPlaying,
             visualDensity: VisualDensity.compact,
             onPressed: () => _openYoutubeOrExpand(context, currentMediaItem),
             icon: Icon(
@@ -506,6 +597,146 @@ class _MiniPlayerState extends State<MiniPlayer> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _toolsRow(BuildContext context, MediaItem? currentMediaItem) {
+    final episode = _resolveActiveEpisode(currentMediaItem);
+    return SizedBox(
+      height: 34,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          BlocBuilder<FavBloc, FavState>(
+            builder: (context, state) {
+              final isFav = state.favListUUIDS.contains(episode.uuid);
+              return _toolIcon(
+                tooltip: isFav ? AppTexts.removeFromFav : AppTexts.addToFav,
+                icon: isFav
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                color: isFav ? AppColors.redBlood : PlayerTheme.inkMuted,
+                onTap: () => _toggleFavorite(episode),
+              );
+            },
+          ),
+          _toolIcon(
+            tooltip: AppTexts.share,
+            icon: Icons.ios_share_rounded,
+            onTap: () => _shareEpisode(episode),
+          ),
+          OfflineDownloadButton(episode: episode),
+          if (!isQuranEpisode(episode))
+            _toolIcon(
+              tooltip: AppTexts.podcastNoteAction,
+              icon: Icons.edit_note_rounded,
+              onTap: () => PodcastNoteSheet.open(
+                context,
+                episode: episode,
+                episodeTitle: episode.title,
+                sourceName: (episode.source ?? widget.source).trim(),
+              ),
+            ),
+          BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
+            builder: (context, speedState) {
+              final speed = speedState.speed;
+              final label = speed == speed.roundToDouble()
+                  ? '${speed.toInt()}x'
+                  : '${speed}x';
+              return _toolChip(
+                tooltip: AppTexts.playbackSpeed,
+                label: label,
+                active: speed != 1.0,
+                onTap: _cycleSpeed,
+              );
+            },
+          ),
+          BlocBuilder<SleepTimerCubit, SleepTimerState>(
+            builder: (context, sleepState) {
+              return _toolChip(
+                tooltip: AppTexts.sleepTimerTitle,
+                icon: Icons.nightlight_round,
+                label: sleepState.isActive
+                    ? formatSleepCountdown(sleepState.secondsRemaining ?? 0)
+                    : null,
+                active: sleepState.isActive,
+                onTap: () => showSleepTimerSheet(context),
+              );
+            },
+          ),
+          _toolIcon(
+            tooltip: AppTexts.paused,
+            icon: Icons.stop_rounded,
+            onTap: _stopAndHide,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toolIcon({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+      onPressed: onTap,
+      icon: Icon(icon, size: 20, color: color ?? PlayerTheme.inkMuted),
+    );
+  }
+
+  Widget _toolChip({
+    required String tooltip,
+    required VoidCallback onTap,
+    String? label,
+    IconData? icon,
+    bool active = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: Material(
+        color: active
+            ? AppColors.primary2.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Tooltip(
+            message: tooltip,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    Icon(
+                      icon,
+                      size: 16,
+                      color: active ? AppColors.primary2 : PlayerTheme.inkMuted,
+                    ),
+                    if (label != null) const SizedBox(width: 4),
+                  ],
+                  if (label != null)
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: active ? AppColors.primary2 : PlayerTheme.inkMuted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -593,10 +824,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
           ),
           _transportIcon(
             isRTL ? Icons.forward_5_rounded : Icons.replay_5_rounded,
-            () async {
-              final pos = audioHandler.player.position;
-              await audioHandler.seek(pos - const Duration(seconds: 5));
-            },
+            () => _seekBy(const Duration(seconds: -5)),
+            onLongPress: () => _seekBy(const Duration(seconds: -15)),
           ),
           StreamBuilder<Duration>(
             stream: audioHandler.player.positionStream,
@@ -604,8 +833,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
             builder: (context, posSnapshot) {
               final position = posSnapshot.data ?? audioHandler.player.position;
               final total = currentMediaItem?.duration ?? Duration.zero;
+              final remaining = total > position ? total - position : Duration.zero;
               return Text(
-                '${_formatDuration(position)} / ${_formatDuration(total)}',
+                total.inMilliseconds == 0
+                    ? _formatDuration(position)
+                    : '${_formatDuration(position)}  -${_formatDuration(remaining)}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -617,10 +849,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
           ),
           _transportIcon(
             isRTL ? Icons.replay_5_rounded : Icons.forward_5_rounded,
-            () async {
-              final pos = audioHandler.player.position;
-              await audioHandler.seek(pos + const Duration(seconds: 5));
-            },
+            () => _seekBy(const Duration(seconds: 5)),
+            onLongPress: () => _seekBy(const Duration(seconds: 15)),
           ),
           _transportIcon(
             isRTL ? Icons.skip_previous_rounded : Icons.skip_next_rounded,
@@ -631,11 +861,16 @@ class _MiniPlayerState extends State<MiniPlayer> {
     );
   }
 
-  Widget _transportIcon(IconData icon, VoidCallback onPressed) {
+  Widget _transportIcon(
+    IconData icon,
+    VoidCallback onPressed, {
+    VoidCallback? onLongPress,
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
+        onLongPress: onLongPress,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(6),

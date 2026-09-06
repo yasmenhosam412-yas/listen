@@ -13,7 +13,9 @@ class OfflinePlayback {
     final id = local != null ? Uri.file(local).toString() : episode.mediaUrl;
     return MediaItem(
       id: id,
-      album: 'Listen',
+      album: episode.podcastName.trim().isEmpty
+          ? 'Listen'
+          : episode.podcastName.trim(),
       title: episode.title,
       artUri: () {
         final raw = episode.imageUrl.trim();
@@ -32,6 +34,8 @@ class OfflinePlayback {
         'userId': episode.userId,
         'source': episode.source,
         'remoteUrl': episode.mediaUrl,
+        if (episode.podcastName.trim().isNotEmpty)
+          'podcastName': episode.podcastName.trim(),
         if (local != null) 'localPath': local,
       },
     );
