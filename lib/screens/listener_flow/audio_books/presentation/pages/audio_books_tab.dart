@@ -20,6 +20,7 @@ import 'package:liste/screens/listener_flow/audio_books/presentation/widgets/qur
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
+import 'package:liste/screens/listener_flow/audio_books/presentation/pages/quran_premium_tools.dart';
 import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:quran/quran.dart' as quran;
 
@@ -265,8 +266,8 @@ class QuranTabState extends State<QuranTab> {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        AppColors.primary.withValues(
-                          alpha: HomePageTheme.isDark ? 0.2 : 0.14,
+                        AppColors.amber.withValues(
+                          alpha: HomePageTheme.isDark ? 0.22 : 0.2,
                         ),
                         Colors.transparent,
                       ],
@@ -286,6 +287,46 @@ class QuranTabState extends State<QuranTab> {
                   SliverToBoxAdapter(
                     child: QuranHeader(
                       surahCount: filteredSurahIndices.length,
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => openQuranPremiumHub(
+                                context,
+                                reciter: _reciter,
+                                onSelectNew: widget.onSelectNew,
+                              ),
+                              icon: const Icon(Icons.workspace_premium_rounded),
+                              label: Text(
+                                AppTexts.premiumQuranTools,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: () => openQuranMushaf(
+                                context,
+                                reciter: _reciter,
+                                onSelectNew: widget.onSelectNew,
+                              ),
+                              icon: const Icon(Icons.auto_stories_rounded),
+                              label: Text(
+                                AppTexts.premiumMushafOpen,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   SliverToBoxAdapter(
@@ -310,7 +351,7 @@ class QuranTabState extends State<QuranTab> {
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
                       child: Row(
                         children: [
                           Expanded(
@@ -334,15 +375,15 @@ class QuranTabState extends State<QuranTab> {
                                   ? Icons.close_rounded
                                   : Icons.playlist_add_check_rounded,
                               size: 18,
-                              color: AppColors.primary2,
+                              color: AppColors.amberTwo,
                             ),
                             label: Text(
                               _selectionMode
                                   ? AppTexts.cancel
                                   : AppTexts.quranSelectSurahs,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.primary2,
+                                color: AppColors.amberTwo,
                               ),
                             ),
                           ),
@@ -354,7 +395,7 @@ class QuranTabState extends State<QuranTab> {
                     const SliverFillRemaining(child: QuranEmptyState())
                   else
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(16, 8, 16, listBottomPadding),
+                      padding: EdgeInsets.fromLTRB(20, 8, 20, listBottomPadding),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {

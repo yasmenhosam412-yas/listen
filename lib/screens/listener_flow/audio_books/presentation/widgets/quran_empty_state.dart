@@ -19,17 +19,12 @@ class QuranEmptyState extends StatelessWidget {
               height: 72,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primary.withValues(alpha: 0.18),
-                    AppColors.primary2.withValues(alpha: 0.12),
-                  ],
-                ),
+                color: AppColors.amber.withValues(alpha: 0.18),
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.search_off_rounded,
                 size: 34,
-                color: AppColors.primary2.withValues(alpha: 0.9),
+                color: AppColors.amberTwo,
               ),
             ),
             const SizedBox(height: 18),
@@ -38,7 +33,7 @@ class QuranEmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: HomePageTheme.inkPrimary,
               ),
             ),

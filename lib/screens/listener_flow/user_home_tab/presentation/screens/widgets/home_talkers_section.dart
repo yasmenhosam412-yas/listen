@@ -4,7 +4,6 @@ import 'package:liste/core/global/rss_cache_manager.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
-import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_state.dart';
@@ -16,12 +15,12 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 class HomeTalkersSection extends StatefulWidget {
   const HomeTalkersSection({
     super.key,
-    required this.selectedCategory,
-    required this.onOpenSeries,
+    required this.onPlaySeries,
+    required this.onOpenEpisodes,
   });
 
-  final ListeningCategory? selectedCategory;
-  final ValueChanged<PodcastSeriesModel> onOpenSeries;
+  final ValueChanged<PodcastSeriesModel> onPlaySeries;
+  final ValueChanged<PodcastSeriesModel> onOpenEpisodes;
 
   @override
   State<HomeTalkersSection> createState() => _HomeTalkersSectionState();
@@ -154,15 +153,8 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
         builder: (context, state) {
           final series = talkerSeriesForHome(
             published: state.publishedPodcasts,
-            selectedCategory: widget.selectedCategory,
           );
           if (series.isEmpty) return const SizedBox.shrink();
-
-          final title = widget.selectedCategory == null
-              ? AppTexts.homeTalkersSection
-              : AppTexts.homeTalkersInCategory(
-                  widget.selectedCategory!.displayName,
-                );
 
           return Padding(
             padding: const EdgeInsets.only(top: 8, bottom: 4),
@@ -171,30 +163,33 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: HomeSectionHeader(title: title),
+                  child: HomeSectionHeader(title: AppTexts.homePublishedSection),
                 ),
                 SizedBox(
                   height: 196,
                   child: ListView.separated(
-                    key: PageStorageKey<String>(
-                      'home_talkers_${widget.selectedCategory?.name ?? 'all'}',
-                    ),
+                    key: const PageStorageKey<String>('home_published_talkers'),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
+                    cacheExtent: 120,
+                    addAutomaticKeepAlives: false,
                     itemCount: series.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 12),
                     itemBuilder: (context, index) {
                       final item = series[index];
+                      final opened = _seriesForOpen(item);
                       return PublishedCoverCard(
                         title: item.name.trim().isEmpty
                             ? AppTexts.navCommunity
                             : item.name.trim(),
-                        imageUrl: item.imageUrl,
+                        imageUrl: coverUrlForSeries(opened),
+                        itemKey: item.uuid,
                         episodeCount: _displayEpisodes(item).length,
                         avgRating: item.avgRating,
                         width: 128,
-                        onTap: () => widget.onOpenSeries(_seriesForOpen(item)),
+                        onTap: () => widget.onPlaySeries(opened),
+                        onAllEpisodes: () => widget.onOpenEpisodes(opened),
                       );
                     },
                   ),

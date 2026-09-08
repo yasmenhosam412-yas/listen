@@ -20,64 +20,50 @@ class QuranSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(
-                alpha: HomePageTheme.isDark ? 0.22 : 0.04,
-              ),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: HomePageTheme.inkPrimary,
         ),
-        child: TextField(
-          controller: controller,
-          onChanged: onChanged,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: HomePageTheme.inkPrimary,
+        decoration: InputDecoration(
+          hintText: AppTexts.searchSurahHint,
+          hintStyle: TextStyle(
+            color: HomePageTheme.inkMuted,
+            fontWeight: FontWeight.w500,
           ),
-          decoration: InputDecoration(
-            hintText: AppTexts.searchSurahHint,
-            hintStyle: TextStyle(
-              color: HomePageTheme.inkMuted,
-              fontWeight: FontWeight.w500,
-            ),
-            prefixIcon: Icon(
-              Icons.search_rounded,
-              color: AppColors.primary2.withValues(alpha: 0.85),
-            ),
-            suffixIcon: query.isEmpty
-                ? null
-                : IconButton(
-                    onPressed: onClear,
-                    icon: Icon(
-                      Icons.close_rounded,
-                      color: HomePageTheme.inkMuted,
-                    ),
+          prefixIcon: const Icon(
+            Icons.search_rounded,
+            color: AppColors.amberTwo,
+          ),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
+                  onPressed: onClear,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    color: HomePageTheme.inkMuted,
                   ),
-            filled: true,
-            fillColor: HomePageTheme.surface,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: HomePageTheme.hairline),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: HomePageTheme.hairline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
+                ),
+          filled: true,
+          fillColor: HomePageTheme.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: BorderSide(color: HomePageTheme.hairline),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(18),
+            borderSide: const BorderSide(
+              color: AppColors.amberTwo,
+              width: 1.5,
             ),
           ),
         ),

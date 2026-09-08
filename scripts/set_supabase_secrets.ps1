@@ -19,20 +19,19 @@ $webApiKey = "AIzaSyCm3PxZx7C3e55OkAtsceuOt_VpUwR5DiA"
 $projectId = "liste-2556d"
 $projectRef = "mgvsneoaiwwytwzpjjba"
 
-# Single-line JSON (private_key keeps \n escapes from the source file)
-$compact = (Get-Content -Raw $saPath | ConvertFrom-Json | ConvertTo-Json -Compress -Depth 20)
-
-# dotenv: double-quoted value; escape \ and "
-$escaped = $compact.Replace('\', '\\').Replace('"', '\"')
-$envBody = @(
-  "FIREBASE_PROJECT_ID=$projectId"
-  "FIREBASE_WEB_API_KEY=$webApiKey"
-  "FIREBASE_SERVICE_ACCOUNT_JSON=`"$escaped`""
-) -join "`n"
+# One-line JSON. Do not extra-escape quotes; that makes the secret invalid JSON.
+$compact = node -e "const fs=require('fs'); process.stdout.write(JSON.stringify(JSON.parse(fs.readFileSync('serviceAccount.json','utf8'))))"
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($compact)) {
+  throw "Failed to read serviceAccount.json as JSON."
+}
 
 $envFile = Join-Path $root ".env.supabase.secrets"
-# UTF-8 without BOM (BOM breaks supabase env parser on Windows)
-[System.IO.File]::WriteAllText($envFile, $envBody + "`n", [System.Text.UTF8Encoding]::new($false))
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+[System.IO.File]::WriteAllText(
+  $envFile,
+  "FIREBASE_PROJECT_ID=$projectId`nFIREBASE_WEB_API_KEY=$webApiKey`nFIREBASE_SERVICE_ACCOUNT_JSON=$compact`n",
+  $utf8
+)
 
 Write-Host "Uploading secrets to Supabase project $projectRef ..."
 & $supabase secrets set --env-file $envFile --project-ref $projectRef

@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_paywall_screen.dart';
 import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class PremiumProfileCard extends StatelessWidget {
@@ -68,7 +71,11 @@ class PremiumProfileCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 state.isPremium
-                    ? AppTexts.premiumActiveSubtitle
+                    ? (state.cancelsAtPeriodEnd && state.expiresAt != null
+                        ? AppTexts.premiumCancelEnds(
+                            DateFormat.yMMMd().format(state.expiresAt!),
+                          )
+                        : AppTexts.premiumActiveSubtitle)
                     : AppTexts.premiumCardSubtitle,
                 style: TextStyle(
                   fontSize: 13,
@@ -146,6 +153,59 @@ class PremiumProfileCard extends StatelessWidget {
                   ),
                 ),
               ),
+              if (state.isPremium && state.canCancelInApp) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: state.purchasePending
+                        ? null
+                        : () async {
+                            final cubit = context.read<PremiumCubit>();
+                            final cancelled =
+                                await cancelPremiumSubscription(context);
+                            if (!context.mounted) return;
+                            if (cancelled) {
+                              Toasts.displayToast(
+                                cubit.state.expiresAt != null
+                                    ? AppTexts.premiumCancelledUntil(
+                                        DateFormat.yMMMd().format(
+                                          cubit.state.expiresAt!,
+                                        ),
+                                      )
+                                    : AppTexts.premiumCancelled,
+                              );
+                              return;
+                            }
+                            final error = cubit.state.error;
+                            if (error != null && error.isNotEmpty) {
+                              Toasts.displayToast(AppTexts.premiumCancelFailed);
+                            }
+                          },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: state.purchasePending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.redAccent,
+                            ),
+                          )
+                        : Text(
+                            AppTexts.premiumCancel,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                  ),
+                ),
+              ],
             ],
           ),
         );

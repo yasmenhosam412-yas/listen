@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
@@ -231,6 +232,33 @@ class DriverModeView extends StatelessWidget {
                               audioHandler.mediaItem.value?.duration ??
                               Duration.zero;
                           var next = pos + const Duration(seconds: 30);
+                          if (total > Duration.zero && next > total) {
+                            next = total;
+                          }
+                          audioHandler.seek(next);
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _DriverAction(
+                        label: AppTexts.premiumDriverSkip60,
+                        icon: Icons.fast_forward_rounded,
+                        flip: isRtl,
+                        onTap: () {
+                          final ctx = context;
+                          if (!PremiumAccess.guard(
+                            ctx,
+                            toast: AppTexts.premiumDriverLocked,
+                          )) {
+                            return;
+                          }
+                          HapticFeedback.mediumImpact();
+                          final pos = audioHandler.player.position;
+                          final total =
+                              audioHandler.mediaItem.value?.duration ??
+                              Duration.zero;
+                          var next = pos + const Duration(seconds: 60);
                           if (total > Duration.zero && next > total) {
                             next = total;
                           }
@@ -486,27 +514,26 @@ class DriverModeEntryChip extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: Ink(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: PlayerTheme.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: PlayerTheme.hairline),
-            boxShadow: PlayerTheme.cardShadow,
           ),
           child: Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: AppColors.primary2.withValues(alpha: 0.12),
+                  color: AppColors.amber.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.directions_car_rounded,
-                  color: AppColors.primary2,
+                  color: AppColors.amberTwo,
                 ),
               ),
               const SizedBox(width: 12),

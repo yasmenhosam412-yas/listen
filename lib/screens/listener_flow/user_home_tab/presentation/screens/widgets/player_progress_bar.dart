@@ -21,13 +21,13 @@ class PlayerProgressBar extends StatelessWidget {
   });
 
   String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
+    String twoDigits(int n) => n.toString().padLeft(2, '0');
     final minutes = twoDigits(duration.inMinutes.remainder(60));
     final seconds = twoDigits(duration.inSeconds.remainder(60));
     if (duration.inHours > 0) {
-      return "${twoDigits(duration.inHours)}:$minutes:$seconds";
+      return '${twoDigits(duration.inHours)}:$minutes:$seconds';
     }
-    return "$minutes:$seconds";
+    return '$minutes:$seconds';
   }
 
   @override
@@ -36,90 +36,55 @@ class PlayerProgressBar extends StatelessWidget {
 
     return Column(
       children: [
-        Container(
-          height: 6,
-          decoration: BoxDecoration(
-            color: AppColors.primary2.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(6),
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            thumbShape: const RoundSliderThumbShape(
+              enabledThumbRadius: 6,
+              elevation: 0,
+            ),
+            overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+            activeTrackColor: AppColors.amberTwo,
+            inactiveTrackColor: PlayerTheme.ink.withValues(alpha: 0.12),
+            thumbColor: PlayerTheme.ink,
+            overlayColor: AppColors.amber.withValues(alpha: 0.18),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return Stack(
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 120),
-                    width: constraints.maxWidth * progress,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
-                      gradient: PlayerTheme.playGradient,
-                    ),
-                  ),
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 6,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 7,
-                        elevation: 2,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 16,
-                      ),
-                      activeTrackColor: Colors.transparent,
-                      inactiveTrackColor: Colors.transparent,
-                      thumbColor: Colors.white,
-                    ),
-                    child: Slider(
-                      min: 0,
-                      max: 1,
-                      value: progress,
-                      onChangeStart: (_) => onChangeStart(),
-                      onChanged: onChanged,
-                      onChangeEnd: onChangeEnd,
-                    ),
-                  ),
-                ],
-              );
-            },
+          child: Slider(
+            min: 0,
+            max: 1,
+            value: progress,
+            onChangeStart: (_) => onChangeStart(),
+            onChanged: onChanged,
+            onChangeEnd: onChangeEnd,
           ),
         ),
-        const SizedBox(height: 10),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _timeChip(_formatDuration(position), isElapsed: true),
-              _timeChip(_formatDuration(total)),
+              Text(
+                _formatDuration(position),
+                style: TextStyle(
+                  color: PlayerTheme.inkMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Text(
+                _formatDuration(total),
+                style: TextStyle(
+                  color: PlayerTheme.inkMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  Widget _timeChip(String text, {bool isElapsed = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: isElapsed
-            ? AppColors.primary2.withValues(alpha: 0.1)
-            : PlayerTheme.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isElapsed
-              ? AppColors.primary2.withValues(alpha: 0.2)
-              : PlayerTheme.hairline,
-        ),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: isElapsed ? AppColors.primary2 : PlayerTheme.inkMuted,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
     );
   }
 }

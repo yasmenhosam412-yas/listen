@@ -1,62 +1,72 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_texts.dart';
 import 'player_theme.dart';
 
 class PlayerInfo extends StatelessWidget {
   final String title;
   final String source;
+  final String? subtitle;
 
   const PlayerInfo({
     super.key,
     required this.title,
     required this.source,
+    this.subtitle,
   });
 
   @override
   Widget build(BuildContext context) {
+    final showSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.primary2.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.primary2.withValues(alpha: 0.2)),
-          ),
-          child: Text(
-            source.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary2,
-              letterSpacing: 1.2,
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.amber.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Text(
+              source.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: AppColors.amberTwo,
+                letterSpacing: 1.1,
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Text(
           title,
-          textAlign: TextAlign.center,
+          textAlign: TextAlign.start,
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: FontWeight.w800,
             color: PlayerTheme.ink,
-            letterSpacing: -0.6,
-            height: 1.25,
+            letterSpacing: -0.5,
+            height: 1.2,
           ),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 8),
-        Text(
-          AppTexts.podcast,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: PlayerTheme.inkMuted.withValues(alpha: 0.9),
+        if (showSubtitle) ...[
+          const SizedBox(height: 6),
+          Text(
+            subtitle!.trim(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: PlayerTheme.inkMuted,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

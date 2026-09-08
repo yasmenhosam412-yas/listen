@@ -18,10 +18,12 @@ class OfflineDownloadButton extends StatelessWidget {
     super.key,
     required this.episode,
     this.chip = false,
+    this.column = false,
   });
 
   final EpisodeModel episode;
   final bool chip;
+  final bool column;
 
   Future<void> _handleTap(
     BuildContext context,
@@ -124,6 +126,16 @@ class OfflineDownloadButton extends StatelessWidget {
                 !downloaded &&
                 !downloading;
 
+            if (column) {
+              return _ColumnButton(
+                downloading: downloading,
+                downloaded: downloaded,
+                progress: progress,
+                locked: locked,
+                onTap: () => _handleTap(context, state),
+              );
+            }
+
             if (chip) {
               return _Chip(
                 downloading: downloading,
@@ -155,6 +167,76 @@ class OfflineDownloadButton extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+class _ColumnButton extends StatelessWidget {
+  const _ColumnButton({
+    required this.downloading,
+    required this.downloaded,
+    required this.progress,
+    required this.locked,
+    required this.onTap,
+  });
+
+  final bool downloading;
+  final bool downloaded;
+  final double progress;
+  final bool locked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = downloaded
+        ? AppTexts.savedOffline
+        : downloading
+            ? AppTexts.downloadingPercent((progress * 100).round())
+            : AppTexts.download;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          width: 72,
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: PlayerTheme.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: PlayerTheme.hairline),
+                ),
+                child: Center(
+                  child: _StatusIcon(
+                    downloading: downloading,
+                    downloaded: downloaded,
+                    progress: progress,
+                    locked: locked,
+                    size: 22,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: PlayerTheme.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

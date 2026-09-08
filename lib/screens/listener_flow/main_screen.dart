@@ -558,12 +558,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
     List<EpisodeModel> episodes,
   ) {
     _lastCompletedEpisodeUuid = null;
-    var playlist = episodes;
-    if (isQuranEpisode(podcast)) {
-      final selected = episodes.where(isQuranEpisode).toList();
-      playlist = selected.length > 1
-          ? selected
-          : allQuranSurahEpisodes(reciter: reciterForEpisode(podcast));
+    var playlist = [
+      for (final episode in episodes)
+        if (episode.hasPlayableMedia) episode,
+    ];
+    if (playlist.isEmpty && podcast.hasPlayableMedia) {
+      playlist = [podcast];
+    }
+    final allQuran =
+        playlist.isNotEmpty && playlist.every(isQuranEpisode);
+    if (isQuranEpisode(podcast) && allQuran && playlist.length <= 1) {
+      playlist = allQuranSurahEpisodes(reciter: reciterForEpisode(podcast));
     }
     setState(() {
       currentPodcast = podcast;

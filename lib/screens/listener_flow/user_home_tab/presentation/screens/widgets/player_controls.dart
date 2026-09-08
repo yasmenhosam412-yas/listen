@@ -23,111 +23,104 @@ class PlayerControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final isRtl = Directionality.of(context) == TextDirection.rtl;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      decoration: BoxDecoration(
-        color: PlayerTheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: PlayerTheme.hairline),
-        boxShadow: PlayerTheme.cardShadow,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _circleControl(
-            icon: Icons.skip_previous_rounded,
-            flip: isRtl,
-            onPressed: () => audioHandler.skipToPrevious(),
-          ),
-          _circleControl(
-            icon: Icons.replay_5_rounded,
-            flip: isRtl,
-            size: 22,
-            onPressed: () {
-              final currentPos = audioHandler.player.position;
-              final newPos = currentPos - const Duration(seconds: 5);
-              audioHandler.seek(newPos < Duration.zero ? Duration.zero : newPos);
-            },
-          ),
-          GestureDetector(
-            onTap: isLoading
-                ? null
-                : (isMediaLoaded ? onTogglePlayback : onPlayInitial),
-            child: Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(
-                gradient: PlayerTheme.playGradient,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x452172B3),
-                    blurRadius: 18,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: isLoading
-                    ? const SizedBox(
-                        width: 30,
-                        height: 30,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : Icon(
-                        playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                        size: 40,
-                        color: Colors.white,
-                      ),
-              ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _ghostControl(
+          icon: Icons.skip_previous_rounded,
+          flip: isRtl,
+          onPressed: () => audioHandler.skipToPrevious(),
+        ),
+        _ghostControl(
+          icon: Icons.replay_5_rounded,
+          flip: isRtl,
+          size: 26,
+          onPressed: () {
+            final currentPos = audioHandler.player.position;
+            final newPos = currentPos - const Duration(seconds: 5);
+            audioHandler.seek(newPos < Duration.zero ? Duration.zero : newPos);
+          },
+        ),
+        GestureDetector(
+          onTap: isLoading
+              ? null
+              : (isMediaLoaded ? onTogglePlayback : onPlayInitial),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              gradient: PlayerTheme.playGradient,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary2.withValues(alpha: 0.38),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-          ),
-          _circleControl(
-            icon: Icons.forward_5_rounded,
-            flip: isRtl,
-            size: 22,
-            onPressed: () {
-              final currentPos = audioHandler.player.position;
-              final totalDuration = audioHandler.player.duration ?? Duration.zero;
-              final newPos = currentPos + const Duration(seconds: 5);
-              audioHandler.seek(newPos > totalDuration ? totalDuration : newPos);
-            },
-          ),
-          _circleControl(
-            icon: Icons.skip_next_rounded,
-            flip: isRtl,
-            onPressed: () => audioHandler.skipToNext(),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _circleControl({
-    required IconData icon,
-    required VoidCallback onPressed,
-    bool flip = false,
-    double size = 28,
-  }) {
-    return Material(
-      color: PlayerTheme.canvas,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: Transform.scale(
-              scaleX: flip ? -1 : 1,
-              child: Icon(icon, color: AppColors.primary2, size: size),
+            child: Center(
+              child: isLoading
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2.4,
+                      ),
+                    )
+                  : Icon(
+                      playing
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      size: 42,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ),
+        _ghostControl(
+          icon: Icons.forward_5_rounded,
+          flip: isRtl,
+          size: 26,
+          onPressed: () {
+            final currentPos = audioHandler.player.position;
+            final totalDuration =
+                audioHandler.player.duration ?? Duration.zero;
+            final newPos = currentPos + const Duration(seconds: 5);
+            audioHandler.seek(
+              newPos > totalDuration ? totalDuration : newPos,
+            );
+          },
+        ),
+        _ghostControl(
+          icon: Icons.skip_next_rounded,
+          flip: isRtl,
+          onPressed: () => audioHandler.skipToNext(),
+        ),
+      ],
+    );
+  }
+
+  Widget _ghostControl({
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool flip = false,
+    double size = 30,
+  }) {
+    return IconButton(
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        foregroundColor: PlayerTheme.ink,
+        backgroundColor: PlayerTheme.surface,
+        side: BorderSide(color: PlayerTheme.hairline),
+        shape: const CircleBorder(),
+        minimumSize: const Size(48, 48),
+      ),
+      icon: Transform.scale(
+        scaleX: flip ? -1 : 1,
+        child: Icon(icon, size: size),
       ),
     );
   }

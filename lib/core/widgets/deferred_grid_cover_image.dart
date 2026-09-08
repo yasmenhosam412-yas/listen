@@ -65,8 +65,7 @@ class DeferredGridCoverImage extends StatefulWidget {
   State<DeferredGridCoverImage> createState() => _DeferredGridCoverImageState();
 }
 
-class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
-    with AutomaticKeepAliveClientMixin {
+class _DeferredGridCoverImageState extends State<DeferredGridCoverImage> {
   /// Require a meaningful portion of the tile on screen (not a sliver edge).
   static const double _visibleThreshold = 0.32;
   /// Longer settle reduces downloads during slow fling deceleration.
@@ -80,9 +79,6 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
   int _retryGeneration = 0;
   bool _retryScheduled = false;
 
-  @override
-  bool get wantKeepAlive => _shouldLoad;
-
   bool get _isWarm =>
       GridCoverLoadRegistry.contains(widget.itemKey, widget.imageUrl);
 
@@ -92,13 +88,9 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
 
   @override
   void initState() {
-    _shouldLoad =
-        widget.skipDeferral || _isWarm;
     super.initState();
-    if (_shouldLoad) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => updateKeepAlive());
-      _armGiveUp();
-    }
+    _shouldLoad = widget.skipDeferral || _isWarm;
+    if (_shouldLoad) _armGiveUp();
   }
 
   @override
@@ -114,16 +106,14 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
           GridCoverLoadRegistry.contains(widget.itemKey, widget.imageUrl);
       _retryGeneration = 0;
       _retryScheduled = false;
-      setState(() {});
-      updateKeepAlive();
+      if (mounted) setState(() {});
       if (_shouldLoad) _armGiveUp();
       return;
     }
     if (!oldWidget.skipDeferral && widget.skipDeferral) {
       _debounce?.cancel();
       _shouldLoad = true;
-      setState(() {});
-      updateKeepAlive();
+      if (mounted) setState(() {});
       _armGiveUp();
     }
   }
@@ -146,7 +136,7 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
   }
 
   void _onVisibility(VisibilityInfo info) {
-    if (_shouldLoad || widget.skipDeferral || _hasFailed) return;
+    if (!mounted || _shouldLoad || widget.skipDeferral || _hasFailed) return;
 
     if (info.visibleFraction < _visibleThreshold) {
       _debounce?.cancel();
@@ -158,7 +148,6 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
     _debounce = Timer(_settleDuration, () {
       if (!mounted || _shouldLoad) return;
       setState(() => _shouldLoad = true);
-      updateKeepAlive();
       _armGiveUp();
     });
   }
@@ -259,7 +248,6 @@ class _DeferredGridCoverImageState extends State<DeferredGridCoverImage>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     if (_hasFailed) return _errorBody();
     if (_shouldLoad) return _cachedImage();
 

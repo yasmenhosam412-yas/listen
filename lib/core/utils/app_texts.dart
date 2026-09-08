@@ -268,6 +268,10 @@ class AppTexts {
   static String homeTalkersInCategory(String category) =>
       'home_talkers_in_category'.tr(namedArgs: {'category': category});
 
+  static String get seeAll => 'see_all'.tr();
+
+  static String get homePublishedSection => 'home_published_section'.tr();
+
   static String get navWriters => 'nav_writers'.tr();
 
   static String get navProfile => 'nav_profile'.tr();
@@ -1664,6 +1668,27 @@ class AppTexts {
 
   static String get premiumManageHint => "premium_manage_hint".tr();
 
+  static String get premiumCancel => "premium_cancel".tr();
+
+  static String get premiumCancelTitle => "premium_cancel_title".tr();
+
+  static String get premiumCancelBody => "premium_cancel_body".tr();
+
+  static String premiumCancelBodyUntil(String date) =>
+      "premium_cancel_body_until".tr(namedArgs: {'date': date});
+
+  static String get premiumCancelConfirm => "premium_cancel_confirm".tr();
+
+  static String get premiumCancelled => "premium_cancelled".tr();
+
+  static String premiumCancelledUntil(String date) =>
+      "premium_cancelled_until".tr(namedArgs: {'date': date});
+
+  static String premiumCancelEnds(String date) =>
+      "premium_cancel_ends".tr(namedArgs: {'date': date});
+
+  static String get premiumCancelFailed => "premium_cancel_failed".tr();
+
   static String get premiumLegal => "premium_legal".tr();
 
   static String get premiumWelcome => "premium_welcome".tr();
@@ -1671,6 +1696,24 @@ class AppTexts {
   static String get premiumPurchaseFailed => "premium_purchase_failed".tr();
 
   static String get premiumStoreUnavailable => "premium_store_unavailable".tr();
+
+  static String get premiumPaymobUnavailable =>
+      "premium_paymob_unavailable".tr();
+
+  static String get premiumPaymobPending => "premium_paymob_pending".tr();
+
+  static String get premiumPaymobSignIn => "premium_paymob_sign_in".tr();
+
+  static String get premiumPaymobCheckout => "premium_paymob_checkout".tr();
+
+  static String get premiumPhoneLabel => "premium_phone_label".tr();
+
+  static String get premiumPhoneHint => "premium_phone_hint".tr();
+
+  static String get premiumPhoneInvalid => "premium_phone_invalid".tr();
+
+  static String premiumActiveUntil(String date) =>
+      "premium_active_until".tr(namedArgs: {'date': date});
 
   static String get premiumDownloadLimit => "premium_download_limit".tr();
 
@@ -1878,4 +1921,180 @@ class AppTexts {
   static String get promptCtaBody => "prompt_cta_body".tr();
 
   static String get useDraft => "use_draft".tr();
+
+  static String get premiumFeatureLocked => "premium_feature_locked".tr();
+  static String get premiumPlaylists => "premium_playlists".tr();
+  static String get premiumPlaylistsLocked => "premium_playlists_locked".tr();
+  static String get premiumPlaylistsEmpty => "premium_playlists_empty".tr();
+  static String get premiumPlaylistNew => "premium_playlist_new".tr();
+  static String get premiumPlaylistNameHint => "premium_playlist_name_hint".tr();
+  static String premiumPlaylistCount(int n) =>
+      "premium_playlist_count".tr(namedArgs: {'n': '$n'});
+  static String get premiumPlaylistEmptyDetail =>
+      "premium_playlist_empty_detail".tr();
+  static String get premiumPlaylistsTile => "premium_playlists_tile".tr();
+  static String get premiumListeningTools => "premium_listening_tools".tr();
+  static String get premiumSkipSilence => "premium_skip_silence".tr();
+  static String get premiumSkipSilenceDetail =>
+      "premium_skip_silence_detail".tr();
+  static String get premiumNormalize => "premium_normalize".tr();
+  static String get premiumNormalizeDetail => "premium_normalize_detail".tr();
+  static String get premiumCrossfade => "premium_crossfade".tr();
+  static String get premiumCrossfadeDetail => "premium_crossfade_detail".tr();
+  static String get premiumChapters => "premium_chapters".tr();
+  static String get premiumChapterAdd => "premium_chapter_add".tr();
+  static String get premiumListenerNotes => "premium_listener_notes".tr();
+  static String get premiumListenerNotesHint =>
+      "premium_listener_notes_hint".tr();
+  static String get premiumNotesTile => "premium_notes_tile".tr();
+  static String get premiumNotesEmpty => "premium_notes_empty".tr();
+  static String get premiumNotesUntitled => "premium_notes_untitled".tr();
+  static String get premiumNotesNeedPlayer => "premium_notes_need_player".tr();
+  static String get premiumMoments => "premium_moments".tr();
+  static String get premiumMomentsTile => "premium_moments_tile".tr();
+  static String get premiumMomentsEmpty => "premium_moments_empty".tr();
+  static String get premiumNotePin => "premium_note_pin".tr();
+  static String get premiumNotePinHint => "premium_note_pin_hint".tr();
+  static String get premiumNoteSaved => "premium_note_saved".tr();
+  static String get premiumClipShare => "premium_clip_share".tr();
+  static String get premiumSmartMix => "premium_smart_mix".tr();
+  static String get premiumSmartMixDetail => "premium_smart_mix_detail".tr();
+  static String get premiumSmartMixLocked => "premium_smart_mix_locked".tr();
+  static String get premiumSmartMixEmpty => "premium_smart_mix_empty".tr();
+  static String get premiumQuranTools => "premium_quran_tools".tr();
+  static String get premiumQuranToolsLocked =>
+      "premium_quran_tools_locked".tr();
+  static String get premiumReciterCompare => "premium_reciter_compare".tr();
+  static String get premiumReciterCompareDetail =>
+      "premium_reciter_compare_detail".tr();
+  static String get premiumHifz => "premium_hifz".tr();
+  static String get premiumHifzDetail => "premium_hifz_detail".tr();
+  static String get premiumHifzFrom => "premium_hifz_from".tr();
+  static String get premiumHifzTo => "premium_hifz_to".tr();
+  static String get premiumHifzHideText => "premium_hifz_hide_text".tr();
+  static String get premiumHifzLoop => "premium_hifz_loop".tr();
+  static String get premiumStop => "premium_stop".tr();
+  static String get premiumTafsir => "premium_tafsir".tr();
+  static String get premiumTafsirDetail => "premium_tafsir_detail".tr();
+  static String get premiumMushafPlay => "premium_mushaf_play".tr();
+  static String get premiumMushafTab => "premium_mushaf_tab".tr();
+  static String get premiumTranslationTab => "premium_translation_tab".tr();
+  static String premiumMushafPage(int n) =>
+      "premium_mushaf_page".tr(namedArgs: {'n': '$n'});
+  static String premiumMushafJuz(int n) =>
+      "premium_mushaf_juz".tr(namedArgs: {'n': '$n'});
+  static String get premiumMushafJump => "premium_mushaf_jump".tr();
+  static String get premiumMushafTranslation =>
+      "premium_mushaf_translation".tr();
+  static String get premiumMushafShowTranslation =>
+      "premium_mushaf_show_translation".tr();
+  static String get premiumMushafPageHint => "premium_mushaf_page_hint".tr();
+  static String get premiumMushafGo => "premium_mushaf_go".tr();
+  static String get premiumMushafSearchSurah =>
+      "premium_mushaf_search_surah".tr();
+  static String get premiumMushafSajdah => "premium_mushaf_sajdah".tr();
+  static String get premiumMushafCopied => "premium_mushaf_copied".tr();
+  static String get premiumMushafAutoplay => "premium_mushaf_autoplay".tr();
+  static String get premiumMushafTapAyah => "premium_mushaf_tap_ayah".tr();
+  static String get premiumMushafSearchAyah => "premium_mushaf_search_ayah".tr();
+  static String get premiumMushafSearchTranslation =>
+      "premium_mushaf_search_translation".tr();
+  static String get premiumMushafOpen => "premium_mushaf_open".tr();
+  static String get premiumQuranPack => "premium_quran_pack".tr();
+  static String get premiumQuranPackDetail => "premium_quran_pack_detail".tr();
+  static String premiumQuranPackDone(int n) =>
+      "premium_quran_pack_done".tr(namedArgs: {'n': '$n'});
+  static String get premiumClubs => "premium_clubs".tr();
+  static String get premiumClubsLocked => "premium_clubs_locked".tr();
+  static String get premiumClubsEmpty => "premium_clubs_empty".tr();
+  static String get premiumClubsTile => "premium_clubs_tile".tr();
+  static String get premiumClubNameHint => "premium_club_name_hint".tr();
+  static String get premiumClubCreate => "premium_club_create".tr();
+  static String premiumClubMembers(int n) =>
+      "premium_club_members".tr(namedArgs: {'n': '$n'});
+  static String get premiumClubJoin => "premium_club_join".tr();
+  static String get premiumClubJoined => "premium_club_joined".tr();
+  static String get premiumClubLeave => "premium_club_leave".tr();
+  static String get premiumClubAdmin => "premium_club_admin".tr();
+  static String get premiumClubYouAdmin => "premium_club_you_admin".tr();
+  static String get premiumClubListenTimes => "premium_club_listen_times".tr();
+  static String get premiumClubAddTime => "premium_club_add_time".tr();
+  static String get premiumClubNoTimes => "premium_club_no_times".tr();
+  static String get premiumClubSuggestions => "premium_club_suggestions".tr();
+  static String get premiumClubAddSuggestion =>
+      "premium_club_add_suggestion".tr();
+  static String get premiumClubNoSuggestions =>
+      "premium_club_no_suggestions".tr();
+  static String get premiumClubDelete => "premium_club_delete".tr();
+  static String get premiumClubDeleteConfirm =>
+      "premium_club_delete_confirm".tr();
+  static String get premiumClubPickEpisode => "premium_club_pick_episode".tr();
+  static String get premiumClubFromNowPlaying =>
+      "premium_club_from_now_playing".tr();
+  static String get premiumClubNoFavorites => "premium_club_no_favorites".tr();
+  static String get premiumClubTimeLabelHint =>
+      "premium_club_time_label_hint".tr();
+  static String get premiumClubWeekday => "premium_club_weekday".tr();
+  static String get premiumClubClock => "premium_club_clock".tr();
+  static String get premiumBadges => "premium_badges".tr();
+  static String get premiumBadgesLocked => "premium_badges_locked".tr();
+  static String get premiumBadgeStreak30 => "premium_badge_streak_30".tr();
+  static String get premiumBadgeHifz => "premium_badge_hifz".tr();
+  static String get premiumBadgeTop => "premium_badge_top".tr();
+  static String get premiumFeaturedCreators =>
+      "premium_featured_creators".tr();
+  static String get premiumPublishOptions => "premium_publish_options".tr();
+  static String get premiumVisibilityPublic =>
+      "premium_visibility_public".tr();
+  static String get premiumVisibilityUnlisted =>
+      "premium_visibility_unlisted".tr();
+  static String get premiumVisibilityPrivate =>
+      "premium_visibility_private".tr();
+  static String get premiumSchedule => "premium_schedule".tr();
+  static String get premiumScheduleNow => "premium_schedule_now".tr();
+  static String get premiumEarlyAccess => "premium_early_access".tr();
+  static String get premiumEarlyAccessOff => "premium_early_access_off".tr();
+  static String get premiumPriorityReview => "premium_priority_review".tr();
+  static String get premiumAnalyticsPlus => "premium_analytics_plus".tr();
+  static String get premiumAnalyticsLocked => "premium_analytics_locked".tr();
+  static String premiumAnalyticsRetention(String v) =>
+      "premium_analytics_retention".tr(namedArgs: {'v': v});
+  static String get premiumAnalyticsComments =>
+      "premium_analytics_comments".tr();
+  static String get premiumAnalyticsTop => "premium_analytics_top".tr();
+  static String get premiumAnalyticsDrop => "premium_analytics_drop".tr();
+  static String get premiumBackup => "premium_backup".tr();
+  static String premiumBackupDone(int n) =>
+      "premium_backup_done".tr(namedArgs: {'n': '$n'});
+  static String get premiumMixerLocked => "premium_mixer_locked".tr();
+  static String get premiumStreakFreezeLocked =>
+      "premium_streak_freeze_locked".tr();
+  static String get premiumStreakFreezeNone =>
+      "premium_streak_freeze_none".tr();
+  static String premiumStreakFreezeRemaining(int n) =>
+      "premium_streak_freeze_remaining".tr(namedArgs: {'n': '$n'});
+  static String get premiumPlanTemplates => "premium_plan_templates".tr();
+  static String get premiumPlanTemplatesLocked =>
+      "premium_plan_templates_locked".tr();
+  static String get premiumDriverSkip60 => "premium_driver_skip_60".tr();
+  static String get premiumDriverLocked => "premium_driver_locked".tr();
+  static String get premiumDuelTheme => "premium_duel_theme".tr();
+  static String get premiumDuelThemeLocked => "premium_duel_theme_locked".tr();
+  static String get premiumBenefitPlaylists =>
+      "premium_benefit_playlists".tr();
+  static String get premiumBenefitPlaylistsDetail =>
+      "premium_benefit_playlists_detail".tr();
+  static String get premiumBenefitMixer => "premium_benefit_mixer".tr();
+  static String get premiumBenefitMixerDetail =>
+      "premium_benefit_mixer_detail".tr();
+  static String get premiumBenefitListening =>
+      "premium_benefit_listening".tr();
+  static String get premiumBenefitListeningDetail =>
+      "premium_benefit_listening_detail".tr();
+  static String get premiumBenefitQuran => "premium_benefit_quran".tr();
+  static String get premiumBenefitQuranDetail =>
+      "premium_benefit_quran_detail".tr();
+  static String get premiumAlwaysFree => "premium_always_free".tr();
+  static String get premiumAlwaysFreeDetail =>
+      "premium_always_free_detail".tr();
 }

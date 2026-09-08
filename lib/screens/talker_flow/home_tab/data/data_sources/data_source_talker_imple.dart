@@ -54,6 +54,10 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         interactions: podcastData.interactions,
         notificationsDisabled: podcastData.notificationsDisabled,
         categoryName: podcastData.categoryName,
+        visibility: podcastData.visibility,
+        scheduledAtMs: podcastData.scheduledAtMs,
+        earlyAccessUntilMs: podcastData.earlyAccessUntilMs,
+        priorityReview: podcastData.priorityReview,
       );
 
       await firebaseFirestore

@@ -16,6 +16,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
   final String? seriesId;
   final String? seriesTitle;
   final String categoryName;
+  final String visibility;
+  final int? scheduledAtMs;
+  final int? earlyAccessUntilMs;
+  final bool priorityReview;
 
   PodcastEpisodePublishModel({
     required super.imageUrl,
@@ -38,6 +42,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     this.seriesId,
     this.seriesTitle,
     this.categoryName = '',
+    this.visibility = 'public',
+    this.scheduledAtMs,
+    this.earlyAccessUntilMs,
+    this.priorityReview = false,
   });
 
   bool get isRssPlaceholder =>
@@ -94,6 +102,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       seriesId: json['seriesId'] as String?,
       seriesTitle: json['seriesTitle'] as String?,
       categoryName: EpisodeModel.categoryNameFromJson(json),
+      visibility: json['visibility']?.toString() ?? 'public',
+      scheduledAtMs: (json['scheduledAtMs'] as num?)?.toInt(),
+      earlyAccessUntilMs: (json['earlyAccessUntilMs'] as num?)?.toInt(),
+      priorityReview: json['priorityReview'] == true,
     );
   }
 
@@ -127,6 +139,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'seriesId': seriesId,
       'seriesTitle': seriesTitle,
       'categoryName': categoryName,
+      'visibility': visibility,
+      'scheduledAtMs': scheduledAtMs,
+      'earlyAccessUntilMs': earlyAccessUntilMs,
+      'priorityReview': priorityReview,
       // We don't necessarily save isLiked/isViewed booleans back to the episode document 
       // as they are user-specific, but they are useful in memory.
     };
@@ -149,6 +165,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       'seriesId': seriesId,
       'seriesTitle': seriesTitle,
       'categoryName': categoryName,
+      'visibility': visibility,
+      'scheduledAtMs': scheduledAtMs,
+      'earlyAccessUntilMs': earlyAccessUntilMs,
+      'priorityReview': priorityReview,
     };
   }
 
@@ -173,6 +193,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
     String? seriesId,
     String? seriesTitle,
     String? categoryName,
+    String? visibility,
+    int? scheduledAtMs,
+    int? earlyAccessUntilMs,
+    bool? priorityReview,
   }) {
     return PodcastEpisodePublishModel(
       imageUrl: imageUrl ?? this.imageUrl,
@@ -195,6 +219,10 @@ class PodcastEpisodePublishModel extends PodcastPublishEntity {
       seriesId: seriesId ?? this.seriesId,
       seriesTitle: seriesTitle ?? this.seriesTitle,
       categoryName: categoryName ?? this.categoryName,
+      visibility: visibility ?? this.visibility,
+      scheduledAtMs: scheduledAtMs ?? this.scheduledAtMs,
+      earlyAccessUntilMs: earlyAccessUntilMs ?? this.earlyAccessUntilMs,
+      priorityReview: priorityReview ?? this.priorityReview,
     );
   }
 }

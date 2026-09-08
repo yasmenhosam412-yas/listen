@@ -14,6 +14,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
+import 'package:liste/screens/talker_flow/inspiration_tab/data/studio_backup.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/data/studio_draft.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/data/studio_draft_store.dart';
 import 'package:liste/screens/talker_flow/inspiration_tab/presentation/widgets/studio_drafts_list.dart';
@@ -514,6 +515,24 @@ class _InspirationTabState extends State<InspirationTab>
                           onSelect: _loadDraft,
                           onDelete: _deleteDraft,
                         ),
+                        if (_drafts.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              if (!CreatorAccess.isPremium(context)) {
+                                CreatorAccess.openPaywall(context);
+                                return;
+                              }
+                              final n = await StudioBackup.backupDrafts(_drafts);
+                              if (!mounted) return;
+                              Toasts.displayToast(
+                                AppTexts.premiumBackupDone(n),
+                              );
+                            },
+                            icon: const Icon(Icons.cloud_upload_outlined),
+                            label: Text(AppTexts.premiumBackup),
+                          ),
+                        ],
                         const SizedBox(height: 28),
                         Text(
                           AppTexts.montageEnhancements,

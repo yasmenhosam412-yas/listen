@@ -38,38 +38,48 @@ class PlayerSpeedPresets extends StatelessWidget {
               AppTexts.playbackSpeed,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: PlayerTheme.inkMuted,
-                letterSpacing: 0.3,
+                letterSpacing: 0.4,
               ),
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final speed in PlaybackSpeedCubit.freePresets)
-                  _SpeedChip(
-                    label: _label(speed),
-                    isSelected: state.speed == speed,
-                    locked: false,
-                    onTap: () =>
-                        context.read<PlaybackSpeedCubit>().setSpeed(speed),
-                  ),
-                for (final speed in PlaybackSpeedCubit.premiumPresets)
-                  _SpeedChip(
-                    label: _label(speed),
-                    isSelected: state.speed == speed,
-                    locked: !isPremium,
-                    onTap: () {
-                      if (!isPremium) {
-                        context.push(Routes.premium);
-                        return;
-                      }
-                      context.read<PlaybackSpeedCubit>().setSpeed(speed);
-                    },
-                  ),
-              ],
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: PlayerTheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: PlayerTheme.hairline),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final speed in PlaybackSpeedCubit.freePresets)
+                      _SpeedChip(
+                        label: _label(speed),
+                        isSelected: state.speed == speed,
+                        locked: false,
+                        onTap: () =>
+                            context.read<PlaybackSpeedCubit>().setSpeed(speed),
+                      ),
+                    for (final speed in PlaybackSpeedCubit.premiumPresets)
+                      _SpeedChip(
+                        label: _label(speed),
+                        isSelected: state.speed == speed,
+                        locked: !isPremium,
+                        onTap: () {
+                          if (!isPremium) {
+                            context.push(Routes.premium);
+                            return;
+                          }
+                          context.read<PlaybackSpeedCubit>().setSpeed(speed);
+                        },
+                      ),
+                  ],
+                ),
+              ),
             ),
           ],
         );
@@ -93,52 +103,41 @@ class _SpeedChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: isSelected
-          ? AppColors.primary2.withValues(alpha: 0.14)
-          : PlayerTheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: locked
-                  ? AppColors.amber.withValues(alpha: 0.55)
-                  : isSelected
-                      ? AppColors.primary2
-                      : PlayerTheme.hairline,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (locked) ...[
-                Icon(
-                  Icons.lock_rounded,
-                  size: 13,
-                  color: AppColors.amberTwo,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Material(
+        color: isSelected ? AppColors.amberTwo : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (locked) ...[
+                  Icon(
+                    Icons.lock_rounded,
+                    size: 12,
+                    color: isSelected ? Colors.white : AppColors.amberTwo,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isSelected
+                        ? Colors.white
+                        : locked
+                            ? AppColors.amberTwo
+                            : PlayerTheme.ink,
+                  ),
                 ),
-                const SizedBox(width: 4),
               ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  color: locked
-                      ? AppColors.amberTwo
-                      : isSelected
-                          ? AppColors.primary2
-                          : PlayerTheme.ink,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

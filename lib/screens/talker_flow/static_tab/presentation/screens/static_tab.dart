@@ -14,6 +14,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
+import 'package:liste/screens/talker_flow/static_tab/presentation/widgets/analytics_plus_card.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_state.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -320,6 +321,8 @@ class _StaticsTabState extends State<StaticsTab> {
                               sliver: SliverList(
                                 delegate: SliverChildListDelegate([
                                   _buildFlowChart(listToDisplay),
+                                  const SizedBox(height: 16),
+                                  AnalyticsPlusCard(episodes: listToDisplay),
                                   const SizedBox(height: 28),
                                   _buildSectionHeader(
                                     AppTexts.episodePerformance,

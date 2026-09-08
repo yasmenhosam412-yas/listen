@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:intl/intl.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/paymob_checkout_screen.dart';
+import 'package:liste/core/monetization/paymob_service.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -23,31 +25,41 @@ class PremiumPaywallScreen extends StatefulWidget {
 class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
   String? _selectedId;
 
-  @override
-  void initState() {
-    super.initState();
-    context.read<PremiumCubit>().loadProducts();
-  }
-
   void _ensureSelection() {
     _selectedId ??= MonetizationConfig.monthlyProductId;
   }
 
   Future<void> _buy(PremiumState state) async {
-    final id = _selectedId ?? MonetizationConfig.monthlyProductId;
-    ProductDetails? product;
-    for (final item in state.products) {
-      if (item.id == id) product = item;
-    }
-    product ??= id == MonetizationConfig.yearlyProductId
-        ? state.yearly
-        : state.monthly;
-    product ??= state.monthly ?? state.yearly;
-    if (product == null) {
-      Toasts.displayToast(AppTexts.premiumStoreUnavailable);
-      return;
-    }
-    await context.read<PremiumCubit>().buy(product);
+    final cubit = context.read<PremiumCubit>();
+    final session = await cubit.createPaymobSession(
+      productId: _selectedId ?? MonetizationConfig.monthlyProductId,
+    );
+    if (session == null || !mounted) return;
+    final result = await Navigator.of(context).push<PaymobCheckoutResult>(
+      MaterialPageRoute(
+        builder: (_) => PaymobCheckoutScreen(session: session),
+      ),
+    );
+    if (!mounted) return;
+    paymobLog(
+      'paywall result paid=${result?.paid} sawReturn=${result?.sawReturn} txn=${result?.transactionId} reason=${result?.reason}',
+    );
+    await cubit.confirmPaymobPayment(
+      session,
+      transactionId: result?.transactionId,
+      silentIfUnpaid: result?.paid != true && result?.sawReturn != true,
+    );
+  }
+
+  Future<void> _cancelSubscription() async {
+    final cancelled = await cancelPremiumSubscription(context);
+    if (!mounted || !cancelled) return;
+    final until = context.read<PremiumCubit>().state.expiresAt;
+    Toasts.displayToast(
+      until != null
+          ? AppTexts.premiumCancelledUntil(DateFormat.yMMMd().format(until))
+          : AppTexts.premiumCancelled,
+    );
   }
 
   @override
@@ -56,20 +68,21 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
       data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
-        body: BlocConsumer<PremiumCubit, PremiumState>(
-          listenWhen: (prev, next) =>
-              prev.isPremium != next.isPremium ||
-              prev.error != next.error ||
-              prev.purchasePending != next.purchasePending,
+        body: BlocListener<PremiumCubit, PremiumState>(
+          listenWhen: (prev, next) => !prev.isPremium && next.isPremium,
           listener: (context, state) {
-            if (state.isPremium && ModalRoute.of(context)?.isCurrent == true) {
-              Toasts.displayToast(AppTexts.premiumWelcome);
-              Navigator.of(context).maybePop();
-            } else if (state.error != null &&
-                state.error!.isNotEmpty &&
-                !state.purchasePending) {
-              Toasts.displayToast(AppTexts.premiumPurchaseFailed);
-            }
+            if (ModalRoute.of(context)?.isCurrent != true) return;
+            Toasts.displayToast(AppTexts.premiumWelcome);
+            Navigator.of(context).maybePop();
+          },
+          child: BlocConsumer<PremiumCubit, PremiumState>(
+          listenWhen: (prev, next) =>
+              prev.error != next.error &&
+              next.error != null &&
+              next.error!.isNotEmpty &&
+              !next.purchasePending,
+          listener: (context, state) {
+            Toasts.displayToast(_paymobErrorMessage(state.error));
           },
           builder: (context, state) {
             _ensureSelection();
@@ -100,9 +113,14 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
                             _HeroHeader(isPremium: state.isPremium),
                             const SizedBox(height: 22),
                             const _BenefitsCard(),
+                            const SizedBox(height: 16),
+                            const _AlwaysFreeCard(),
                             const SizedBox(height: 20),
                             if (state.isPremium)
-                              _ActivePlanCard(state: state)
+                              _ActivePlanCard(
+                                state: state,
+                                onCancel: _cancelSubscription,
+                              )
                             else
                               _PlanCards(
                                 selectedId: _selectedId,
@@ -134,6 +152,7 @@ class _PremiumPaywallScreenState extends State<PremiumPaywallScreen> {
               ],
             );
           },
+        ),
         ),
       ),
     );
@@ -304,6 +323,26 @@ class _BenefitsCard extends StatelessWidget {
         AppTexts.premiumBenefitBadge,
         AppTexts.premiumBenefitBadgeDetail,
       ),
+      (
+        Icons.queue_music_rounded,
+        AppTexts.premiumBenefitPlaylists,
+        AppTexts.premiumBenefitPlaylistsDetail,
+      ),
+      (
+        Icons.tune_rounded,
+        AppTexts.premiumBenefitMixer,
+        AppTexts.premiumBenefitMixerDetail,
+      ),
+      (
+        Icons.auto_awesome_rounded,
+        AppTexts.premiumBenefitListening,
+        AppTexts.premiumBenefitListeningDetail,
+      ),
+      (
+        Icons.menu_book_rounded,
+        AppTexts.premiumBenefitQuran,
+        AppTexts.premiumBenefitQuranDetail,
+      ),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -368,6 +407,45 @@ class _BenefitsCard extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AlwaysFreeCard extends StatelessWidget {
+  const _AlwaysFreeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: HomePageTheme.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            AppTexts.premiumAlwaysFree,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            AppTexts.premiumAlwaysFreeDetail,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              color: HomePageTheme.inkMuted,
+            ),
+          ),
         ],
       ),
     );
@@ -594,21 +672,10 @@ class _StickyCta extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _PurchaseButton(
-                state: state,
-                selectedId: selectedId,
-                onPressed: onBuy,
-              ),
-              TextButton(
-                onPressed: state.purchasePending
-                    ? null
-                    : () => context.read<PremiumCubit>().restore(),
-                child: Text(AppTexts.premiumRestore),
-              ),
-            ],
+          child: _PurchaseButton(
+            state: state,
+            selectedId: selectedId,
+            onPressed: onBuy,
           ),
         ),
       ),
@@ -666,9 +733,13 @@ class _PurchaseButton extends StatelessWidget {
 }
 
 class _ActivePlanCard extends StatelessWidget {
-  const _ActivePlanCard({required this.state});
+  const _ActivePlanCard({
+    required this.state,
+    required this.onCancel,
+  });
 
   final PremiumState state;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -709,26 +780,130 @@ class _ActivePlanCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            AppTexts.premiumManageHint,
+            state.cancelsAtPeriodEnd && state.expiresAt != null
+                ? AppTexts.premiumCancelEnds(
+                    DateFormat.yMMMd().format(state.expiresAt!),
+                  )
+                : state.expiresAt != null
+                    ? AppTexts.premiumActiveUntil(
+                        DateFormat.yMMMd().format(state.expiresAt!),
+                      )
+                    : AppTexts.premiumManageHint,
             style: TextStyle(fontSize: 13, color: HomePageTheme.inkMuted),
           ),
           const SizedBox(height: 14),
-          FilledButton(
-            onPressed: openStoreSubscriptions,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary2,
-              foregroundColor: Colors.white,
+          if (!state.canCancelInApp && !state.cancelsAtPeriodEnd)
+            FilledButton(
+              onPressed: openStoreSubscriptions,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary2,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(AppTexts.premiumManage),
             ),
-            child: Text(AppTexts.premiumManage),
-          ),
-          TextButton(
-            onPressed: () => context.read<PremiumCubit>().restore(),
-            child: Text(AppTexts.premiumRestore),
-          ),
+          if (state.canCancelInApp)
+            OutlinedButton(
+              onPressed: state.purchasePending ? null : onCancel,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.redAccent,
+                side: const BorderSide(color: Colors.redAccent),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: state.purchasePending
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: Colors.redAccent,
+                      ),
+                    )
+                  : Text(
+                      AppTexts.premiumCancel,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
         ],
       ),
     );
   }
+}
+
+String _paymobErrorMessage(String? error) {
+  if (error != null && error.trim().isNotEmpty) {
+    paymobLog('toast error', error);
+  }
+  switch (error) {
+    case 'invalid_phone':
+      return AppTexts.premiumPhoneInvalid;
+    case 'paymob_not_configured':
+    case 'paymob_intention_failed':
+      return AppTexts.premiumPaymobUnavailable;
+    case 'paymob_pending':
+      return AppTexts.premiumPaymobPending;
+    case 'paymob_sign_in_required':
+      return AppTexts.premiumPaymobSignIn;
+    case 'cancel_use_store':
+      return AppTexts.premiumManageHint;
+    default:
+      if (error != null && error.trim().isNotEmpty) return error;
+      return AppTexts.premiumPurchaseFailed;
+  }
+}
+
+  Future<bool> cancelPremiumSubscription(BuildContext context) async {
+  final cubit = context.read<PremiumCubit>();
+  final state = cubit.state;
+  if (!state.isPremium) return false;
+  if (!state.canCancelInApp) {
+    await openStoreSubscriptions();
+    return false;
+  }
+  final until = state.expiresAt != null
+      ? DateFormat.yMMMd().format(state.expiresAt!)
+      : '';
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: Text(
+        AppTexts.premiumCancelTitle,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      content: Text(
+        until.isEmpty
+            ? AppTexts.premiumCancelBody
+            : AppTexts.premiumCancelBodyUntil(until),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(
+            AppTexts.cancel,
+            style: const TextStyle(color: Colors.grey),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          child: Text(
+            AppTexts.premiumCancelConfirm,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return false;
+  return cubit.cancelSubscription();
 }
 
 Future<void> openStoreSubscriptions() async {

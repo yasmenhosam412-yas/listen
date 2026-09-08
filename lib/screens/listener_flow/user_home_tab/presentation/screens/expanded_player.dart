@@ -25,7 +25,6 @@ import 'widgets/player_progress_bar.dart';
 import 'home_page_utils.dart';
 import 'widgets/player_speed_presets.dart';
 import 'widgets/player_theme.dart';
-import 'widgets/bubble_pop_activity.dart';
 import 'widgets/driver_mode_view.dart';
 import 'widgets/playing_next_list.dart';
 
@@ -400,7 +399,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                       decoration: BoxDecoration(
                         gradient: PlayerTheme.sheetGradient,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(32),
+                          top: Radius.circular(28),
                         ),
                       ),
                       child: Stack(
@@ -460,9 +459,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                             child: ListView(
                               controller: scrollController,
                               padding: const EdgeInsets.fromLTRB(
-                                20,
-                                16,
-                                20,
+                                24,
+                                14,
+                                24,
                                 40,
                               ),
                               children: [
@@ -470,12 +469,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   imageUrl: displayEpisode.imageUrl,
                                   isQuran: isQuranEpisode(displayEpisode),
                                 ),
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 20),
                                 PlayerInfo(
                                   title: cleanedTitle,
                                   source: widget.source,
+                                  subtitle: displayEpisode.podcastName,
                                 ),
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 18),
                                 StreamBuilder<Duration>(
                                   stream: audioHandler.player.positionStream,
                                   initialData: audioHandler.player.position,
@@ -512,7 +512,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     );
                                   },
                                 ),
-                                const SizedBox(height: 24),
+                                const SizedBox(height: 8),
                                 StreamBuilder<PlaybackState>(
                                   stream: audioHandler.playbackState,
                                   initialData: audioHandler.playbackState.value,
@@ -533,22 +533,20 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                     );
                                   },
                                 ),
-                                const SizedBox(height: 16),
-                                DriverModeEntryChip(
-                                  onTap: () =>
-                                      setState(() => _driverMode = true),
-                                ),
-                                const SizedBox(height: 20),
-                                const PlayerSpeedPresets(),
-                                const SizedBox(height: 28),
+                                const SizedBox(height: 22),
                                 PlayerActions(
                                   displayEpisode: displayEpisode,
                                   source: resolvedSource,
                                   cleanedTitle: cleanedTitle,
                                 ),
-                                const SizedBox(height: 32),
-                                const BubblePopActivity(),
-                                const SizedBox(height: 32),
+                                const SizedBox(height: 22),
+                                const PlayerSpeedPresets(),
+                                const SizedBox(height: 16),
+                                DriverModeEntryChip(
+                                  onTap: () =>
+                                      setState(() => _driverMode = true),
+                                ),
+                                const SizedBox(height: 28),
                                 PlayingNextList(
                                   episodes: episodes,
                                   activeUuid: activeUuid,

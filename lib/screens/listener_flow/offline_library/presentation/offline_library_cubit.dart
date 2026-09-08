@@ -91,6 +91,7 @@ class OfflineLibraryCubit extends Cubit<OfflineLibraryState> {
     if (atFreeLimit(isPremium: isPremium)) return false;
 
     final uuid = episode.uuid;
+    final mediaUrl = _downloadUrl(episode.mediaUrl, hq: isPremium);
     final ext = OfflineLibraryStore.extensionFromUrl(episode.mediaUrl);
     final destPath = _store.filePathFor(uuid, ext);
     final tempPath = '$destPath.part';
@@ -107,7 +108,7 @@ class OfflineLibraryCubit extends Cubit<OfflineLibraryState> {
 
     try {
       await _dio.download(
-        episode.mediaUrl,
+        mediaUrl,
         tempPath,
         cancelToken: cancel,
         onReceiveProgress: (received, total) {
@@ -213,6 +214,14 @@ class OfflineLibraryCubit extends Cubit<OfflineLibraryState> {
         failed: nextFailed,
       ),
     );
+  }
+
+  String _downloadUrl(String url, {required bool hq}) {
+    if (hq) return url;
+    if (!url.contains('res.cloudinary.com') || !url.contains('/upload/')) {
+      return url;
+    }
+    return url.replaceFirst('/upload/', '/upload/q_auto:eco,br_64k/');
   }
 
   Future<void> _cleanupPartial(String path) async {

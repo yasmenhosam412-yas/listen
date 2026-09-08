@@ -5,7 +5,7 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 
-const int homePopularPageSize = 12;
+const int homePopularPageSize = 24;
 
 List<Genre> selectedGenresFromFavorites(List<String> favedCats) {
   if (favedCats.isEmpty) {
@@ -29,17 +29,6 @@ List<Genre> selectedGenresFromFavorites(List<String> favedCats) {
     }
   }
   return selected.isEmpty ? Genre.values : selected.toSet().toList();
-}
-
-/// Genres for the home feed: a single category, or the favourites mix.
-List<Genre> homeFeedGenres({
-  required ListeningCategory? selectedCategory,
-  required List<String> favedCats,
-}) {
-  if (selectedCategory != null) {
-    return selectedCategory.genres;
-  }
-  return selectedGenresFromFavorites(favedCats);
 }
 
 EpisodeModel? resolvePlayableEpisode(
@@ -246,8 +235,7 @@ ListeningCategory pickMoodCategory({
 }
 
 bool seriesMatchesCategory(PodcastSeriesModel series, ListeningCategory cat) {
-  final genreNames = cat.genres.map((g) => g.name).toSet();
-  return series.genres.any(genreNames.contains);
+  return talkerSeriesMatchesCategory(series, cat);
 }
 
 /// Pick a random series that matches [category] only (no cross-category fallback).
@@ -296,7 +284,7 @@ bool talkerSeriesMatchesCategory(
 
 List<PodcastSeriesModel> talkerSeriesForHome({
   required List<PodcastSeriesModel> published,
-  required ListeningCategory? selectedCategory,
+  ListeningCategory? selectedCategory,
   int limit = 24,
 }) {
   final pool = published
@@ -319,10 +307,86 @@ List<PodcastSeriesModel> talkerSeriesForHome({
   return matched.take(limit).toList();
 }
 
+/// Every listening category, favourites first, then the rest.
+List<ListeningCategory> homeCategoryOrder(List<String> favedCats) {
+  final favs = <ListeningCategory>[];
+  for (final name in favedCats) {
+    final cat = resolveListeningCategory(name);
+    if (cat != null && !favs.contains(cat)) favs.add(cat);
+  }
+  final rest = ListeningCategory.values.where((cat) => !favs.contains(cat));
+  return [...favs, ...rest];
+}
+
+/// Genres that belong to [cat] without pulling in another category's primary genre.
+List<Genre> fetchGenresForCategory(ListeningCategory cat) {
+  if (cat.genres.isEmpty) return const [];
+  if (cat == ListeningCategory.podcasts) return cat.genres;
+
+  final othersPrimary = {
+    for (final other in ListeningCategory.values)
+      if (other != cat && other.genres.isNotEmpty) other.genres.first,
+  };
+  final exclusive =
+      cat.genres.where((genre) => !othersPrimary.contains(genre)).toList();
+  return exclusive.isNotEmpty ? exclusive : [cat.genres.first];
+}
+
+bool seriesBelongsToCategory(
+  PodcastSeriesModel series,
+  ListeningCategory cat,
+) {
+  final allowed = <String>{
+    cat.name.toLowerCase(),
+    cat.displayName.toLowerCase(),
+    cat.arabicName.toLowerCase(),
+    ...fetchGenresForCategory(cat).map((genre) => genre.name.toLowerCase()),
+  };
+
+  bool matches(String raw) {
+    final token = raw.trim();
+    if (token.isEmpty) return false;
+    if (allowed.contains(token.toLowerCase())) return true;
+    return resolveListeningCategory(token) == cat;
+  }
+
+  for (final genre in series.genres) {
+    if (matches(genre)) return true;
+  }
+  for (final episode in series.episodes) {
+    if (matches(episode.categoryName)) return true;
+  }
+  return false;
+}
+
 EpisodeModel surpriseEpisodeFromSeries(PodcastSeriesModel series) {
   final playable = series.episodes.where((e) => e.hasPlayableMedia).toList();
   if (playable.isNotEmpty) {
     return playable[Random().nextInt(playable.length)];
   }
   return representativeEpisodeForSeries(series);
+}
+
+bool isHttpImageUrl(String raw) {
+  final url = raw.trim();
+  if (url.isEmpty) return false;
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme || !uri.isAbsolute) return false;
+  final scheme = uri.scheme.toLowerCase();
+  return scheme == 'http' || scheme == 'https';
+}
+
+/// Series artwork, then the first episode image so covers still show.
+String coverUrlForSeries(PodcastSeriesModel series) {
+  if (isHttpImageUrl(series.imageUrl)) return series.imageUrl.trim();
+  for (final episode in series.episodes) {
+    if (isHttpImageUrl(episode.imageUrl)) return episode.imageUrl.trim();
+  }
+  return '';
+}
+
+String coverUrlForEpisode(EpisodeModel episode, {String fallback = ''}) {
+  if (isHttpImageUrl(episode.imageUrl)) return episode.imageUrl.trim();
+  if (isHttpImageUrl(fallback)) return fallback.trim();
+  return '';
 }

@@ -9,6 +9,9 @@ class PremiumState extends Equatable {
     required this.storeAvailable,
     required this.products,
     this.activeProductId,
+    this.expiresAt,
+    this.paymentSource,
+    this.cancelsAtPeriodEnd = false,
     this.error,
   });
 
@@ -26,7 +29,17 @@ class PremiumState extends Equatable {
   final bool storeAvailable;
   final List<ProductDetails> products;
   final String? activeProductId;
+  final DateTime? expiresAt;
+  final String? paymentSource;
+  final bool cancelsAtPeriodEnd;
   final String? error;
+
+  bool get isPaymob => paymentSource == 'paymob';
+
+  bool get canCancelInApp =>
+      isPremium &&
+      !cancelsAtPeriodEnd &&
+      (isPaymob || paymentSource == null || paymentSource!.trim().isEmpty);
 
   ProductDetails? get monthly => _productById(
     products,
@@ -45,9 +58,14 @@ class PremiumState extends Equatable {
     bool? storeAvailable,
     List<ProductDetails>? products,
     String? activeProductId,
+    DateTime? expiresAt,
+    String? paymentSource,
+    bool? cancelsAtPeriodEnd,
     String? error,
     bool clearError = false,
     bool clearActiveProduct = false,
+    bool clearExpiry = false,
+    bool clearPaymentSource = false,
   }) {
     return PremiumState(
       isPremium: isPremium ?? this.isPremium,
@@ -58,6 +76,11 @@ class PremiumState extends Equatable {
       activeProductId: clearActiveProduct
           ? null
           : (activeProductId ?? this.activeProductId),
+      expiresAt: clearExpiry ? null : (expiresAt ?? this.expiresAt),
+      paymentSource: clearPaymentSource
+          ? null
+          : (paymentSource ?? this.paymentSource),
+      cancelsAtPeriodEnd: cancelsAtPeriodEnd ?? this.cancelsAtPeriodEnd,
       error: clearError ? null : (error ?? this.error),
     );
   }
@@ -80,6 +103,9 @@ class PremiumState extends Equatable {
     storeAvailable,
     products,
     activeProductId,
+    expiresAt,
+    paymentSource,
+    cancelsAtPeriodEnd,
     error,
   ];
 }

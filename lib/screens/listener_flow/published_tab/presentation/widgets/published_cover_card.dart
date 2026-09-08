@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
-import 'package:liste/core/widgets/compact_cached_image.dart';
+import 'package:liste/core/widgets/deferred_grid_cover_image.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class PublishedCoverCard extends StatelessWidget {
   const PublishedCoverCard({
@@ -12,7 +14,9 @@ class PublishedCoverCard extends StatelessWidget {
     required this.episodeCount,
     required this.avgRating,
     required this.onTap,
+    this.onAllEpisodes,
     this.width = 140,
+    this.itemKey,
     this.badge,
     this.margin,
   });
@@ -22,7 +26,9 @@ class PublishedCoverCard extends StatelessWidget {
   final int episodeCount;
   final double avgRating;
   final VoidCallback onTap;
+  final VoidCallback? onAllEpisodes;
   final double width;
+  final String? itemKey;
   final String? badge;
   final EdgeInsetsGeometry? margin;
 
@@ -32,14 +38,12 @@ class PublishedCoverCard extends StatelessWidget {
 
     return Padding(
       padding: margin ?? EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Ink(
-            width: width,
-            height: height,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Material(
+          color: Colors.transparent,
+          child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
@@ -55,19 +59,32 @@ class PublishedCoverCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _CoverImage(imageUrl: imageUrl),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x1A000000),
-                          Colors.transparent,
-                          Colors.transparent,
-                          Color(0xE6000000),
+                  Positioned.fill(
+                    child: InkWell(
+                      onTap: onTap,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _CoverImage(
+                            imageUrl: imageUrl,
+                            itemKey: itemKey ?? imageUrl,
+                          ),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x1A000000),
+                                  Colors.transparent,
+                                  Colors.transparent,
+                                  Color(0xE6000000),
+                                ],
+                                stops: [0.0, 0.35, 0.5, 1.0],
+                              ),
+                            ),
+                          ),
                         ],
-                        stops: [0.0, 0.35, 0.5, 1.0],
                       ),
                     ),
                   ),
@@ -75,14 +92,16 @@ class PublishedCoverCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       left: 8,
-                      child: _GlassPill(
-                        child: Text(
-                          badge!.toUpperCase(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+                      child: IgnorePointer(
+                        child: _GlassPill(
+                          child: Text(
+                            badge!.toUpperCase(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
                           ),
                         ),
                       ),
@@ -91,25 +110,27 @@ class PublishedCoverCard extends StatelessWidget {
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: _GlassPill(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.star_rounded,
-                              size: 12,
-                              color: AppColors.amberTwo,
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              avgRating.toStringAsFixed(1),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                      child: IgnorePointer(
+                        child: _GlassPill(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 12,
+                                color: AppColors.amberTwo,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 2),
+                              Text(
+                                avgRating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -121,53 +142,84 @@ class PublishedCoverCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
+                        IgnorePointer(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Row(
                           children: [
                             Expanded(
-                              child: _GlassPill(
-                                child: Text(
-                                  episodeCount > 0
-                                      ? AppTexts.episodesCount(episodeCount)
-                                      : AppTexts.noEpsiodesYet,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
+                              child: onAllEpisodes == null
+                                  ? IgnorePointer(
+                                      child: _GlassPill(
+                                        child: Text(
+                                          episodeCount > 0
+                                              ? AppTexts.episodesCount(
+                                                  episodeCount,
+                                                )
+                                              : AppTexts.noEpsiodesYet,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.9,
+                                            ),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: onAllEpisodes,
+                                      child: _GlassPill(
+                                        child: Text(
+                                          AppTexts.allEpisodes,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.9,
+                                            ),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                             ),
                             const SizedBox(width: 6),
-                            Container(
-                              width: 30,
-                              height: 30,
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    AppColors.primary,
-                                    AppColors.primary2,
-                                  ],
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onTap,
+                              child: Container(
+                                width: 30,
+                                height: 30,
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      AppColors.primary,
+                                      AppColors.primary2,
+                                    ],
+                                  ),
+                                  shape: BoxShape.circle,
                                 ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.white,
-                                size: 18,
+                                child: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
                               ),
                             ),
                           ],
@@ -186,49 +238,44 @@ class PublishedCoverCard extends StatelessWidget {
 }
 
 class _CoverImage extends StatelessWidget {
-  const _CoverImage({required this.imageUrl});
+  const _CoverImage({
+    required this.imageUrl,
+    required this.itemKey,
+  });
 
   final String imageUrl;
+  final String itemKey;
+
+  static const _placeholder = ColoredBox(
+    color: Color(0xFF1A2B3D),
+    child: Center(
+      child: Icon(
+        Icons.podcasts_rounded,
+        color: Colors.white38,
+        size: 40,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    if (imageUrl.trim().isEmpty) {
-      return const ColoredBox(
-        color: Color(0xFF1A2B3D),
-        child: Center(
-          child: Icon(
-            Icons.podcasts_rounded,
-            color: Colors.white38,
-            size: 40,
-          ),
-        ),
-      );
-    }
+    if (!isHttpImageUrl(imageUrl)) return _placeholder;
 
     final optimized = NetworkImageUrlOptimizer.optimize(
       imageUrl,
       NetworkImagePreset.thumb,
     );
+    final skipDeferral = NetworkImageUrlOptimizer.gridCoverCanSkipDeferral(
+      optimized,
+    );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth;
-        final h = constraints.maxHeight;
-        if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) {
-          return const ColoredBox(color: Color(0xFF1A2B3D));
-        }
-        return CompactCachedImage(
-          imageUrl: optimized,
-          width: w,
-          height: h,
-          preset: NetworkImagePreset.thumb,
-          fit: BoxFit.cover,
-          errorWidget: (_) => const ColoredBox(
-            color: Color(0xFF1A2B3D),
-            child: Icon(Icons.podcasts_rounded, color: Colors.white38, size: 40),
-          ),
-        );
-      },
+    return DeferredGridCoverImage(
+      key: ValueKey('pub_cover_$itemKey'),
+      itemKey: itemKey,
+      imageUrl: optimized,
+      isDark: HomePageTheme.isDark,
+      skipDeferral: skipDeferral,
+      errorFallback: _placeholder,
     );
   }
 }

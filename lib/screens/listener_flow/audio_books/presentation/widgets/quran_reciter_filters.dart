@@ -26,17 +26,20 @@ class QuranReciterFilters extends StatelessWidget {
       builder: (context, premiumState) {
         final isPremium = premiumState.isPremium;
         return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 0, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 0, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsetsDirectional.only(end: 16, bottom: 6),
+                padding: const EdgeInsetsDirectional.only(end: 20, bottom: 6),
                 child: HomeSectionHeader(title: AppTexts.quranReciter),
               ),
               if (!isPremium)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 16, bottom: 10),
+                  padding: const EdgeInsetsDirectional.only(
+                    end: 20,
+                    bottom: 10,
+                  ),
                   child: Text(
                     AppTexts.quranReciterPremiumHint(
                       quranReciters.where((r) => !r.requiresPremium).length,
@@ -52,10 +55,10 @@ class QuranReciterFilters extends StatelessWidget {
               else
                 const SizedBox(height: 4),
               SizedBox(
-                height: 42,
+                height: 40,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsetsDirectional.only(end: 16),
+                  padding: const EdgeInsetsDirectional.only(end: 20),
                   physics: const BouncingScrollPhysics(),
                   itemCount: quranReciters.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -70,41 +73,24 @@ class QuranReciterFilters extends StatelessWidget {
                           HapticFeedback.selectionClick();
                           onSelected(reciter);
                         },
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(99),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 220),
+                          duration: const Duration(milliseconds: 180),
                           curve: Curves.easeOutCubic,
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            gradient: isSelected
-                                ? const LinearGradient(
-                                    colors: [
-                                      AppColors.primary,
-                                      AppColors.primary2,
-                                    ],
-                                  )
-                                : null,
-                            color: isSelected ? null : HomePageTheme.surface,
+                            borderRadius: BorderRadius.circular(99),
+                            color: isSelected
+                                ? AppColors.amberTwo
+                                : HomePageTheme.surface,
                             border: Border.all(
                               color: isSelected
-                                  ? Colors.transparent
+                                  ? AppColors.amberTwo
                                   : locked
-                                  ? AppColors.amberTwo.withValues(alpha: 0.55)
-                                  : AppColors.primary2.withValues(alpha: 0.22),
+                                      ? AppColors.amber.withValues(alpha: 0.55)
+                                      : HomePageTheme.hairline,
                             ),
-                            boxShadow: isSelected
-                                ? [
-                                    BoxShadow(
-                                      color: AppColors.primary.withValues(
-                                        alpha: 0.28,
-                                      ),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ]
-                                : null,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -113,7 +99,9 @@ class QuranReciterFilters extends StatelessWidget {
                                 Icon(
                                   Icons.lock_rounded,
                                   size: 13,
-                                  color: AppColors.amberTwo,
+                                  color: isSelected
+                                      ? Colors.white
+                                      : AppColors.amberTwo,
                                 ),
                                 const SizedBox(width: 5),
                               ],
@@ -125,10 +113,10 @@ class QuranReciterFilters extends StatelessWidget {
                                   color: isSelected
                                       ? Colors.white
                                       : locked
-                                      ? HomePageTheme.inkPrimary.withValues(
-                                          alpha: 0.72,
-                                        )
-                                      : HomePageTheme.inkPrimary,
+                                          ? HomePageTheme.inkPrimary.withValues(
+                                              alpha: 0.72,
+                                            )
+                                          : HomePageTheme.inkPrimary,
                                 ),
                               ),
                             ],

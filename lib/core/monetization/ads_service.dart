@@ -12,12 +12,16 @@ class AdsService {
 
   InterstitialAd? _interstitial;
   int _podcastOpensThisSession = 0;
-  bool _initialized = false;
   bool _loadingInterstitial = false;
+  Future<void>? _initFuture;
 
-  Future<void> init() async {
-    if (_initialized || !MonetizationConfig.adsSupported) return;
-    _initialized = true;
+  Future<void> init() {
+    _initFuture ??= _doInit();
+    return _initFuture!;
+  }
+
+  Future<void> _doInit() async {
+    if (!MonetizationConfig.adsSupported) return;
     try {
       await MobileAds.instance.initialize();
       if (kDebugMode && MonetizationConfig.debugTestDeviceIds.isNotEmpty) {
@@ -29,6 +33,7 @@ class AdsService {
       }
       await _loadInterstitial();
     } catch (e) {
+      _initFuture = null;
       if (kDebugMode) debugPrint('AdMob init failed: $e');
     }
   }
@@ -78,8 +83,8 @@ class AdsService {
   static bool _shouldShowForOpen(int openCount) {
     final firstAt = MonetizationConfig.interstitialFirstAt;
     final every = MonetizationConfig.interstitialEvery;
-    if (openCount < firstAt || every <= 0) return false;
-    return (openCount - firstAt) % every == 0;
+    if (every <= 0 || openCount < firstAt) return false;
+    return openCount % every == 0;
   }
 
   Future<void> _loadInterstitial() async {

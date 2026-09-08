@@ -15,7 +15,12 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/listening_leaderb
 import 'home_page_theme.dart';
 
 class HomeTopListeners extends StatefulWidget {
-  const HomeTopListeners({super.key});
+  const HomeTopListeners({
+    super.key,
+    this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 4),
+  });
+
+  final EdgeInsetsGeometry padding;
 
   @override
   State<HomeTopListeners> createState() => _HomeTopListenersState();
@@ -63,7 +68,7 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
     final showMe = !inList && me != null && myScore > 0;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: widget.padding,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: HomePageTheme.surface,

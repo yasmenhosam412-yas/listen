@@ -10,7 +10,8 @@ class ChallengesStore {
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
-  static const int maxOpen = 5;
+  static const int maxOpen = 8;
+  static const int freeMaxOpen = 2;
 
   CollectionReference<Map<String, dynamic>> get _col =>
       _firestore.collection('listening_challenges');
@@ -121,6 +122,8 @@ class ChallengesStore {
     required UserModel opponent,
     required int target,
     required int durationHours,
+    int maxOpen = ChallengesStore.freeMaxOpen,
+    String theme = 'classic',
   }) async {
     final uid = host.id;
     if (uid.isEmpty || opponent.id.isEmpty || uid == opponent.id) {
@@ -170,6 +173,7 @@ class ChallengesStore {
       'winnerId': '',
       'participantIds': [host.id, opponent.id],
       'createdAt': Timestamp.fromDate(now),
+      'theme': theme,
     });
     return ListeningChallenge.fromDoc(id, {
       'hostId': host.id,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -32,13 +34,33 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
   }
 
   Future<void> _load() async {
-    final info = await _store.getInfo();
+    final premium = PremiumAccess.isPremium(context);
+    final info = await _store.getInfo(
+      freezeLimit: PremiumAccess.streakFreezes(premium),
+    );
     if (mounted) {
       setState(() {
         _info = info;
         _loading = false;
       });
     }
+  }
+
+  Future<void> _freeze() async {
+    if (!PremiumAccess.guard(context, toast: AppTexts.premiumStreakFreezeLocked)) {
+      return;
+    }
+    final ok = await _store.useFreeze(
+      monthlyLimit: MonetizationConfig.premiumStreakFreezesPerMonth,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppTexts.premiumStreakFreezeNone)),
+      );
+      return;
+    }
+    await _load();
   }
 
   @override
@@ -281,8 +303,18 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
                         );
                       }),
                     ),
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                      onPressed: _freeze,
+                      icon: const Icon(Icons.ac_unit_rounded, size: 18),
+                      label: Text(
+                        AppTexts.premiumStreakFreezeRemaining(
+                          _info.freezesRemaining,
+                        ),
+                      ),
+                    ),
                     if (lit) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(

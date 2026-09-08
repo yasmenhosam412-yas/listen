@@ -1,10 +1,12 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/data/plan_templates.dart';
 import '../../../../../core/utils/app_colors.dart';
 import '../../../../../core/widgets/custom_elevated_button.dart';
 import '../../../../../core/utils/enums.dart';
@@ -158,6 +160,38 @@ Future<bool?> createPlan(BuildContext context, List<Genre> cats) async {
                 const SizedBox(height: 16),
 
                 buildGoalSelector(),
+
+                const SizedBox(height: 16),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    AppTexts.premiumPlanTemplates,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final template in premiumPlanTemplates)
+                      ActionChip(
+                        label: Text(template.titleKey.tr()),
+                        onPressed: () {
+                          if (!PremiumAccess.guard(
+                            context,
+                            toast: AppTexts.premiumPlanTemplatesLocked,
+                          )) {
+                            return;
+                          }
+                          setSheetState(() {
+                            selectedGoalType = template.goalType;
+                            updateValue(template.target);
+                          });
+                        },
+                      ),
+                  ],
+                ),
 
                 const SizedBox(height: 20),
 

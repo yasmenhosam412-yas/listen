@@ -21,19 +21,19 @@ class QuranJuzFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 0, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 0, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.only(end: 16, bottom: 10),
+            padding: const EdgeInsetsDirectional.only(end: 20, bottom: 10),
             child: HomeSectionHeader(title: AppTexts.quranBrowseByJuz),
           ),
           SizedBox(
             height: 40,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsetsDirectional.only(end: 16),
+              padding: const EdgeInsetsDirectional.only(end: 20),
               physics: const BouncingScrollPhysics(),
               itemCount: quran.totalJuzCount + 1,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
@@ -80,34 +80,18 @@ class _JuzChip extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(99),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: selected
-                ? const LinearGradient(
-                    colors: [AppColors.primary, AppColors.primary2],
-                  )
-                : null,
-            color: selected ? null : HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(99),
+            color: selected ? AppColors.amberTwo : HomePageTheme.surface,
             border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : AppColors.primary2.withValues(alpha: 0.22),
+              color: selected ? AppColors.amberTwo : HomePageTheme.hairline,
             ),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.28),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
           ),
           child: Text(
             label,

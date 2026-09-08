@@ -24,115 +24,105 @@ class QuranPlaylistBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final canPlay = selectedCount > 0;
 
-    return Material(
-      elevation: 12,
-      color: HomePageTheme.surface,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.playlist_play_rounded,
-                  color: AppColors.primary2,
-                  size: 22,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    AppTexts.quranSelectedCount(selectedCount),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: HomePageTheme.inkPrimary,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: HomePageTheme.surface,
+        elevation: 10,
+        shadowColor: Colors.black.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppColors.amber.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.playlist_play_rounded,
+                      color: AppColors.amberTwo,
+                      size: 22,
                     ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    onToggleSelectAll();
-                  },
-                  child: Text(
-                    allVisibleSelected
-                        ? AppTexts.quranDeselectAll
-                        : AppTexts.quranSelectAll,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary2,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: onCancel,
-                  child: Text(
-                    AppTexts.cancel,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: HomePageTheme.inkMuted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  gradient: canPlay
-                      ? const LinearGradient(
-                          colors: [AppColors.primary, AppColors.primary2],
-                        )
-                      : null,
-                  color: canPlay ? null : HomePageTheme.canvas,
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: canPlay
-                        ? () {
-                            HapticFeedback.mediumImpact();
-                            onPlay();
-                          }
-                        : null,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.play_arrow_rounded,
-                            color: canPlay
-                                ? Colors.white
-                                : HomePageTheme.inkMuted,
-                            size: 26,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            canPlay
-                                ? AppTexts.quranPlayPlaylist(selectedCount)
-                                : AppTexts.selectAtLeastOne,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: canPlay
-                                  ? Colors.white
-                                  : HomePageTheme.inkMuted,
-                            ),
-                          ),
-                        ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      AppTexts.quranSelectedCount(selectedCount),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: HomePageTheme.inkPrimary,
                       ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      onToggleSelectAll();
+                    },
+                    child: Text(
+                      allVisibleSelected
+                          ? AppTexts.quranDeselectAll
+                          : AppTexts.quranSelectAll,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.amberTwo,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onCancel,
+                    child: Text(
+                      AppTexts.cancel,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: HomePageTheme.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: canPlay
+                      ? () {
+                          HapticFeedback.mediumImpact();
+                          onPlay();
+                        }
+                      : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.amberTwo,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: HomePageTheme.canvas,
+                    disabledForegroundColor: HomePageTheme.inkMuted,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 26),
+                  label: Text(
+                    canPlay
+                        ? AppTexts.quranPlayPlaylist(selectedCount)
+                        : AppTexts.selectAtLeastOne,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

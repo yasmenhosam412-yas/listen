@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -15,6 +16,7 @@ class StudioMixer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final premium = PremiumAccess.isPremium(context);
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -29,7 +31,16 @@ class StudioMixer extends StatelessWidget {
           isActive: selectedEffects.contains(
             MonetizationConfig.studioEffectClarity,
           ),
-          onTap: () => onToggleEffect(MonetizationConfig.studioEffectClarity),
+          locked: !premium,
+          onTap: () {
+            if (!PremiumAccess.guard(
+              context,
+              toast: AppTexts.premiumMixerLocked,
+            )) {
+              return;
+            }
+            onToggleEffect(MonetizationConfig.studioEffectClarity);
+          },
         ),
         MixerCard(
           icon: Icons.record_voice_over_rounded,
@@ -37,7 +48,16 @@ class StudioMixer extends StatelessWidget {
           isActive: selectedEffects.contains(
             MonetizationConfig.studioEffectRadio,
           ),
-          onTap: () => onToggleEffect(MonetizationConfig.studioEffectRadio),
+          locked: !premium,
+          onTap: () {
+            if (!PremiumAccess.guard(
+              context,
+              toast: AppTexts.premiumMixerLocked,
+            )) {
+              return;
+            }
+            onToggleEffect(MonetizationConfig.studioEffectRadio);
+          },
         ),
         MixerCard(
           icon: Icons.bolt_rounded,
@@ -45,7 +65,16 @@ class StudioMixer extends StatelessWidget {
           isActive: selectedEffects.contains(
             MonetizationConfig.studioEffectPace,
           ),
-          onTap: () => onToggleEffect(MonetizationConfig.studioEffectPace),
+          locked: !premium,
+          onTap: () {
+            if (!PremiumAccess.guard(
+              context,
+              toast: AppTexts.premiumMixerLocked,
+            )) {
+              return;
+            }
+            onToggleEffect(MonetizationConfig.studioEffectPace);
+          },
         ),
         MixerCard(
           icon: Icons.waves_rounded,
@@ -53,7 +82,16 @@ class StudioMixer extends StatelessWidget {
           isActive: selectedEffects.contains(
             MonetizationConfig.studioEffectReverb,
           ),
-          onTap: () => onToggleEffect(MonetizationConfig.studioEffectReverb),
+          locked: !premium,
+          onTap: () {
+            if (!PremiumAccess.guard(
+              context,
+              toast: AppTexts.premiumMixerLocked,
+            )) {
+              return;
+            }
+            onToggleEffect(MonetizationConfig.studioEffectReverb);
+          },
         ),
       ],
     );
@@ -65,6 +103,7 @@ class MixerCard extends StatelessWidget {
   final String title;
   final bool isActive;
   final VoidCallback onTap;
+  final bool locked;
 
   const MixerCard({
     super.key,
@@ -72,6 +111,7 @@ class MixerCard extends StatelessWidget {
     required this.title,
     required this.isActive,
     required this.onTap,
+    this.locked = false,
   });
 
   @override
@@ -103,7 +143,11 @@ class MixerCard extends StatelessWidget {
                     : HomePageTheme.surfaceMuted,
                 borderRadius: BorderRadius.circular(HomePageTheme.radiusSm),
               ),
-              child: Icon(icon, color: fg, size: 20),
+              child: Icon(
+                locked ? Icons.lock_rounded : icon,
+                color: fg,
+                size: 20,
+              ),
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -119,9 +163,11 @@ class MixerCard extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  isActive
-                      ? Icons.check_circle_rounded
-                      : Icons.add_circle_outline_rounded,
+                  locked
+                      ? Icons.lock_outline_rounded
+                      : isActive
+                          ? Icons.check_circle_rounded
+                          : Icons.add_circle_outline_rounded,
                   color: isActive
                       ? HomePageTheme.canvas
                       : HomePageTheme.inkMuted.withValues(alpha: 0.5),

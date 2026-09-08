@@ -106,58 +106,69 @@ class PodcastGridItem extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => onSelected(podcast, allEpisodes),
-        onDoubleTap: () {
-          context.read<FavBloc>().add(
-            ToggleFavEvent(episode: podcast, podcastSerisec: allEpisodes),
-          );
-        },
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.1),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _PodcastCardCover(
-                  imageUrl: optimizedImageUrl,
-                  hasValidUrl: _isValidUrl(podcast.imageUrl),
-                  isDark: isDark,
-                  itemKey: podcast.uuid,
-                  skipDeferral: skipGridDeferral,
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x1A000000),
-                        Colors.transparent,
-                        Colors.transparent,
-                        Color(0xE6000000),
-                      ],
-                      stops: [0.0, 0.35, 0.55, 1.0],
-                    ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.1),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: InkWell(
+                  onTap: () => onSelected(podcast, allEpisodes),
+                  onDoubleTap: () {
+                    context.read<FavBloc>().add(
+                      ToggleFavEvent(
+                        episode: podcast,
+                        podcastSerisec: allEpisodes,
+                      ),
+                    );
+                  },
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _PodcastCardCover(
+                        imageUrl: optimizedImageUrl,
+                        hasValidUrl: _isValidUrl(podcast.imageUrl),
+                        isDark: isDark,
+                        itemKey: podcast.uuid,
+                        skipDeferral: skipGridDeferral,
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0x1A000000),
+                              Colors.transparent,
+                              Colors.transparent,
+                              Color(0xE6000000),
+                            ],
+                            stops: [0.0, 0.35, 0.55, 1.0],
+                          ),
+                        ),
+                      ),
+                      if (!_isValidUrl(podcast.imageUrl))
+                        const Center(child: _MissingCoverIcon()),
+                    ],
                   ),
                 ),
-                if (!_isValidUrl(podcast.imageUrl))
-                  const Center(child: _MissingCoverIcon()),
-                if (avgRating != null && avgRating! > 0)
-                  Positioned(
-                    top: 8,
-                    left: 8,
+              ),
+              if (avgRating != null && avgRating! > 0)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: IgnorePointer(
                     child: _GlassChip(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -180,30 +191,32 @@ class PodcastGridItem extends StatelessWidget {
                       ),
                     ),
                   ),
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: _FavButton(
-                    isFav: isFav,
-                    onTap: () {
-                      context.read<FavBloc>().add(
-                        ToggleFavEvent(
-                          episode: podcast,
-                          podcastSerisec: allEpisodes,
-                        ),
-                      );
-                    },
-                  ),
                 ),
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 10,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+              Positioned(
+                top: 8,
+                right: 8,
+                child: _FavButton(
+                  isFav: isFav,
+                  onTap: () {
+                    context.read<FavBloc>().add(
+                      ToggleFavEvent(
+                        episode: podcast,
+                        podcastSerisec: allEpisodes,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Positioned(
+                left: 10,
+                right: 10,
+                bottom: 10,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IgnorePointer(
+                      child: Text(
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -215,59 +228,58 @@ class PodcastGridItem extends StatelessWidget {
                           letterSpacing: -0.2,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (!hideEpisodes)
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: hasEpisodes
-                                    ? () => showEpisodesDialog(context)
-                                    : null,
-                                child: _GlassChip(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.queue_music_rounded,
-                                        size: 13,
-                                        color: Colors.white.withValues(
-                                          alpha: hasEpisodes ? 0.95 : 0.6,
-                                        ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        if (!hideEpisodes)
+                          Expanded(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => showEpisodesDialog(context),
+                              child: _GlassChip(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.queue_music_rounded,
+                                      size: 13,
+                                      color: Colors.white.withValues(
+                                        alpha: hasEpisodes ? 0.95 : 0.6,
                                       ),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          AppTexts.allEpisodes,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: Colors.white.withValues(
-                                              alpha: hasEpisodes ? 0.92 : 0.65,
-                                            ),
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w600,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        AppTexts.allEpisodes,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: hasEpisodes ? 0.92 : 0.65,
                                           ),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            )
-                          else
-                            const Spacer(),
-                          const SizedBox(width: 8),
-                          _PlayButton(
-                            onTap: () => onSelected(podcast, allEpisodes),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        const SizedBox(width: 8),
+                        _PlayButton(
+                          onTap: () => onSelected(podcast, allEpisodes),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -275,21 +287,40 @@ class PodcastGridItem extends StatelessWidget {
   }
 
   void showEpisodesDialog(BuildContext context) {
-    showModalBottomSheet<void>(
+    PodcastEpisodesSheet.show(
+      context,
+      seriesUuid: podcastSeriesUuid,
+      initialEpisodes: allEpisodes,
+      seriesCoverUrl: () {
+        final fromEpisode = podcast.imageUrl.trim();
+        if (fromEpisode.isNotEmpty) return fromEpisode;
+        return (podcastSeriesModel?.imageUrl ?? '').trim();
+      }(),
+      onSelected: onSelected,
+    );
+  }
+}
+
+class PodcastEpisodesSheet {
+  static Future<void> show(
+    BuildContext context, {
+    required String? seriesUuid,
+    required List<EpisodeModel> initialEpisodes,
+    required String seriesCoverUrl,
+    required void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
+        onSelected,
+  }) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (dialogContext) {
+      builder: (_) {
         return BlocProvider.value(
           value: context.read<HomeBloc>(),
           child: _EpisodesDialogContent(
-            podcastSeriesUuid: podcastSeriesUuid,
-            initialEpisodes: allEpisodes,
-            seriesCoverUrl: () {
-              final fromEpisode = podcast.imageUrl.trim();
-              if (fromEpisode.isNotEmpty) return fromEpisode;
-              return (podcastSeriesModel?.imageUrl ?? '').trim();
-            }(),
+            podcastSeriesUuid: seriesUuid,
+            initialEpisodes: initialEpisodes,
+            seriesCoverUrl: seriesCoverUrl,
             onSelected: onSelected,
           ),
         );

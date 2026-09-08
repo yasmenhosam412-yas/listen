@@ -14,9 +14,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
+import 'package:liste/core/global/premium_player_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/monetization/ads_service.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -144,6 +146,7 @@ void main() async {
           BlocProvider(create: (context) => ThemeCubit()),
           BlocProvider(create: (context) => SleepTimerCubit()),
           BlocProvider(create: (context) => PlaybackSpeedCubit()),
+          BlocProvider(create: (context) => PremiumPlayerCubit()),
           BlocProvider(create: (context) => PremiumCubit()..init()),
           BlocProvider(
             create: (context) =>
@@ -303,19 +306,42 @@ class _MainAppState extends State<MainApp> {
                 primaryColor: Theme.of(context).colorScheme.primary.toARGB32(),
               ),
             );
-            return BlocListener<PlaybackSpeedCubit, PlaybackSpeedState>(
-              listener: (_, state) => audioHandler.setSpeed(state.speed),
-              child: Directionality(
-                textDirection: isArabic
-                    ? ui.TextDirection.rtl
-                    : ui.TextDirection.ltr,
-                child: _VideoOverlayBackBinder(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      child ?? const SizedBox.shrink(),
-                      const VideoOverlayHost(),
-                    ],
+            return BlocListener<PremiumCubit, PremiumState>(
+              listenWhen: (prev, next) => prev.isPremium != next.isPremium,
+              listener: (context, state) {
+                if (!state.isPremium) {
+                  context.read<PremiumPlayerCubit>().clearForFreeUser();
+                }
+              },
+              child: BlocListener<PremiumPlayerCubit, PremiumPlayerState>(
+                listener: (context, state) {
+                  final premium =
+                      context.read<PremiumCubit>().state.isPremium;
+                  audioHandler.setSkipSilenceEnabled(
+                    premium && state.skipSilence,
+                  );
+                  audioHandler.setNormalizeVolume(
+                    premium && state.normalizeVolume,
+                  );
+                  audioHandler.setCrossfadeEnabled(
+                    premium && state.crossfade,
+                  );
+                },
+                child: BlocListener<PlaybackSpeedCubit, PlaybackSpeedState>(
+                  listener: (_, state) => audioHandler.setSpeed(state.speed),
+                  child: Directionality(
+                    textDirection: isArabic
+                        ? ui.TextDirection.rtl
+                        : ui.TextDirection.ltr,
+                    child: _VideoOverlayBackBinder(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          child ?? const SizedBox.shrink(),
+                          const VideoOverlayHost(),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

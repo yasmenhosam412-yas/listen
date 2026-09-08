@@ -9,6 +9,7 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
 import '../../../../../../main.dart';
+import 'player_theme.dart';
 
 /// A calm, no-rules fidget activity placed inside the expanded player.
 ///
@@ -167,29 +168,16 @@ class _BubblePopActivityState extends State<BubblePopActivity>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final surface = isDark
-        ? theme.colorScheme.surface
-        : Colors.white;
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.06)
-        : Colors.black.withValues(alpha: 0.06);
-    final textPrimary = isDark
-        ? Colors.white.withValues(alpha: 0.92)
-        : const Color(0xFF1A1D24);
-    final textMuted = isDark ? Colors.white60 : Colors.black54;
+    final surface = PlayerTheme.surface;
+    final border = PlayerTheme.hairline;
+    final textPrimary = PlayerTheme.ink;
+    final textMuted = PlayerTheme.inkMuted;
 
     return Container(
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
       child: Column(
@@ -200,10 +188,10 @@ class _BubblePopActivityState extends State<BubblePopActivity>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
+                  gradient: const LinearGradient(
                     colors: [
-                      AppColors.primary,
-                      AppColors.primary2,
+                      AppColors.amber,
+                      AppColors.amberTwo,
                     ],
                   ),
                   shape: BoxShape.circle,
@@ -247,7 +235,7 @@ class _BubblePopActivityState extends State<BubblePopActivity>
                 icon: _invertGravity
                     ? Icons.south_rounded
                     : Icons.north_rounded,
-                color: _invertGravity ? AppColors.primary : textMuted,
+                color: _invertGravity ? AppColors.amberTwo : textMuted,
                 tooltip: AppTexts.bubblePopInvertGravity,
                 onTap: _toggleGravity,
               ),
@@ -272,12 +260,12 @@ class _BubblePopActivityState extends State<BubblePopActivity>
                     end: Alignment.bottomRight,
                     colors: isDark
                         ? [
-                            const Color(0xFF0E1320),
-                            const Color(0xFF1B1230),
+                            const Color(0xFF1A140E),
+                            const Color(0xFF2A1C10),
                           ]
                         : [
-                            const Color(0xFFEFF6FF),
-                            const Color(0xFFF7ECFF),
+                            const Color(0xFFFFF4E6),
+                            const Color(0xFFF3E6D4),
                           ],
                   ),
                 ),
@@ -434,7 +422,7 @@ class _CounterPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+        color: AppColors.amber.withValues(alpha: isDark ? 0.22 : 0.18),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -442,7 +430,7 @@ class _CounterPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: isDark ? Colors.white : AppColors.primary2,
+          color: isDark ? Colors.white : AppColors.amberTwo,
         ),
       ),
     );

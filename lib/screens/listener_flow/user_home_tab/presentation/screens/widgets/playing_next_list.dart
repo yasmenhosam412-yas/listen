@@ -41,15 +41,15 @@ class PlayingNextList extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.primary2.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
+                color: AppColors.amber.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
                 '${episodes.length}',
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.primary2,
+                  color: AppColors.amberTwo,
                 ),
               ),
             ),
@@ -75,12 +75,12 @@ class PlayingNextList extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color: isPlaying
-                        ? AppColors.primary2.withValues(alpha: 0.06)
+                        ? AppColors.amber.withValues(alpha: 0.12)
                         : PlayerTheme.surface,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isPlaying
-                          ? AppColors.primary2.withValues(alpha: 0.35)
+                          ? AppColors.amber.withValues(alpha: 0.55)
                           : PlayerTheme.hairline,
                     ),
                   ),
@@ -91,7 +91,7 @@ class PlayingNextList extends StatelessWidget {
                         height: 56,
                         decoration: BoxDecoration(
                           color: isPlaying
-                              ? AppColors.primary2
+                              ? AppColors.amberTwo
                               : Colors.transparent,
                           borderRadius: const BorderRadius.horizontal(
                             left: Radius.circular(16),
@@ -151,7 +151,7 @@ class PlayingNextList extends StatelessWidget {
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14,
                                         color: isPlaying
-                                            ? AppColors.primary2
+                                            ? AppColors.amberTwo
                                             : PlayerTheme.ink,
                                       ),
                                       maxLines: 1,
@@ -162,8 +162,8 @@ class PlayingNextList extends StatelessWidget {
                                       AppTexts.episodeFullLabel('${index + 1}'),
                                       style: TextStyle(
                                         color: isPlaying
-                                            ? AppColors.primary2
-                                                .withValues(alpha: 0.7)
+                                            ? AppColors.amberTwo
+                                                .withValues(alpha: 0.8)
                                             : PlayerTheme.inkMuted,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
@@ -175,7 +175,7 @@ class PlayingNextList extends StatelessWidget {
                               if (isPlaying)
                                 const Icon(
                                   Icons.equalizer_rounded,
-                                  color: AppColors.primary2,
+                                  color: AppColors.amberTwo,
                                   size: 22,
                                 ),
                             ],

@@ -6,9 +6,11 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/episode_share.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../home_page_utils.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/playlists/add_to_playlist_sheet.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_premium_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/suggest_episode.dart';
 import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -16,7 +18,6 @@ import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
 import '../../../../user_profile_tab/presentation/controllers/profile_bloc.dart';
 import '../../../../user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../data/models/popular_content_model.dart';
-import 'player_theme.dart';
 
 class PlayerActions extends StatelessWidget {
   final EpisodeModel displayEpisode;
@@ -36,7 +37,7 @@ class PlayerActions extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _ActionChip(
+          _ActionButton(
             icon: Icons.favorite_border_rounded,
             label: AppTexts.like,
             onTap: () {
@@ -61,8 +62,7 @@ class PlayerActions extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(width: 10),
-          _ActionChip(
+          _ActionButton(
             icon: Icons.ios_share_rounded,
             label: AppTexts.share,
             onTap: () {
@@ -73,27 +73,38 @@ class PlayerActions extends StatelessWidget {
               }
             },
           ),
-          const SizedBox(width: 10),
-          if (!isQuranEpisode(displayEpisode)) ...[
-            _ActionChip(
-              icon: Icons.edit_note_rounded,
-              label: AppTexts.podcastNoteAction,
-              onTap: () => PodcastNoteSheet.open(
-                context,
-                episode: displayEpisode,
-                episodeTitle: cleanedTitle,
-                sourceName: source,
-              ),
+          _ActionButton(
+            icon: Icons.edit_note_rounded,
+            label: AppTexts.podcastNoteAction,
+            onTap: () => PodcastNoteSheet.open(
+              context,
+              episode: displayEpisode,
+              episodeTitle: cleanedTitle,
+              sourceName: source,
             ),
-            const SizedBox(width: 10),
-          ],
-          _ActionChip(
+          ),
+          _ActionButton(
             icon: Icons.campaign_outlined,
             label: AppTexts.suggestToEveryone,
             onTap: () => suggestEpisodeToEveryone(context, displayEpisode),
           ),
-          const SizedBox(width: 10),
-          _ActionChip(
+          _ActionButton(
+            icon: Icons.high_quality_rounded,
+            label: AppTexts.premiumListeningTools,
+            onTap: () => showPlayerPremiumSheet(
+              context,
+              episode: displayEpisode,
+            ),
+          ),
+          _ActionButton(
+            icon: Icons.queue_music_rounded,
+            label: AppTexts.premiumPlaylists,
+            onTap: () => openAddToPlaylistSheet(
+              context,
+              episode: displayEpisode,
+            ),
+          ),
+          _ActionButton(
             icon: Icons.playlist_add_rounded,
             label: AppTexts.plan,
             onTap: () {
@@ -105,26 +116,24 @@ class PlayerActions extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(width: 10),
-          _ActionChip(
+          _ActionButton(
             icon: Icons.nightlight_round,
             label: AppTexts.sleepTimerTitle,
             onTap: () => showSleepTimerSheet(context),
           ),
-          const SizedBox(width: 10),
-          OfflineDownloadButton(chip: true, episode: displayEpisode),
+          OfflineDownloadButton(column: true, episode: displayEpisode),
         ],
       ),
     );
   }
 }
 
-class _ActionChip extends StatelessWidget {
+class _ActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
 
-  const _ActionChip({
+  const _ActionButton({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -132,29 +141,35 @@ class _ActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: PlayerTheme.surface,
-      borderRadius: BorderRadius.circular(16),
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 14),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: PlayerTheme.hairline),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          width: 72,
+          child: Column(
             children: [
-              Icon(icon, size: 18, color: AppColors.primary2),
-              const SizedBox(width: 8),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: PlayerTheme.surface,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: PlayerTheme.hairline),
+                ),
+                child: Icon(icon, size: 22, color: AppColors.amberTwo),
+              ),
+              const SizedBox(height: 8),
               Text(
                 label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: PlayerTheme.ink,
+                  color: PlayerTheme.inkMuted,
                 ),
               ),
             ],

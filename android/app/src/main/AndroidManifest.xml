@@ -68,6 +68,12 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="liste" android:host="episode"/>
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="liste" android:host="paymob"/>
+            </intent-filter>
         </activity>
 
         <!-- AudioService background service -->
@@ -92,10 +98,9 @@
             android:name="flutterEmbedding"
             android:value="2"/>
 
-        <!-- Replace with your AdMob Android App ID before release. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-6111585975150466~3566291552"/>
 
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

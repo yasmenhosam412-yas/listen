@@ -17,6 +17,7 @@ import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dar
 import 'package:liste/screens/talker_flow/home_tab/presentation/manager/home_talker_bloc.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/create_episode_body.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/create_podcast_body.dart';
+import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/premium_publish_options.dart';
 import 'package:liste/screens/talker_flow/home_tab/presentation/widgets/podcast_header.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_event.dart';
@@ -52,6 +53,10 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
 
   ListeningCategory? selectedCategory;
   ContentType _contentType = ContentType.audio;
+  EpisodeVisibility _visibility = EpisodeVisibility.public;
+  DateTime? _scheduledAt;
+  DateTime? _earlyAccessUntil;
+  bool _priorityReview = false;
 
   bool _isPickingImage = false;
   bool _isEditingChannel = false;
@@ -183,6 +188,10 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
           contentType: _contentType,
           reviewMdoel: [],
           categoryName: categoryName,
+          visibility: _visibility.name,
+          scheduledAtMs: _scheduledAt?.millisecondsSinceEpoch,
+          earlyAccessUntilMs: _earlyAccessUntil?.millisecondsSinceEpoch,
+          priorityReview: _priorityReview,
         ),
       ),
     );
@@ -430,6 +439,20 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                   },
                                   onDriveLinkChanged: (v) =>
                                       _driveLinkController.text = v,
+                                  extra: PremiumPublishOptions(
+                                    visibility: _visibility,
+                                    scheduledAt: _scheduledAt,
+                                    earlyAccessUntil: _earlyAccessUntil,
+                                    priorityReview: _priorityReview,
+                                    onVisibility: (v) =>
+                                        setState(() => _visibility = v),
+                                    onSchedule: (v) =>
+                                        setState(() => _scheduledAt = v),
+                                    onEarlyAccess: (v) =>
+                                        setState(() => _earlyAccessUntil = v),
+                                    onPriority: (v) =>
+                                        setState(() => _priorityReview = v),
+                                  ),
                                 );
                                   },
                                 );

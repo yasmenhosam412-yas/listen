@@ -15,6 +15,7 @@ import 'package:liste/screens/listener_flow/offline_library/presentation/offline
 import 'package:liste/screens/listener_flow/offline_library/presentation/pages/offline_library_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_top_listeners.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
@@ -24,6 +25,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/premium_badges_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_articles_sheet.dart';
@@ -240,11 +242,16 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                   refresh();
                                 },
                                 onOpenPlan: _openPlan,
+                                onPlay: widget.onSelectNew,
                               );
                             },
                           ),
                           const SizedBox(height: 16),
                           ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
+                          const SizedBox(height: 16),
+                          const PremiumBadgesFromStreak(),
+                          const SizedBox(height: 16),
+                          const HomeTopListeners(padding: EdgeInsets.zero),
                           const SizedBox(height: 20),
                           InterestsSection(categories: categories),
                           const SizedBox(height: 20),

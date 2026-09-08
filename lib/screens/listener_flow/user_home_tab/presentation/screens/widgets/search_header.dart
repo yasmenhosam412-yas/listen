@@ -5,10 +5,12 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 class SearchHeader extends StatelessWidget {
   const SearchHeader({
     super.key,
+    this.title,
     this.subtitle,
     required this.onBack,
   });
 
+  final String? title;
   final String? subtitle;
   final VoidCallback onBack;
 
@@ -46,7 +48,7 @@ class SearchHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  AppTexts.searchPodcasts,
+                  title ?? AppTexts.searchPodcasts,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,

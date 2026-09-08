@@ -259,7 +259,7 @@ class _TalkerEpisodeTile extends StatelessWidget {
                             imageUrl: imageUrl,
                             width: 52,
                             height: 52,
-                            preset: NetworkImagePreset.thumb,
+                            preset: NetworkImagePreset.mini,
                             errorWidget: (_) => const _ThumbFallback(),
                           )
                         : const _ThumbFallback(),

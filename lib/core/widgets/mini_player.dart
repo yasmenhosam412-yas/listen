@@ -28,7 +28,7 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/expanded_player.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_premium_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
 import 'package:share_plus/share_plus.dart';
@@ -627,17 +627,24 @@ class _MiniPlayerState extends State<MiniPlayer> {
             onTap: () => _shareEpisode(episode),
           ),
           OfflineDownloadButton(episode: episode),
-          if (!isQuranEpisode(episode))
-            _toolIcon(
-              tooltip: AppTexts.podcastNoteAction,
-              icon: Icons.edit_note_rounded,
-              onTap: () => PodcastNoteSheet.open(
-                context,
-                episode: episode,
-                episodeTitle: episode.title,
-                sourceName: (episode.source ?? widget.source).trim(),
-              ),
+          _toolIcon(
+            tooltip: AppTexts.podcastNoteAction,
+            icon: Icons.edit_note_rounded,
+            onTap: () => PodcastNoteSheet.open(
+              context,
+              episode: episode,
+              episodeTitle: episode.title,
+              sourceName: (episode.source ?? widget.source).trim(),
             ),
+          ),
+          _toolIcon(
+            tooltip: AppTexts.premiumListeningTools,
+            icon: Icons.high_quality_rounded,
+            onTap: () => showPlayerPremiumSheet(
+              context,
+              episode: episode,
+            ),
+          ),
           BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
             builder: (context, speedState) {
               final speed = speedState.speed;

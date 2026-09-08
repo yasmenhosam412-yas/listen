@@ -16,8 +16,8 @@ abstract final class PlayerTheme {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: isDark
-            ? const [Color(0xFF1A1714), Color(0xFF0E0C0A)]
-            : const [Color(0xFFFFFBF6), Color(0xFFF4F0E8)],
+            ? const [Color(0xFF181410), Color(0xFF0E0C0A)]
+            : const [Color(0xFFFFF8F0), Color(0xFFF4F0E8)],
       );
 
   static const LinearGradient playGradient = LinearGradient(
@@ -30,9 +30,9 @@ abstract final class PlayerTheme {
 
   static List<BoxShadow> get artShadow => [
         BoxShadow(
-          color: Color(isDark ? 0x80000000 : 0x28000000),
-          blurRadius: 36,
-          offset: const Offset(0, 18),
+          color: Color(isDark ? 0x99000000 : 0x33000000),
+          blurRadius: 40,
+          offset: const Offset(0, 22),
         ),
       ];
 

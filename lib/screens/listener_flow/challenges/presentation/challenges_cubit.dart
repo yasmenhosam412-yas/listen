@@ -108,6 +108,8 @@ class ChallengesCubit extends Cubit<ChallengesState> {
     required UserModel opponent,
     required int target,
     required int durationHours,
+    int maxOpen = 2,
+    String theme = 'classic',
   }) async {
     emit(state.copyWith(working: true, clearError: true, clearMessage: true));
     try {
@@ -116,6 +118,8 @@ class ChallengesCubit extends Cubit<ChallengesState> {
         opponent: opponent,
         target: target,
         durationHours: durationHours,
+        maxOpen: maxOpen,
+        theme: theme,
       );
       pushChallengeInvite(
         recipientId: opponent.id,

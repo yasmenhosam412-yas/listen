@@ -230,6 +230,32 @@ String quranAudioUrl(int surahNumber, QuranReciter reciter) {
   return '${reciter.server}$n.mp3';
 }
 
+String quranEveryayahFolder(String reciterId) {
+  switch (reciterId) {
+    case 'husary':
+      return 'Husary_128kbps';
+    case 'abdulbasit':
+      return 'Abdul_Basit_Murattal_128kbps';
+    case 'minshawi':
+      return 'Minshawy_Murattal_128kbps';
+    case 'sudais':
+      return 'Sudais_128kbps';
+    case 'maher':
+      return 'MaherAlMuaiqly128kbps';
+    case 'yasser':
+      return 'Yasser_Ad-Dussary_128kbps';
+    default:
+      return 'Alafasy_128kbps';
+  }
+}
+
+String quranAyahAudioUrl(int surahNumber, int ayah, QuranReciter reciter) {
+  final folder = quranEveryayahFolder(reciter.id);
+  final s = surahNumber.toString().padLeft(3, '0');
+  final a = ayah.toString().padLeft(3, '0');
+  return 'https://everyayah.com/data/$folder/$s$a.mp3';
+}
+
 EpisodeModel episodeForSurah(int surahNumber, {QuranReciter? reciter}) {
   final chosen = reciter ?? QuranReciterStore.selected;
   final surahNameAr = quran.getSurahNameArabic(surahNumber);

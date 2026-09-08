@@ -12,6 +12,10 @@ import 'package:liste/core/utils/store_launcher.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
+import 'package:liste/screens/listener_flow/clubs/listening_clubs.dart';
+import 'package:liste/screens/listener_flow/listener_notes/listener_library_screen.dart';
+import 'package:liste/screens/listener_flow/playlists/playlists_screen.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class ProfileFeaturesGrid extends StatelessWidget {
@@ -23,6 +27,7 @@ class ProfileFeaturesGrid extends StatelessWidget {
     required this.onOpenDownloads,
     required this.onOpenArticles,
     required this.onOpenPlan,
+    required this.onPlay,
   });
 
   final int offlineCount;
@@ -31,6 +36,11 @@ class ProfileFeaturesGrid extends StatelessWidget {
   final VoidCallback onOpenDownloads;
   final VoidCallback onOpenArticles;
   final VoidCallback onOpenPlan;
+  final void Function(
+    EpisodeModel episode,
+    Duration progress,
+    List<EpisodeModel> episodes,
+  ) onPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +64,46 @@ class ProfileFeaturesGrid extends StatelessWidget {
               builder: (context, timer) {
                 final premium = context.watch<PremiumCubit>().state.isPremium;
                 final tiles = <_FeatureTileData>[
+                  _FeatureTileData(
+                    icon: Icons.queue_music_rounded,
+                    color: const Color(0xFF2A9D8F),
+                    title: AppTexts.premiumPlaylists,
+                    subtitle: AppTexts.premiumPlaylistsTile,
+                    onTap: () => openPlaylistsScreen(
+                      context,
+                      onPlay: onPlay,
+                    ),
+                  ),
+                  _FeatureTileData(
+                    icon: Icons.edit_note_rounded,
+                    color: const Color(0xFF118AB2),
+                    title: AppTexts.premiumListenerNotes,
+                    subtitle: AppTexts.premiumNotesTile,
+                    onTap: () => openListenerNotesLibrary(
+                      context,
+                      onPlay: onPlay,
+                    ),
+                  ),
+                  _FeatureTileData(
+                    icon: Icons.bookmark_rounded,
+                    color: const Color(0xFFEF476F),
+                    title: AppTexts.premiumMoments,
+                    subtitle: AppTexts.premiumMomentsTile,
+                    onTap: () => openSavedMomentsLibrary(
+                      context,
+                      onPlay: onPlay,
+                    ),
+                  ),
+                  _FeatureTileData(
+                    icon: Icons.groups_rounded,
+                    color: const Color(0xFF7B2CBF),
+                    title: AppTexts.premiumClubs,
+                    subtitle: AppTexts.premiumClubsTile,
+                    onTap: () => openListeningClubs(
+                      context,
+                      onPlay: onPlay,
+                    ),
+                  ),
                   _FeatureTileData(
                     icon: Icons.sports_kabaddi_rounded,
                     color: const Color(0xFFE85D04),
@@ -97,13 +147,6 @@ class ProfileFeaturesGrid extends StatelessWidget {
                         ? AppTexts.sleepTimerActive
                         : AppTexts.sleepTimerSubtitle,
                     onTap: () => showSleepTimerSheet(context),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.playlist_play_rounded,
-                    color: AppColors.primary2,
-                    title: AppTexts.listeningPlan,
-                    subtitle: AppTexts.browsePodcastsAddPlan,
-                    onTap: onOpenPlan,
                   ),
                   _FeatureTileData(
                     icon: Icons.mic_none_rounded,

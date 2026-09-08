@@ -7,6 +7,7 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_genres.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/podcast_item.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/search_empty_state.dart';
@@ -31,71 +32,48 @@ class CategoryBrowseScreen extends StatefulWidget {
   State<CategoryBrowseScreen> createState() => _CategoryBrowseScreenState();
 }
 
-class _CategoryBrowseScreenState extends State<CategoryBrowseScreen>
-    with SingleTickerProviderStateMixin {
+class _CategoryBrowseScreenState extends State<CategoryBrowseScreen> {
   static const int _pageSize = 20;
-  static final List<ListeningCategory> _categories = ListeningCategory.values;
 
-  late final TabController _tabController;
   late final GetPodcastByGenres _getPodcastByGenres;
 
-  final Map<ListeningCategory, List<PodcastSeriesModel>> _results = {};
-  final Map<ListeningCategory, int> _page = {};
-  final Map<ListeningCategory, bool> _hasMore = {};
-  final Map<ListeningCategory, String?> _error = {};
-  final Set<ListeningCategory> _loadingFirst = {};
-  final Set<ListeningCategory> _loadingMore = {};
+  List<PodcastSeriesModel> _results = const [];
+  int _page = 0;
+  bool _hasMore = true;
+  String? _error;
+  bool _loadingFirst = false;
+  bool _loadingMore = false;
+
+  ListeningCategory get _category => widget.initialCategory;
 
   @override
   void initState() {
     super.initState();
     _getPodcastByGenres = sl<GetPodcastByGenres>();
-    final initialIndex = _categories.indexOf(widget.initialCategory);
-    _tabController = TabController(
-      length: _categories.length,
-      vsync: this,
-      initialIndex: initialIndex < 0 ? 0 : initialIndex,
-    );
-    _tabController.addListener(_onTabChanged);
-    _fetch(_categories[_tabController.index]);
+    _fetch();
   }
 
-  @override
-  void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  void _onTabChanged() {
-    if (_tabController.indexIsChanging) return;
-    final category = _categories[_tabController.index];
-    if (!_results.containsKey(category) && !_loadingFirst.contains(category)) {
-      _fetch(category);
-    }
-  }
-
-  Future<void> _fetch(ListeningCategory category, {bool loadMore = false}) async {
+  Future<void> _fetch({bool loadMore = false}) async {
     if (loadMore) {
-      if (_loadingMore.contains(category) || _hasMore[category] == false) return;
+      if (_loadingMore || !_hasMore) return;
     } else {
-      if (_loadingFirst.contains(category)) return;
+      if (_loadingFirst) return;
     }
 
-    final nextPage = loadMore ? (_page[category] ?? 1) + 1 : 1;
+    final nextPage = loadMore ? _page + 1 : 1;
 
     setState(() {
       if (loadMore) {
-        _loadingMore.add(category);
+        _loadingMore = true;
       } else {
-        _loadingFirst.add(category);
-        _error[category] = null;
+        _loadingFirst = true;
+        _error = null;
       }
     });
 
     final response = await _getPodcastByGenres.call(
-      category.genres,
-      'ARABIC',
+      fetchGenresForCategory(_category),
+      widget.lang,
       page: nextPage,
       limitPerPage: _pageSize,
     );
@@ -105,28 +83,40 @@ class _CategoryBrowseScreenState extends State<CategoryBrowseScreen>
     response.fold(
       (failure) {
         setState(() {
-          _loadingFirst.remove(category);
-          _loadingMore.remove(category);
-          if (!loadMore) _error[category] = failure.message;
+          _loadingFirst = false;
+          _loadingMore = false;
+          if (!loadMore) _error = failure.message;
         });
       },
       (data) {
-        setState(() {
-          _loadingFirst.remove(category);
-          _loadingMore.remove(category);
+        final incoming = <PodcastSeriesModel>[];
+        final seen = {
+          for (final series in (loadMore ? _results : const <PodcastSeriesModel>[]))
+            series.uuid,
+        };
+        for (final series in data.podcastSeries) {
+          if (series.uuid.trim().isEmpty) continue;
+          if (!seriesBelongsToCategory(series, _category)) continue;
+          if (!seen.add(series.uuid)) continue;
+          incoming.add(series);
+        }
 
-          final existing = loadMore
-              ? (_results[category] ?? <PodcastSeriesModel>[])
-              : <PodcastSeriesModel>[];
-          final seen = existing.map((e) => e.uuid).toSet();
-          final merged = [...existing];
+        // API was already queried for this category's genres; keep those
+        // results if tags are missing so the screen is not empty.
+        if (incoming.isEmpty && data.podcastSeries.isNotEmpty) {
           for (final series in data.podcastSeries) {
-            if (seen.add(series.uuid)) merged.add(series);
+            if (series.uuid.trim().isEmpty) continue;
+            if (!seen.add(series.uuid)) continue;
+            incoming.add(series);
           }
+        }
 
-          _results[category] = merged;
-          _page[category] = nextPage;
-          _hasMore[category] = data.podcastSeries.length >= _pageSize;
+        setState(() {
+          _loadingFirst = false;
+          _loadingMore = false;
+          _results = loadMore ? [..._results, ...incoming] : incoming;
+          _page = nextPage;
+          _hasMore = data.podcastSeries.length >= _pageSize;
         });
       },
     );
@@ -152,30 +142,21 @@ class _CategoryBrowseScreenState extends State<CategoryBrowseScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SearchHeader(
+                title: _category.displayName,
                 subtitle: AppTexts.browseByCategory,
                 onBack: () => Navigator.pop(context),
               ),
-              _CategoryTabBar(
-                controller: _tabController,
-                categories: _categories,
-              ),
               const SizedBox(height: 4),
               Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: _categories.map((category) {
-                    return _CategoryResultsView(
-                      key: PageStorageKey(category),
-                      results: _results[category] ?? const [],
-                      isLoadingFirst: _loadingFirst.contains(category),
-                      isLoadingMore: _loadingMore.contains(category),
-                      hasMore: _hasMore[category] ?? false,
-                      error: _error[category],
-                      onLoadMore: () => _fetch(category, loadMore: true),
-                      onRetry: () => _fetch(category),
-                      onSelected: _onPodcastSelected,
-                    );
-                  }).toList(),
+                child: _CategoryResultsView(
+                  results: _results,
+                  isLoadingFirst: _loadingFirst,
+                  isLoadingMore: _loadingMore,
+                  hasMore: _hasMore,
+                  error: _error,
+                  onLoadMore: () => _fetch(loadMore: true),
+                  onRetry: () => _fetch(),
+                  onSelected: _onPodcastSelected,
                 ),
               ),
             ],
@@ -186,48 +167,8 @@ class _CategoryBrowseScreenState extends State<CategoryBrowseScreen>
   }
 }
 
-class _CategoryTabBar extends StatelessWidget {
-  const _CategoryTabBar({
-    required this.controller,
-    required this.categories,
-  });
-
-  final TabController controller;
-  final List<ListeningCategory> categories;
-
-  @override
-  Widget build(BuildContext context) {
-    return TabBar(
-      controller: controller,
-      isScrollable: true,
-      tabAlignment: TabAlignment.start,
-      dividerColor: Colors.transparent,
-      labelColor: AppColors.primary2,
-      unselectedLabelColor: HomePageTheme.inkPrimary.withValues(alpha: 0.55),
-      labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-      unselectedLabelStyle:
-          const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-      indicatorColor: AppColors.primary2,
-      indicatorSize: TabBarIndicatorSize.label,
-      indicatorWeight: 3,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      tabs: categories
-          .map(
-            (category) => Tab(
-              child: Text(
-                category.arabicName,
-                textDirection: TextDirection.rtl,
-              ),
-            ),
-          )
-          .toList(),
-    );
-  }
-}
-
 class _CategoryResultsView extends StatefulWidget {
   const _CategoryResultsView({
-    super.key,
     required this.results,
     required this.isLoadingFirst,
     required this.isLoadingMore,
@@ -251,12 +192,8 @@ class _CategoryResultsView extends StatefulWidget {
   State<_CategoryResultsView> createState() => _CategoryResultsViewState();
 }
 
-class _CategoryResultsViewState extends State<_CategoryResultsView>
-    with AutomaticKeepAliveClientMixin {
+class _CategoryResultsViewState extends State<_CategoryResultsView> {
   final ScrollController _scrollController = ScrollController();
-
-  @override
-  bool get wantKeepAlive => true;
 
   @override
   void initState() {
@@ -285,8 +222,6 @@ class _CategoryResultsViewState extends State<_CategoryResultsView>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-
     if (widget.results.isEmpty && widget.error != null) {
       return _CategoryErrorState(
         message: widget.error!,

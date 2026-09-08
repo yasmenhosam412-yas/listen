@@ -1,24 +1,88 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
 
 class PodcastAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
-  final AudioPlayer _player = AudioPlayer();
+  late final AudioPlayer _player;
+  final AndroidLoudnessEnhancer? _loudness;
   final PodcastProgressStore _progressStore = PodcastProgressStore();
   Timer? _progressTimer;
+  StreamSubscription<Duration>? _crossfadeSub;
   ConcatenatingAudioSource _playlist = ConcatenatingAudioSource(children: []);
   int _sourceEpoch = 0;
   Future<void> _queueOp = Future.value();
+  bool _crossfadeEnabled = false;
+  bool _fadingOut = false;
 
-  PodcastAudioHandler() {
+  PodcastAudioHandler()
+      : _loudness = (!kIsWeb && Platform.isAndroid)
+            ? AndroidLoudnessEnhancer()
+            : null {
+    _player = AudioPlayer(
+      audioPipeline: AudioPipeline(
+        androidAudioEffects: [
+          if (_loudness != null) _loudness,
+        ],
+      ),
+    );
     _notifyAudioHandlerAboutPlaybackEvents();
     _listenToCurrentIndex();
     _listenToSequenceState();
     _listenToDuration();
     _startProgressTimer();
+    _listenCrossfade();
+  }
+
+  Future<void> setSkipSilenceEnabled(bool enabled) async {
+    try {
+      await _player.setSkipSilenceEnabled(enabled);
+    } catch (e) {
+      debugPrint('skipSilence: $e');
+    }
+  }
+
+  Future<void> setNormalizeVolume(bool enabled) async {
+    final effect = _loudness;
+    if (effect == null) return;
+    try {
+      await effect.setEnabled(enabled);
+      if (enabled) {
+        await effect.setTargetGain(MonetizationConfig.normalizeTargetGain);
+      }
+    } catch (e) {
+      debugPrint('normalize: $e');
+    }
+  }
+
+  void setCrossfadeEnabled(bool enabled) {
+    _crossfadeEnabled = enabled;
+    if (!enabled) {
+      _player.setVolume(1);
+      _fadingOut = false;
+    }
+  }
+
+  void _listenCrossfade() {
+    _crossfadeSub = _player.positionStream.listen((pos) async {
+      if (!_crossfadeEnabled) return;
+      final dur = _player.duration;
+      if (dur == null || dur <= Duration.zero) return;
+      final remain = dur - pos;
+      final fade = Duration(seconds: MonetizationConfig.crossfadeSeconds);
+      if (remain <= fade && remain > Duration.zero && _player.hasNext) {
+        final t = remain.inMilliseconds / fade.inMilliseconds;
+        await _player.setVolume(t.clamp(0.12, 1.0));
+        _fadingOut = true;
+      } else if (_fadingOut) {
+        _fadingOut = false;
+        await _player.setVolume(1);
+      }
+    });
   }
 
   void _notifyAudioHandlerAboutPlaybackEvents() {
@@ -144,6 +208,7 @@ class PodcastAudioHandler extends BaseAudioHandler
     _saveCurrentProgress();
     await _player.stop();
     _progressTimer?.cancel();
+    await _crossfadeSub?.cancel();
     return super.stop();
   }
 
@@ -185,9 +250,6 @@ class PodcastAudioHandler extends BaseAudioHandler
       }
     }
   }
-
-  @override
-  Future<void> skipToNext() => _player.seekToNext();
 
   @override
   Future<void> skipToPrevious() => _player.seekToPrevious();
@@ -416,6 +478,15 @@ class PodcastAudioHandler extends BaseAudioHandler
   Future<void> onTaskRemoved() {
     stop();
     return super.onTaskRemoved();
+  }
+
+  @override
+  Future<void> skipToNext() async {
+    if (_crossfadeEnabled) {
+      await _player.setVolume(1);
+      _fadingOut = false;
+    }
+    await _player.seekToNext();
   }
 
   AudioPlayer get player => _player;

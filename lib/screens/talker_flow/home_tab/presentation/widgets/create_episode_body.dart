@@ -34,6 +34,7 @@ class CreateEpisodeBody extends StatelessWidget {
   final VoidCallback? onRssLocked;
   final bool publishLocked;
   final VoidCallback? onPublishLocked;
+  final Widget? extra;
 
   const CreateEpisodeBody({
     super.key,
@@ -57,6 +58,7 @@ class CreateEpisodeBody extends StatelessWidget {
     this.onRssLocked,
     this.publishLocked = false,
     this.onPublishLocked,
+    this.extra,
   });
 
   @override
@@ -139,7 +141,11 @@ class CreateEpisodeBody extends StatelessWidget {
             enabled: !isPublishing,
             onChanged: onDriveLinkChanged,
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 16),
+          if (extra != null) ...[
+            extra!,
+            const SizedBox(height: 16),
+          ],
           TalkerInkButton(
             label: isPublishing
                 ? AppTexts.loading

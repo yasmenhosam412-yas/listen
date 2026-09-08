@@ -38,7 +38,7 @@ class QuranSurahTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -52,54 +52,36 @@ class QuranSurahTile extends StatelessWidget {
                   HapticFeedback.mediumImpact();
                   onLongPress!();
                 },
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: Ink(
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppColors.primary.withValues(
-                      alpha: HomePageTheme.isDark ? 0.22 : 0.08,
-                    )
+                  ? AppColors.amber.withValues(alpha: 0.14)
                   : HomePageTheme.surface,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: isSelected
-                    ? AppColors.primary.withValues(alpha: 0.55)
+                    ? AppColors.amber.withValues(alpha: 0.55)
                     : HomePageTheme.hairline,
-                width: isSelected ? 1.5 : 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: HomePageTheme.isDark ? 0.25 : 0.04,
-                  ),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
               child: Row(
                 children: [
                   if (selectionMode) ...[
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
-                      width: 26,
-                      height: 26,
+                      width: 24,
+                      height: 24,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: isSelected
-                            ? const LinearGradient(
-                                colors: [
-                                  AppColors.primary,
-                                  AppColors.primary2,
-                                ],
-                              )
-                            : null,
-                        color: isSelected ? null : HomePageTheme.canvas,
+                        color: isSelected
+                            ? AppColors.amberTwo
+                            : HomePageTheme.canvas,
                         border: Border.all(
                           color: isSelected
-                              ? Colors.transparent
+                              ? AppColors.amberTwo
                               : HomePageTheme.inkMuted.withValues(alpha: 0.4),
                           width: 1.5,
                         ),
@@ -107,7 +89,7 @@ class QuranSurahTile extends StatelessWidget {
                       child: isSelected
                           ? const Icon(
                               Icons.check_rounded,
-                              size: 16,
+                              size: 15,
                               color: Colors.white,
                             )
                           : null,
@@ -115,21 +97,17 @@ class QuranSurahTile extends StatelessWidget {
                     const SizedBox(width: 10),
                   ],
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [AppColors.primary, AppColors.primary2],
-                      ),
+                      color: AppColors.amber.withValues(alpha: 0.2),
                     ),
                     child: Center(
                       child: Text(
                         '$surahNumber',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.amberTwo,
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
                         ),
@@ -225,11 +203,15 @@ class QuranSurahTile extends StatelessWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
-                              colors: [AppColors.primary, AppColors.primary2],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [AppColors.amber, AppColors.amberTwo],
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.3),
+                                color: AppColors.amberTwo.withValues(
+                                  alpha: 0.32,
+                                ),
                                 blurRadius: 8,
                                 offset: const Offset(0, 3),
                               ),
@@ -265,15 +247,13 @@ class _MetaChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: HomePageTheme.canvas,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: AppColors.primary2.withValues(alpha: 0.12),
-        ),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: HomePageTheme.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: AppColors.primary2),
+          Icon(icon, size: 12, color: AppColors.amberTwo),
           const SizedBox(width: 4),
           Text(
             label,

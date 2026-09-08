@@ -8,6 +8,7 @@ import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/global/rss_cache_manager.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/main.dart';
@@ -61,6 +62,7 @@ class AppSessionReset {
       } catch (_) {}
     }
 
+    tryAdd(() => context.read<PremiumCubit>().onLogout());
     tryAdd(() => context.read<AuthBloc>().add(ResetAuthEvent()));
     tryAdd(() => context.read<HomeBloc>().add(ResetHomeEvent()));
     tryAdd(() => context.read<ProfileBloc>().add(ResetProfileEvent()));

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/get_user_data_by_uid.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -573,6 +574,7 @@ class _NewChallengeSheetState extends State<NewChallengeSheet> {
   UserModel? _picked;
   int _target = 5;
   int _hours = 72;
+  String _theme = 'classic';
 
   List<UserModel> get _users {
     final q = _search.text.trim().toLowerCase();
@@ -639,6 +641,10 @@ class _NewChallengeSheetState extends State<NewChallengeSheet> {
           opponent: opponent,
           target: _target,
           durationHours: _hours,
+          maxOpen: PremiumAccess.challengeLimit(
+            PremiumAccess.isPremium(context),
+          ),
+          theme: _theme,
         );
     if (ok && mounted) Navigator.pop(context);
   }
@@ -758,6 +764,35 @@ class _NewChallengeSheetState extends State<NewChallengeSheet> {
                           ),
                         )
                         .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppTexts.premiumDuelTheme,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final theme in ['classic', 'gold', 'night'])
+                        ChoiceChip(
+                          label: Text(theme),
+                          selected: _theme == theme,
+                          onSelected: (_) {
+                            if (theme != 'classic' &&
+                                !PremiumAccess.guard(
+                                  context,
+                                  toast: AppTexts.premiumDuelThemeLocked,
+                                )) {
+                              return;
+                            }
+                            setState(() => _theme = theme);
+                          },
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Text(
