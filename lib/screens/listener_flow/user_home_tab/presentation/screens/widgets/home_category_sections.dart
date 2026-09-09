@@ -35,7 +35,7 @@ class HomeCategorySections extends StatefulWidget {
 
 class _HomeCategorySectionsState extends State<HomeCategorySections> {
   static const int _pageSize = 12;
-  static const int _prefetchCount = 3;
+  static const int _prefetchCount = 1;
 
   late final GetPodcastByGenres _getPodcastByGenres;
   late List<ListeningCategory> _categories;

@@ -17,8 +17,8 @@ class FavEmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 76,
-              height: 76,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
@@ -28,16 +28,16 @@ class FavEmptyState extends StatelessWidget {
                           AppColors.primary2.withValues(alpha: 0.12),
                         ]
                       : [
-                          const Color(0xFFE53935).withValues(alpha: 0.18),
-                          const Color(0xFFC62828).withValues(alpha: 0.12),
+                          const Color(0xFFE53935).withValues(alpha: 0.16),
+                          const Color(0xFFFFCC80).withValues(alpha: 0.22),
                         ],
                 ),
               ),
               child: Icon(
                 filtered
                     ? Icons.search_off_rounded
-                    : Icons.favorite_border_rounded,
-                size: 34,
+                    : Icons.library_music_rounded,
+                size: 38,
                 color: filtered
                     ? AppColors.primary2
                     : const Color(0xFFE53935),
@@ -48,23 +48,21 @@ class FavEmptyState extends StatelessWidget {
               filtered ? AppTexts.noResultsFound : AppTexts.noFavYet,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
                 color: HomePageTheme.inkPrimary,
               ),
             ),
-            if (filtered) ...[
-              const SizedBox(height: 8),
-              Text(
-                AppTexts.tryAdjustingSearch,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: HomePageTheme.inkMuted,
-                ),
+            const SizedBox(height: 8),
+            Text(
+              filtered ? AppTexts.tryAdjustingSearch : AppTexts.noFavYetDetail,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: HomePageTheme.inkMuted,
               ),
-            ],
+            ),
           ],
         ),
       ),

@@ -39,6 +39,13 @@ class PremiumCubit extends Cubit<PremiumState> {
   static const _kCancelAtEnd = 'rawi_premium_cancel_at_end';
 
   Future<void> init() async {
+    if (MonetizationConfig.allFree) {
+      if (!isClosed) {
+        emit(state.copyWith(isPremium: true, isLoading: false));
+      }
+      return;
+    }
+
     _prefs = await SharedPreferences.getInstance();
     _authSub ??= _auth.authStateChanges().listen((_) {
       unawaited(_syncForCurrentUser());
@@ -80,6 +87,17 @@ class PremiumCubit extends Cubit<PremiumState> {
 
   Future<void> onLogout() async {
     if (isClosed) return;
+    if (MonetizationConfig.allFree) {
+      emit(
+        PremiumState.initial().copyWith(
+          isPremium: true,
+          isLoading: false,
+          products: state.products,
+          storeAvailable: state.storeAvailable,
+        ),
+      );
+      return;
+    }
     emit(
       PremiumState.initial().copyWith(
         isLoading: false,

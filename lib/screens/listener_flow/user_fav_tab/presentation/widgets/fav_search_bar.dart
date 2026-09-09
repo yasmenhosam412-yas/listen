@@ -9,11 +9,13 @@ class FavSearchBar extends StatelessWidget {
     required this.query,
     required this.onChanged,
     required this.onClear,
+    this.controller,
   });
 
   final String query;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final TextEditingController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +35,7 @@ class FavSearchBar extends StatelessWidget {
           ],
         ),
         child: TextField(
+          controller: controller,
           onChanged: onChanged,
           style: TextStyle(
             fontSize: 14,
@@ -40,7 +43,7 @@ class FavSearchBar extends StatelessWidget {
             color: HomePageTheme.inkPrimary,
           ),
           decoration: InputDecoration(
-            hintText: '${AppTexts.search} ${AppTexts.podcasts}',
+            hintText: AppTexts.favoritesSearchHint,
             hintStyle: TextStyle(
               color: HomePageTheme.inkMuted,
               fontWeight: FontWeight.w500,

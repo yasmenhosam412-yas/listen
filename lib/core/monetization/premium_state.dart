@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:liste/core/monetization/monetization_config.dart';
 
 class PremiumState extends Equatable {
   const PremiumState({
@@ -15,12 +16,12 @@ class PremiumState extends Equatable {
     this.error,
   });
 
-  factory PremiumState.initial() => const PremiumState(
-    isPremium: false,
-    isLoading: true,
+  factory PremiumState.initial() => PremiumState(
+    isPremium: MonetizationConfig.allFree,
+    isLoading: !MonetizationConfig.allFree,
     purchasePending: false,
     storeAvailable: true,
-    products: [],
+    products: const [],
   );
 
   final bool isPremium;

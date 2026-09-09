@@ -5,7 +5,7 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 
-const int homePopularPageSize = 24;
+const int homePopularPageSize = 16;
 
 List<Genre> selectedGenresFromFavorites(List<String> favedCats) {
   if (favedCats.isEmpty) {

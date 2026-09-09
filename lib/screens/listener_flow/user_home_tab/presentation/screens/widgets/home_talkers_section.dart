@@ -45,6 +45,7 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
   }
 
   void _prefetchRss(List<PodcastSeriesModel> published) {
+    var queued = 0;
     for (final series in published) {
       EpisodeModel? placeholder;
       for (final episode in series.episodes) {
@@ -58,6 +59,8 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
         series: series,
         feedUrl: placeholder.mediaUrl,
       );
+      queued++;
+      if (queued >= 2) break;
     }
   }
 
@@ -72,6 +75,7 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
     if (cached != null && cached.isNotEmpty && mounted) {
       setState(() => _rssEpisodes[uuid] = cached);
     }
+    if (await RssCacheManager().isFresh(feedUrl)) return;
 
     if (_rssLoading.contains(uuid)) return;
     _rssLoading.add(uuid);

@@ -330,6 +330,32 @@ class AppTexts {
 
   static String get audioSelected => "audio_selected".tr();
 
+  static String get selectVideoFile => "select_video_file".tr();
+
+  static String get videoSelected => "video_selected".tr();
+
+  static String get contentTypeAudio => "content_type_audio".tr();
+
+  static String get contentTypeRss => "content_type_rss".tr();
+
+  static String get pasteLinkHere => "paste_link_here".tr();
+
+  static String get pasteYoutubeLink => "paste_youtube_link".tr();
+
+  static String get pasteRssLink => "paste_rss_link".tr();
+
+  static String get directMediaLinkHint => "direct_media_link_hint".tr();
+
+  static String get whatIsRss => "what_is_rss".tr();
+
+  static String get rssInfoBody => "rss_info_body".tr();
+
+  static String get rssInfoBullets => "rss_info_bullets".tr();
+
+  static String get orDivider => "or".tr();
+
+  static String get video => "video".tr();
+
   static String get pleaseFillAllFields => "please_fill_all_fields".tr();
 
   static String get podcastPublishedSuccessfully =>
@@ -973,6 +999,8 @@ class AppTexts {
 
   static String get notificationKindCheer => "notification_kind_cheer".tr();
 
+  static String get notificationKindClub => "notification_kind_club".tr();
+
   static String get noSignal => "no_signal".tr();
 
   static String get couldNotOpenThisVideo => "could_not_open_this_video".tr();
@@ -1014,6 +1042,36 @@ class AppTexts {
   static String get favoritesFilteredQuran => "favorites_filtered_quran".tr();
 
   static String get favoritesAll => "favorites_all".tr();
+
+  static String favoritesLibrarySubtitle(int episodes, int shows) =>
+      "favorites_library_subtitle".tr(
+        namedArgs: {'episodes': '$episodes', 'shows': '$shows'},
+      );
+
+  static String get favoritesEpisodes => "favorites_episodes".tr();
+
+  static String get favoritesShows => "favorites_shows".tr();
+
+  static String get favoritesPodcasts => "favorites_podcasts".tr();
+
+  static String get favoritesVideo => "favorites_video".tr();
+
+  static String get favoritesPlayAll => "favorites_play_all".tr();
+
+  static String get favoritesShuffle => "favorites_shuffle".tr();
+
+  static String get favoritesResume => "favorites_resume".tr();
+
+  static String get favoritesSearchHint => "favorites_search_hint".tr();
+
+  static String get favoritesUnsave => "favorites_unsave".tr();
+
+  static String get favoritesAddToPlaylist => "favorites_add_to_playlist".tr();
+
+  static String get noFavYetDetail => "noFavYet_detail".tr();
+
+  static String favoritesSavedCount(int n) =>
+      "favorites_saved_count".tr(namedArgs: {'n': '$n'});
 
   static String magicChoice(String name) =>
       "magic_choice".tr(namedArgs: {'name': name});
@@ -2032,6 +2090,13 @@ class AppTexts {
   static String get premiumClubFromNowPlaying =>
       "premium_club_from_now_playing".tr();
   static String get premiumClubNoFavorites => "premium_club_no_favorites".tr();
+  static String get premiumClubSearchEpisodes =>
+      "premium_club_search_episodes".tr();
+  static String get premiumClubDiscoverSearchHint =>
+      "premium_club_discover_search_hint".tr();
+  static String get premiumClubNoEpisodes => "premium_club_no_episodes".tr();
+  static String get premiumClubSourceCatalog =>
+      "premium_club_source_catalog".tr();
   static String get premiumClubTimeLabelHint =>
       "premium_club_time_label_hint".tr();
   static String get premiumClubWeekday => "premium_club_weekday".tr();
@@ -2044,17 +2109,10 @@ class AppTexts {
   static String get premiumFeaturedCreators =>
       "premium_featured_creators".tr();
   static String get premiumPublishOptions => "premium_publish_options".tr();
-  static String get premiumVisibilityPublic =>
-      "premium_visibility_public".tr();
-  static String get premiumVisibilityUnlisted =>
-      "premium_visibility_unlisted".tr();
-  static String get premiumVisibilityPrivate =>
-      "premium_visibility_private".tr();
+  static String get premiumPublishOptionsHint =>
+      "premium_publish_options_hint".tr();
   static String get premiumSchedule => "premium_schedule".tr();
   static String get premiumScheduleNow => "premium_schedule_now".tr();
-  static String get premiumEarlyAccess => "premium_early_access".tr();
-  static String get premiumEarlyAccessOff => "premium_early_access_off".tr();
-  static String get premiumPriorityReview => "premium_priority_review".tr();
   static String get premiumAnalyticsPlus => "premium_analytics_plus".tr();
   static String get premiumAnalyticsLocked => "premium_analytics_locked".tr();
   static String premiumAnalyticsRetention(String v) =>

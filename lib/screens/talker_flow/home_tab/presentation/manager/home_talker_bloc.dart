@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
+import 'package:liste/screens/talker_flow/core/notify_new_episode.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_model.dart';
 import 'package:liste/screens/talker_flow/home_tab/domain/use_cases/create_podcast_usecase.dart';
@@ -81,6 +84,15 @@ class HomeTalkerBloc extends Bloc<HomeTalkerEvent, HomeTalkerState> {
               published: success,
             ),
           );
+          final uid = FirebaseAuth.instance.currentUser?.uid;
+          if (uid != null) {
+            unawaited(
+              notifyPublishedEpisodeToAllUsers(
+                publisherUserId: uid,
+                episode: event.publishModel,
+              ),
+            );
+          }
         },
       );
     });
@@ -113,6 +125,14 @@ class HomeTalkerBloc extends Bloc<HomeTalkerEvent, HomeTalkerState> {
             ),
             nullPodcastModel: false,
           ));
+          if (userId != null) {
+            unawaited(
+              notifyNewChannelToAllUsers(
+                publisherUserId: userId,
+                channelName: event.podcastModel.podcastName ?? '',
+              ),
+            );
+          }
           add(GetPodcastEvent());
         },
       );

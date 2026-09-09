@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
@@ -29,7 +30,7 @@ class ContentTypeSelector extends StatelessWidget {
         children: [
           Expanded(
             child: _buildTypeButton(
-              title: 'Audio',
+              title: AppTexts.contentTypeAudio,
               icon: Icons.mic_none_rounded,
               isSelected: selectedType == ContentType.audio,
               onTap: () => onTypeChanged(ContentType.audio),
@@ -37,7 +38,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: 'Video',
+              title: AppTexts.video,
               icon: Icons.videocam_outlined,
               isSelected: selectedType == ContentType.video,
               onTap: () => onTypeChanged(ContentType.video),
@@ -45,7 +46,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: 'YouTube',
+              title: AppTexts.youtube,
               icon: Icons.play_circle_outline,
               isSelected: selectedType == ContentType.youtube,
               onTap: () => onTypeChanged(ContentType.youtube),
@@ -53,7 +54,7 @@ class ContentTypeSelector extends StatelessWidget {
           ),
           Expanded(
             child: _buildTypeButton(
-              title: 'RSS',
+              title: AppTexts.contentTypeRss,
               icon: rssLocked ? Icons.lock_rounded : Icons.rss_feed_rounded,
               isSelected: selectedType == ContentType.rss,
               onTap: () {

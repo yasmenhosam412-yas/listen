@@ -266,18 +266,29 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
     position: Duration.zero,
   );
 
+  static const String _cachedAtKey = '_cachedAt';
+
   @override
   Future<PopularContentModel?> getCachedPodcasts(String key) async {
     final data = box.get(key);
 
     if (data == null) return null;
-
-    return PopularContentModel.fromJson(Map<String, dynamic>.from(data));
+    if (data is! Map) return null;
+    final map = Map<String, dynamic>.from(data);
+    map.remove(_cachedAtKey);
+    return PopularContentModel.fromJson(map);
   }
 
   @override
   Future<void> cachePodcasts(String key, PopularContentModel model) async {
-    await box.put(key, model.toJson());
+    final json = model.toJson();
+    json[_cachedAtKey] = DateTime.now().millisecondsSinceEpoch;
+    await box.put(key, json);
+  }
+
+  @override
+  Future<bool> isPodcastsCacheFresh(String key, Duration ttl) {
+    return _isFresh(key, ttl);
   }
 
   @override
@@ -285,13 +296,40 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
     final data = box.get(key);
     if (data == null) return null;
 
-    final List<dynamic> list = data;
-    return list.map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e))).toList();
+    if (data is Map && data['episodes'] is List) {
+      final list = data['episodes'] as List;
+      return list
+          .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    if (data is List) {
+      return data
+          .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    return null;
   }
 
   @override
   Future<void> cacheEpisodes(String key, List<EpisodeModel> episodes) async {
-    await box.put(key, episodes.map((e) => e.toJson()).toList());
+    await box.put(key, {
+      _cachedAtKey: DateTime.now().millisecondsSinceEpoch,
+      'episodes': episodes.map((e) => e.toJson()).toList(),
+    });
+  }
+
+  @override
+  Future<bool> isEpisodesCacheFresh(String key, Duration ttl) {
+    return _isFresh(key, ttl);
+  }
+
+  Future<bool> _isFresh(String key, Duration ttl) async {
+    final data = box.get(key);
+    if (data is! Map) return false;
+    final ts = data[_cachedAtKey];
+    if (ts is! num) return false;
+    final at = DateTime.fromMillisecondsSinceEpoch(ts.toInt());
+    return DateTime.now().difference(at) < ttl;
   }
 
   @override

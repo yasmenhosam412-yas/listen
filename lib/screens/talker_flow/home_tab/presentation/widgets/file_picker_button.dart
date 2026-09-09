@@ -50,10 +50,10 @@ class FilePickerButton extends StatelessWidget {
               hasFile
                   ? (contentType == ContentType.audio
                       ? AppTexts.audioSelected
-                      : 'Video Selected')
+                      : AppTexts.videoSelected)
                   : (contentType == ContentType.audio
                       ? AppTexts.selectAudioFile
-                      : 'Select Video File'),
+                      : AppTexts.selectVideoFile),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 14,

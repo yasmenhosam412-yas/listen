@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class DividerWithText extends StatelessWidget {
-  final String text;
+  final String? text;
 
-  const DividerWithText({super.key, required this.text});
+  const DividerWithText({super.key, this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -16,11 +17,10 @@ class DividerWithText extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              text,
+              text ?? AppTexts.orDivider,
               style: TextStyle(
                 color: HomePageTheme.inkMuted,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
                 fontSize: 12,
               ),
             ),

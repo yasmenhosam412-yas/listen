@@ -13,7 +13,6 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/scroll_to_top_button.dart';
-import 'package:liste/core/monetization/banner_ad_widget.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/core/utils/enums.dart';
@@ -264,7 +263,6 @@ class PodcastHomePageAllCategoriesState
       _playTransitionInFlight = true;
       final result = await sl<GetPodcastEpisodesUseCase>().call(
         seriesUuid,
-        forceRefresh: true,
       );
       if (!mounted) {
         _playTransitionInFlight = false;
@@ -654,7 +652,8 @@ class PodcastHomePageAllCategoriesState
                           ],
                         ),
                       ),
-                      const BannerAdWidget(),
+                      // Ads paused while the app is fully free.
+                      // const BannerAdWidget(),
                       SizedBox(
                         height: ListenerBottomNavBar.clearance(
                           MediaQuery.paddingOf(context).bottom,

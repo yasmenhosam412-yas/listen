@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 class RssInfoCard extends StatelessWidget {
@@ -34,7 +35,7 @@ class RssInfoCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                'What is RSS?',
+                AppTexts.whatIsRss,
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
@@ -45,7 +46,7 @@ class RssInfoCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'RSS (Really Simple Syndication) allows you to sync your entire podcast from other platforms (like Spotify for Podcasters, RSS.com, etc.) automatically.',
+            AppTexts.rssInfoBody,
             style: TextStyle(
               fontSize: 13,
               height: 1.5,
@@ -54,9 +55,7 @@ class RssInfoCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            '• Automatically imports all episodes.\n'
-            '• Fetches title, description, and cover photo from your feed.\n'
-            '• Keeps your channel updated whenever you publish elsewhere.',
+            AppTexts.rssInfoBullets,
             style: TextStyle(
               fontSize: 12,
               height: 1.6,

@@ -490,7 +490,6 @@ class EpisodeModel extends Equatable {
     return {
       'uuid': uuid,
       'title': title,
-      'description': description,
       'mediaUrl': mediaUrl,
       'imageUrl': imageUrl,
       'source': source,

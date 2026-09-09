@@ -1,9 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
 
 import '../../../../../../main.dart';
 import '../../../data/models/popular_content_model.dart';
@@ -113,27 +113,17 @@ class PlayingNextList extends StatelessWidget {
                                           height: 44,
                                           fit: BoxFit.cover,
                                         )
-                                      : CachedNetworkImage(
-                                          imageUrl:
-                                              NetworkImageUrlOptimizer.optimize(
-                                            episode.imageUrl.trim(),
-                                            NetworkImagePreset.thumb,
-                                          ),
+                                      : CompactCachedImage(
+                                          imageUrl: episode.imageUrl.trim(),
                                           width: 44,
                                           height: 44,
-                                          fit: BoxFit.cover,
-                                          memCacheHeight: 120,
-                                          memCacheWidth: 120,
-                                          placeholder: (context, url) =>
-                                              const ColoredBox(
-                                            color: Color(0xFFE8F0F8),
-                                            child: SizedBox(
-                                              width: 44,
-                                              height: 44,
-                                            ),
+                                          preset: NetworkImagePreset.mini,
+                                          errorWidget: (_) => Image.asset(
+                                            AppImages.noImage,
+                                            width: 44,
+                                            height: 44,
+                                            fit: BoxFit.cover,
                                           ),
-                                          errorWidget: (context, url, error) =>
-                                              Image.asset(AppImages.noImage),
                                         ),
                                 ),
                                 const SizedBox(width: 12),

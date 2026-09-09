@@ -137,6 +137,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           accent: const Color(0xFFE53935),
           label: AppTexts.notificationKindCheer,
         );
+      case 'listening_club':
+        return _NoticeStyle(
+          icon: Icons.groups_rounded,
+          accent: const Color(0xFF7B2CBF),
+          label: AppTexts.notificationKindClub,
+        );
       default:
         return _NoticeStyle(
           icon: Icons.notifications_rounded,
@@ -180,6 +186,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final payload = NotificationService.payloadFromInboxRow(item);
     final kind = _kindOf(item);
     if (kind.startsWith('listener_cheer')) {
+      return;
+    }
+    final clubId = payload['clubId'];
+    if (kind == 'listening_club' ||
+        (clubId != null && clubId.toString().isNotEmpty)) {
+      NotificationService.navigateFromNotificationPayload(payload);
       return;
     }
     final challengeId = payload['challengeId'];

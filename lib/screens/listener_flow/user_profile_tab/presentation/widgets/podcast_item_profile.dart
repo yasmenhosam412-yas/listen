@@ -2,10 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_colors.dart';
-import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:lottie/lottie.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -123,20 +121,9 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(14),
                     ),
-                    child: CachedNetworkImage(
+                    child: _ProfileEpisodeCover(
                       imageUrl: widget.podcast.imageUrl,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      placeholder: (context, url) =>
-                          Center(child: Lottie.asset(AppImages.loading)),
-                      errorWidget: (context, url, error) => Container(
-                        color: isDark ? Colors.grey.shade800 : Colors.grey[300],
-                        child: const Icon(
-                          Icons.broken_image,
-                          size: 40,
-                          color: Colors.grey,
-                        ),
-                      ),
+                      isDark: isDark,
                     ),
                   ),
                 ),
@@ -298,15 +285,9 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
                               children: [
                                 Expanded(
                                   flex: hasTitle ? 7 : 10,
-                                  child: CachedNetworkImage(
+                                  child: _ProfileEpisodeCover(
                                     imageUrl: episode.imageUrl,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    errorWidget: (context, url, error) =>
-                                    const Icon(Icons.broken_image,
-                                        size: 40),
-                                    placeholder: (context, url) => Center(
-                                        child: Lottie.asset(AppImages.loading)),
+                                    isDark: isDark,
                                   ),
                                 ),
                                 if (hasTitle)
@@ -364,6 +345,40 @@ class _PodcastItemProfileState extends State<PodcastItemProfile>
           ),
         );
       },
+    );
+  }
+}
+
+class _ProfileEpisodeCover extends StatelessWidget {
+  const _ProfileEpisodeCover({
+    required this.imageUrl,
+    required this.isDark,
+  });
+
+  final String imageUrl;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = ColoredBox(
+      color: isDark ? const Color(0xFF221E1A) : const Color(0xFFEDE6DA),
+      child: const Center(
+        child: Icon(
+          Icons.podcasts_rounded,
+          color: Color(0xFFC45C26),
+          size: 40,
+        ),
+      ),
+    );
+    final url = imageUrl.trim();
+    if (url.isEmpty) return placeholder;
+    return CachedNetworkImage(
+      imageUrl: url,
+      width: double.infinity,
+      height: double.infinity,
+      fit: BoxFit.cover,
+      placeholder: (context, _) => placeholder,
+      errorWidget: (context, _, __) => placeholder,
     );
   }
 }

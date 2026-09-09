@@ -10,6 +10,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_s
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_state.dart';
 
+import 'package:liste/core/global/podcast_cache_manager.dart';
 import '../../../../../core/utils/bloc_enum.dart';
 import '../../data/models/popular_content_model.dart';
 import '../../domain/entity/last_listen.dart';
@@ -325,26 +326,52 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       (items) => items.where((e) => e.isPlayable).toList(),
     );
 
-    response.fold(
-      (f) => emit(
-        state.copyWith(
-          lastListenState: RequestState.error,
-          lastListens: historyItems,
-        ),
+    LastListenEntity? latest = response.fold((_) => null, (res) {
+      if (res != null && res.isPlayable) return res;
+      return null;
+    });
+    latest = await _withStoredProgress(latest);
+    final hydratedHistory = await _hydrateHistoryProgress(historyItems);
+
+    emit(
+      state.copyWith(
+        lastListenState: latest == null && response.isLeft()
+            ? RequestState.error
+            : RequestState.loaded,
+        lastListenEntity: latest ?? state.lastListenEntity,
+        lastListens: latest == null
+            ? hydratedHistory
+            : _mergeLastListens(latest, hydratedHistory),
       ),
-      (res) {
-        final latest = (res != null && res.isPlayable) ? res : null;
-        emit(
-          state.copyWith(
-            lastListenState: RequestState.loaded,
-            lastListenEntity: latest ?? state.lastListenEntity,
-            lastListens: latest == null
-                ? historyItems
-                : _mergeLastListens(latest, historyItems),
-          ),
-        );
-      },
     );
+  }
+
+  Future<LastListenEntity?> _withStoredProgress(LastListenEntity? item) async {
+    if (item == null || !item.isPlayable) return item;
+    final saved = await PodcastProgressStore().getProgress(
+      item.episodeModel.uuid,
+    );
+    if (saved != null && saved > item.position) {
+      return item.copyWith(position: saved);
+    }
+    return item;
+  }
+
+  Future<List<LastListenEntity>> _hydrateHistoryProgress(
+    List<LastListenEntity> items,
+  ) async {
+    if (items.isEmpty) return items;
+    final store = PodcastProgressStore();
+    final out = <LastListenEntity>[];
+    for (final item in items) {
+      final saved = await store.getProgress(item.episodeModel.uuid);
+      if (saved != null && saved > item.position) {
+        out.add(item.copyWith(position: saved));
+      } else {
+        out.add(item);
+      }
+    }
+    return out;
   }
 
   Future<void> _onRemoveLastListen(

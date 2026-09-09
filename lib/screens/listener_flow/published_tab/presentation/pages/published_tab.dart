@@ -173,6 +173,7 @@ class _PublishedTabState extends State<PublishedTab>
         });
       }
     }
+    if (await RssCacheManager().isFresh(url)) return;
 
     if (_isLoadingRss[uuid] ?? false) return;
 

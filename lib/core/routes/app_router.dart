@@ -109,6 +109,7 @@ class AppRouter {
               state.queryParameters['podcastId'];
           final articleId = state.queryParameters['articleId'];
           final open = state.queryParameters['open'];
+          final clubId = state.queryParameters['clubId'];
           // Include deep-link ids so tapping an inbox item rebuilds
           // MainScreen. Keep [state.pageKey] in the key so a leftover
           // push of this route cannot collide with the existing page.
@@ -118,6 +119,7 @@ class AppRouter {
             channelId ?? '',
             articleId ?? '',
             open ?? '',
+            clubId ?? '',
             state.queryParameters['nav'] ?? '',
           ].join('|');
 
@@ -152,6 +154,7 @@ class AppRouter {
                   channelId: channelId,
                   articleId: articleId,
                   open: open,
+                  clubId: clubId,
                 ),
               ),
             ),

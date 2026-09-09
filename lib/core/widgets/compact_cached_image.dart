@@ -90,15 +90,16 @@ class _CompactCachedImageState extends State<CompactCachedImage> {
       memCacheHeight: _memPx,
       maxWidthDiskCache: _diskPx,
       maxHeightDiskCache: _diskPx,
+      fadeInDuration: Duration.zero,
+      fadeOutDuration: Duration.zero,
       progressIndicatorBuilder: (context, progressUrl, progress) {
         NetworkImageDebugLogger.onProgress(url: progressUrl, progress: progress);
-        return ColoredBox(color: Colors.grey.shade200);
+        return errorWidget(context);
       },
       errorWidget: (context, failedUrl, error) {
         if (NetworkImageCacheRecovery.isRecoverableError(error) &&
             NetworkImageCacheRecovery.canRetry(_retryGeneration)) {
           _scheduleRetry(failedUrl);
-          return ColoredBox(color: Colors.grey.shade200);
         }
         return errorWidget(context);
       },
@@ -107,9 +108,28 @@ class _CompactCachedImageState extends State<CompactCachedImage> {
 
   Widget errorWidget(BuildContext context) {
     return widget.errorWidget?.call(context) ??
-        ColoredBox(
-          color: Colors.grey.shade200,
-          child: const SizedBox.expand(),
-        );
+        CoverPlaceholder(iconSize: widget.width.isFinite ? widget.width * 0.42 : 22);
+  }
+}
+
+/// Shown when a cover URL is empty or the download/decode fails.
+class CoverPlaceholder extends StatelessWidget {
+  const CoverPlaceholder({super.key, this.iconSize = 22});
+
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ColoredBox(
+      color: dark ? const Color(0xFF221E1A) : const Color(0xFFEDE6DA),
+      child: Center(
+        child: Icon(
+          Icons.podcasts_rounded,
+          color: const Color(0xFFC45C26),
+          size: iconSize.clamp(16, 36),
+        ),
+      ),
+    );
   }
 }

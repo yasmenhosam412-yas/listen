@@ -17,6 +17,9 @@ import 'package:flutter/foundation.dart';
 /// Never ship [useTestAds] = true. Test IDs pay nothing and can get an
 /// AdMob account limited if used in production traffic.
 abstract final class MonetizationConfig {
+  /// When true, ads stay off and every premium / creator lock is open.
+  static const bool allFree = true;
+
   /// Extra switch to force Google test units even in a release build.
   /// Debug builds always use test banner/interstitial units via [kDebugMode].
   static const bool useTestAds = false;
@@ -143,6 +146,7 @@ abstract final class MonetizationConfig {
       'ca-app-pub-3940256099942544/4411468910';
 
   static bool get adsSupported {
+    if (allFree) return false;
     if (kIsWeb) return false;
     return Platform.isAndroid || Platform.isIOS;
   }

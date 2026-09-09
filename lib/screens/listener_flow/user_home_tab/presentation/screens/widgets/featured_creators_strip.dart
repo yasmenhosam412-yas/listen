@@ -1,10 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 
-class FeaturedCreatorsStrip extends StatelessWidget {
+class FeaturedCreatorsStrip extends StatefulWidget {
   const FeaturedCreatorsStrip({
     super.key,
     required this.onOpen,
@@ -13,77 +15,137 @@ class FeaturedCreatorsStrip extends StatelessWidget {
   final ValueChanged<String> onOpen;
 
   @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
+  State<FeaturedCreatorsStrip> createState() => _FeaturedCreatorsStripState();
+}
+
+class _FeaturedCreatorsStripState extends State<FeaturedCreatorsStrip> {
+  static const _ttl = Duration(minutes: 30);
+  static List<_Creator>? _cache;
+  static DateTime? _cachedAt;
+
+  List<_Creator> _talkers = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    final cached = _cache;
+    final at = _cachedAt;
+    if (cached != null &&
+        at != null &&
+        DateTime.now().difference(at) < _ttl) {
+      _talkers = cached;
+      return;
+    }
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final snap = await FirebaseFirestore.instance
           .collection('users')
           .where('isPremium', isEqualTo: true)
           .limit(12)
-          .snapshots(),
-      builder: (context, snap) {
-        final docs = snap.data?.docs ?? const [];
-        final talkers = docs.where((d) {
-          final type = (d.data()['type'] ?? '').toString().toLowerCase();
-          return type.contains('talk') || type.contains('writer') || type.contains('creator');
-        }).toList();
-        if (talkers.isEmpty) return const SizedBox.shrink();
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: HomeSectionHeader(title: AppTexts.premiumFeaturedCreators),
-              ),
-              SizedBox(
-                height: 92,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: talkers.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 10),
-                  itemBuilder: (context, index) {
-                    final data = talkers[index].data();
-                    final name = (data['username'] ?? '').toString().trim();
-                    final image = (data['image'] ?? '').toString();
-                    return InkWell(
-                      onTap: () => onOpen(talkers[index].id),
-                      child: SizedBox(
-                        width: 72,
-                        child: Column(
-                          children: [
-                            CircleAvatar(
-                              radius: 26,
-                              backgroundImage:
-                                  image.startsWith('http') ? NetworkImage(image) : null,
-                              child: image.startsWith('http')
-                                  ? null
-                                  : const Icon(Icons.mic_rounded),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              name.isEmpty ? AppTexts.premium : name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: HomePageTheme.inkPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+          .get();
+      final talkers = <_Creator>[];
+      for (final doc in snap.docs) {
+        final data = doc.data();
+        final type = (data['type'] ?? '').toString().toLowerCase();
+        if (!type.contains('talk') &&
+            !type.contains('writer') &&
+            !type.contains('creator')) {
+          continue;
+        }
+        talkers.add(
+          _Creator(
+            id: doc.id,
+            name: (data['username'] ?? '').toString().trim(),
+            image: (data['image'] ?? '').toString(),
           ),
         );
-      },
+      }
+      _cache = talkers;
+      _cachedAt = DateTime.now();
+      if (!mounted) return;
+      setState(() => _talkers = talkers);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_talkers.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: HomeSectionHeader(title: AppTexts.premiumFeaturedCreators),
+          ),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: _talkers.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final talker = _talkers[index];
+                return InkWell(
+                  onTap: () => widget.onOpen(talker.id),
+                  child: SizedBox(
+                    width: 72,
+                    child: Column(
+                      children: [
+                        ClipOval(
+                          child: SizedBox(
+                            width: 52,
+                            height: 52,
+                            child: talker.image.startsWith('http')
+                                ? CompactCachedImage(
+                                    imageUrl: talker.image,
+                                    width: 52,
+                                    height: 52,
+                                    preset: NetworkImagePreset.mini,
+                                  )
+                                : const ColoredBox(
+                                    color: Color(0x142A9D8F),
+                                    child: Icon(Icons.mic_rounded),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          talker.name.isEmpty ? AppTexts.premium : talker.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
+class _Creator {
+  const _Creator({
+    required this.id,
+    required this.name,
+    required this.image,
+  });
+
+  final String id;
+  final String name;
+  final String image;
+}

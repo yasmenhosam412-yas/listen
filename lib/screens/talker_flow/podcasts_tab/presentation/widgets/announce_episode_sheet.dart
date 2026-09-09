@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:liste/core/services/episode_broadcast_quota.dart';
 import 'package:liste/core/services/notification_service.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -750,16 +751,16 @@ class _EpisodePickTile extends StatelessWidget {
                   width: 52,
                   height: 52,
                   child: episode.imageUrl.trim().isEmpty
-                      ? ColoredBox(
-                          color: HomePageTheme.canvas,
-                          child: Icon(
-                            Icons.podcasts_rounded,
-                            color: HomePageTheme.inkPrimary,
-                          ),
-                        )
+                      ? const CoverPlaceholder(iconSize: 22)
                       : CachedNetworkImage(
                           imageUrl: episode.imageUrl,
                           fit: BoxFit.cover,
+                          width: 52,
+                          height: 52,
+                          placeholder: (context, url) =>
+                              const CoverPlaceholder(iconSize: 22),
+                          errorWidget: (context, url, error) =>
+                              const CoverPlaceholder(iconSize: 22),
                         ),
                 ),
               ),

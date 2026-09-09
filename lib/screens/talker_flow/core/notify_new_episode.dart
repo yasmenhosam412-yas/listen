@@ -7,6 +7,67 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
 
+Future<String?> _podcastDisplayName(
+  String publisherUserId,
+  FirebaseFirestore db,
+) async {
+  try {
+    final podcastDoc =
+        await db.collection('podcasts').doc(publisherUserId).get();
+    if (podcastDoc.exists) {
+      return podcastDoc.data()?['podcastName'] as String?;
+    }
+  } catch (_) {}
+  return null;
+}
+
+bool _shouldAutoNotifyEpisode(PodcastEpisodePublishModel episode) {
+  if (episode.title.trim().isEmpty) return false;
+  if (episode.isFromRss || episode.contentType == ContentType.rss) {
+    return false;
+  }
+  final visibility = episode.visibility.trim().toLowerCase();
+  if (visibility == 'private' || visibility == 'unlisted') return false;
+  final scheduled = episode.scheduledAtMs;
+  if (scheduled != null &&
+      scheduled > DateTime.now().millisecondsSinceEpoch) {
+    return false;
+  }
+  return true;
+}
+
+/// Notify every listener that a talker just created their channel.
+Future<NewEpisodeNotifyResult> notifyNewChannelToAllUsers({
+  required String publisherUserId,
+  required String channelName,
+}) {
+  return NotificationService().queueAllUsersNewChannel(
+    publisherUserId: publisherUserId,
+    channelName: channelName,
+  );
+}
+
+/// Notify every listener when a talker publishes a new episode.
+/// Does not consume the weekly announce quota and does not show a toast.
+Future<NewEpisodeNotifyResult> notifyPublishedEpisodeToAllUsers({
+  required String publisherUserId,
+  required PodcastEpisodePublishModel episode,
+  FirebaseFirestore? firestore,
+}) async {
+  if (!_shouldAutoNotifyEpisode(episode)) {
+    return NewEpisodeNotifyResult.skipped;
+  }
+  final db = firestore ?? FirebaseFirestore.instance;
+  final podcastName = await _podcastDisplayName(publisherUserId, db);
+  return NotificationService().queueAllUsersNewEpisode(
+    publisherUserId: publisherUserId,
+    episodeUuid: episode.uuid,
+    episodeTitle: episode.title,
+    podcastDisplayName: podcastName,
+    consumeQuota: false,
+  );
+}
+
 /// Manually announce a published episode to all listeners (weekly quota applies).
 Future<NewEpisodeNotifyResult> announceEpisodeToAllUsers({
   required String publisherUserId,
@@ -22,13 +83,7 @@ Future<NewEpisodeNotifyResult> announceEpisodeToAllUsers({
     return NewEpisodeNotifyResult.skipped;
   }
 
-  String? podcastName;
-  try {
-    final podcastDoc = await db.collection('podcasts').doc(publisherUserId).get();
-    if (podcastDoc.exists) {
-      podcastName = podcastDoc.data()?['podcastName'] as String?;
-    }
-  } catch (_) {}
+  final podcastName = await _podcastDisplayName(publisherUserId, db);
 
   final result = await NotificationService().queueAllUsersNewEpisode(
     publisherUserId: publisherUserId,

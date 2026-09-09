@@ -16,7 +16,6 @@ import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/premium_player_cubit.dart';
 import 'package:liste/core/global/theme_cubit.dart';
-import 'package:liste/core/monetization/ads_service.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/monetization/premium_state.dart';
 import 'package:liste/core/routes/app_router.dart';
@@ -95,11 +94,12 @@ Future<void> _initDeferredServices() async {
     if (kDebugMode) debugPrint('NotificationService.init failed: $e');
   }
 
-  try {
-    await AdsService.instance.init();
-  } catch (e) {
-    if (kDebugMode) debugPrint('AdsService.init failed: $e');
-  }
+  // Ads paused while the app is fully free.
+  // try {
+  //   await AdsService.instance.init();
+  // } catch (e) {
+  //   if (kDebugMode) debugPrint('AdsService.init failed: $e');
+  // }
 }
 
 void main() async {
@@ -315,17 +315,14 @@ class _MainAppState extends State<MainApp> {
               },
               child: BlocListener<PremiumPlayerCubit, PremiumPlayerState>(
                 listener: (context, state) {
-                  final premium =
-                      context.read<PremiumCubit>().state.isPremium;
+                  final premium = context.read<PremiumCubit>().state.isPremium;
                   audioHandler.setSkipSilenceEnabled(
                     premium && state.skipSilence,
                   );
                   audioHandler.setNormalizeVolume(
                     premium && state.normalizeVolume,
                   );
-                  audioHandler.setCrossfadeEnabled(
-                    premium && state.crossfade,
-                  );
+                  audioHandler.setCrossfadeEnabled(premium && state.crossfade);
                 },
                 child: BlocListener<PlaybackSpeedCubit, PlaybackSpeedState>(
                   listener: (_, state) => audioHandler.setSpeed(state.speed),
@@ -359,7 +356,8 @@ class _VideoOverlayBackBinder extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_VideoOverlayBackBinder> createState() => _VideoOverlayBackBinderState();
+  State<_VideoOverlayBackBinder> createState() =>
+      _VideoOverlayBackBinderState();
 }
 
 class _VideoOverlayBackBinderState extends State<_VideoOverlayBackBinder> {

@@ -47,8 +47,9 @@ class PodcastGridItem extends StatelessWidget {
 
   static bool _isValidUrl(String? imageUrl) {
     if (imageUrl == null) return false;
-    final trimmed = imageUrl.trim();
+    var trimmed = imageUrl.trim();
     if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('//')) trimmed = 'https:$trimmed';
 
     final uri = Uri.tryParse(trimmed);
     if (uri == null || !uri.hasScheme || !uri.isAbsolute) return false;
@@ -474,13 +475,14 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
   int _lastRequestedPage = 1;
 
   String _resolveEpisodeArtUrl(EpisodeModel ep, List<EpisodeModel> list) {
-    var u = ep.imageUrl.trim();
-    if (u.isNotEmpty) return u;
-    final series = widget.seriesCoverUrl.trim();
-    if (series.isNotEmpty) return series;
-    for (final e in list) {
-      u = e.imageUrl.trim();
-      if (u.isNotEmpty) return u;
+    for (final candidate in [
+      ep.imageUrl,
+      widget.seriesCoverUrl,
+      for (final e in list) e.imageUrl,
+    ]) {
+      final raw = candidate.trim();
+      final url = raw.startsWith('//') ? 'https:$raw' : raw;
+      if (PodcastGridItem._isValidUrl(url)) return url;
     }
     return '';
   }
@@ -952,15 +954,20 @@ class _EpisodeSheetTile extends StatelessWidget {
                               size: 26,
                             ),
                           )
-                        : showImage
-                        ? CompactCachedImage(
-                            imageUrl: imageUrl,
-                            width: 52,
-                            height: 52,
-                            preset: NetworkImagePreset.thumb,
-                            errorWidget: (_) => const _EpisodeThumbFallback(),
-                          )
-                        : const _EpisodeThumbFallback(),
+                        : Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              const _EpisodeThumbFallback(),
+                              if (showImage)
+                                CompactCachedImage(
+                                  imageUrl: imageUrl,
+                                  width: 52,
+                                  height: 52,
+                                  preset: NetworkImagePreset.mini,
+                                  errorWidget: (_) => const SizedBox.shrink(),
+                                ),
+                            ],
+                          ),
                   ),
                 ),
                 const SizedBox(width: 12),

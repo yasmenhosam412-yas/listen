@@ -1,31 +1,18 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
-enum EpisodeVisibility { public, unlisted, private }
-
 class PremiumPublishOptions extends StatelessWidget {
   const PremiumPublishOptions({
     super.key,
-    required this.visibility,
     required this.scheduledAt,
-    required this.earlyAccessUntil,
-    required this.priorityReview,
-    required this.onVisibility,
     required this.onSchedule,
-    required this.onEarlyAccess,
-    required this.onPriority,
   });
 
-  final EpisodeVisibility visibility;
   final DateTime? scheduledAt;
-  final DateTime? earlyAccessUntil;
-  final bool priorityReview;
-  final ValueChanged<EpisodeVisibility> onVisibility;
   final ValueChanged<DateTime?> onSchedule;
-  final ValueChanged<DateTime?> onEarlyAccess;
-  final ValueChanged<bool> onPriority;
 
   Future<void> _pick(
     BuildContext context,
@@ -64,49 +51,30 @@ class PremiumPublishOptions extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(
-                AppTexts.premiumPublishOptions,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: HomePageTheme.inkPrimary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppTexts.premiumPublishOptions,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: HomePageTheme.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppTexts.premiumPublishOptionsHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: HomePageTheme.inkMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const Spacer(),
               if (!premium) const Icon(Icons.lock_rounded, size: 16),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: Text(AppTexts.premiumVisibilityPublic),
-                selected: visibility == EpisodeVisibility.public,
-                onSelected: (_) {
-                  if (!PremiumAccess.isPremium(context) &&
-                      visibility != EpisodeVisibility.public) {
-                    PremiumAccess.guard(context);
-                    return;
-                  }
-                  onVisibility(EpisodeVisibility.public);
-                },
-              ),
-              ChoiceChip(
-                label: Text(AppTexts.premiumVisibilityUnlisted),
-                selected: visibility == EpisodeVisibility.unlisted,
-                onSelected: (_) {
-                  if (!PremiumAccess.guard(context)) return;
-                  onVisibility(EpisodeVisibility.unlisted);
-                },
-              ),
-              ChoiceChip(
-                label: Text(AppTexts.premiumVisibilityPrivate),
-                selected: visibility == EpisodeVisibility.private,
-                onSelected: (_) {
-                  if (!PremiumAccess.guard(context)) return;
-                  onVisibility(EpisodeVisibility.private);
-                },
-              ),
             ],
           ),
           ListTile(
@@ -115,29 +83,12 @@ class PremiumPublishOptions extends StatelessWidget {
             subtitle: Text(
               scheduledAt == null
                   ? AppTexts.premiumScheduleNow
-                  : scheduledAt.toString(),
+                  : DateFormat.yMMMd(context.locale.toString())
+                      .add_jm()
+                      .format(scheduledAt!),
             ),
             trailing: const Icon(Icons.schedule_rounded),
             onTap: () => _pick(context, scheduledAt, onSchedule),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(AppTexts.premiumEarlyAccess),
-            subtitle: Text(
-              earlyAccessUntil == null
-                  ? AppTexts.premiumEarlyAccessOff
-                  : earlyAccessUntil.toString(),
-            ),
-            onTap: () => _pick(context, earlyAccessUntil, onEarlyAccess),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(AppTexts.premiumPriorityReview),
-            value: priorityReview,
-            onChanged: (v) {
-              if (!PremiumAccess.guard(context)) return;
-              onPriority(v);
-            },
           ),
         ],
       ),

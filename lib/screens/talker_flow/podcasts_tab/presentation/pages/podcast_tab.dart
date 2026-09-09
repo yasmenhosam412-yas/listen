@@ -267,74 +267,78 @@ class _PodcastTabState extends State<PodcastTab> {
               return ep.title.toLowerCase().contains(_searchQuery.toLowerCase());
             }).toList();
 
-            return Column(
-              children: [
-                _PodcastSearchField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _searchQuery = value),
-                  searchQuery: _searchQuery,
-                ),
-                if (!isInitialLoading && state.published.isNotEmpty)
-                  _AnnounceBanner(
-                    episodes: _expandedItems.isNotEmpty
-                        ? _expandedItems
-                        : state.published,
-                  ),
-                Expanded(
-                  child: RefreshIndicator(
-                    onRefresh: _refreshPublishedList,
-                    backgroundColor: HomePageTheme.surface,
-                    color: HomePageTheme.inkPrimary,
-                    child: Skeletonizer(
-                      enabled: isInitialLoading,
-                      child: listToDisplay.isEmpty && !isInitialLoading && !_isLoadingRss
-                          ? LayoutBuilder(
-                              builder: (context, constraints) {
-                                return SingleChildScrollView(
-                                  physics: const AlwaysScrollableScrollPhysics(),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minHeight: constraints.maxHeight,
-                                    ),
-                                    child: const _EmptyPodcastsState(),
-                                  ),
-                                );
-                              },
-                            )
-                          : GridView.builder(
-                              controller: _scrollController,
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                16,
-                                0,
-                                16,
-                                TalkerBottomNavBar.clearance(
-                                  MediaQuery.paddingOf(context).bottom,
-                                ),
-                              ),
-                              itemCount: listToDisplay.length + (_isLoadingRss ? 2 : 0),
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                mainAxisSpacing: 12,
-                                crossAxisSpacing: 12,
-                                childAspectRatio: 0.72,
-                              ),
-                              itemBuilder: (context, index) {
-                                if (index >= listToDisplay.length) {
-                                   return const Skeletonizer(child: Card());
-                                }
-                                final item = listToDisplay[index];
-                                return _WrappedPodcastCard(
-                                  item: item,
-                                  published: state.published,
-                                  allEpisodes: listToDisplay,
-                                );
-                              },
-                            ),
+            final bottomPad = TalkerBottomNavBar.clearance(
+              MediaQuery.paddingOf(context).bottom,
+            );
+            final showEmpty = listToDisplay.isEmpty &&
+                !isInitialLoading &&
+                !_isLoadingRss;
+
+            return RefreshIndicator(
+              onRefresh: _refreshPublishedList,
+              backgroundColor: HomePageTheme.surface,
+              color: HomePageTheme.inkPrimary,
+              child: Skeletonizer(
+                enabled: isInitialLoading,
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _PodcastSearchField(
+                        controller: _searchController,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        searchQuery: _searchQuery,
+                      ),
                     ),
-                  ),
+                    if (!isInitialLoading && state.published.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: _AnnounceBanner(
+                          episodes: _expandedItems.isNotEmpty
+                              ? _expandedItems
+                              : state.published,
+                        ),
+                      ),
+                    if (showEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: EdgeInsets.only(bottom: bottomPad),
+                          child: const _EmptyPodcastsState(),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPad),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 12,
+                            crossAxisSpacing: 12,
+                            childAspectRatio: 0.72,
+                          ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              if (index >= listToDisplay.length) {
+                                return const Skeletonizer(child: Card());
+                              }
+                              final item = listToDisplay[index];
+                              return _WrappedPodcastCard(
+                                item: item,
+                                published: state.published,
+                                allEpisodes: listToDisplay,
+                              );
+                            },
+                            childCount: listToDisplay.length +
+                                (_isLoadingRss ? 2 : 0),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             );
           },
         ),

@@ -19,25 +19,34 @@ Future<void> openListeningClubs(
     Duration progress,
     List<EpisodeModel> episodes,
   ) onPlay,
+  String? initialClubId,
 }) async {
   if (!PremiumAccess.guard(context, toast: AppTexts.premiumClubsLocked)) {
     return;
   }
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ListeningClubsPage(onPlay: onPlay),
+      builder: (_) => ListeningClubsPage(
+        onPlay: onPlay,
+        initialClubId: initialClubId,
+      ),
     ),
   );
 }
 
 class ListeningClubsPage extends StatefulWidget {
-  const ListeningClubsPage({super.key, required this.onPlay});
+  const ListeningClubsPage({
+    super.key,
+    required this.onPlay,
+    this.initialClubId,
+  });
 
   final void Function(
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
   ) onPlay;
+  final String? initialClubId;
 
   @override
   State<ListeningClubsPage> createState() => _ListeningClubsPageState();
@@ -51,6 +60,24 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
 
   CollectionReference<Map<String, dynamic>> get _col =>
       FirebaseFirestore.instance.collection('listening_clubs');
+
+  @override
+  void initState() {
+    super.initState();
+    final id = widget.initialClubId?.trim() ?? '';
+    if (id.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ListeningClubDetailPage(
+            clubId: id,
+            onPlay: widget.onPlay,
+          ),
+        ),
+      );
+    });
+  }
 
   @override
   void dispose() {

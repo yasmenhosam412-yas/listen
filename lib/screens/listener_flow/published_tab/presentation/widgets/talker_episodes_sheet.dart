@@ -68,13 +68,14 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
   }
 
   String _artFor(EpisodeModel episode) {
-    var url = episode.imageUrl.trim();
-    if (url.isNotEmpty) return url;
-    url = series.imageUrl.trim();
-    if (url.isNotEmpty) return url;
-    for (final item in episodes) {
-      url = item.imageUrl.trim();
-      if (url.isNotEmpty) return url;
+    for (final candidate in [
+      episode.imageUrl,
+      series.imageUrl,
+      for (final item in episodes) item.imageUrl,
+    ]) {
+      final raw = candidate.trim();
+      final url = raw.startsWith('//') ? 'https:$raw' : raw;
+      if (_TalkerEpisodeTile.isValidCoverUrl(url)) return url;
     }
     return '';
   }
@@ -218,14 +219,38 @@ class _TalkerEpisodeTile extends StatelessWidget {
 
   bool get _isYoutube => episode.contentType == ContentType.youtube;
 
-  bool get _hasImage {
-    final trimmed = imageUrl.trim();
+  static bool isValidCoverUrl(String? imageUrl) {
+    if (imageUrl == null) return false;
+    var trimmed = imageUrl.trim();
     if (trimmed.isEmpty) return false;
+    if (trimmed.startsWith('//')) trimmed = 'https:$trimmed';
     final uri = Uri.tryParse(trimmed);
-    if (uri == null || !uri.hasScheme || !uri.isAbsolute) return false;
+    if (uri == null || !uri.hasScheme || !uri.isAbsolute || uri.host.isEmpty) {
+      return false;
+    }
     final scheme = uri.scheme.toLowerCase();
-    return scheme == 'http' || scheme == 'https';
+    if (scheme != 'http' && scheme != 'https') return false;
+    final path = uri.path.toLowerCase();
+    const notImages = [
+      '.mp3',
+      '.m4a',
+      '.wav',
+      '.aac',
+      '.ogg',
+      '.opus',
+      '.mp4',
+      '.mov',
+      '.webm',
+      '.xml',
+      '.rss',
+    ];
+    for (final ext in notImages) {
+      if (path.endsWith(ext)) return false;
+    }
+    return true;
   }
+
+  bool get _hasImage => isValidCoverUrl(imageUrl);
 
   @override
   Widget build(BuildContext context) {
@@ -254,15 +279,20 @@ class _TalkerEpisodeTile extends StatelessWidget {
                   child: SizedBox(
                     width: 52,
                     height: 52,
-                    child: _hasImage
-                        ? CompactCachedImage(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        const _ThumbFallback(),
+                        if (_hasImage)
+                          CompactCachedImage(
                             imageUrl: imageUrl,
                             width: 52,
                             height: 52,
                             preset: NetworkImagePreset.mini,
-                            errorWidget: (_) => const _ThumbFallback(),
-                          )
-                        : const _ThumbFallback(),
+                            errorWidget: (_) => const SizedBox.shrink(),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),

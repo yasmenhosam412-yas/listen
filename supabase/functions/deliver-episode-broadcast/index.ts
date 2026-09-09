@@ -251,6 +251,12 @@ Deno.serve(async (req) => {
     const title = firestoreString(fields.title) || 'Notification'
     const body = firestoreString(fields.body)
     const isListenerSuggest = kind === 'listener_suggestion'
+    const skipEpisodeQuota =
+      kind === 'listener_suggestion' ||
+      kind === 'listener_cheer' ||
+      kind === 'listening_club' ||
+      kind === 'new_channel' ||
+      kind === 'new_episode'
 
     if (publisherUserId !== user.uid) {
       return jsonResponse({ error: 'Forbidden' }, 403)
@@ -292,7 +298,7 @@ Deno.serve(async (req) => {
           return jsonResponse({ error: 'daily_quota_exceeded' }, 429)
         }
       }
-    } else {
+    } else if (!skipEpisodeQuota) {
     // Soft weekly quota check from podcasts/{uid}.episodeBroadcastQuota
     const podcastDoc = await getFirestoreDoc(
       projectId,

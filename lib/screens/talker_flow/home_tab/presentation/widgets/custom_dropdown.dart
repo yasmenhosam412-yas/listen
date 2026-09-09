@@ -12,7 +12,7 @@ class CustomDropdown extends StatefulWidget {
     super.key,
     required this.items,
     required this.onChanged,
-    this.hintText = 'Select an option',
+    this.hintText = '',
     this.value,
   });
 

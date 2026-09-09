@@ -9,6 +9,7 @@ import 'package:liste/core/utils/toasts.dart';
 
 abstract final class CreatorAccess {
   static bool isPremium(BuildContext context) {
+    if (MonetizationConfig.allFree) return true;
     try {
       return context.read<PremiumCubit>().state.isPremium;
     } catch (_) {
@@ -31,6 +32,7 @@ abstract final class CreatorAccess {
   static bool canPublishNote(BuildContext context) => isPremium(context);
 
   static void openPaywall(BuildContext context) {
+    if (MonetizationConfig.allFree) return;
     context.push(Routes.premium);
   }
 
@@ -39,6 +41,7 @@ abstract final class CreatorAccess {
     required int publishedCount,
     required bool isRss,
   }) {
+    if (MonetizationConfig.allFree) return true;
     if (isRss && !canUseRss(context)) {
       Toasts.displayToast(AppTexts.premiumCreatorRssLimit);
       openPaywall(context);
@@ -57,6 +60,7 @@ abstract final class CreatorAccess {
   }
 
   static bool guardArticle(BuildContext context, {required int articleCount}) {
+    if (MonetizationConfig.allFree) return true;
     if (canPublishArticle(context, articleCount)) return true;
     Toasts.displayToast(
       AppTexts.premiumCreatorArticleLimit(
@@ -68,6 +72,7 @@ abstract final class CreatorAccess {
   }
 
   static bool guardNote(BuildContext context) {
+    if (MonetizationConfig.allFree) return true;
     if (canPublishNote(context)) return true;
     Toasts.displayToast(AppTexts.premiumCreatorNoteLimit);
     openPaywall(context);

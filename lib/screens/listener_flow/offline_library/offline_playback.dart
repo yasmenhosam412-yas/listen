@@ -6,10 +6,10 @@ import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_co
 class OfflinePlayback {
   static MediaItem mediaItemFor(
     EpisodeModel episode,
-    OfflineLibraryCubit cubit, {
+    OfflineLibraryCubit? cubit, {
     int progress = 0,
   }) {
-    final local = cubit.localFilePath(episode.uuid);
+    final local = cubit?.localFilePath(episode.uuid);
     final id = local != null ? Uri.file(local).toString() : episode.mediaUrl;
     return MediaItem(
       id: id,

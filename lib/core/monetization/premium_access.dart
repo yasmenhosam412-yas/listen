@@ -11,6 +11,7 @@ import 'package:liste/core/utils/toasts.dart';
 /// favorites, 3 reciters, 3 downloads, 3 publishes, likes/comments, basic duels.
 abstract final class PremiumAccess {
   static bool isPremium(BuildContext context) {
+    if (MonetizationConfig.allFree) return true;
     try {
       return context.read<PremiumCubit>().state.isPremium;
     } catch (_) {
@@ -19,11 +20,12 @@ abstract final class PremiumAccess {
   }
 
   static void openPaywall(BuildContext context) {
+    if (MonetizationConfig.allFree) return;
     context.push(Routes.premium);
   }
 
   static bool guard(BuildContext context, {String? toast}) {
-    if (isPremium(context)) return true;
+    if (MonetizationConfig.allFree || isPremium(context)) return true;
     Toasts.displayToast(toast ?? AppTexts.premiumFeatureLocked);
     openPaywall(context);
     return false;

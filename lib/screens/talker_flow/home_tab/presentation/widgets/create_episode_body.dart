@@ -128,10 +128,9 @@ class CreateEpisodeBody extends StatelessWidget {
               isPublishing: isPublishing,
               onTap: onPickFile,
             ),
-            const DividerWithText(text: 'OR'),
-            const InfoBox(
-              text:
-                  'Enter a direct link to your media (Google Drive, Dropbox, etc.)',
+            const DividerWithText(),
+            InfoBox(
+              text: AppTexts.directMediaLinkHint,
             ),
             const SizedBox(height: 14),
           ],
@@ -151,7 +150,7 @@ class CreateEpisodeBody extends StatelessWidget {
                 ? AppTexts.loading
                 : publishLocked
                     ? AppTexts.premiumCta
-                    : 'Publish Content',
+                    : AppTexts.publish,
             icon: publishLocked ? Icons.lock_rounded : null,
             onPressed: isPublishing
                 ? null
@@ -167,9 +166,9 @@ class CreateEpisodeBody extends StatelessWidget {
   }
 
   String _getHintText() {
-    if (contentType == ContentType.youtube) return 'Paste YouTube link...';
-    if (contentType == ContentType.rss) return 'Paste RSS feed link...';
-    return 'Paste link here...';
+    if (contentType == ContentType.youtube) return AppTexts.pasteYoutubeLink;
+    if (contentType == ContentType.rss) return AppTexts.pasteRssLink;
+    return AppTexts.pasteLinkHere;
   }
 }
 

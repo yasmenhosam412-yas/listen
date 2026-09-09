@@ -90,12 +90,10 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
     podcastSeries {
       uuid
       name
-      description
       imageUrl
-      episodes(limitPerPage: 5) {
+      episodes(limitPerPage: 1) {
         uuid
         name
-        description
         imageUrl
         audioUrl
       }
@@ -151,12 +149,10 @@ query GetPopularContent(\$genres: [Genre!], ${language != null ? '\$language: La
     podcastSeries {
       uuid
       name
-      description
       imageUrl
       episodes(limitPerPage: 1) {
         uuid
         name
-        description
         imageUrl
         audioUrl
       }
@@ -203,14 +199,11 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
     podcastSeries {
       uuid
       name
-      description
       imageUrl
       genres
       episodes(limitPerPage: 1) {
         uuid
         name
-        description
-        audioUrl
         imageUrl
         audioUrl
       }
@@ -310,10 +303,8 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
       uuid
       subtitle
       name
-      description
       audioUrl
       imageUrl
-      audioUrl
     }
   }
 }

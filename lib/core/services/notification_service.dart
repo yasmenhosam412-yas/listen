@@ -326,12 +326,15 @@ class NotificationService {
       'uuid',
       'articleId',
       'challengeId',
+      'clubId',
+      'listenTimeId',
       'channelId',
       'podcastId',
       'type',
       'kind',
       'contentType',
       'suggesterId',
+      'open',
     ]) {
       final v = row[key];
       if (v != null && v.toString().isNotEmpty && !out.containsKey(key)) {
@@ -364,6 +367,23 @@ class NotificationService {
           Uri(
             path: Routes.listenerHome,
             queryParameters: {'nav': nav},
+          ).toString(),
+        );
+        return;
+      }
+
+      final clubId = data['clubId']?.toString() ?? '';
+      if (kind == 'listening_club' ||
+          contentType == 'listening_club' ||
+          clubId.isNotEmpty) {
+        AppRouter.instance.router.go(
+          Uri(
+            path: Routes.listenerHome,
+            queryParameters: {
+              'open': 'clubs',
+              if (clubId.isNotEmpty) 'clubId': clubId,
+              'nav': nav,
+            },
           ).toString(),
         );
         return;
@@ -483,6 +503,14 @@ class NotificationService {
     return data['challengeId']?.toString().trim() ?? '';
   }
 
+  static String _inboxClubId(Map<String, dynamic> data) {
+    return data['clubId']?.toString().trim() ?? '';
+  }
+
+  static String _inboxListenTimeId(Map<String, dynamic> data) {
+    return data['listenTimeId']?.toString().trim() ?? '';
+  }
+
   static String _inboxKind(Map<String, dynamic> data) {
     return (data['kind'] ?? data['type'])?.toString().trim() ?? '';
   }
@@ -519,6 +547,8 @@ class NotificationService {
     final episodeId = _inboxEpisodeId(flat);
     final articleId = _inboxArticleId(flat);
     final challengeId = _inboxChallengeId(flat);
+    final clubId = _inboxClubId(flat);
+    final listenTimeId = _inboxListenTimeId(flat);
     final kind = _inboxKind(flat);
     final now = DateTime.now().millisecondsSinceEpoch;
     final isDuplicate = current.any((row) {
@@ -529,15 +559,34 @@ class NotificationService {
           articleId.isNotEmpty && _inboxArticleId(existing) == articleId;
       final sameChallenge =
           challengeId.isNotEmpty && _inboxChallengeId(existing) == challengeId;
+      final sameClubTime = listenTimeId.isNotEmpty &&
+          _inboxListenTimeId(existing) == listenTimeId &&
+          _inboxClubId(existing) == clubId;
       final sameKind = kind.isEmpty || _inboxKind(existing) == kind;
       final ts = row['timestamp'];
       final recent = ts is int && (now - ts).abs() < const Duration(hours: 12).inMilliseconds;
-      if ((sameEpisode || sameArticle || sameChallenge) && sameKind && recent) {
+      final channelId =
+          (flat['channelId'] ?? flat['podcastId'])?.toString().trim() ?? '';
+      final existingChannelId =
+          (existing['channelId'] ?? existing['podcastId'])?.toString().trim() ??
+              '';
+      final sameChannel = kind == 'new_channel' &&
+          channelId.isNotEmpty &&
+          channelId == existingChannelId;
+      if ((sameEpisode ||
+              sameArticle ||
+              sameChallenge ||
+              sameClubTime ||
+              sameChannel) &&
+          sameKind &&
+          recent) {
         return true;
       }
       if (episodeId.isEmpty &&
           articleId.isEmpty &&
           challengeId.isEmpty &&
+          clubId.isEmpty &&
+          listenTimeId.isEmpty &&
           (row['title']?.toString() ?? '') == title &&
           (row['body']?.toString() ?? '') == body &&
           recent) {
@@ -556,6 +605,8 @@ class NotificationService {
       if (episodeId.isNotEmpty) 'uuid': episodeId,
       if (articleId.isNotEmpty) 'articleId': articleId,
       if (challengeId.isNotEmpty) 'challengeId': challengeId,
+      if (clubId.isNotEmpty) 'clubId': clubId,
+      if (listenTimeId.isNotEmpty) 'listenTimeId': listenTimeId,
       if ((flat['channelId'] ?? flat['podcastId']) != null)
         'channelId': flat['channelId'] ?? flat['podcastId'],
       if ((flat['podcastId'] ?? flat['channelId']) != null)
@@ -772,24 +823,17 @@ class NotificationService {
   }
 
   /// Push a congrats / support boost from one listener to another.
+  ///
+  /// Uses the user-inbox broadcast path. The interaction edge function only
+  /// accepts like / comment / reply on the currently deployed version.
   Future<void> notifyListenerCheer({
     required String recipientId,
     required String cheerId,
     required String title,
     required String body,
     String cheerKind = '',
-  }) async {
-    final sent = await _deliverInteractionNotification(
-      kind: 'listener_cheer',
-      recipientId: recipientId,
-      publisherId: recipientId,
-      cheerId: cheerId,
-      cheerKind: cheerKind,
-      title: title,
-      body: body,
-    );
-    if (sent) return;
-    await _deliverCheerViaUserTopic(
+  }) {
+    return _deliverCheerViaUserTopic(
       recipientId: recipientId,
       cheerId: cheerId,
       cheerKind: cheerKind,
@@ -814,6 +858,118 @@ class NotificationService {
       title: title,
       body: body,
     );
+  }
+
+  static const _clubWeekdayEn = <int, String>{
+    1: 'Monday',
+    2: 'Tuesday',
+    3: 'Wednesday',
+    4: 'Thursday',
+    5: 'Friday',
+    6: 'Saturday',
+    7: 'Sunday',
+  };
+
+  static const _clubWeekdayAr = <int, String>{
+    1: 'الاثنين',
+    2: 'الثلاثاء',
+    3: 'الأربعاء',
+    4: 'الخميس',
+    5: 'الجمعة',
+    6: 'السبت',
+    7: 'الأحد',
+  };
+
+  /// Push to every joined member (except the admin who just set the time)
+  /// via each user's inbox topic.
+  Future<void> notifyClubListenTime({
+    required String clubId,
+    required String clubName,
+    required String listenTimeId,
+    required int weekday,
+    required int hour,
+    required int minute,
+    required List<String> memberIds,
+    String label = '',
+  }) async {
+    final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (actorId.isEmpty || clubId.isEmpty || listenTimeId.isEmpty) return;
+
+    final recipients = <String>{
+      for (final id in memberIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    }..remove(actorId);
+    if (recipients.isEmpty) return;
+
+    final name = clubName.trim().isEmpty
+        ? 'Listening club · نادي الاستماع'
+        : clubName.trim();
+    final clock =
+        '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+    final day = weekday.clamp(1, 7);
+    final dayEn = _clubWeekdayEn[day] ?? 'Monday';
+    final dayAr = _clubWeekdayAr[day] ?? 'الاثنين';
+    final schedule =
+        'Listen together: $dayEn $clock · نستمع معاً: $dayAr $clock';
+    final trimmedLabel = label.trim();
+    final body =
+        trimmedLabel.isEmpty ? schedule : '$trimmedLabel\n$schedule';
+
+    final data = <String, String>{
+      'kind': 'listening_club',
+      'type': 'listening_club',
+      'contentType': 'listening_club',
+      'clubId': clubId,
+      'listenTimeId': listenTimeId,
+      'open': 'clubs',
+      'title': name,
+      'body': body,
+    };
+
+    try {
+      final firestore = FirebaseFirestore.instance;
+      final ids = <String>[];
+      var batch = firestore.batch();
+      var ops = 0;
+
+      Future<void> commitBatch() async {
+        if (ops == 0) return;
+        await batch.commit();
+        batch = firestore.batch();
+        ops = 0;
+      }
+
+      for (final recipientId in recipients) {
+        final docId = 'clubtime_${listenTimeId}_$recipientId';
+        ids.add(docId);
+        batch.set(firestore.collection(_broadcastCollection).doc(docId), {
+          'topic': userInboxTopic(recipientId),
+          'title': name,
+          'body': body,
+          'kind': 'listening_club',
+          'publisherUserId': actorId,
+          'clubId': clubId,
+          'listenTimeId': listenTimeId,
+          'recipientId': recipientId,
+          'data': data,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+        });
+        ops++;
+        if (ops >= 400) await commitBatch();
+      }
+      await commitBatch();
+
+      const chunk = 8;
+      for (var i = 0; i < ids.length; i += chunk) {
+        final end = i + chunk > ids.length ? ids.length : i + chunk;
+        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+      }
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('notifyClubListenTime failed: $e\n$st');
+      }
+    }
   }
 
   Future<bool> _deliverInteractionNotification({
@@ -907,7 +1063,73 @@ class NotificationService {
     }
   }
 
-  /// transaction on `podcasts/{publisherUserId}`.
+  /// Broadcast a new channel to every listener. One notification per talker.
+  Future<NewEpisodeNotifyResult> queueAllUsersNewChannel({
+    required String publisherUserId,
+    required String channelName,
+  }) async {
+    final name = channelName.trim();
+    if (publisherUserId.isEmpty || name.isEmpty) {
+      return NewEpisodeNotifyResult.failed;
+    }
+
+    const title = 'New channel · قناة جديدة';
+    final body = '$name is now on Rawi · $name الآن على راوي';
+    final data = <String, dynamic>{
+      'podcastId': publisherUserId,
+      'channelId': publisherUserId,
+      'type': 'new_channel',
+      'kind': 'new_channel',
+      'contentType': 'channel',
+      'title': title,
+      'body': body,
+    };
+    final docId = 'channel_$publisherUserId';
+
+    try {
+      final firestore = FirebaseFirestore.instance;
+      final broadcastRef =
+          firestore.collection(_broadcastCollection).doc(docId);
+
+      final result = await firestore.runTransaction((tx) async {
+        final existing = await tx.get(broadcastRef);
+        if (existing.exists) {
+          final status = existing.data()?['status']?.toString();
+          if (status == 'sent' || status == 'pending') {
+            return NewEpisodeNotifyResult.alreadyQueued;
+          }
+        }
+
+        tx.set(broadcastRef, {
+          'topic': allAppUsersTopic,
+          'title': title,
+          'body': body,
+          'kind': 'new_channel',
+          'data': data,
+          'publisherUserId': publisherUserId,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+        });
+        return NewEpisodeNotifyResult.queued;
+      });
+
+      if (result == NewEpisodeNotifyResult.queued ||
+          result == NewEpisodeNotifyResult.alreadyQueued) {
+        await _deliverBroadcastViaSupabase(docId);
+      }
+      return result;
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('queueAllUsersNewChannel error: $e\n$st');
+      }
+      return NewEpisodeNotifyResult.failed;
+    }
+  }
+
+  /// Queues an FCM broadcast so every listener sees this episode.
+  ///
+  /// Pass [consumeQuota] `false` for the automatic "episode just published"
+  /// broadcast so it does not use the weekly announce allowance.
   Future<NewEpisodeNotifyResult> queueAllUsersNewEpisode({
     required String publisherUserId,
     required String episodeUuid,
@@ -915,6 +1137,7 @@ class NotificationService {
     String? podcastDisplayName,
     String? notificationTitle,
     String? notificationBody,
+    bool consumeQuota = true,
   }) async {
     final name = podcastDisplayName?.trim();
     final label = (name != null && name.isNotEmpty) ? name : 'بودكاست';
@@ -925,7 +1148,9 @@ class NotificationService {
     final customBody = notificationBody?.trim();
     final title = (customTitle != null && customTitle.isNotEmpty)
         ? customTitle
-        : 'حلقة جديدة من $label';
+        : (consumeQuota
+            ? 'حلقة جديدة من $label'
+            : 'New episode from $label · حلقة جديدة من $label');
     final body = (customBody != null && customBody.isNotEmpty)
         ? customBody
         : episode;
@@ -935,12 +1160,17 @@ class NotificationService {
       'episodeId': episodeUuid,
       'channelId': publisherUserId,
       'type': 'new_episode',
+      'kind': 'new_episode',
+      'title': title,
+      'body': body,
     };
 
     try {
       final weekKey = EpisodeBroadcastQuota.weekKey();
       // One announcement per episode per week; weekly cap still applies across episodes.
-      final docId = '${publisherUserId}_${episodeUuid}_$weekKey';
+      final docId = consumeQuota
+          ? '${publisherUserId}_${episodeUuid}_$weekKey'
+          : '${publisherUserId}_${episodeUuid}_publish';
       final firestore = FirebaseFirestore.instance;
       final broadcastRef =
           firestore.collection(_broadcastCollection).doc(docId);
@@ -953,6 +1183,21 @@ class NotificationService {
           if (status == 'sent' || status == 'pending') {
             return NewEpisodeNotifyResult.alreadyQueued;
           }
+        }
+
+        if (!consumeQuota) {
+          tx.set(broadcastRef, {
+            'topic': allAppUsersTopic,
+            'title': title,
+            'body': body,
+            'kind': 'new_episode',
+            'data': data,
+            'publisherUserId': publisherUserId,
+            'episodeUuid': episodeUuid,
+            'createdAt': FieldValue.serverTimestamp(),
+            'status': 'pending',
+          });
+          return NewEpisodeNotifyResult.queued;
         }
 
         final podcastSnap = await tx.get(podcastRef);

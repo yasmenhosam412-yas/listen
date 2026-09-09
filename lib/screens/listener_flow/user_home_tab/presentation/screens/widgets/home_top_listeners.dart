@@ -1,13 +1,14 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/listener_cheers_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/listening_leaderboard_store.dart';
@@ -455,12 +456,12 @@ class _Avatar extends StatelessWidget {
       ),
       child: ClipOval(
         child: image.trim().isNotEmpty
-            ? CachedNetworkImage(
+            ? CompactCachedImage(
                 imageUrl: image,
                 width: 40,
                 height: 40,
-                fit: BoxFit.cover,
-                errorWidget: (_, _, _) => _Fallback(initial: initial),
+                preset: NetworkImagePreset.mini,
+                errorWidget: (_) => _Fallback(initial: initial),
               )
             : _Fallback(initial: initial),
       ),

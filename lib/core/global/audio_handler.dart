@@ -271,9 +271,16 @@ class PodcastAudioHandler extends BaseAudioHandler
     final uuid = item.extras?['uuid'] ?? item.id;
     final savedProgress = await _progressStore.getProgress(uuid);
 
-    final initialPosition = item.extras?['progress'] != null
-        ? Duration(seconds: item.extras!['progress'])
-        : (savedProgress ?? Duration.zero);
+    final extraRaw = item.extras?['progress'];
+    final extraSeconds = extraRaw is int
+        ? extraRaw
+        : extraRaw is num
+            ? extraRaw.round()
+            : 0;
+    final savedSeconds = savedProgress?.inSeconds ?? 0;
+    final initialPosition = Duration(
+      seconds: extraSeconds >= savedSeconds ? extraSeconds : savedSeconds,
+    );
 
     try {
       if (_player.currentIndex == index && _player.audioSource != null) {
@@ -405,8 +412,28 @@ class PodcastAudioHandler extends BaseAudioHandler
 
     final currentItem = mediaItem.value;
     final currentId = currentItem?.id;
-    final currentPosition = _player.position;
+    var currentPosition = _player.position;
     final wasPlaying = _player.playing;
+
+    if (currentPosition.inMilliseconds < 1500) {
+      final extraRaw = currentItem?.extras?['progress'];
+      final extraSeconds = extraRaw is int
+          ? extraRaw
+          : extraRaw is num
+              ? extraRaw.round()
+              : 0;
+      if (extraSeconds > 0) {
+        currentPosition = Duration(seconds: extraSeconds);
+      } else {
+        final uuid = currentItem?.extras?['uuid'] ?? currentId;
+        if (uuid is String && uuid.isNotEmpty) {
+          final saved = await _progressStore.getProgress(uuid);
+          if (saved != null && saved.inSeconds > 0) {
+            currentPosition = saved;
+          }
+        }
+      }
+    }
 
     if (newIds.length > oldIds.length &&
         listEquals(oldIds, newIds.sublist(0, oldIds.length))) {

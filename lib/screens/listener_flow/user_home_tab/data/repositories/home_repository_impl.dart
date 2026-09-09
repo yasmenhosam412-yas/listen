@@ -17,6 +17,14 @@ class HomeRepositoryImpl extends HomeRepository {
     required this.localDataSourceHome,
   });
 
+  static const _catalogTtl = Duration(hours: 12);
+  static const _episodeTtl = Duration(hours: 24);
+  static const _remoteListenMinInterval = Duration(minutes: 2);
+
+  DateTime? _lastRemoteListenAt;
+  String? _lastRemoteListenKey;
+  int _lastRemoteListenSeconds = -1;
+
   @override
   Future<Either<Failure, UserCategoriesEntity>> getUserProfile(
     String uid,
@@ -44,7 +52,12 @@ class HomeRepositoryImpl extends HomeRepository {
 
     if (!forceRefresh) {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
-      if (cachedData != null && cachedData.podcastSeries.isNotEmpty) {
+      if (cachedData != null &&
+          cachedData.podcastSeries.isNotEmpty &&
+          await localDataSourceHome.isPodcastsCacheFresh(
+            cacheKey,
+            _catalogTtl,
+          )) {
         return Right(cachedData);
       }
     }
@@ -81,7 +94,9 @@ class HomeRepositoryImpl extends HomeRepository {
     final cacheKey = "genre_podcasts_${genreKey}_${lang}_${page}_$limitPerPage";
 
     final cached = await localDataSourceHome.getCachedPodcasts(cacheKey);
-    if (cached != null && cached.podcastSeries.isNotEmpty) {
+    if (cached != null &&
+        cached.podcastSeries.isNotEmpty &&
+        await localDataSourceHome.isPodcastsCacheFresh(cacheKey, _catalogTtl)) {
       return Right(cached);
     }
 
@@ -147,7 +162,12 @@ class HomeRepositoryImpl extends HomeRepository {
     if (!forceRefresh) {
       final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
       // A 1-item cache is usually an episode-uuid stub, not the full series.
-      if (cachedData != null && cachedData.length > 1) {
+      if (cachedData != null &&
+          cachedData.length > 1 &&
+          await localDataSourceHome.isEpisodesCacheFresh(
+            cacheKey,
+            _episodeTtl,
+          )) {
         return Right(cachedData);
       }
     }
@@ -221,14 +241,25 @@ class HomeRepositoryImpl extends HomeRepository {
         progress,
         duration: duration,
       );
-      try {
-        await remoteDataSource.saveLastListen(
-          uid,
-          lastEpisode,
-          progress,
-          duration: duration,
-        );
-      } catch (_) {}
+      final listenKey = '${uid}_${lastEpisode.uuid}';
+      final now = DateTime.now();
+      final shouldSyncRemote = _lastRemoteListenKey != listenKey ||
+          _lastRemoteListenAt == null ||
+          now.difference(_lastRemoteListenAt!) >= _remoteListenMinInterval ||
+          (progress.inSeconds - _lastRemoteListenSeconds).abs() >= 90;
+      if (shouldSyncRemote) {
+        try {
+          await remoteDataSource.saveLastListen(
+            uid,
+            lastEpisode,
+            progress,
+            duration: duration,
+          );
+          _lastRemoteListenAt = now;
+          _lastRemoteListenKey = listenKey;
+          _lastRemoteListenSeconds = progress.inSeconds;
+        } catch (_) {}
+      }
       return const Right(null);
     } on ServerFailure catch (failure) {
       return Left(ServerFailure(failure.message));
@@ -294,6 +325,7 @@ class HomeRepositoryImpl extends HomeRepository {
   @override
   Future<Either<Failure, LastListenEntity>> getLastListen(String uid) async {
     try {
+      final result = await localDataSourceHome.getLastListen(uid);
       final remoteData = await remoteDataSource.getLastListen(uid);
       if (remoteData != null) {
         final episodeMap = remoteData['episode'];
@@ -302,17 +334,21 @@ class HomeRepositoryImpl extends HomeRepository {
             Map<String, dynamic>.from(episodeMap),
           );
           if (episode.hasPlayableMedia) {
-            final progress = Duration(
+            var progress = Duration(
               milliseconds: _asMillis(remoteData['progress']),
             );
             final durationMs = _asMillis(remoteData['duration']);
+            if (result.episodeModel.uuid == episode.uuid &&
+                result.position > progress) {
+              progress = result.position;
+            }
             final entity = LastListenEntity(
               uid: uid,
               episodeModel: episode,
               position: progress,
               duration: durationMs > 0
                   ? Duration(milliseconds: durationMs)
-                  : null,
+                  : result.duration,
             );
             await localDataSourceHome.saveLastListen(
               uid,
@@ -325,7 +361,6 @@ class HomeRepositoryImpl extends HomeRepository {
         }
       }
 
-      final result = await localDataSourceHome.getLastListen(uid);
       return Right(result);
     } catch (e) {
       try {

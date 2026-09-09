@@ -10,6 +10,8 @@ class FavModel {
   final String? description;
   final String? source;
   final String? seriesId;
+  final String? podcastName;
+  final String? categoryName;
   final List<EpisodeModel> podcastSeries;
 
   FavModel({
@@ -21,6 +23,8 @@ class FavModel {
     required this.podcastSeries,
     this.source,
     this.seriesId,
+    this.podcastName,
+    this.categoryName,
   });
 
   factory FavModel.fromJson(Map<String, dynamic> json) {
@@ -55,6 +59,10 @@ class FavModel {
       podcastSeries: episodes,
       source: json['source'],
       seriesId: json['seriesId']?.toString() ?? json['userId']?.toString(),
+      podcastName: (json['podcastName'] ?? json['seriesName'] ?? '')
+          .toString()
+          .trim(),
+      categoryName: (json['categoryName'] ?? '').toString().trim(),
     );
   }
 
@@ -68,6 +76,10 @@ class FavModel {
       'source': source,
       'seriesId': seriesId,
       'userId': seriesId,
+      if ((podcastName ?? '').trim().isNotEmpty)
+        'podcastName': podcastName!.trim(),
+      if ((categoryName ?? '').trim().isNotEmpty)
+        'categoryName': categoryName!.trim(),
       'podcastSeries': podcastSeries.map((e) => e.toJson()).toList(),
     };
   }
@@ -80,6 +92,8 @@ class FavModel {
     String? description,
     String? source,
     String? seriesId,
+    String? podcastName,
+    String? categoryName,
     List<EpisodeModel>? podcastSeries,
   }) {
     return FavModel(
@@ -91,6 +105,8 @@ class FavModel {
       podcastSeries: podcastSeries ?? this.podcastSeries,
       source: source ?? this.source,
       seriesId: seriesId ?? this.seriesId,
+      podcastName: podcastName ?? this.podcastName,
+      categoryName: categoryName ?? this.categoryName,
     );
   }
 }

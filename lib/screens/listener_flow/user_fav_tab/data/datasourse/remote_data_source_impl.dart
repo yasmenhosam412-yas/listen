@@ -71,6 +71,10 @@ class RemoteDataSourceFavImpl extends RemoteDataSourceFav {
       "userId": seriesId.isNotEmpty ? seriesId : null,
       "contentType": episode.contentType.name,
       "source": episode.source,
+      if (episode.podcastName.trim().isNotEmpty)
+        "podcastName": episode.podcastName.trim(),
+      if (episode.categoryName.trim().isNotEmpty)
+        "categoryName": episode.categoryName.trim(),
     };
 
     if (doc.exists) {

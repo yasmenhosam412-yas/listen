@@ -1,19 +1,15 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
-import 'package:liste/main.dart';
+import 'package:liste/screens/listener_flow/clubs/club_pick_suggestion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_club_models.dart';
-import 'package:liste/screens/listener_flow/offline_library/offline_playback.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/data/models/fav_model.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
-import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:uuid/uuid.dart';
@@ -110,12 +106,25 @@ class ListeningClubDetailPage extends StatelessWidget {
     if (added == null) return;
     try {
       await _saveTimes(club, [...club.listenTimes, added]);
+      unawaited(
+        NotificationService().notifyClubListenTime(
+          clubId: club.id,
+          clubName: club.name,
+          listenTimeId: added.id,
+          weekday: added.weekday,
+          hour: added.hour,
+          minute: added.minute,
+          label: added.label,
+          memberIds: [...club.memberIds, club.ownerId],
+        ),
+      );
     } catch (e) {
       Toasts.displayToast(e.toString());
     }
   }
 
   Future<void> _addSuggestion(BuildContext context, ListeningClub club) async {
+    final taken = club.suggestions.map((s) => s.uuid).toSet();
     final episode = await showModalBottomSheet<EpisodeModel>(
       context: context,
       isScrollControlled: true,
@@ -123,7 +132,7 @@ class ListeningClubDetailPage extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => const _PickSuggestionSheet(),
+      builder: (_) => ClubPickSuggestionSheet(takenUuids: taken),
     );
     if (episode == null || !episode.hasPlayableMedia) return;
     if (club.suggestions.any((s) => s.uuid == episode.uuid)) return;
@@ -518,156 +527,6 @@ class _AddListenTimeDialogState extends State<_AddListenTimeDialog> {
           child: Text(AppTexts.saveChanges),
         ),
       ],
-    );
-  }
-}
-
-class _PickSuggestionSheet extends StatefulWidget {
-  const _PickSuggestionSheet();
-
-  @override
-  State<_PickSuggestionSheet> createState() => _PickSuggestionSheetState();
-}
-
-class _PickSuggestionSheetState extends State<_PickSuggestionSheet> {
-  @override
-  void initState() {
-    super.initState();
-    final fav = context.read<FavBloc>();
-    if (fav.state.favListEoisodes.isEmpty) {
-      fav.add(GetAllFav());
-    }
-  }
-
-  EpisodeModel? _nowPlaying() {
-    final item = audioHandler.mediaItem.value;
-    if (item == null) return null;
-    final uuid = (item.extras?['uuid'] as String? ?? '').trim();
-    final mediaUrl = OfflinePlayback.remoteUrlOf(item).trim();
-    if (uuid.isEmpty || mediaUrl.isEmpty) return null;
-    final contentTypeName = item.extras?['contentType'] as String?;
-    var contentType = ContentType.podcast;
-    if (contentTypeName != null) {
-      for (final t in ContentType.values) {
-        if (t.name == contentTypeName) {
-          contentType = t;
-          break;
-        }
-      }
-    }
-    return EpisodeModel(
-      uuid: uuid,
-      title: item.title,
-      description: item.displayDescription ?? '',
-      mediaUrl: mediaUrl,
-      imageUrl: item.artUri?.toString() ?? '',
-      source: item.extras?['source'] as String?,
-      userId: item.extras?['userId'] as String?,
-      contentType: contentType,
-      podcastName: (item.extras?['podcastName'] as String? ?? item.album ?? '')
-          .trim(),
-    );
-  }
-
-  List<EpisodeModel> _fromFavs(List<FavModel> favs) {
-    final seen = <String>{};
-    final episodes = <EpisodeModel>[];
-    void add(EpisodeModel episode) {
-      if (!episode.hasPlayableMedia || !seen.add(episode.uuid)) return;
-      episodes.add(episode);
-    }
-
-    for (final fav in favs) {
-      for (final episode in fav.podcastSeries) {
-        add(episode);
-      }
-      add(
-        EpisodeModel(
-          uuid: fav.uuid ?? '',
-          title: fav.subtitle ?? '',
-          description: fav.description ?? '',
-          mediaUrl: fav.audioUrl ?? '',
-          imageUrl: fav.imageUrl ?? '',
-          source: fav.source,
-          userId: fav.seriesId,
-          contentType:
-              (fav.audioUrl?.contains('youtube') == true ||
-                  fav.audioUrl?.contains('youtu.be') == true)
-              ? ContentType.youtube
-              : ContentType.audio,
-        ),
-      );
-    }
-    return episodes;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final nowPlaying = _nowPlaying();
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: BlocBuilder<FavBloc, FavState>(
-          builder: (context, state) {
-            final episodes = _fromFavs(state.favListEoisodes);
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  AppTexts.premiumClubPickEpisode,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: HomePageTheme.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (nowPlaying != null)
-                  ListTile(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    tileColor: HomePageTheme.surfaceMuted,
-                    leading: const Icon(Icons.play_circle_fill_rounded),
-                    title: Text(AppTexts.premiumClubFromNowPlaying),
-                    subtitle: Text(nowPlaying.title),
-                    onTap: () => Navigator.pop(context, nowPlaying),
-                  ),
-                if (episodes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    child: Text(
-                      AppTexts.premiumClubNoFavorites,
-                      style: TextStyle(color: HomePageTheme.inkMuted),
-                    ),
-                  )
-                else
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 320),
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: episodes.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 6),
-                      itemBuilder: (context, index) {
-                        final episode = episodes[index];
-                        return ListTile(
-                          title: Text(episode.title),
-                          subtitle: Text(
-                            episode.podcastName.isEmpty
-                                ? (episode.source ?? '')
-                                : episode.podcastName,
-                          ),
-                          onTap: () => Navigator.pop(context, episode),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 }

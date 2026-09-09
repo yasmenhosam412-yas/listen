@@ -132,10 +132,10 @@ class PlayerHeader extends StatelessWidget {
                         : CachedNetworkImage(
                             imageUrl: optimizedImageUrl,
                             fit: BoxFit.cover,
-                            memCacheWidth: 700,
-                            memCacheHeight: 700,
-                            maxWidthDiskCache: 900,
-                            maxHeightDiskCache: 900,
+                            memCacheWidth: 480,
+                            memCacheHeight: 480,
+                            maxWidthDiskCache: 640,
+                            maxHeightDiskCache: 640,
                             progressIndicatorBuilder: (context, url, progress) {
                               NetworkImageDebugLogger.onProgress(
                                 url: url,

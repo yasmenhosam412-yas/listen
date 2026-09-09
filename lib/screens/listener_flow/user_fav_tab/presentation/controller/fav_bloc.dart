@@ -70,6 +70,8 @@ class FavBloc extends Bloc<FavEvent, FavState> {
         seriesId: (event.episode.userId ?? '').trim().isNotEmpty
             ? event.episode.userId
             : event.episode.uuid,
+        podcastName: event.episode.podcastName,
+        categoryName: event.episode.categoryName,
       );
 
       final newEpisodes = List<FavModel>.from(state.favListEoisodes)
