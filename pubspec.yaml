@@ -29,18 +29,14 @@ dependencies:
   flutter_secure_storage: ^9.2.4
   cached_network_image: ^3.4.1
   skeletonizer: ^2.1.0+1
-  flutter_html: ^3.0.0
   just_audio: ^0.9.36
   audio_session: ^0.1.7
   shimmer: ^3.0.0
-  flutter_svg: ^2.2.1
-  uuid_v4: ^1.0.2
   file_picker: ^10.3.3
   syncfusion_flutter_pdf: ^32.1.20
   collection: ^1.19.1
   crypto: ^3.0.7
   audio_service: ^0.18.12
-  just_audio_background: ^0.0.1-beta.17
   shared_preferences: ^2.5.4
   bloc: ^9.2.0
   share_plus: ^7.2.1
@@ -67,7 +63,6 @@ dependencies:
   url_launcher: ^6.3.1
   google_sign_in: ^7.2.0
   supabase_flutter: ^2.16.0
-  google_mobile_ads: ^9.1.0
   in_app_purchase: ^3.2.3
   in_app_purchase_android: ^0.4.0
   flutter_inappwebview: ^6.1.5
