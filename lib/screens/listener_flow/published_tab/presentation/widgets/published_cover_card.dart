@@ -3,8 +3,10 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/deferred_grid_cover_image.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 
 class PublishedCoverCard extends StatelessWidget {
   const PublishedCoverCard({
@@ -15,6 +17,7 @@ class PublishedCoverCard extends StatelessWidget {
     required this.avgRating,
     required this.onTap,
     this.onAllEpisodes,
+    this.series,
     this.width = 140,
     this.itemKey,
     this.badge,
@@ -27,6 +30,7 @@ class PublishedCoverCard extends StatelessWidget {
   final double avgRating;
   final VoidCallback onTap;
   final VoidCallback? onAllEpisodes;
+  final PodcastSeriesModel? series;
   final double width;
   final String? itemKey;
   final String? badge;
@@ -106,32 +110,42 @@ class PublishedCoverCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (avgRating > 0)
+                  if (avgRating > 0 || series != null)
                     Positioned(
                       top: 8,
                       right: 8,
-                      child: IgnorePointer(
-                        child: _GlassPill(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 12,
-                                color: AppColors.amberTwo,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                avgRating.toStringAsFixed(1),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (avgRating > 0)
+                            IgnorePointer(
+                              child: _GlassPill(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.star_rounded,
+                                      size: 12,
+                                      color: AppColors.amberTwo,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      avgRating.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          if (series != null) ...[
+                            if (avgRating > 0) const SizedBox(height: 6),
+                            ShowWishlistMiniButton(series: series!),
+                          ],
+                        ],
                       ),
                     ),
                   Positioned(

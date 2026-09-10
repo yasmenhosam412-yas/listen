@@ -17,6 +17,7 @@ import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
 import 'package:liste/screens/listener_flow/offline_library/data/offline_library_store.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_store.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -110,6 +111,9 @@ class AppSessionReset {
     } catch (_) {}
     try {
       await EpisodeInteractionCache.instance.clear();
+    } catch (_) {}
+    try {
+      ShowWishlistStore.instance.resetMemory();
     } catch (_) {}
   }
 }

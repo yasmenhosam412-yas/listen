@@ -10,6 +10,7 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -88,6 +89,29 @@ class PodcastGridItem extends StatelessWidget {
     return document.body?.text.trim() ?? raw.trim();
   }
 
+  PodcastSeriesModel? _seriesFromEpisode() {
+    final uuid = (podcastSeriesUuid ?? '').trim();
+    final userId = (podcast.userId ?? '').trim();
+    final podcastName = podcast.podcastName.trim();
+    final title = _cleanTitle(podcast.title);
+    final name = podcastName.isNotEmpty ? podcastName : title;
+    if (uuid.isEmpty && userId.isEmpty && name.isEmpty) return null;
+    return PodcastSeriesModel(
+      uuid: uuid.isNotEmpty
+          ? uuid
+          : (userId.isNotEmpty ? userId : name.toLowerCase()),
+      name: name.isNotEmpty ? name : AppTexts.podcast,
+      description: '',
+      popularityRank: '0',
+      imageUrl: podcast.imageUrl,
+      episodes: allEpisodes,
+      genres: podcast.categoryName.trim().isEmpty
+          ? const []
+          : [podcast.categoryName.trim()],
+      userId: userId.isNotEmpty ? userId : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final rawImageUrl = podcast.imageUrl.trim();
@@ -104,6 +128,7 @@ class PodcastGridItem extends StatelessWidget {
     final title = _cleanTitle(podcastSeriesModel?.name ?? podcast.title);
     final episodeCount = allEpisodes.length;
     final hasEpisodes = episodeCount > 0;
+    final wishlistSeries = podcastSeriesModel ?? _seriesFromEpisode();
 
     return Material(
       color: Colors.transparent,
@@ -196,16 +221,24 @@ class PodcastGridItem extends StatelessWidget {
               Positioned(
                 top: 8,
                 right: 8,
-                child: _FavButton(
-                  isFav: isFav,
-                  onTap: () {
-                    context.read<FavBloc>().add(
-                      ToggleFavEvent(
-                        episode: podcast,
-                        podcastSerisec: allEpisodes,
-                      ),
-                    );
-                  },
+                child: Column(
+                  children: [
+                    _FavButton(
+                      isFav: isFav,
+                      onTap: () {
+                        context.read<FavBloc>().add(
+                          ToggleFavEvent(
+                            episode: podcast,
+                            podcastSerisec: allEpisodes,
+                          ),
+                        );
+                      },
+                    ),
+                    if (wishlistSeries != null) ...[
+                      const SizedBox(height: 6),
+                      ShowWishlistMiniButton(series: wishlistSeries),
+                    ],
+                  ],
                 ),
               ),
               Positioned(
@@ -288,6 +321,7 @@ class PodcastGridItem extends StatelessWidget {
   }
 
   void showEpisodesDialog(BuildContext context) {
+    final series = podcastSeriesModel ?? _seriesFromEpisode();
     PodcastEpisodesSheet.show(
       context,
       seriesUuid: podcastSeriesUuid,
@@ -298,6 +332,7 @@ class PodcastGridItem extends StatelessWidget {
         return (podcastSeriesModel?.imageUrl ?? '').trim();
       }(),
       onSelected: onSelected,
+      series: series,
     );
   }
 }
@@ -310,6 +345,7 @@ class PodcastEpisodesSheet {
     required String seriesCoverUrl,
     required void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
         onSelected,
+    PodcastSeriesModel? series,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -323,6 +359,7 @@ class PodcastEpisodesSheet {
             initialEpisodes: initialEpisodes,
             seriesCoverUrl: seriesCoverUrl,
             onSelected: onSelected,
+            series: series,
           ),
         );
       },
@@ -459,12 +496,14 @@ class _EpisodesDialogContent extends StatefulWidget {
   final String seriesCoverUrl;
   final void Function(EpisodeModel episode, List<EpisodeModel> queueEpisodes)
   onSelected;
+  final PodcastSeriesModel? series;
 
   const _EpisodesDialogContent({
     required this.podcastSeriesUuid,
     required this.initialEpisodes,
     required this.seriesCoverUrl,
     required this.onSelected,
+    this.series,
   });
 
   @override
@@ -640,6 +679,8 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         ],
                       ),
                     ),
+                    if (widget.series != null)
+                      ShowWishlistIconButton(series: widget.series!),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: Icon(

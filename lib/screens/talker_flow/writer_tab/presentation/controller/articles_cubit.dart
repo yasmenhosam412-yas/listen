@@ -50,7 +50,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
         super(const ArticlesState());
 
   final ArticlesStore _store;
-  final Set<String> _viewedIds = <String>{};
+  static final Set<String> _recordedViewKeys = <String>{};
   bool _mineOnly = false;
   String? _authorId;
 
@@ -292,14 +292,26 @@ class ArticlesCubit extends Cubit<ArticlesState> {
   }
 
   Future<void> recordView(String articleId) async {
-    if (articleId.isEmpty || !_viewedIds.add(articleId)) return;
+    if (articleId.isEmpty) return;
+    final uid = _viewerId ?? '';
+    final key = '$uid:$articleId';
+    if (!_recordedViewKeys.add(key)) return;
+
     final current = _byId(articleId);
-    if (current != null) {
-      _replace(current.copyWith(viewsCount: current.viewsCount + 1));
+    if (current != null && uid.isNotEmpty && current.authorId == uid) {
+      return;
     }
+
     try {
-      await _store.recordView(articleId);
-    } catch (_) {}
+      final counted = await _store.recordView(articleId, uid: uid);
+      if (!counted) return;
+      final latest = _byId(articleId);
+      if (latest != null) {
+        _replace(latest.copyWith(viewsCount: latest.viewsCount + 1));
+      }
+    } catch (_) {
+      _recordedViewKeys.remove(key);
+    }
   }
 
   Article? _byId(String id) {

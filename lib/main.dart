@@ -246,6 +246,31 @@ class _MainAppState extends State<MainApp> {
   void _handleLink(String link) {
     try {
       final uri = Uri.parse(link);
+      final clubId = (uri.queryParameters['clubId'] ?? '').trim();
+      final open = (uri.queryParameters['open'] ?? '').trim();
+      final isClubLink = clubId.isNotEmpty ||
+          open == 'clubs' ||
+          (uri.scheme == 'liste' && uri.host == 'club');
+
+      if (isClubLink) {
+        var id = clubId;
+        if (id.isEmpty && uri.pathSegments.isNotEmpty) {
+          id = uri.pathSegments.last;
+        }
+        Future.delayed(const Duration(milliseconds: 500), () {
+          if (!mounted) return;
+          if (FirebaseAuth.instance.currentUser != null) {
+            final query = id.isEmpty
+                ? '${Routes.listenerHome}?open=clubs'
+                : '${Routes.listenerHome}?open=clubs&clubId=$id';
+            AppRouter.instance.router.go(query);
+          } else {
+            AppRouter.instance.router.go(Routes.login);
+          }
+        });
+        return;
+      }
+
       String? uuid;
       final type = uri.queryParameters['type'] ?? "";
       final channelId = uri.queryParameters['channelId'] ?? "";

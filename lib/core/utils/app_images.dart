@@ -7,4 +7,5 @@ class AppImages {
   static const String headphones = 'assets/icons/headphones.webp';
   static const String noImage = 'assets/icons/logo.png';
   static const String reminderyAppIcon = 'assets/icons/remindery.webp';
+  static const String pocketlyAppIcon = 'assets/icons/pocketly.webp';
 }

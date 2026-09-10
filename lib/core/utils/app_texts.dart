@@ -624,6 +624,12 @@ class AppTexts {
 
   static String get reminderyBannerAd => "remindery_banner_ad".tr();
 
+  static String get pocketlyBannerTitle => "pocketly_banner_title".tr();
+
+  static String get pocketlyBannerSubtitle => "pocketly_banner_subtitle".tr();
+
+  static String get pocketlyBannerCta => "pocketly_banner_cta".tr();
+
   static String get switchToCreator => "switch_to_creator".tr();
 
   static String get items => "items".tr();
@@ -1006,6 +1012,8 @@ class AppTexts {
   static String get couldNotOpenThisVideo => "could_not_open_this_video".tr();
 
   static String get darkMode => "dark_mode".tr();
+
+  static String get lightMode => "light_mode".tr();
 
   static String get appearance => "appearance".tr();
 
@@ -1981,6 +1989,16 @@ class AppTexts {
   static String get useDraft => "use_draft".tr();
 
   static String get premiumFeatureLocked => "premium_feature_locked".tr();
+  static String get wishlistTitle => "wishlist_title".tr();
+  static String get wishlistTile => "wishlist_tile".tr();
+  static String get wishlistEmpty => "wishlist_empty".tr();
+  static String get wishlistSaved => "wishlist_saved".tr();
+  static String get wishlistRemoved => "wishlist_removed".tr();
+  static String get wishlistSave => "wishlist_save".tr();
+  static String get wishlistSavedAction => "wishlist_saved_action".tr();
+  static String wishlistCount(int n) =>
+      "wishlist_count".tr(namedArgs: {'n': '$n'});
+
   static String get premiumPlaylists => "premium_playlists".tr();
   static String get premiumPlaylistsLocked => "premium_playlists_locked".tr();
   static String get premiumPlaylistsEmpty => "premium_playlists_empty".tr();
@@ -2101,6 +2119,19 @@ class AppTexts {
       "premium_club_time_label_hint".tr();
   static String get premiumClubWeekday => "premium_club_weekday".tr();
   static String get premiumClubClock => "premium_club_clock".tr();
+  static String get clubInvite => "club_invite".tr();
+  static String get clubInviteTile => "club_invite_tile".tr();
+  static String get clubInviteEmpty => "club_invite_empty".tr();
+  static String get clubInvitePickPeople => "club_invite_pick_people".tr();
+  static String get clubInviteNotifTitle => "club_invite_notif_title".tr();
+  static String clubInviteNotifBody(String name, String club) =>
+      "club_invite_notif_body".tr(namedArgs: {'name': name, 'club': club});
+  static String clubInviteSent(String name) =>
+      "club_invite_sent".tr(namedArgs: {'name': name});
+  static String clubInviteShare(String name, String url) =>
+      "club_invite_share".tr(namedArgs: {'name': name, 'url': url});
+  static String get dailyReciter => "daily_reciter".tr();
+  static String get dailyReciterTile => "daily_reciter_tile".tr();
   static String get premiumBadges => "premium_badges".tr();
   static String get premiumBadgesLocked => "premium_badges_locked".tr();
   static String get premiumBadgeStreak30 => "premium_badge_streak_30".tr();

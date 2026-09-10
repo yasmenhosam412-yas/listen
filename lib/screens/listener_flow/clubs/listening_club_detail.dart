@@ -8,6 +8,7 @@ import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/clubs/club_invite.dart';
 import 'package:liste/screens/listener_flow/clubs/club_pick_suggestion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_club_models.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -189,6 +190,11 @@ class ListeningClubDetailPage extends StatelessWidget {
             appBar: AppBar(
               title: Text(club.name),
               actions: [
+                IconButton(
+                  tooltip: AppTexts.clubInvite,
+                  onPressed: () => openClubInviteSheet(context, club: club),
+                  icon: const Icon(Icons.person_add_alt_1_rounded),
+                ),
                 if (admin)
                   IconButton(
                     tooltip: AppTexts.premiumClubDelete,

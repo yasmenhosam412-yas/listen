@@ -9,6 +9,7 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 
 class ChannelInfo extends StatelessWidget {
   final PodcastSeriesModel series;
@@ -120,12 +121,22 @@ class ChannelInfo extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              _ChannelActionButton(
-                icon: Icons.star_outline_rounded,
-                label: AppTexts.rate,
-                isPrimary: true,
-                fillWidth: true,
-                onTap: () => _showRatingDialog(context),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ChannelActionButton(
+                      icon: Icons.star_outline_rounded,
+                      label: AppTexts.rate,
+                      isPrimary: true,
+                      fillWidth: true,
+                      onTap: () => _showRatingDialog(context),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ShowWishlistActionButton(series: series),
+                  ),
+                ],
               ),
             ],
           ),

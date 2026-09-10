@@ -138,6 +138,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           label: AppTexts.notificationKindCheer,
         );
       case 'listening_club':
+      case 'club_invite':
         return _NoticeStyle(
           icon: Icons.groups_rounded,
           accent: const Color(0xFF7B2CBF),
@@ -190,6 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     final clubId = payload['clubId'];
     if (kind == 'listening_club' ||
+        kind == 'club_invite' ||
         (clubId != null && clubId.toString().isNotEmpty)) {
       NotificationService.navigateFromNotificationPayload(payload);
       return;

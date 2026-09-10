@@ -619,7 +619,7 @@ class PodcastHomePageAllCategoriesState
                                 onOpenEpisodes: _openTalkerSeries,
                               ),
                             ),
-                            const SliverToBoxAdapter(child: HomeReminderyAd()),
+                            const SliverToBoxAdapter(child: HomeSisterAppsAd()),
                             HomeCategorySections(
                               lang: _getLangCode(),
                               favedCats: favedCats,

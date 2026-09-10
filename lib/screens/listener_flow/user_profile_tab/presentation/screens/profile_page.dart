@@ -25,7 +25,6 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/interests_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/premium_badges_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_articles_sheet.dart';
@@ -248,8 +247,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                           ),
                           const SizedBox(height: 16),
                           ListeningStreakCard(key: ValueKey(_streakRefreshKey)),
-                          const SizedBox(height: 16),
-                          const PremiumBadgesFromStreak(),
                           const SizedBox(height: 16),
                           const HomeTopListeners(padding: EdgeInsets.zero),
                           const SizedBox(height: 20),

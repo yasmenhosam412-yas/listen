@@ -12,6 +12,8 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/suggest_episode.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_store.dart';
 import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -23,16 +25,40 @@ class PlayerActions extends StatelessWidget {
   final EpisodeModel displayEpisode;
   final String source;
   final String cleanedTitle;
+  final List<EpisodeModel> queue;
 
   const PlayerActions({
     super.key,
     required this.displayEpisode,
     required this.source,
     required this.cleanedTitle,
+    this.queue = const [],
   });
+
+  PodcastSeriesModel? _seriesForWishlist() {
+    final uuid = (displayEpisode.userId ?? '').trim();
+    final name = displayEpisode.podcastName.trim().isNotEmpty
+        ? displayEpisode.podcastName.trim()
+        : cleanedTitle.trim();
+    if (uuid.isEmpty && name.isEmpty) return null;
+    return PodcastSeriesModel(
+      uuid: uuid.isNotEmpty ? uuid : displayEpisode.uuid,
+      name: name.isNotEmpty ? name : AppTexts.podcast,
+      description: '',
+      popularityRank: '0',
+      imageUrl: displayEpisode.imageUrl,
+      episodes: queue.isNotEmpty ? queue : [displayEpisode],
+      genres: displayEpisode.categoryName.trim().isEmpty
+          ? const []
+          : [displayEpisode.categoryName.trim()],
+      userId: uuid.isNotEmpty ? uuid : null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    ShowWishlistStore.instance.ensureLoaded();
+    final wishlistSeries = _seriesForWishlist();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -62,6 +88,23 @@ class PlayerActions extends StatelessWidget {
               );
             },
           ),
+          if (wishlistSeries != null)
+            ValueListenableBuilder<List<ShowWishlistItem>>(
+              valueListenable: ShowWishlistStore.instance.items,
+              builder: (context, _, _) {
+                final saved =
+                    ShowWishlistStore.instance.containsSeries(wishlistSeries);
+                return _ActionButton(
+                  icon: saved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  label: saved
+                      ? AppTexts.wishlistSavedAction
+                      : AppTexts.wishlistSave,
+                  onTap: () => toggleShowWishlist(context, wishlistSeries),
+                );
+              },
+            ),
           _ActionButton(
             icon: Icons.ios_share_rounded,
             label: AppTexts.share,

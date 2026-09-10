@@ -285,3 +285,55 @@ List<EpisodeModel> quranQueueFor(EpisodeModel selected) {
   if (!isQuranEpisode(selected)) return const [];
   return allQuranSurahEpisodes(reciter: reciterForEpisode(selected));
 }
+
+class DailyQuranPick {
+  const DailyQuranPick({required this.surah, required this.reciter});
+
+  final int surah;
+  final QuranReciter reciter;
+
+  EpisodeModel get episode => episodeForSurah(surah, reciter: reciter);
+
+  List<EpisodeModel> get queue => allQuranSurahEpisodes(reciter: reciter);
+
+  String subtitle(BuildContext context) {
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final surahName = isAr
+        ? quran.getSurahNameArabic(surah)
+        : quran.getSurahName(surah);
+    return '$surahName · ${reciter.nameFor(context)}';
+  }
+}
+
+DailyQuranPick dailyQuranPick({
+  required bool isPremium,
+  DateTime? now,
+}) {
+  final date = now ?? DateTime.now();
+  final day = DateTime(date.year, date.month, date.day)
+      .difference(DateTime(date.year))
+      .inDays;
+  final reciters = quranReciters
+      .where((reciter) => !reciter.isLockedFor(isPremium))
+      .toList();
+  final reciter = reciters.isEmpty
+      ? kDefaultQuranReciter
+      : reciters[day % reciters.length];
+  return DailyQuranPick(
+    surah: (day % 114) + 1,
+    reciter: reciter,
+  );
+}
+
+Future<void> playDailyQuran({
+  required bool isPremium,
+  required void Function(
+    EpisodeModel episode,
+    Duration progress,
+    List<EpisodeModel> episodes,
+  ) onPlay,
+}) async {
+  await QuranReciterStore.load();
+  final pick = dailyQuranPick(isPremium: isPremium);
+  onPlay(pick.episode, Duration.zero, pick.queue);
+}

@@ -10,6 +10,7 @@ import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 
 class TalkerEpisodesSheet {
   static Future<void> show(
@@ -138,6 +139,7 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
                         ],
                       ),
                     ),
+                    ShowWishlistIconButton(series: series),
                     if (onOpenChannel != null)
                       IconButton(
                         tooltip: AppTexts.podcast,

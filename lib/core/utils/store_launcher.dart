@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 const String listePlayStorePackageId = 'com.yasmen.liste';
 const String joyPlayStorePackageId = 'com.yasmen.joy';
 const String reminderyPlayStorePackageId = 'com.yasmen.remindery';
+const String pocketlyPlayStorePackageId = 'com.yasmen.pocketly';
 
 const String listePlayStoreWebUrl =
     'https://play.google.com/store/apps/details?id=$listePlayStorePackageId';
@@ -16,6 +17,9 @@ const String joyPlayStoreWebUrl =
 
 const String reminderyPlayStoreWebUrl =
     'https://play.google.com/store/apps/details?id=$reminderyPlayStorePackageId';
+
+const String pocketlyPlayStoreWebUrl =
+    'https://play.google.com/store/apps/details?id=$pocketlyPlayStorePackageId';
 
 const MethodChannel _playStoreChannel = MethodChannel('com.yasmen.liste/play_store');
 
@@ -44,6 +48,10 @@ Future<bool> openJoyOnPlayStore() =>
 /// Opens the Remindery app install page in Google Play.
 Future<bool> openReminderyOnPlayStore() =>
     openAppOnPlayStore(reminderyPlayStorePackageId);
+
+/// Opens the Pocketly app install page in Google Play.
+Future<bool> openPocketlyOnPlayStore() =>
+    openAppOnPlayStore(pocketlyPlayStorePackageId);
 
 Future<bool> openAppOnPlayStore(String packageId) async {
   if (Platform.isAndroid) {

@@ -41,6 +41,7 @@ class HomePopularGridSliver extends StatelessWidget {
               favUUIDS: favUuids,
               onSelected: onSelected,
               avgRating: series.avgRating > 0 ? series.avgRating : null,
+              podcastSeriesModel: series,
               hideEpisodes: false,
             );
           },

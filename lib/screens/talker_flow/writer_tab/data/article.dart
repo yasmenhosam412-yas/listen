@@ -192,6 +192,7 @@ class Article {
       if (isNew) 'viewsCount': 0,
       if (isNew) 'likedBy': <String>[],
       if (isNew) 'commentedBy': <String>[],
+      if (isNew) 'viewedBy': <String>[],
       if (sourceEpisodeId.trim().isNotEmpty)
         'sourceEpisodeId': sourceEpisodeId.trim(),
       if (sourceEpisodeTitle.trim().isNotEmpty)

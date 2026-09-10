@@ -434,6 +434,7 @@ class _PublishedTabState extends State<PublishedTab>
                                         ),
                                         avgRating: series.avgRating,
                                         badge: AppTexts.featured,
+                                        series: series,
                                         onTap: () => _openChannelDetails(series),
                                       );
                                     },
@@ -565,6 +566,7 @@ class _PublishedCategorySection extends StatelessWidget {
                   imageUrl: series.imageUrl,
                   episodeCount: episodeCountFor(series),
                   avgRating: series.avgRating,
+                  series: series,
                   onTap: () => onSeriesTap(series),
                 );
               },

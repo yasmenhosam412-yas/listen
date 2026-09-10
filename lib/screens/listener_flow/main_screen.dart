@@ -1205,10 +1205,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
                               color: Colors.white,
                             ),
                           )
-                        : Image.asset(
-                            AppImages.headphones,
-                            width: 36,
-                            height: 36,
+                        : Padding(
+                            padding: const EdgeInsets.all(13),
+                            child: Image.asset(
+                              AppImages.headphones,
+                              fit: BoxFit.contain,
+                              color: Colors.white,
+                              colorBlendMode: BlendMode.srcIn,
+                              filterQuality: FilterQuality.medium,
+                            ),
                           ),
                   ),
                 ),

@@ -208,6 +208,7 @@ class _CategoryRail extends StatelessWidget {
                     episodeCount: item.episodes.length,
                     avgRating: item.avgRating,
                     width: 128,
+                    series: item,
                     onTap: () {
                       final episode = representativeEpisodeForSeries(item);
                       onSelected(episode, item.episodes);
@@ -219,6 +220,7 @@ class _CategoryRail extends StatelessWidget {
                         initialEpisodes: item.episodes,
                         seriesCoverUrl: coverUrlForSeries(item),
                         onSelected: onSelected,
+                        series: item,
                       );
                     },
                   );

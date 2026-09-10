@@ -144,11 +144,41 @@ class ArticlesStore {
     );
   }
 
-  Future<void> recordView(String articleId) {
-    return _col.doc(articleId).set(
-      {'viewsCount': FieldValue.increment(1)},
-      SetOptions(merge: true),
-    );
+  /// Returns `true` when this viewer counted as a new view.
+  Future<bool> recordView(String articleId, {String uid = ''}) async {
+    if (articleId.isEmpty) return false;
+    final ref = _col.doc(articleId);
+
+    if (uid.isEmpty) {
+      await ref.set(
+        {'viewsCount': FieldValue.increment(1)},
+        SetOptions(merge: true),
+      );
+      return true;
+    }
+
+    return _firestore.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data() ?? const <String, dynamic>{};
+      final authorId = (data['authorId'] ?? '').toString();
+      if (authorId == uid) return false;
+
+      final viewedBy = List<String>.from(
+        (data['viewedBy'] as List?)?.map((e) => e.toString()) ?? const [],
+      );
+      if (viewedBy.contains(uid)) return false;
+
+      viewedBy.add(uid);
+      tx.set(
+        ref,
+        {
+          'viewedBy': viewedBy,
+          'viewsCount': FieldValue.increment(1),
+        },
+        SetOptions(merge: true),
+      );
+      return true;
+    });
   }
 
   int _byUpdated(Article a, Article b) {

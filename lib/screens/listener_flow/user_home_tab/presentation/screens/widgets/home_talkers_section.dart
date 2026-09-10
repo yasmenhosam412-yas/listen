@@ -192,6 +192,7 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
                         episodeCount: _displayEpisodes(item).length,
                         avgRating: item.avgRating,
                         width: 128,
+                        series: opened,
                         onTap: () => widget.onPlaySeries(opened),
                         onAllEpisodes: () => widget.onOpenEpisodes(opened),
                       );

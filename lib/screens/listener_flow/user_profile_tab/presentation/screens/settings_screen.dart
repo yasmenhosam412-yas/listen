@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
-import 'package:liste/core/monetization/premium_profile_card.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
@@ -18,7 +18,6 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
-import 'package:liste/screens/admin_flow/stories/story_admin_access.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
@@ -26,7 +25,6 @@ import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_shell.
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_event.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_state.dart';
@@ -154,142 +152,174 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Theme(
         data: HomePageTheme.pageTheme(context),
         child: Scaffold(
-        backgroundColor: HomePageTheme.canvas,
-        body: Stack(
-          children: [
-            Positioned(
-              top: -80,
-              right: -40,
-              child: IgnorePointer(
-                child: Container(
-                  width: 200,
-                  height: 200,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppColors.primary.withValues(
-                          alpha: HomePageTheme.isDark ? 0.2 : 0.14,
-                        ),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(
-              child: Column(
-                children: [
-                  _SettingsAppBar(title: AppTexts.settings),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                      physics: const BouncingScrollPhysics(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          HomeSectionHeader(title: AppTexts.premium),
-                          const SizedBox(height: 12),
-                          const PremiumProfileCard(),
-                          const SizedBox(height: 28),
-                          HomeSectionHeader(title: AppTexts.appearance),
-                          const SizedBox(height: 12),
-                          const _AppearanceCard(),
-                          const SizedBox(height: 28),
-                          HomeSectionHeader(title: AppTexts.changeProfileInfo),
-                          const SizedBox(height: 18),
-                          _ProfileCard(
-                            imageFile: _imageFile,
-                            networkImage: widget.userModel.image,
-                            usernameController: _usernameController,
-                            onPickImage: _pickImage,
-                            onSave: _saveChanges,
+          backgroundColor: HomePageTheme.canvas,
+          body: Stack(
+            children: [
+              Positioned(
+                top: -90,
+                right: -50,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 240,
+                    height: 240,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.primary.withValues(
+                            alpha: HomePageTheme.isDark ? 0.22 : 0.16,
                           ),
-                          const SizedBox(height: 28),
-                          HomeSectionHeader(title: AppTexts.interests),
-                          const SizedBox(height: 18),
-                          _InterestsCard(
-                            selected: _selectedCategories,
-                            onToggle: _toggleCategory,
-                            onSave: _saveCategories,
-                            onSaved: _onCategoriesSaved,
-                          ),
-                          const SizedBox(height: 28),
-                          HomeSectionHeader(title: AppTexts.changePassword),
-                          const SizedBox(height: 18),
-                          _PasswordCard(
-                            oldPassController: _oldPassController,
-                            newPassController: _newPassController,
-                            confirmPassController: _confirmPassController,
-                          ),
-                          const SizedBox(height: 28),
-                          HomeSectionHeader(title: AppTexts.account),
-                          const SizedBox(height: 12),
-                          _AccountActionsCard(
-                            showStoryAdmin: StoryAdminAccess.currentUserAllowed,
-                            onStoryAdmin: () =>
-                                context.push(Routes.adminStories),
-                            onLogout: _handleLogout,
-                            onDelete: _handleDeleteAccount,
-                            loggingOut: _loggingOut,
-                          ),
+                          Colors.transparent,
                         ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-            if (_loggingOut)
-              const ModalBarrier(
-                dismissible: false,
-                color: Color(0x66000000),
-              ),
-            if (_loggingOut)
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 22,
-                  ),
-                  decoration: BoxDecoration(
-                    color: HomePageTheme.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.18),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
+              Positioned(
+                bottom: 40,
+                left: -80,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 220,
+                    height: 220,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          AppColors.primary2.withValues(
+                            alpha: HomePageTheme.isDark ? 0.16 : 0.1,
+                          ),
+                          Colors.transparent,
+                        ],
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 3,
-                          color: AppColors.primary2,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        AppTexts.pleaseWait,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: HomePageTheme.inkPrimary,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-          ],
+              SafeArea(
+                child: Column(
+                  children: [
+                    const _SettingsAppBar(),
+                    Expanded(
+                      child: CustomScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+                            sliver: SliverList(
+                              delegate: SliverChildListDelegate([
+                                _IdentityHero(
+                                  imageFile: _imageFile,
+                                  networkImage: widget.userModel.image,
+                                  usernameController: _usernameController,
+                                  email: widget.userModel.email,
+                                  onPickImage: _pickImage,
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.appearance,
+                                  child: const _AppearanceCard(),
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.changeProfileInfo,
+                                  child: _ProfileCard(
+                                    usernameController: _usernameController,
+                                    onSave: _saveChanges,
+                                  ),
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.interests,
+                                  trailing: Text(
+                                    '${_selectedCategories.length}/$_maxCategories',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: HomePageTheme.inkMuted,
+                                    ),
+                                  ),
+                                  child: _InterestsCard(
+                                    selected: _selectedCategories,
+                                    onToggle: _toggleCategory,
+                                    onSave: _saveCategories,
+                                    onSaved: _onCategoriesSaved,
+                                  ),
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.changePassword,
+                                  child: _PasswordCard(
+                                    oldPassController: _oldPassController,
+                                    newPassController: _newPassController,
+                                    confirmPassController:
+                                        _confirmPassController,
+                                  ),
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.account,
+                                  child: _AccountActionsCard(
+                                    onLogout: _handleLogout,
+                                    onDelete: _handleDeleteAccount,
+                                    loggingOut: _loggingOut,
+                                  ),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_loggingOut)
+                const ModalBarrier(
+                  dismissible: false,
+                  color: Color(0x66000000),
+                ),
+              if (_loggingOut)
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 22,
+                    ),
+                    decoration: BoxDecoration(
+                      color: HomePageTheme.surface,
+                      borderRadius: BorderRadius.circular(
+                        HomePageTheme.radiusLg,
+                      ),
+                      boxShadow: HomePageTheme.heroShadow,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: AppColors.primary2,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          AppTexts.pleaseWait,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -353,7 +383,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return AlertDialog(
               backgroundColor: HomePageTheme.surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
               ),
               title: Text(
                 AppTexts.reLoginRequired,
@@ -431,26 +461,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
 }
 
 class _SettingsAppBar extends StatelessWidget {
-  const _SettingsAppBar({required this.title});
-
-  final String title;
+  const _SettingsAppBar();
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 16, 4),
+      padding: const EdgeInsets.fromLTRB(12, 6, 16, 8),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => context.pop(),
-            icon: Icon(
-              Icons.arrow_back_rounded,
-              color: HomePageTheme.inkPrimary,
+          Material(
+            color: HomePageTheme.surface,
+            shape: const CircleBorder(),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => context.pop(),
+              child: Ink(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: HomePageTheme.hairline),
+                ),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  color: HomePageTheme.inkPrimary,
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 12),
           Text(
-            title,
+            AppTexts.settings,
             style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -464,33 +505,213 @@ class _SettingsAppBar extends StatelessWidget {
   }
 }
 
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({
+    required this.title,
+    required this.child,
+    this.trailing,
+  });
+
+  final String title;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.4,
+                    color: HomePageTheme.inkMuted,
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    );
+  }
+}
+
 class _SettingsCard extends StatelessWidget {
-  const _SettingsCard({required this.child});
+  const _SettingsCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+  });
 
   final Widget child;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: padding,
       decoration: BoxDecoration(
         color: HomePageTheme.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
         border: Border.all(color: HomePageTheme.hairline),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: HomePageTheme.isDark ? 0.22 : 0.04,
-            ),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: HomePageTheme.cardShadow,
       ),
       child: child,
     );
   }
+}
+
+class _IdentityHero extends StatelessWidget {
+  const _IdentityHero({
+    required this.imageFile,
+    required this.networkImage,
+    required this.usernameController,
+    required this.email,
+    required this.onPickImage,
+  });
+
+  final File? imageFile;
+  final String networkImage;
+  final TextEditingController usernameController;
+  final String email;
+  final VoidCallback onPickImage;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: onPickImage,
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.28),
+                      width: 2.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.16),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: CircleAvatar(
+                    radius: 40,
+                    backgroundColor: HomePageTheme.surfaceMuted,
+                    child: ClipOval(
+                      child: imageFile != null
+                          ? Image.file(
+                              imageFile!,
+                              height: 80,
+                              width: 80,
+                              fit: BoxFit.cover,
+                            )
+                          : CachedNetworkImage(
+                              imageUrl: networkImage,
+                              height: 80,
+                              width: 80,
+                              fit: BoxFit.cover,
+                              placeholder: (context, url) =>
+                                  Container(color: HomePageTheme.surfaceMuted),
+                              errorWidget: (context, url, error) => const Icon(
+                                Icons.person_rounded,
+                                size: 36,
+                                color: AppColors.primary2,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [AppColors.primary, AppColors.primary2],
+                      ),
+                      border: Border.all(
+                        color: HomePageTheme.surface,
+                        width: 2.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.camera_alt_rounded,
+                      color: Colors.white,
+                      size: 13,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: usernameController,
+              builder: (context, _) {
+                final name = usernameController.text.trim().isEmpty
+                    ? widgetEmailFallback
+                    : usernameController.text.trim();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: HomePageTheme.inkPrimary,
+                      ),
+                    ),
+                    if (email.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: HomePageTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String get widgetEmailFallback =>
+      email.isNotEmpty ? email : AppTexts.username;
 }
 
 class _AppearanceCard extends StatelessWidget {
@@ -500,45 +721,106 @@ class _AppearanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return _SettingsCard(
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              gradient: LinearGradient(
-                colors: [
-                  AppColors.primary.withValues(alpha: 0.18),
-                  AppColors.primary2.withValues(alpha: 0.12),
-                ],
+    return Row(
+      children: [
+        Expanded(
+          child: _ThemeTile(
+            selected: !isDark,
+            icon: Icons.light_mode_rounded,
+            label: AppTexts.lightMode,
+            onTap: () => _setTheme(context, dark: false),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _ThemeTile(
+            selected: isDark,
+            icon: Icons.dark_mode_rounded,
+            label: AppTexts.darkMode,
+            onTap: () => _setTheme(context, dark: true),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _setTheme(BuildContext context, {required bool dark}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (isDark == dark) return;
+    HapticFeedback.selectionClick();
+    context.read<ThemeCubit>().toggleTheme(dark);
+  }
+}
+
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({
+    required this.selected,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(
+                    alpha: HomePageTheme.isDark ? 0.18 : 0.12,
+                  )
+                : HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+            border: Border.all(
+              color: selected ? AppColors.primary : HomePageTheme.hairline,
+              width: selected ? 1.6 : 1,
+            ),
+            boxShadow: selected ? const [] : HomePageTheme.cardShadow,
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected
+                      ? AppColors.primary
+                      : HomePageTheme.surfaceMuted,
+                ),
+                child: Icon(
+                  icon,
+                  color: selected ? Colors.white : HomePageTheme.inkMuted,
+                  size: 22,
+                ),
               ),
-            ),
-            child: Icon(
-              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-              color: AppColors.primary2,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              AppTexts.darkMode,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 15,
-                color: HomePageTheme.inkPrimary,
+              const SizedBox(height: 10),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: selected
+                      ? AppColors.primary2
+                      : HomePageTheme.inkPrimary,
+                ),
               ),
-            ),
+            ],
           ),
-          Switch.adaptive(
-            value: isDark,
-            activeThumbColor: AppColors.primary2,
-            onChanged: (value) {
-              context.read<ThemeCubit>().toggleTheme(value);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -567,7 +849,7 @@ class _InterestsCard extends StatelessWidget {
             AppTexts.editInterestsHint,
             style: TextStyle(
               fontSize: 13,
-              height: 1.3,
+              height: 1.35,
               color: HomePageTheme.inkMuted,
             ),
           ),
@@ -577,42 +859,14 @@ class _InterestsCard extends StatelessWidget {
             runSpacing: 8,
             children: ListeningCategory.values.map((cat) {
               final isSelected = selected.contains(cat.name);
-              return FilterChip(
-                label: Text(cat.displayName),
+              return _InterestChip(
+                label: cat.displayName,
                 selected: isSelected,
-                showCheckmark: false,
-                onSelected: (value) => onToggle(cat.name, value),
-                labelStyle: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: isSelected ? Colors.white : HomePageTheme.inkPrimary,
-                ),
-                selectedColor: AppColors.primary,
-                backgroundColor: HomePageTheme.canvas,
-                side: BorderSide(
-                  color: isSelected
-                      ? AppColors.primary
-                      : HomePageTheme.hairline,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
+                onTap: () => onToggle(cat.name, !isSelected),
               );
             }).toList(),
           ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: Text(
-              '${selected.length}/5',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: HomePageTheme.inkMuted,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           BlocConsumer<ProfileBloc, ProfileState>(
             listenWhen: (previous, current) =>
                 previous.categoriesEditState != current.categoriesEditState,
@@ -645,19 +899,55 @@ class _InterestsCard extends StatelessWidget {
   }
 }
 
+class _InterestChip extends StatelessWidget {
+  const _InterestChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : HomePageTheme.surfaceMuted,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? AppColors.primary : HomePageTheme.hairline,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : HomePageTheme.inkPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
-    required this.imageFile,
-    required this.networkImage,
     required this.usernameController,
-    required this.onPickImage,
     required this.onSave,
   });
 
-  final File? imageFile;
-  final String networkImage;
   final TextEditingController usernameController;
-  final VoidCallback onPickImage;
   final VoidCallback onSave;
 
   @override
@@ -666,89 +956,7 @@ class _ProfileCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Stack(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      width: 3,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.18),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: CircleAvatar(
-                    radius: 54,
-                    backgroundColor: HomePageTheme.canvas,
-                    child: ClipOval(
-                      child: imageFile != null
-                          ? Image.file(
-                              imageFile!,
-                              height: 108,
-                              width: 108,
-                              fit: BoxFit.cover,
-                            )
-                          : CachedNetworkImage(
-                              imageUrl: networkImage,
-                              height: 108,
-                              width: 108,
-                              fit: BoxFit.cover,
-                              placeholder: (context, url) =>
-                                  Container(color: HomePageTheme.canvas),
-                              errorWidget: (context, url, error) => const Icon(
-                                Icons.person_rounded,
-                                size: 48,
-                                color: AppColors.primary2,
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 2,
-                  right: 2,
-                  child: GestureDetector(
-                    onTap: onPickImage,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primary, AppColors.primary2],
-                        ),
-                        border: Border.all(
-                          color: HomePageTheme.surface,
-                          width: 3,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.camera_alt_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            AppTexts.username,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-              color: HomePageTheme.inkMuted,
-            ),
-          ),
+          _FieldLabel(AppTexts.username),
           const SizedBox(height: 8),
           CustomTextField(
             controller: usernameController,
@@ -903,20 +1111,17 @@ class _AccountActionsCard extends StatelessWidget {
   const _AccountActionsCard({
     required this.onLogout,
     required this.onDelete,
-    required this.onStoryAdmin,
-    required this.showStoryAdmin,
     this.loggingOut = false,
   });
 
   final VoidCallback onLogout;
   final VoidCallback onDelete;
-  final VoidCallback onStoryAdmin;
-  final bool showStoryAdmin;
   final bool loggingOut;
 
   @override
   Widget build(BuildContext context) {
     return _SettingsCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       child: Column(
         children: [
           _ActionRow(
@@ -927,7 +1132,7 @@ class _AccountActionsCard extends StatelessWidget {
             loading: loggingOut,
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Divider(color: HomePageTheme.hairline, height: 1),
           ),
           _ActionRow(
@@ -961,9 +1166,9 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(HomePageTheme.radiusMd),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
         child: Row(
           children: [
             Container(
@@ -996,7 +1201,10 @@ class _ActionRow extends StatelessWidget {
                 ),
               )
             else
-              Icon(Icons.chevron_right_rounded, color: HomePageTheme.inkMuted),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: HomePageTheme.inkMuted,
+              ),
           ],
         ),
       ),
@@ -1021,7 +1229,9 @@ class _SettingsDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: HomePageTheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+      ),
       title: Text(
         title,
         style: TextStyle(
@@ -1038,11 +1248,18 @@ class _SettingsDialog extends StatelessWidget {
             style: TextStyle(color: HomePageTheme.inkMuted),
           ),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: confirmColor,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
           child: Text(
             confirmLabel,
-            style: TextStyle(color: confirmColor, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],

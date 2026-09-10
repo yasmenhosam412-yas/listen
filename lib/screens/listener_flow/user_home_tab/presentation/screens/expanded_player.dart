@@ -538,6 +538,7 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   displayEpisode: displayEpisode,
                                   source: resolvedSource,
                                   cleanedTitle: cleanedTitle,
+                                  queue: widget.podcastEpisodes,
                                 ),
                                 const SizedBox(height: 22),
                                 const PlayerSpeedPresets(),

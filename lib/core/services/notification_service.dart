@@ -374,6 +374,7 @@ class NotificationService {
 
       final clubId = data['clubId']?.toString() ?? '';
       if (kind == 'listening_club' ||
+          kind == 'club_invite' ||
           contentType == 'listening_club' ||
           clubId.isNotEmpty) {
         AppRouter.instance.router.go(
@@ -969,6 +970,63 @@ class NotificationService {
       if (kDebugMode) {
         print('notifyClubListenTime failed: $e\n$st');
       }
+    }
+  }
+
+  /// In-app invite so the recipient opens the club from their inbox.
+  Future<void> notifyClubInvite({
+    required String clubId,
+    required String clubName,
+    required String recipientId,
+    required String actorName,
+  }) async {
+    final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (actorId.isEmpty ||
+        recipientId.isEmpty ||
+        clubId.isEmpty ||
+        actorId == recipientId) {
+      return;
+    }
+
+    final name = clubName.trim().isEmpty
+        ? 'Listening club · نادي الاستماع'
+        : clubName.trim();
+    final inviter = actorName.trim().isEmpty ? 'Someone' : actorName.trim();
+    final title = AppTexts.clubInviteNotifTitle;
+    final body = AppTexts.clubInviteNotifBody(inviter, name);
+    final data = <String, String>{
+      'kind': 'club_invite',
+      'type': 'club_invite',
+      'contentType': 'listening_club',
+      'clubId': clubId,
+      'open': 'clubs',
+      'title': title,
+      'body': body,
+    };
+    final docId = 'clubinvite_${clubId}_$recipientId';
+
+    try {
+      await FirebaseFirestore.instance
+          .collection(_broadcastCollection)
+          .doc(docId)
+          .set({
+        'topic': userInboxTopic(recipientId),
+        'title': title,
+        'body': body,
+        'kind': 'club_invite',
+        'publisherUserId': actorId,
+        'clubId': clubId,
+        'recipientId': recipientId,
+        'data': data,
+        'createdAt': FieldValue.serverTimestamp(),
+        'status': 'pending',
+      });
+      await _deliverBroadcastViaSupabase(docId);
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('notifyClubInvite failed: $e\n$st');
+      }
+      rethrow;
     }
   }
 

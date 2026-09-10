@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
-import 'package:liste/core/monetization/premium_cubit.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -11,12 +11,16 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/store_launcher.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
+import 'package:liste/screens/listener_flow/clubs/club_invite.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_clubs.dart';
 import 'package:liste/screens/listener_flow/listener_notes/listener_library_screen.dart';
 import 'package:liste/screens/listener_flow/playlists/playlists_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_screen.dart';
+import 'package:liste/screens/listener_flow/wishlist/show_wishlist_store.dart';
 
 class ProfileFeaturesGrid extends StatelessWidget {
   const ProfileFeaturesGrid({
@@ -60,10 +64,25 @@ class ProfileFeaturesGrid extends StatelessWidget {
         ValueListenableBuilder<int>(
           valueListenable: NotificationService.unreadCountNotifier,
           builder: (context, unread, _) {
+            return ValueListenableBuilder<List<ShowWishlistItem>>(
+              valueListenable: ShowWishlistStore.instance.items,
+              builder: (context, wishlist, _) {
             return BlocBuilder<SleepTimerCubit, SleepTimerState>(
               builder: (context, timer) {
-                final premium = context.watch<PremiumCubit>().state.isPremium;
+                ShowWishlistStore.instance.ensureLoaded();
                 final tiles = <_FeatureTileData>[
+                  _FeatureTileData(
+                    icon: Icons.watch_later_rounded,
+                    color: const Color(0xFF0D9488),
+                    title: AppTexts.wishlistTitle,
+                    subtitle: wishlist.isEmpty
+                        ? AppTexts.wishlistTile
+                        : AppTexts.wishlistCount(wishlist.length),
+                    onTap: () => openShowWishlistScreen(
+                      context,
+                      onPlay: onPlay,
+                    ),
+                  ),
                   _FeatureTileData(
                     icon: Icons.queue_music_rounded,
                     color: const Color(0xFF2A9D8F),
@@ -157,13 +176,26 @@ class ProfileFeaturesGrid extends StatelessWidget {
                         context.go(Routes.talkerHome, extra: categories),
                   ),
                   _FeatureTileData(
-                    icon: Icons.workspace_premium_rounded,
-                    color: const Color(0xFF6A4C93),
-                    title: AppTexts.premium,
-                    subtitle: premium
-                        ? AppTexts.premiumActiveTitle
-                        : AppTexts.premiumSamePrice,
-                    onTap: () => context.push(Routes.premium),
+                    icon: Icons.group_add_rounded,
+                    color: const Color(0xFF7B2CBF),
+                    title: AppTexts.clubInvite,
+                    subtitle: AppTexts.clubInviteTile,
+                    onTap: () => openClubInviteSheet(context),
+                  ),
+                  _FeatureTileData(
+                    icon: Icons.menu_book_rounded,
+                    color: const Color(0xFF2A9D8F),
+                    title: AppTexts.dailyReciter,
+                    subtitle: dailyQuranPick(
+                      isPremium: PremiumAccess.isPremium(context),
+                    ).subtitle(context),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      playDailyQuran(
+                        isPremium: PremiumAccess.isPremium(context),
+                        onPlay: onPlay,
+                      );
+                    },
                   ),
                   _FeatureTileData(
                     icon: Icons.star_rounded,
@@ -201,6 +233,8 @@ class ProfileFeaturesGrid extends StatelessWidget {
                     ],
                   ],
                 );
+              },
+            );
               },
             );
           },
