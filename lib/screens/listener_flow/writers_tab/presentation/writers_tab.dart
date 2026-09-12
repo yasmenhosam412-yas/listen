@@ -283,8 +283,12 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: _SectionLabel(
-              title: AppTexts.writersLatest,
-              icon: Icons.menu_book_rounded,
+              title: _feedSectionTitle(),
+              icon: _sort == _WritersSort.mostRead
+                  ? Icons.remove_red_eye_outlined
+                  : _sort == _WritersSort.popular
+                      ? Icons.local_fire_department_rounded
+                      : Icons.menu_book_rounded,
             ),
           ),
         ),
@@ -317,6 +321,17 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
       ] else
         SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
     ];
+  }
+
+  String _feedSectionTitle() {
+    switch (_sort) {
+      case _WritersSort.popular:
+        return AppTexts.writersSortPopular;
+      case _WritersSort.mostRead:
+        return AppTexts.writersSortRead;
+      case _WritersSort.latest:
+        return AppTexts.writersLatest;
+    }
   }
 
   Future<void> _confirmDelete(Article article) async {
@@ -1102,6 +1117,7 @@ class _FeaturedArticleCard extends StatelessWidget {
                             article.authorName.trim(),
                           if (dateLabel.isNotEmpty) dateLabel,
                           AppTexts.articleMinuteRead(article.minuteRead),
+                          '${article.viewsCount} ${AppTexts.views}',
                         ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -1125,6 +1141,11 @@ class _FeaturedArticleCard extends StatelessWidget {
                       value: '${article.commentsCount}',
                       onTap: onComment,
                     ),
+                    const SizedBox(width: 10),
+                    _MiniStat(
+                      icon: Icons.remove_red_eye_outlined,
+                      value: '${article.viewsCount}',
+                    ),
                   ],
                 ),
               ],
@@ -1140,31 +1161,33 @@ class _MiniStat extends StatelessWidget {
   const _MiniStat({
     required this.icon,
     required this.value,
-    required this.onTap,
+    this.onTap,
   });
 
   final IconData icon;
   final String value;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final child = Row(
+      children: [
+        Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.8)),
+        const SizedBox(width: 4),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: Colors.white.withValues(alpha: 0.85),
+          ),
+        ),
+      ],
+    );
+    if (onTap == null) return child;
     return GestureDetector(
       onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.8)),
-          const SizedBox(width: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Colors.white.withValues(alpha: 0.85),
-            ),
-          ),
-        ],
-      ),
+      child: child,
     );
   }
 }

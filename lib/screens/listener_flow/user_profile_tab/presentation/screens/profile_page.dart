@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/widgets/coach_points_card.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -26,6 +29,7 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/level_badge.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/listening_streak_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/premium_badges_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_articles_sheet.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_features_grid.dart';
@@ -72,25 +76,30 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     super.dispose();
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool force = false}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
-      context.read<ProfileBloc>().add(GetUserProfileEvent(uid: uid));
-      context.read<ProfileBloc>().add(GetUserPlanEvent(uid: uid));
-      context.read<ProfileBloc>().add(GetUserProgressEvent());
-      context.read<ProfileBloc>().add(GetUserCompletedEvent());
+      context.read<ProfileBloc>().add(
+            LoadListenerProfileEvent(uid: uid, force: force),
+          );
     }
-    var articleCount = 0;
+
+    // Don't block the profile UI on article count.
     if (uid != null && uid.isNotEmpty) {
-      try {
-        articleCount = (await ArticlesStore().fetchMine(uid)).length;
-      } catch (_) {}
+      unawaited(() async {
+        var articleCount = 0;
+        try {
+          articleCount = (await ArticlesStore().fetchMine(uid)).length;
+        } catch (_) {}
+        if (!mounted) return;
+        setState(() {
+          _streakRefreshKey++;
+          _articleCount = articleCount;
+        });
+      }());
+    } else if (mounted) {
+      setState(() => _streakRefreshKey++);
     }
-    if (!mounted) return;
-    setState(() {
-      _streakRefreshKey++;
-      _articleCount = articleCount;
-    });
   }
 
   Future<void> _openPlan() async {
@@ -160,7 +169,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
     return Theme(
       data: HomePageTheme.pageTheme(context),
       child: RefreshIndicator(
-        onRefresh: () async => refresh(),
+        onRefresh: () async => refresh(force: true),
         backgroundColor: HomePageTheme.surface,
         color: AppColors.primary2,
         child: Scaffold(
@@ -169,18 +178,11 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
             bottom: false,
             child: BlocBuilder<ProfileBloc, ProfileState>(
               builder: (context, state) {
-                final bool isInitialLoading =
-                    (state.profileState == RequestState.loading &&
-                        state.userModel == null) ||
-                    (state.planState == RequestState.loading &&
-                        state.userPlan == null);
-
-                if (isInitialLoading) {
-                  return const ProfileLoadingSkeleton();
-                }
-
                 if (state.userModel == null) {
-                  return _buildErrorState(state);
+                  if (state.profileState == RequestState.error) {
+                    return _buildErrorState(state);
+                  }
+                  return const ProfileLoadingSkeleton();
                 }
 
                 final categories = state.userModel?.listeningCategories ?? [];
@@ -217,6 +219,13 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                       sliver: SliverList(
                         delegate: SliverChildListDelegate([
                           LevelBadge(state: state),
+                          const SizedBox(height: 16),
+                          PremiumBadgesFromStreak(
+                            completedEpisodes:
+                                state.userCompltedModel?.length ?? 0,
+                          ),
+                          const SizedBox(height: 16),
+                          const CoachPointsCard(),
                           const SizedBox(height: 16),
                           const ProfileChallengeCard(),
                           const SizedBox(height: 16),
@@ -278,18 +287,33 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                       : _openPlan,
                                 ),
                                 const SizedBox(height: 12),
-                                (state.userPlan == null ||
-                                        state.userPlan!.isEmpty)
-                                    ? NoPlanSection(onCreate: _openPlan)
-                                    : UserPlanList(
-                                        state: state,
-                                        onEpisodeSelected: _onEpisodeSelected,
-                                        onDeleteTap: (episode) =>
-                                            _showDeleteConfirmDialog(
-                                              context,
-                                              episode,
-                                            ),
+                                if (state.planState == RequestState.loading &&
+                                    state.userPlan == null)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 24),
+                                    child: Center(
+                                      child: SizedBox(
+                                        width: 28,
+                                        height: 28,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.4,
+                                        ),
                                       ),
+                                    ),
+                                  )
+                                else if (state.userPlan == null ||
+                                    state.userPlan!.isEmpty)
+                                  NoPlanSection(onCreate: _openPlan)
+                                else
+                                  UserPlanList(
+                                    state: state,
+                                    onEpisodeSelected: _onEpisodeSelected,
+                                    onDeleteTap: (episode) =>
+                                        _showDeleteConfirmDialog(
+                                      context,
+                                      episode,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),

@@ -15,6 +15,7 @@ class SignupEvent extends AuthEvent {
   final String type;
   final String? image;
   final List<String> favouriteCategories;
+  final String coachId;
 
   const SignupEvent({
     required this.userName,
@@ -24,6 +25,7 @@ class SignupEvent extends AuthEvent {
     required this.type,
     this.image,
     required this.favouriteCategories,
+    this.coachId = '',
   });
 }
 

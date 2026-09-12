@@ -230,14 +230,15 @@ class ChallengesStore {
     });
   }
 
-  Future<void> recordCompletion(String uid, String episodeUuid) async {
-    if (uid.isEmpty || episodeUuid.isEmpty) return;
+  Future<List<String>> recordCompletion(String uid, String episodeUuid) async {
+    if (uid.isEmpty || episodeUuid.isEmpty) return const [];
     QuerySnapshot<Map<String, dynamic>> snap;
     try {
       snap = await _col.where('participantIds', arrayContains: uid).get();
     } catch (_) {
-      return;
+      return const [];
     }
+    final wonIds = <String>[];
     for (final doc in snap.docs) {
       var shouldNotify = false;
       var recipientId = '';
@@ -304,7 +305,11 @@ class ChallengesStore {
           rivalName: actorName,
         );
       }
+      if (winnerId == uid && winnerId.isNotEmpty) {
+        wonIds.add(doc.id);
+      }
     }
+    return wonIds;
   }
 
   Future<void> _resolveIfExpired(ListeningChallenge challenge) async {

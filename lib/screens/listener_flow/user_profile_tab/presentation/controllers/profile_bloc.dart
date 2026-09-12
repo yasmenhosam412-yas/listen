@@ -36,6 +36,11 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
   final GetPodcastEpisodes getPodcastEpisodes;
   final ClearUserProgresses clearUserProgresses;
 
+  String? _lastDashboardUid;
+  DateTime? _lastDashboardAt;
+
+  static const _dashboardTtl = Duration(seconds: 40);
+
   ProfileBloc(
     this.getUserProfileUseCase,
     this.saveUserPlanUseCase,
@@ -53,7 +58,13 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
     this.clearUserProgresses,
     this.deleteUseCase,
   ) : super(const ProfileState()) {
-    on<ResetProfileEvent>((event, emit) => emit(const ProfileState()));
+    on<ResetProfileEvent>((event, emit) {
+      _lastDashboardUid = null;
+      _lastDashboardAt = null;
+      emit(const ProfileState());
+    });
+
+    on<LoadListenerProfileEvent>(_onLoadListenerProfile);
 
     on<GetUserProfileEvent>((event, emit) async {
       emit(state.copyWith(profileState: RequestState.loading));
@@ -269,6 +280,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       result.fold(
         (failure) => emit(state.copyWith(error: failure.message)),
         (_) {
+          _lastDashboardAt = null;
           add(const GetUserCompletedEvent());
         },
       );
@@ -328,5 +340,113 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         ),
       );
     });
+  }
+
+  Future<void> _onLoadListenerProfile(
+    LoadListenerProfileEvent event,
+    Emitter<ProfileState> emit,
+  ) async {
+    if (event.uid.trim().isEmpty) return;
+
+    final now = DateTime.now();
+    final cachedFresh = !event.force &&
+        _lastDashboardUid == event.uid &&
+        _lastDashboardAt != null &&
+        now.difference(_lastDashboardAt!) < _dashboardTtl &&
+        state.userModel != null;
+
+    if (cachedFresh) return;
+
+    final showProfileSpinner = state.userModel == null;
+    emit(
+      state.copyWith(
+        profileState:
+            showProfileSpinner ? RequestState.loading : state.profileState,
+        planState:
+            state.userPlan == null ? RequestState.loading : state.planState,
+        progressState: state.userProgressModel == null
+            ? RequestState.loading
+            : state.progressState,
+        completedState: state.userCompltedModel == null
+            ? RequestState.loading
+            : state.completedState,
+      ),
+    );
+
+    final profileFuture = getUserProfileUseCase(event.uid);
+    final planFuture = getUserPlanUseCase(event.uid);
+    final progressFuture = getUserProgress.call();
+    final completedFuture = getCompletedUseCase.call();
+
+    final profileResult = await profileFuture;
+    final planResult = await planFuture;
+    final progressResult = await progressFuture;
+    final completedResult = await completedFuture;
+
+    var next = state;
+
+    profileResult.fold(
+      (failure) {
+        next = next.copyWith(
+          profileState: RequestState.error,
+          error: failure.message,
+        );
+      },
+      (user) {
+        next = next.copyWith(
+          profileState: RequestState.loaded,
+          userModel: user,
+        );
+      },
+    );
+
+    planResult.fold(
+      (failure) {
+        next = next.copyWith(
+          planState: RequestState.error,
+          error: failure.message,
+        );
+      },
+      (plan) {
+        next = next.copyWith(
+          planState: RequestState.loaded,
+          userPlan: plan,
+        );
+      },
+    );
+
+    progressResult.fold(
+      (failure) {
+        next = next.copyWith(
+          progressState: RequestState.error,
+          error: failure.message,
+        );
+      },
+      (progress) {
+        next = next.copyWith(
+          progressState: RequestState.loaded,
+          userProgressModel: progress,
+        );
+      },
+    );
+
+    completedResult.fold(
+      (failure) {
+        next = next.copyWith(
+          completedState: RequestState.error,
+          error: failure.message,
+        );
+      },
+      (completed) {
+        next = next.copyWith(
+          completedState: RequestState.loaded,
+          userCompltedModel: completed,
+        );
+      },
+    );
+
+    _lastDashboardUid = event.uid;
+    _lastDashboardAt = DateTime.now();
+    emit(next);
   }
 }

@@ -12,6 +12,7 @@ import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/core/widgets/confetti_celebration.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/listener_cheers_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/listening_leaderboard_store.dart';
+import 'package:liste/screens/listener_flow/share/top_listener_share_card.dart';
 
 import 'home_page_theme.dart';
 
@@ -30,12 +31,7 @@ class HomeTopListeners extends StatefulWidget {
 class _HomeTopListenersState extends State<HomeTopListeners> {
   final _store = ListeningLeaderboardStore();
 
-  TopListenersPeriod _period = TopListenersPeriod.today;
-  TopListenersBoard _board = const TopListenersBoard(
-    today: [],
-    threeDays: [],
-    week: [],
-  );
+  TopListenersBoard _board = const TopListenersBoard(entries: []);
   bool _loading = true;
 
   @override
@@ -61,12 +57,11 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = _board.forPeriod(_period);
+    final entries = _board.entries;
     final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final inList = entries.any((e) => e.uid == myUid);
     final me = _board.me;
-    final myScore = me?.scoreFor(_period) ?? 0;
-    final showMe = !inList && me != null && myScore > 0;
+    final showMe = !inList && me != null && me.points > 0;
 
     return Padding(
       padding: widget.padding,
@@ -122,26 +117,17 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
                       ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (final period in TopListenersPeriod.values) ...[
-                    if (period != TopListenersPeriod.values.first)
-                      const SizedBox(width: 8),
-                    Expanded(
-                      child: _PeriodChip(
-                        label: _labelFor(period),
-                        selected: _period == period,
-                        onTap: () {
-                          if (_period == period) return;
-                          HapticFeedback.selectionClick();
-                          setState(() => _period = period);
-                        },
+                  if (_myShareEntry() != null)
+                    IconButton(
+                      tooltip: AppTexts.share,
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => _shareMyPosition(context),
+                      icon: Icon(
+                        Icons.ios_share_rounded,
+                        color: HomePageTheme.inkMuted,
+                        size: 20,
                       ),
                     ),
-                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -154,12 +140,12 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
                   _ListenerRow(
                     rank: i + 1,
                     entry: entries[i],
-                    period: _period,
                     isMe: entries[i].uid == myUid,
                     onTap: () => _onTapListener(
                       context,
                       entries[i],
                       isMe: entries[i].uid == myUid,
+                      rank: i + 1,
                     ),
                   ),
                 if (showMe) ...[
@@ -170,9 +156,12 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
                   _ListenerRow(
                     rank: null,
                     entry: me,
-                    period: _period,
                     isMe: true,
-                    onTap: () => _onTapListener(context, me, isMe: true),
+                    onTap: () => _onTapListener(
+                      context,
+                      me,
+                      isMe: true,
+                    ),
                   ),
                 ],
               ],
@@ -183,14 +172,49 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
     );
   }
 
+  ({TopListenerEntry entry, int? rank})? _myShareEntry() {
+    final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (myUid.isEmpty) return null;
+    final entries = _board.entries;
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].uid == myUid) {
+        return (entry: entries[i], rank: i + 1);
+      }
+    }
+    final me = _board.me;
+    if (me != null && me.uid == myUid && me.points > 0) {
+      return (entry: me, rank: null);
+    }
+    return null;
+  }
+
+  void _shareMyPosition(BuildContext context) {
+    final mine = _myShareEntry();
+    if (mine == null) {
+      Toasts.displayToast(AppTexts.homeTopListenersCheerSelf);
+      return;
+    }
+    HapticFeedback.selectionClick();
+    showTopListenerShareCard(
+      context: context,
+      entry: mine.entry,
+      rank: mine.rank,
+    );
+  }
+
   void _onTapListener(
     BuildContext context,
     TopListenerEntry entry, {
     required bool isMe,
+    int? rank,
   }) {
     HapticFeedback.selectionClick();
     if (isMe) {
-      Toasts.displayToast(AppTexts.homeTopListenersCheerSelf);
+      showTopListenerShareCard(
+        context: context,
+        entry: entry,
+        rank: rank,
+      );
       return;
     }
     showModalBottomSheet<void>(
@@ -199,56 +223,7 @@ class _HomeTopListenersState extends State<HomeTopListeners> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (ctx) => _CheerSheet(entry: entry, period: _period),
-    );
-  }
-
-  String _labelFor(TopListenersPeriod period) {
-    switch (period) {
-      case TopListenersPeriod.today:
-        return AppTexts.homeTopListenersToday;
-      case TopListenersPeriod.threeDays:
-        return AppTexts.homeTopListenersThreeDays;
-      case TopListenersPeriod.week:
-        return AppTexts.homeTopListenersWeek;
-    }
-  }
-}
-
-class _PeriodChip extends StatelessWidget {
-  const _PeriodChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary2 : HomePageTheme.canvas,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: selected ? Colors.white : HomePageTheme.inkPrimary,
-            ),
-          ),
-        ),
-      ),
+      builder: (ctx) => _CheerSheet(entry: entry),
     );
   }
 }
@@ -260,9 +235,7 @@ class _TopListenersSkeleton extends StatelessWidget {
     uid: 'skeleton',
     username: 'Listener name',
     image: '',
-    todayCount: 12,
-    threeDayCount: 12,
-    weekCount: 12,
+    points: 120,
   );
 
   @override
@@ -274,7 +247,6 @@ class _TopListenersSkeleton extends StatelessWidget {
             _ListenerRow(
               rank: i + 1,
               entry: _placeholder,
-              period: TopListenersPeriod.week,
               isMe: false,
               onTap: () {},
             ),
@@ -312,20 +284,17 @@ class _ListenerRow extends StatelessWidget {
   const _ListenerRow({
     required this.rank,
     required this.entry,
-    required this.period,
     required this.isMe,
     required this.onTap,
   });
 
   final int? rank;
   final TopListenerEntry entry;
-  final TopListenersPeriod period;
   final bool isMe;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final score = entry.scoreFor(period);
     final medal = _medalColor(rank);
 
     return Padding(
@@ -342,73 +311,73 @@ class _ListenerRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 28,
-                child: Text(
-                  rank == null ? '—' : '$rank',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: rank != null && rank! <= 3 ? 15 : 13,
-                    fontWeight: FontWeight.w800,
-                    color: medal ?? HomePageTheme.inkMuted,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 28,
+                  child: Text(
+                    rank == null ? '—' : '$rank',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: rank != null && rank! <= 3 ? 15 : 13,
+                      fontWeight: FontWeight.w800,
+                      color: medal ?? HomePageTheme.inkMuted,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _Avatar(image: entry.image, name: entry.username, medal: medal),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        entry.username,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: HomePageTheme.inkPrimary,
-                        ),
-                      ),
-                    ),
-                    if (isMe) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary2.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
+                const SizedBox(width: 8),
+                _Avatar(image: entry.image, name: entry.username, medal: medal),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
                         child: Text(
-                          AppTexts.homeTopListenersYou,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.primary2,
+                          entry.username,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkPrimary,
                           ),
                         ),
                       ),
+                      if (isMe) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary2.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            AppTexts.homeTopListenersYou,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.primary2,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                AppTexts.homeTopListenersEpisodes(score),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: HomePageTheme.inkMuted,
+                const SizedBox(width: 8),
+                Text(
+                  AppTexts.homeTopListenersPoints(entry.points),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: HomePageTheme.inkMuted,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           ),
         ),
       ),
@@ -443,16 +412,18 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final trimmed = name.trim();
-    final initial = trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase();
+    final initial =
+        trimmed.isEmpty ? '?' : trimmed.substring(0, 1).toUpperCase();
+    final borderColor = medal;
 
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: medal == null
+        border: borderColor == null
             ? null
-            : Border.all(color: medal!, width: 2),
+            : Border.all(color: borderColor, width: 2),
       ),
       child: ClipOval(
         child: image.trim().isNotEmpty
@@ -492,10 +463,9 @@ class _Fallback extends StatelessWidget {
 }
 
 class _CheerSheet extends StatefulWidget {
-  const _CheerSheet({required this.entry, required this.period});
+  const _CheerSheet({required this.entry});
 
   final TopListenerEntry entry;
-  final TopListenersPeriod period;
 
   @override
   State<_CheerSheet> createState() => _CheerSheetState();
@@ -538,7 +508,6 @@ class _CheerSheetState extends State<_CheerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final score = widget.entry.scoreFor(widget.period);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
@@ -581,7 +550,7 @@ class _CheerSheetState extends State<_CheerSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        AppTexts.homeTopListenersEpisodes(score),
+                        AppTexts.homeTopListenersPoints(widget.entry.points),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -698,35 +667,39 @@ class _CheerAction extends StatelessWidget {
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            children: [
-              if (busy)
-                SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: color,
-                  ),
-                )
-              else
-                Icon(icon, color: color, size: 22),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: HomePageTheme.inkPrimary,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.55,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (busy)
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: color,
+                    ),
+                  )
+                else
+                  Icon(icon, size: 18, color: color),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: HomePageTheme.inkPrimary,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

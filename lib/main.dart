@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/premium_player_cubit.dart';
@@ -144,6 +145,7 @@ void main() async {
       child: MultiBlocProvider(
         providers: [
           BlocProvider(create: (context) => ThemeCubit()),
+          BlocProvider(create: (context) => CoachCubit()),
           BlocProvider(create: (context) => SleepTimerCubit()),
           BlocProvider(create: (context) => PlaybackSpeedCubit()),
           BlocProvider(create: (context) => PremiumPlayerCubit()),
@@ -172,7 +174,15 @@ void main() async {
               sl(),
               sl(),
               sl(),
-            )..add(GetUserCompletedEvent()),
+            )..add(
+                () {
+                  final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+                  if (uid.isEmpty) {
+                    return const GetUserCompletedEvent();
+                  }
+                  return LoadListenerProfileEvent(uid: uid);
+                }(),
+              ),
           ),
           BlocProvider(
             create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()),

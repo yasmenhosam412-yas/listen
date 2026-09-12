@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
+import 'package:liste/core/coach/widgets/coach_picker.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
 import 'package:liste/core/routes/routes.dart';
@@ -49,7 +51,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   File? _imageFile;
   final _picker = ImagePicker();
   late final Set<String> _selectedCategories;
+  late String _selectedCoachId;
   bool _loggingOut = false;
+  bool _savingCoach = false;
 
   @override
   void initState() {
@@ -59,6 +63,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _newPassController = TextEditingController();
     _confirmPassController = TextEditingController();
     _selectedCategories = widget.userModel.listeningCategories.toSet();
+    _selectedCoachId = widget.userModel.coachId.trim();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _selectedCoachId.isNotEmpty) return;
+      final fromCubit = context.read<CoachCubit>().state.coachId.trim();
+      if (fromCubit.isNotEmpty) {
+        setState(() => _selectedCoachId = fromCubit);
+      }
+    });
+  }
+
+  Future<void> _saveCoach() async {
+    if (_selectedCoachId.isEmpty) {
+      Toasts.displayToast(AppTexts.coachPickRequired);
+      return;
+    }
+    setState(() => _savingCoach = true);
+    await context.read<CoachCubit>().selectCoach(_selectedCoachId);
+    if (!mounted) return;
+    setState(() => _savingCoach = false);
+    Toasts.displayToast(AppTexts.coachUpdated);
   }
 
   @override
@@ -245,6 +269,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     onToggle: _toggleCategory,
                                     onSave: _saveCategories,
                                     onSaved: _onCategoriesSaved,
+                                  ),
+                                ),
+                                const SizedBox(height: 22),
+                                _SettingsSection(
+                                  title: AppTexts.coachSectionTitle,
+                                  child: _CoachCard(
+                                    selectedId: _selectedCoachId,
+                                    saving: _savingCoach,
+                                    onSelected: (id) =>
+                                        setState(() => _selectedCoachId = id),
+                                    onSave: _saveCoach,
                                   ),
                                 ),
                                 const SizedBox(height: 22),
@@ -892,6 +927,41 @@ class _InterestsCard extends StatelessWidget {
                 onPressed: isLoading ? null : onSave,
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CoachCard extends StatelessWidget {
+  const _CoachCard({
+    required this.selectedId,
+    required this.saving,
+    required this.onSelected,
+    required this.onSave,
+  });
+
+  final String selectedId;
+  final bool saving;
+  final ValueChanged<String> onSelected;
+  final VoidCallback onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CoachPicker(
+            selectedId: selectedId.isEmpty ? null : selectedId,
+            onSelected: onSelected,
+            compact: true,
+          ),
+          const SizedBox(height: 8),
+          AuthGradientButton(
+            label: saving ? AppTexts.saving : AppTexts.saveChanges,
+            onPressed: saving ? null : onSave,
           ),
         ],
       ),

@@ -255,6 +255,8 @@ Deno.serve(async (req) => {
       kind === 'listener_suggestion' ||
       kind === 'listener_cheer' ||
       kind === 'listening_club' ||
+      kind === 'club_invite' ||
+      kind === 'club_discussion' ||
       kind === 'new_channel' ||
       kind === 'new_episode'
 
@@ -350,6 +352,22 @@ Deno.serve(async (req) => {
             topic,
             notification: { title, body },
             data: stringifyData(dataMap),
+            android: {
+              priority: 'HIGH',
+              notification: {
+                channelId: 'high_importance_channel',
+                defaultSound: true,
+              },
+            },
+            apns: {
+              headers: { 'apns-priority': '10' },
+              payload: {
+                aps: {
+                  sound: 'default',
+                  'content-available': 1,
+                },
+              },
+            },
           },
         }),
       },

@@ -9,6 +9,7 @@ class UserModel {
   final String image;
   final String type;
   final List<String> listeningCategories;
+  final String coachId;
 
   const UserModel({
     required this.id,
@@ -17,6 +18,7 @@ class UserModel {
     required this.image,
     required this.type,
     required this.listeningCategories,
+    this.coachId = '',
   });
 
   factory UserModel.fromFirebaseUser(User user) {
@@ -32,7 +34,7 @@ class UserModel {
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
-      id: json['id'] ?? '',
+      id: json['id'] ?? json['uid'] ?? '',
       username: json['username'] ?? '',
       email: json['email'] ?? '',
       image: json['image'] ?? '',
@@ -42,6 +44,7 @@ class UserModel {
               ?.map((e) => e.toString())
               .toList() ??
           [],
+      coachId: (json['coachId'] ?? '').toString(),
     );
   }
 
@@ -53,6 +56,7 @@ class UserModel {
       image: image,
       type: type,
       listeningCategories: listeningCategories,
+      coachId: coachId,
     );
   }
 }

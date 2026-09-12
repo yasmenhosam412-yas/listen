@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
@@ -12,7 +14,6 @@ import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/core/utils/episode_share.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -21,7 +22,14 @@ import 'package:liste/core/widgets/nav_shape.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/main.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/channel_episode_mutations.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
+import 'package:liste/screens/listener_flow/share/episode_share_card.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_state.dart';
@@ -30,8 +38,8 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/controlle
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/expanded_player.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_premium_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 
 class MiniPlayer extends StatefulWidget {
   final EpisodeModel podcast;
@@ -62,6 +70,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   double _sliderValue = 0;
   bool _isDragging = false;
   StreamSubscription<PlaybackState>? _playbackSub;
+  final Map<String, EpisodeModel> _publishedInteractionByUuid = {};
 
   bool get isRTL => Directionality.of(context) == TextDirection.rtl;
 
@@ -317,15 +326,99 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   void _toggleFavorite(EpisodeModel episode) {
     HapticFeedback.lightImpact();
-    context.read<FavBloc>().add(
+    final fav = context.read<FavBloc>();
+    final wasFav = fav.state.favListUUIDS.contains(episode.uuid);
+    fav.add(
       ToggleFavEvent(episode: episode, podcastSerisec: widget.episodes),
     );
+    Toasts.displayToast(wasFav ? AppTexts.removeFromFav : AppTexts.addToFav);
   }
 
   void _shareEpisode(EpisodeModel episode) {
     if (episode.uuid.isEmpty) return;
     HapticFeedback.selectionClick();
-    Share.share(EpisodeShare.urlFor(episode, source: widget.source));
+    showEpisodeShareCard(
+      context: context,
+      episode: episode,
+      source: widget.source,
+    );
+  }
+
+  EpisodeModel _episodeForPublishedInteractions(EpisodeModel episode) {
+    final local = _publishedInteractionByUuid[episode.uuid];
+    if (local != null) return local;
+    final publisherId = (episode.userId ?? '').trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (publisherId.isEmpty || uid == null) return episode;
+    return EpisodeInteractionCache.instance.apply(episode, publisherId, uid);
+  }
+
+  void _togglePublishedLike(EpisodeModel raw) {
+    if (!showsPublishedSocialActions(raw)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (raw.userId ?? '').trim();
+    if (publisherId.isEmpty || raw.uuid.trim().isEmpty) return;
+
+    final episode = _episodeForPublishedInteractions(raw);
+    final wasLiked = episode.isLiked;
+    final updated = withLikeToggled(episode);
+    HapticFeedback.lightImpact();
+    setState(() => _publishedInteractionByUuid[episode.uuid] = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
+
+    String username = 'User';
+    try {
+      username =
+          context.read<ProfileBloc>().state.userModel?.username ?? 'User';
+    } catch (_) {}
+
+    context.read<PublishBloc>().add(
+      StaticsEvent(
+        userId: publisherId,
+        uuid: episode.uuid,
+        field: wasLiked ? 'unlike' : 'like',
+        username: username,
+        userID: uid,
+        episode: episode,
+      ),
+    );
+    Toasts.displayToast(wasLiked ? AppTexts.likeRemoved : AppTexts.likeSent);
+  }
+
+  Future<void> _openPublishedComments(EpisodeModel raw) async {
+    if (!showsPublishedSocialActions(raw)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (raw.userId ?? '').trim();
+    if (publisherId.isEmpty || raw.uuid.trim().isEmpty) return;
+
+    final episode = _episodeForPublishedInteractions(raw);
+    HapticFeedback.selectionClick();
+    final result = await showModalBottomSheet<ReviewModel?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => CommentsBottomSheet(
+        uuid: episode.uuid,
+        userId: publisherId,
+        reviews: episode.reviews ?? const <ReviewModel>[],
+        episode: episode,
+        responderName: episode.podcastName.trim().isNotEmpty
+            ? episode.podcastName.trim()
+            : null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    final updated = withCommentResult(episode, result);
+    setState(() => _publishedInteractionByUuid[episode.uuid] = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
   }
 
   Future<void> _stopAndHide() async {
@@ -463,29 +556,40 @@ class _MiniPlayerState extends State<MiniPlayer> {
     bool playing,
     bool isLoading,
   ) {
-    var rawArt = (currentMediaItem?.artUri?.toString() ?? widget.podcast.imageUrl).trim();
-    if (currentMediaItem == null && widget.episodes.isNotEmpty) {
-      final firstEp = widget.episodes.first;
-      if (firstEp.imageUrl.trim().isNotEmpty) {
-        rawArt = firstEp.imageUrl.trim();
-      }
+    final mediaUuid =
+        (currentMediaItem?.extras?['uuid'] as String?)?.trim() ?? '';
+    final selectedUuid = widget.podcast.uuid.trim();
+    final mediaMatchesSelected =
+        mediaUuid.isNotEmpty && selectedUuid.isNotEmpty && mediaUuid == selectedUuid;
+    // While audio is still catching up, prefer the episode the user just tapped.
+    final displayEpisode = mediaMatchesSelected
+        ? _resolveActiveEpisode(currentMediaItem)
+        : widget.podcast;
+
+    var rawArt = displayEpisode.imageUrl.trim();
+    if (rawArt.isEmpty && mediaMatchesSelected) {
+      rawArt = (currentMediaItem?.artUri?.toString() ?? '').trim();
     }
     final imageUrl = rawArt.isEmpty
         ? ''
         : NetworkImageUrlOptimizer.optimize(rawArt, NetworkImagePreset.thumb);
 
-    String title = (currentMediaItem?.title ?? widget.podcast.title).replaceAll(
+    String title = displayEpisode.title.replaceAll(
       RegExp(r'<[^>]*>|&[^;]+;'),
       ' ',
     );
-    if (currentMediaItem == null && widget.episodes.isNotEmpty) {
-      final firstEp = widget.episodes.first;
-      if (firstEp.title.isNotEmpty) title = firstEp.title;
+    if (title.trim().isEmpty && mediaMatchesSelected) {
+      title = (currentMediaItem?.title ?? '').replaceAll(
+        RegExp(r'<[^>]*>|&[^;]+;'),
+        ' ',
+      );
     }
 
-    final contentTypeStr = currentMediaItem?.extras?['contentType'] as String?;
+    final contentTypeStr = mediaMatchesSelected
+        ? (currentMediaItem?.extras?['contentType'] as String?)
+        : displayEpisode.contentType.name;
     final isYoutube = contentTypeStr == ContentType.youtube.name;
-    final active = _resolveActiveEpisode(currentMediaItem);
+    final active = displayEpisode;
     final sourceLabel = [
       if (isYoutube) AppTexts.youtubeVideo,
       if ((active.source ?? widget.source).trim().isNotEmpty)
@@ -603,6 +707,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   Widget _toolsRow(BuildContext context, MediaItem? currentMediaItem) {
     final episode = _resolveActiveEpisode(currentMediaItem);
+    final published = showsPublishedSocialActions(episode);
+    final publishedEpisode =
+        published ? _episodeForPublishedInteractions(episode) : episode;
     return SizedBox(
       height: 34,
       child: ListView(
@@ -621,6 +728,23 @@ class _MiniPlayerState extends State<MiniPlayer> {
               );
             },
           ),
+          if (published) ...[
+            _toolIcon(
+              tooltip: AppTexts.like,
+              icon: publishedEpisode.isLiked
+                  ? Icons.thumb_up_rounded
+                  : Icons.thumb_up_outlined,
+              color: publishedEpisode.isLiked
+                  ? AppColors.primary2
+                  : PlayerTheme.inkMuted,
+              onTap: () => _togglePublishedLike(episode),
+            ),
+            _toolIcon(
+              tooltip: AppTexts.comments,
+              icon: Icons.mode_comment_outlined,
+              onTap: () => _openPublishedComments(episode),
+            ),
+          ],
           _toolIcon(
             tooltip: AppTexts.share,
             icon: Icons.ios_share_rounded,
@@ -628,9 +752,9 @@ class _MiniPlayerState extends State<MiniPlayer> {
           ),
           OfflineDownloadButton(episode: episode),
           _toolIcon(
-            tooltip: AppTexts.podcastNoteAction,
-            icon: Icons.edit_note_rounded,
-            onTap: () => PodcastNoteSheet.open(
+            tooltip: AppTexts.coachWriteUnderstanding,
+            icon: Icons.school_rounded,
+            onTap: () => CoachReflectionSheet.open(
               context,
               episode: episode,
               episodeTitle: episode.title,

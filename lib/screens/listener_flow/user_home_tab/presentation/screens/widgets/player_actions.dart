@@ -1,19 +1,28 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/episode_share.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/share/episode_share_card.dart';
 
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
 import 'package:liste/screens/listener_flow/playlists/add_to_playlist_sheet.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/channel_episode_mutations.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_premium_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/suggest_episode.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_store.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import '../../../../../../core/widgets/sleep_timer_sheet.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_bloc.dart';
 import '../../../../user_fav_tab/presentation/controller/fav_event.dart';
@@ -21,7 +30,7 @@ import '../../../../user_profile_tab/presentation/controllers/profile_bloc.dart'
 import '../../../../user_profile_tab/presentation/controllers/profile_event.dart';
 import '../../../data/models/popular_content_model.dart';
 
-class PlayerActions extends StatelessWidget {
+class PlayerActions extends StatefulWidget {
   final EpisodeModel displayEpisode;
   final String source;
   final String cleanedTitle;
@@ -34,6 +43,18 @@ class PlayerActions extends StatelessWidget {
     required this.cleanedTitle,
     this.queue = const [],
   });
+
+  @override
+  State<PlayerActions> createState() => _PlayerActionsState();
+}
+
+class _PlayerActionsState extends State<PlayerActions> {
+  EpisodeModel? _publishedInteraction;
+
+  EpisodeModel get displayEpisode => widget.displayEpisode;
+  String get source => widget.source;
+  String get cleanedTitle => widget.cleanedTitle;
+  List<EpisodeModel> get queue => widget.queue;
 
   PodcastSeriesModel? _seriesForWishlist() {
     final uuid = (displayEpisode.userId ?? '').trim();
@@ -55,19 +76,103 @@ class PlayerActions extends StatelessWidget {
     );
   }
 
+  EpisodeModel _publishedEpisode() {
+    if (_publishedInteraction != null &&
+        _publishedInteraction!.uuid == displayEpisode.uuid) {
+      return _publishedInteraction!;
+    }
+    final publisherId = (displayEpisode.userId ?? '').trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (publisherId.isEmpty || uid == null) return displayEpisode;
+    return EpisodeInteractionCache.instance.apply(
+      displayEpisode,
+      publisherId,
+      uid,
+    );
+  }
+
+  void _togglePublishedLike() {
+    if (!showsPublishedSocialActions(displayEpisode)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (displayEpisode.userId ?? '').trim();
+    if (publisherId.isEmpty) return;
+
+    final episode = _publishedEpisode();
+    final wasLiked = episode.isLiked;
+    final updated = withLikeToggled(episode);
+    HapticFeedback.lightImpact();
+    setState(() => _publishedInteraction = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
+
+    final username =
+        context.read<ProfileBloc>().state.userModel?.username ?? 'User';
+    context.read<PublishBloc>().add(
+      StaticsEvent(
+        userId: publisherId,
+        uuid: episode.uuid,
+        field: wasLiked ? 'unlike' : 'like',
+        username: username,
+        userID: uid,
+        episode: episode,
+      ),
+    );
+    Toasts.displayToast(wasLiked ? AppTexts.likeRemoved : AppTexts.likeSent);
+  }
+
+  Future<void> _openPublishedComments() async {
+    if (!showsPublishedSocialActions(displayEpisode)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (displayEpisode.userId ?? '').trim();
+    if (publisherId.isEmpty) return;
+
+    final episode = _publishedEpisode();
+    HapticFeedback.selectionClick();
+    final result = await showModalBottomSheet<ReviewModel?>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => CommentsBottomSheet(
+        uuid: episode.uuid,
+        userId: publisherId,
+        reviews: episode.reviews ?? const <ReviewModel>[],
+        episode: episode,
+        responderName: episode.podcastName.trim().isNotEmpty
+            ? episode.podcastName.trim()
+            : null,
+      ),
+    );
+    if (!mounted || result == null) return;
+    final updated = withCommentResult(episode, result);
+    setState(() => _publishedInteraction = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
+  }
+
   @override
   Widget build(BuildContext context) {
     ShowWishlistStore.instance.ensureLoaded();
     final wishlistSeries = _seriesForWishlist();
+    final published = showsPublishedSocialActions(displayEpisode);
+    final publishedEpisode = published ? _publishedEpisode() : displayEpisode;
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           _ActionButton(
             icon: Icons.favorite_border_rounded,
-            label: AppTexts.like,
+            label: AppTexts.favourites,
             onTap: () {
-              context.read<FavBloc>().add(
+              final fav = context.read<FavBloc>();
+              final wasFav = fav.state.favListUUIDS.contains(displayEpisode.uuid);
+              fav.add(
                 ToggleFavEvent(
                   episode: EpisodeModel(
                     uuid: displayEpisode.uuid,
@@ -86,8 +191,26 @@ class PlayerActions extends StatelessWidget {
                   podcastSerisec: [],
                 ),
               );
+              Toasts.displayToast(
+                wasFav ? AppTexts.removeFromFav : AppTexts.addToFav,
+              );
             },
           ),
+          if (published) ...[
+            _ActionButton(
+              icon: publishedEpisode.isLiked
+                  ? Icons.thumb_up_rounded
+                  : Icons.thumb_up_outlined,
+              label: AppTexts.like,
+              color: publishedEpisode.isLiked ? AppColors.primary2 : null,
+              onTap: _togglePublishedLike,
+            ),
+            _ActionButton(
+              icon: Icons.mode_comment_outlined,
+              label: AppTexts.comments,
+              onTap: _openPublishedComments,
+            ),
+          ],
           if (wishlistSeries != null)
             ValueListenableBuilder<List<ShowWishlistItem>>(
               valueListenable: ShowWishlistStore.instance.items,
@@ -110,11 +233,23 @@ class PlayerActions extends StatelessWidget {
             label: AppTexts.share,
             onTap: () {
               if (displayEpisode.uuid.isNotEmpty) {
-                Share.share(
-                  EpisodeShare.urlFor(displayEpisode, source: source),
+                showEpisodeShareCard(
+                  context: context,
+                  episode: displayEpisode,
+                  source: source,
                 );
               }
             },
+          ),
+          _ActionButton(
+            icon: Icons.school_rounded,
+            label: AppTexts.coachWriteUnderstanding,
+            onTap: () => CoachReflectionSheet.open(
+              context,
+              episode: displayEpisode,
+              episodeTitle: cleanedTitle,
+              sourceName: source,
+            ),
           ),
           _ActionButton(
             icon: Icons.edit_note_rounded,
@@ -151,12 +286,15 @@ class PlayerActions extends StatelessWidget {
             icon: Icons.playlist_add_rounded,
             label: AppTexts.plan,
             onTap: () {
+              final uid = FirebaseAuth.instance.currentUser?.uid;
+              if (uid == null || uid.isEmpty) {
+                Toasts.displayToast(AppTexts.pleaseLoginFirst);
+                return;
+              }
               context.read<ProfileBloc>().add(
-                SaveUserPlanEvent(
-                  displayEpisode,
-                  uid: FirebaseAuth.instance.currentUser!.uid,
-                ),
+                SaveUserPlanEvent(displayEpisode, uid: uid),
               );
+              Toasts.displayToast(AppTexts.addedToPlan);
             },
           ),
           _ActionButton(
@@ -175,11 +313,13 @@ class _ActionButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? color;
 
   const _ActionButton({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   @override
@@ -201,7 +341,11 @@ class _ActionButton extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: PlayerTheme.hairline),
                 ),
-                child: Icon(icon, size: 22, color: AppColors.amberTwo),
+                child: Icon(
+                  icon,
+                  size: 22,
+                  color: color ?? AppColors.amberTwo,
+                ),
               ),
               const SizedBox(height: 8),
               Text(

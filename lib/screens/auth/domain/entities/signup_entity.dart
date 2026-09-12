@@ -7,6 +7,7 @@ class SignupEntity {
   final String? userImage;
   final String type;
   final List<String> favouriteCategories;
+  final String coachId;
 
   SignupEntity({
     required this.username,
@@ -16,5 +17,6 @@ class SignupEntity {
     required this.type,
     required this.favouriteCategories,
     this.userImage,
+    this.coachId = '',
   });
 }

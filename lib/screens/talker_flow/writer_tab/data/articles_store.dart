@@ -145,11 +145,16 @@ class ArticlesStore {
   }
 
   /// Returns `true` when this viewer counted as a new view.
+  ///
+  /// Unique per signed-in user via `views/{uid}` (avoids unbounded `viewedBy`
+  /// arrays). Anonymous opens still increment once per call — callers should
+  /// session-dedupe those.
   Future<bool> recordView(String articleId, {String uid = ''}) async {
     if (articleId.isEmpty) return false;
     final ref = _col.doc(articleId);
+    final viewer = uid.trim();
 
-    if (uid.isEmpty) {
+    if (viewer.isEmpty) {
       await ref.set(
         {'viewsCount': FieldValue.increment(1)},
         SetOptions(merge: true),
@@ -157,28 +162,44 @@ class ArticlesStore {
       return true;
     }
 
-    return _firestore.runTransaction((tx) async {
-      final snap = await tx.get(ref);
-      final data = snap.data() ?? const <String, dynamic>{};
-      final authorId = (data['authorId'] ?? '').toString();
-      if (authorId == uid) return false;
+    final viewRef = ref.collection('views').doc(viewer);
+    try {
+      return await _firestore.runTransaction((tx) async {
+        final viewSnap = await tx.get(viewRef);
+        if (viewSnap.exists) return false;
 
-      final viewedBy = List<String>.from(
-        (data['viewedBy'] as List?)?.map((e) => e.toString()) ?? const [],
-      );
-      if (viewedBy.contains(uid)) return false;
-
-      viewedBy.add(uid);
-      tx.set(
-        ref,
-        {
-          'viewedBy': viewedBy,
-          'viewsCount': FieldValue.increment(1),
-        },
-        SetOptions(merge: true),
-      );
-      return true;
-    });
+        tx.set(viewRef, {
+          'uid': viewer,
+          'at': FieldValue.serverTimestamp(),
+        });
+        tx.set(
+          ref,
+          {'viewsCount': FieldValue.increment(1)},
+          SetOptions(merge: true),
+        );
+        return true;
+      });
+    } catch (_) {
+      // Fallback when transactions/rules are picky: still try a unique write.
+      try {
+        final existing = await viewRef.get();
+        if (existing.exists) return false;
+        final batch = _firestore.batch();
+        batch.set(viewRef, {
+          'uid': viewer,
+          'at': FieldValue.serverTimestamp(),
+        });
+        batch.set(
+          ref,
+          {'viewsCount': FieldValue.increment(1)},
+          SetOptions(merge: true),
+        );
+        await batch.commit();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
   }
 
   int _byUpdated(Article a, Article b) {

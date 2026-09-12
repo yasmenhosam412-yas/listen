@@ -13,6 +13,7 @@ import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/episode_broadcast_quota.dart';
 import 'package:liste/core/services/supabase_bootstrap.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/screens/listener_flow/clubs/club_listen_reminders.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -247,6 +248,16 @@ class NotificationService {
               defaultTargetPlatform == TargetPlatform.iOS);
       if (!isMobile) return;
 
+      // Club alerts are presented via `user_notices` (and OS tray when background).
+      // Skip a second local show here to avoid duplicates.
+      final kind =
+          (message.data['kind'] ?? message.data['type'])?.toString() ?? '';
+      if (kind == 'listening_club' ||
+          kind == 'club_invite' ||
+          kind == 'club_discussion') {
+        return;
+      }
+
       // FCM data-only messages have no [notification] / no android block; still show locally.
       final displayTitle = title.trim().isEmpty ? 'Notification' : title.trim();
       final displayBody = body.trim().isEmpty ? ' ' : body.trim();
@@ -286,9 +297,19 @@ class NotificationService {
       _handleNotificationData(message.data);
     });
 
+    await ClubListenReminders.attach(_localNotifications);
+
     FirebaseAuth.instance.authStateChanges().listen((user) {
-      if (user == null) return;
+      if (user == null) {
+        unawaited(ClubListenReminders.stopWatchingClubs());
+        unawaited(ClubListenReminders.cancelAllTracked());
+        unawaited(_stopUserNoticesWatch());
+        return;
+      }
       unawaited(subscribeToUserInbox(user.uid));
+      unawaited(ClubListenReminders.syncForCurrentUser());
+      ClubListenReminders.startWatchingClubs();
+      unawaited(_startUserNoticesWatch(user.uid));
     });
 
     final RemoteMessage? initialMessage = await _fcm.getInitialMessage();
@@ -299,6 +320,13 @@ class NotificationService {
         await saveInboxFromRemoteMessage(initialMessage);
         _handleNotificationData(initialMessage.data);
       }
+    }
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null && uid.isNotEmpty) {
+      unawaited(ClubListenReminders.syncForCurrentUser());
+      ClubListenReminders.startWatchingClubs();
+      unawaited(_startUserNoticesWatch(uid));
     }
   }
 
@@ -375,6 +403,7 @@ class NotificationService {
       final clubId = data['clubId']?.toString() ?? '';
       if (kind == 'listening_club' ||
           kind == 'club_invite' ||
+          kind == 'club_discussion' ||
           contentType == 'listening_club' ||
           clubId.isNotEmpty) {
         AppRouter.instance.router.go(
@@ -708,6 +737,7 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_handledFcmInitialDedupeKey);
     await prefs.remove(_handledLocalLaunchDedupeKey);
+    await prefs.remove(_userNoticesSeenKey);
     await clearInboxNotifications();
   }
 
@@ -881,8 +911,12 @@ class NotificationService {
     7: 'الأحد',
   };
 
-  /// Push to every joined member (except the admin who just set the time)
-  /// via each user's inbox topic.
+  /// Notify every club member (including the person who set the time).
+  ///
+  /// Uses three paths so something always shows:
+  /// 1) local tray + inbox on this device
+  /// 2) Firestore `user_notices` (works even when FCM/Supabase is down)
+  /// 3) FCM topic push for other members' devices
   Future<void> notifyClubListenTime({
     required String clubId,
     required String clubName,
@@ -896,11 +930,12 @@ class NotificationService {
     final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (actorId.isEmpty || clubId.isEmpty || listenTimeId.isEmpty) return;
 
-    final recipients = <String>{
+    final allMembers = <String>{
       for (final id in memberIds)
         if (id.trim().isNotEmpty) id.trim(),
-    }..remove(actorId);
-    if (recipients.isEmpty) return;
+      actorId,
+    };
+    final pushRecipients = {...allMembers}..remove(actorId);
 
     final name = clubName.trim().isEmpty
         ? 'Listening club · نادي الاستماع'
@@ -915,6 +950,7 @@ class NotificationService {
     final trimmedLabel = label.trim();
     final body =
         trimmedLabel.isEmpty ? schedule : '$trimmedLabel\n$schedule';
+    final title = AppTexts.clubListenScheduledTitle(name);
 
     final data = <String, String>{
       'kind': 'listening_club',
@@ -923,11 +959,31 @@ class NotificationService {
       'clubId': clubId,
       'listenTimeId': listenTimeId,
       'open': 'clubs',
-      'title': name,
+      'title': title,
       'body': body,
     };
 
+    // Always show on the device that just scheduled the time.
+    await saveNotificationToInbox(title: title, body: body, data: data);
+    await showTrayNotification(
+      id: Object.hash('clubtime_local', listenTimeId, actorId) & 0x7fffffff,
+      title: title,
+      body: body,
+      data: data,
+    );
+    await _markNoticeSeen('clubtime_${listenTimeId}_$actorId');
+
     try {
+      await _fanoutUserNotices(
+        recipientIds: allMembers,
+        noticeIdFor: (uid) => 'clubtime_${listenTimeId}_$uid',
+        title: title,
+        body: body,
+        data: data,
+      );
+
+      if (pushRecipients.isEmpty) return;
+
       final firestore = FirebaseFirestore.instance;
       final ids = <String>[];
       var batch = firestore.batch();
@@ -940,12 +996,12 @@ class NotificationService {
         ops = 0;
       }
 
-      for (final recipientId in recipients) {
+      for (final recipientId in pushRecipients) {
         final docId = 'clubtime_${listenTimeId}_$recipientId';
         ids.add(docId);
         batch.set(firestore.collection(_broadcastCollection).doc(docId), {
           'topic': userInboxTopic(recipientId),
-          'title': name,
+          'title': title,
           'body': body,
           'kind': 'listening_club',
           'publisherUserId': actorId,
@@ -980,13 +1036,123 @@ class NotificationService {
     required String recipientId,
     required String actorName,
   }) async {
+    await notifyClubInviteMany(
+      clubId: clubId,
+      clubName: clubName,
+      recipientIds: [recipientId],
+      actorName: actorName,
+    );
+  }
+
+  /// Post-listen discussion question for club members.
+  Future<void> notifyClubDiscussion({
+    required String clubId,
+    required String clubName,
+    required String discussionId,
+    required String question,
+    required String episodeTitle,
+    required String episodeUuid,
+    required List<String> memberIds,
+    required String authorName,
+  }) async {
     final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (actorId.isEmpty ||
-        recipientId.isEmpty ||
-        clubId.isEmpty ||
-        actorId == recipientId) {
-      return;
+    if (actorId.isEmpty || clubId.isEmpty || discussionId.isEmpty) return;
+
+    final recipients = <String>{
+      for (final id in memberIds)
+        if (id.trim().isNotEmpty && id.trim() != actorId) id.trim(),
+    };
+    if (recipients.isEmpty) return;
+
+    final name = clubName.trim().isEmpty
+        ? 'Listening club · نادي الاستماع'
+        : clubName.trim();
+    final title = AppTexts.clubDiscussionNotifTitle(name);
+    final body = AppTexts.clubDiscussionNotifBody(
+      authorName.trim().isEmpty ? 'Someone' : authorName.trim(),
+      question.trim(),
+    );
+    final data = <String, String>{
+      'kind': 'club_discussion',
+      'type': 'club_discussion',
+      'contentType': 'listening_club',
+      'clubId': clubId,
+      'discussionId': discussionId,
+      'episodeUuid': episodeUuid,
+      'open': 'clubs',
+      'title': title,
+      'body': body,
+    };
+
+    try {
+      await _fanoutUserNotices(
+        recipientIds: recipients,
+        noticeIdFor: (uid) => 'clubdisc_${discussionId}_$uid',
+        title: title,
+        body: body,
+        data: data,
+      );
+
+      final firestore = FirebaseFirestore.instance;
+      final ids = <String>[];
+      var batch = firestore.batch();
+      var ops = 0;
+
+      Future<void> commitBatch() async {
+        if (ops == 0) return;
+        await batch.commit();
+        batch = firestore.batch();
+        ops = 0;
+      }
+
+      for (final recipientId in recipients) {
+        final docId = 'clubdisc_${discussionId}_$recipientId';
+        ids.add(docId);
+        batch.set(firestore.collection(_broadcastCollection).doc(docId), {
+          'topic': userInboxTopic(recipientId),
+          'title': title,
+          'body': body,
+          'kind': 'club_discussion',
+          'publisherUserId': actorId,
+          'clubId': clubId,
+          'discussionId': discussionId,
+          'recipientId': recipientId,
+          'data': data,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+        });
+        ops++;
+        if (ops >= 400) await commitBatch();
+      }
+      await commitBatch();
+
+      const chunk = 8;
+      for (var i = 0; i < ids.length; i += chunk) {
+        final end = i + chunk > ids.length ? ids.length : i + chunk;
+        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+      }
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('notifyClubDiscussion failed: $e\n$st');
+      }
     }
+  }
+
+  /// Invites many listeners at once (skips actor and empty ids).
+  Future<int> notifyClubInviteMany({
+    required String clubId,
+    required String clubName,
+    required List<String> recipientIds,
+    required String actorName,
+  }) async {
+    final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (actorId.isEmpty || clubId.isEmpty) return 0;
+
+    final recipients = <String>{
+      for (final id in recipientIds)
+        if (id.trim().isNotEmpty && id.trim() != actorId) id.trim(),
+    };
+    if (recipients.isEmpty) return 0;
 
     final name = clubName.trim().isEmpty
         ? 'Listening club · نادي الاستماع'
@@ -1003,31 +1169,231 @@ class NotificationService {
       'title': title,
       'body': body,
     };
-    final docId = 'clubinvite_${clubId}_$recipientId';
 
     try {
-      await FirebaseFirestore.instance
-          .collection(_broadcastCollection)
-          .doc(docId)
-          .set({
-        'topic': userInboxTopic(recipientId),
-        'title': title,
-        'body': body,
-        'kind': 'club_invite',
-        'publisherUserId': actorId,
-        'clubId': clubId,
-        'recipientId': recipientId,
-        'data': data,
-        'createdAt': FieldValue.serverTimestamp(),
-        'status': 'pending',
-      });
-      await _deliverBroadcastViaSupabase(docId);
+      // Firestore fan-out so invites still appear when FCM delivery fails.
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      await _fanoutUserNotices(
+        recipientIds: recipients,
+        noticeIdFor: (uid) => 'clubinvite_${clubId}_${uid}_$stamp',
+        title: title,
+        body: body,
+        data: data,
+      );
+
+      final firestore = FirebaseFirestore.instance;
+      final ids = <String>[];
+      var batch = firestore.batch();
+      var ops = 0;
+
+      Future<void> commitBatch() async {
+        if (ops == 0) return;
+        await batch.commit();
+        batch = firestore.batch();
+        ops = 0;
+      }
+
+      for (final recipientId in recipients) {
+        final docId = 'clubinvite_${clubId}_${recipientId}_$stamp';
+        ids.add(docId);
+        batch.set(firestore.collection(_broadcastCollection).doc(docId), {
+          'topic': userInboxTopic(recipientId),
+          'title': title,
+          'body': body,
+          'kind': 'club_invite',
+          'publisherUserId': actorId,
+          'clubId': clubId,
+          'recipientId': recipientId,
+          'data': data,
+          'createdAt': FieldValue.serverTimestamp(),
+          'status': 'pending',
+        });
+        ops++;
+        if (ops >= 400) await commitBatch();
+      }
+      await commitBatch();
+
+      const chunk = 8;
+      for (var i = 0; i < ids.length; i += chunk) {
+        final end = i + chunk > ids.length ? ids.length : i + chunk;
+        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+      }
+      return recipients.length;
     } catch (e, st) {
       if (kDebugMode) {
-        print('notifyClubInvite failed: $e\n$st');
+        print('notifyClubInviteMany failed: $e\n$st');
       }
       rethrow;
     }
+  }
+
+  static const _userNoticesSeenKey = 'user_notices_seen_ids_v1';
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _userNoticesSub;
+
+  Future<void> _markNoticeSeen(String noticeId) async {
+    if (noticeId.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final seen = {...?prefs.getStringList(_userNoticesSeenKey)};
+    if (!seen.add(noticeId)) return;
+    final trimmed = seen.length > 250
+        ? seen.skip(seen.length - 250).toList()
+        : seen.toList();
+    await prefs.setStringList(_userNoticesSeenKey, trimmed);
+  }
+
+  Future<bool> _claimNoticeId(String noticeId) async {
+    if (noticeId.isEmpty) return true;
+    final prefs = await SharedPreferences.getInstance();
+    final seen = {...?prefs.getStringList(_userNoticesSeenKey)};
+    if (!seen.add(noticeId)) return false;
+    final trimmed = seen.length > 250
+        ? seen.skip(seen.length - 250).toList()
+        : seen.toList();
+    await prefs.setStringList(_userNoticesSeenKey, trimmed);
+    return true;
+  }
+
+  Future<void> showTrayNotification({
+    required int id,
+    required String title,
+    required String body,
+    Map<String, dynamic>? data,
+  }) async {
+    if (kIsWeb) return;
+    final isMobile = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!isMobile) return;
+    try {
+      await _localNotifications.show(
+        id: id,
+        title: title.trim().isEmpty ? 'Notification' : title.trim(),
+        body: body.trim().isEmpty ? ' ' : body.trim(),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channel.id,
+            _channel.name,
+            channelDescription: _channel.description,
+            icon: '@mipmap/logo',
+            channelShowBadge: true,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
+        ),
+        payload: data == null ? null : jsonEncode(data),
+      );
+    } catch (e, st) {
+      if (kDebugMode) print('showTrayNotification failed: $e\n$st');
+    }
+  }
+
+  Future<void> _fanoutUserNotices({
+    required Iterable<String> recipientIds,
+    required String Function(String uid) noticeIdFor,
+    required String title,
+    required String body,
+    required Map<String, String> data,
+  }) async {
+    final firestore = FirebaseFirestore.instance;
+    var batch = firestore.batch();
+    var ops = 0;
+
+    Future<void> commit() async {
+      if (ops == 0) return;
+      await batch.commit();
+      batch = firestore.batch();
+      ops = 0;
+    }
+
+    for (final uid in recipientIds) {
+      if (uid.isEmpty) continue;
+      final noticeId = noticeIdFor(uid);
+      final ref = firestore
+          .collection('user_notices')
+          .doc(uid)
+          .collection('items')
+          .doc(noticeId);
+      batch.set(ref, {
+        'title': title,
+        'body': body,
+        'kind': data['kind'] ?? '',
+        'data': data,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      ops++;
+      if (ops >= 400) await commit();
+    }
+    await commit();
+  }
+
+  Future<void> _stopUserNoticesWatch() async {
+    await _userNoticesSub?.cancel();
+    _userNoticesSub = null;
+  }
+
+  Future<void> _startUserNoticesWatch(String uid) async {
+    await _stopUserNoticesWatch();
+    if (uid.isEmpty) return;
+
+    _userNoticesSub = FirebaseFirestore.instance
+        .collection('user_notices')
+        .doc(uid)
+        .collection('items')
+        .orderBy('createdAt', descending: true)
+        .limit(40)
+        .snapshots()
+        .listen(
+      (snap) async {
+        for (final doc in snap.docs) {
+          if (!await _claimNoticeId(doc.id)) continue;
+
+          final raw = doc.data();
+          final createdAt = raw['createdAt'];
+          if (createdAt is Timestamp) {
+            final age = DateTime.now().difference(createdAt.toDate());
+            if (age > const Duration(hours: 48)) continue;
+          } else {
+            // Server timestamp may still be null on the creating device.
+            // Still show — creator already marked their own notice seen.
+          }
+
+          final title = raw['title']?.toString() ?? '';
+          final body = raw['body']?.toString() ?? '';
+          final dataRaw = raw['data'];
+          final data = <String, dynamic>{
+            if (dataRaw is Map)
+              ...dataRaw.map((k, v) => MapEntry(k.toString(), v)),
+          };
+          if (title.isEmpty && body.isEmpty) continue;
+
+          await saveNotificationToInbox(
+            title: title,
+            body: body,
+            data: data,
+          );
+          await showTrayNotification(
+            id: Object.hash('user_notice', doc.id) & 0x7fffffff,
+            title: title,
+            body: body,
+            data: data,
+          );
+
+          final kind = (data['kind'] ?? raw['kind'])?.toString() ?? '';
+          if (kind == 'listening_club' ||
+              kind == 'club_invite' ||
+              kind == 'club_discussion') {
+            unawaited(ClubListenReminders.syncForCurrentUser());
+          }
+        }
+      },
+      onError: (Object e, StackTrace st) {
+        if (kDebugMode) print('user_notices watch failed: $e\n$st');
+      },
+    );
   }
 
   Future<bool> _deliverInteractionNotification({

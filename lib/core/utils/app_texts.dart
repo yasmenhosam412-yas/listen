@@ -182,20 +182,12 @@ class AppTexts {
 
   static String get homeTopListenersHint => 'home_top_listeners_hint'.tr();
 
-  static String get homeTopListenersToday => 'home_top_listeners_today'.tr();
-
-  static String get homeTopListenersThreeDays =>
-      'home_top_listeners_three_days'.tr();
-
-  static String get homeTopListenersWeek => 'home_top_listeners_week'.tr();
-
   static String get homeTopListenersEmpty => 'home_top_listeners_empty'.tr();
 
   static String get homeTopListenersYou => 'home_top_listeners_you'.tr();
 
-  static String homeTopListenersEpisodes(int count) => count == 1
-      ? 'home_top_listeners_episode'.tr(namedArgs: {'count': '$count'})
-      : 'home_top_listeners_episodes'.tr(namedArgs: {'count': '$count'});
+  static String homeTopListenersPoints(int n) =>
+      'home_top_listeners_points'.tr(namedArgs: {'n': '$n'});
 
   static String get homeTopListenersCheerTitle =>
       'home_top_listeners_cheer_title'.tr();
@@ -241,6 +233,29 @@ class AppTexts {
 
   static String homeTopListenersCheerKeepGoingBody(String name) =>
       'home_top_listeners_cheer_keep_going_body'.tr(namedArgs: {'name': name});
+
+  static String get topListenerShareTitle => 'top_listener_share_title'.tr();
+
+  static String get topListenerShareSubtitle =>
+      'top_listener_share_subtitle'.tr();
+
+  static String get topListenerShareCta => 'top_listener_share_cta'.tr();
+
+  static String get topListenerShareRising => 'top_listener_share_rising'.tr();
+
+  static String get topListenerShareFailed => 'top_listener_share_failed'.tr();
+
+  static String topListenerShareRank(int rank) =>
+      'top_listener_share_rank'.tr(namedArgs: {'rank': '$rank'});
+
+  static String topListenerShareCaption(String rank, int points, String app) =>
+      'top_listener_share_caption'.tr(
+        namedArgs: {
+          'rank': rank,
+          'points': '$points',
+          'app': app,
+        },
+      );
 
   static String homeSavedChip(int count) =>
       'home_saved_chip'.tr(namedArgs: {'count': '$count'});
@@ -313,6 +328,8 @@ class AppTexts {
   static String get addToFav => "addedToFavs".tr();
 
   static String get removeFromFav => "removeFromFavs".tr();
+
+  static String get addedToPlan => "added_to_plan".tr();
 
   static String get alreadyPlaying => "already_playing".tr();
 
@@ -777,6 +794,203 @@ class AppTexts {
 
   static String get interestsUpdated => "interests_updated".tr();
 
+  static String get coachSectionTitle => "coach_section_title".tr();
+
+  static String get coachPickTitle => "coach_pick_title".tr();
+
+  static String get coachPickHint => "coach_pick_hint".tr();
+
+  static String get coachPickRequired => "coach_pick_required".tr();
+
+  static String get coachUpdated => "coach_updated".tr();
+
+  static String get coachListenNow => "coach_listen_now".tr();
+
+  static String get coachWriteUnderstanding => "coach_write_understanding".tr();
+
+  static String get coachReflectionPrompt => "coach_reflection_prompt".tr();
+
+  static String get coachReflectionPrompt2 => "coach_reflection_prompt_2".tr();
+
+  static String get coachReflectionPrompt3 => "coach_reflection_prompt_3".tr();
+
+  static String get coachReflectionSave => "coach_reflection_save".tr();
+
+  static String get coachReflectionSaved => "coach_reflection_saved".tr();
+
+  static String get coachReflectionEmpty => "coach_reflection_empty".tr();
+
+  static String get coachFindingPodcast => "coach_finding_podcast".tr();
+
+  static String get coachFindingPlaylist => "coach_finding_playlist".tr();
+
+  static String get coachPickedForYou => "coach_picked_for_you".tr();
+
+  static String get coachPlaylistForYou => "coach_playlist_for_you".tr();
+
+  static String coachPlaylistCount(int n) =>
+      "coach_playlist_count".tr(namedArgs: {'n': '$n'});
+
+  static String get coachStartPlaylist => "coach_start_playlist".tr();
+
+  static String get coachAnotherPick => "coach_another_pick".tr();
+
+  static String get coachRecommendEmpty => "coach_recommend_empty".tr();
+
+  static String get coachReflectionNeedEpisode =>
+      "coach_reflection_need_episode".tr();
+
+  static String get coachPointsTitle => "coach_points_title".tr();
+
+  static String coachPointsShort(int n) =>
+      "coach_points_short".tr(namedArgs: {'n': '$n'});
+
+  static String coachPointsTotal(int n) =>
+      "coach_points_total".tr(namedArgs: {'n': '$n'});
+
+  static String coachPointsHowTo(
+    int listen,
+    int reflect,
+    int playlist,
+    int challenge,
+  ) =>
+      "coach_points_how_to".tr(
+        namedArgs: {
+          'listen': '$listen',
+          'reflect': '$reflect',
+          'playlist': '$playlist',
+          'challenge': '$challenge',
+        },
+      );
+
+  static String coachPointsEarnedListen(int points, String name) =>
+      "coach_points_earned_listen".tr(
+        namedArgs: {'points': '$points', 'name': name},
+      );
+
+  static String coachPointsEarnedReflection(int points, String name) =>
+      "coach_points_earned_reflection".tr(
+        namedArgs: {'points': '$points', 'name': name},
+      );
+
+  static String coachPointsEarnedPlaylist(int points, String name) =>
+      "coach_points_earned_playlist".tr(
+        namedArgs: {'points': '$points', 'name': name},
+      );
+
+  static String coachPointsEarnedChallenge(int points, String name) =>
+      "coach_points_earned_challenge".tr(
+        namedArgs: {'points': '$points', 'name': name},
+      );
+
+  static String coachMilestoneUnlocked(String badge, int points) =>
+      "coach_milestone_unlocked".tr(
+        namedArgs: {'badge': badge, 'points': '$points'},
+      );
+
+  static String coachMilestoneTitle(String id) {
+    switch (id) {
+      case 'early_bird':
+        return challengeEarlyBird;
+      case 'enthusiast':
+        return challengeEnthusiast;
+      case 'knowledge_seeker':
+        return challengeKnowledgeSeeker;
+      case 'weekly_warrior':
+        return challengeWeeklyWarrior;
+      case 'streak_starter':
+        return challengeStreakStarter;
+      default:
+        return id;
+    }
+  }
+
+  static String coachWelcomeBackTitle(String name) =>
+      "coach_welcome_back_title".tr(namedArgs: {'name': name});
+
+  static String coachWelcomeBackBody(String name, int hours, int streak) =>
+      "coach_welcome_back_body".tr(
+        namedArgs: {
+          'name': name,
+          'hours': '$hours',
+          'streak': '$streak',
+        },
+      );
+
+  static String get coachWelcomeBackCta => "coach_welcome_back_cta".tr();
+
+  static String get coachPointsBurstListen => "coach_points_burst_listen".tr();
+
+  static String get coachPointsBurstReflect =>
+      "coach_points_burst_reflect".tr();
+
+  static String get coachPointsBurstPlaylist =>
+      "coach_points_burst_playlist".tr();
+
+  static String get coachPointsBurstChallenge =>
+      "coach_points_burst_challenge".tr();
+
+  static String get coachChallengeRewardHint =>
+      "coach_challenge_reward_hint".tr();
+
+  static String coachPromptChip(int n) =>
+      "coach_prompt_chip".tr(namedArgs: {'n': '$n'});
+
+  static String coachCompanionHello(String name) =>
+      "coach_companion_hello".tr(namedArgs: {'name': name});
+
+  static String coachCompanionSuggest(String category) =>
+      "coach_companion_suggest".tr(namedArgs: {'category': category});
+
+  static String coachCompanionSuggestPlaylist(
+    String categories,
+    int count,
+    int points,
+  ) =>
+      "coach_companion_suggest_playlist".tr(
+        namedArgs: {
+          'categories': categories,
+          'count': '$count',
+          'points': '$points',
+        },
+      );
+
+  static String get coachNouraName => "coach_noura_name".tr();
+  static String get coachNouraTitle => "coach_noura_title".tr();
+  static String get coachNouraBio => "coach_noura_bio".tr();
+
+  static String get coachRamiName => "coach_rami_name".tr();
+  static String get coachRamiTitle => "coach_rami_title".tr();
+  static String get coachRamiBio => "coach_rami_bio".tr();
+
+  static String get coachLuluName => "coach_lulu_name".tr();
+  static String get coachLuluTitle => "coach_lulu_title".tr();
+  static String get coachLuluBio => "coach_lulu_bio".tr();
+
+  static String get coachZiadName => "coach_ziad_name".tr();
+  static String get coachZiadTitle => "coach_ziad_title".tr();
+  static String get coachZiadBio => "coach_ziad_bio".tr();
+
+  static String get coachMiraName => "coach_mira_name".tr();
+  static String get coachMiraTitle => "coach_mira_title".tr();
+  static String get coachMiraBio => "coach_mira_bio".tr();
+
+  static String get coachSaraName => "coach_sara_name".tr();
+  static String get coachSaraTitle => "coach_sara_title".tr();
+  static String get coachSaraBio => "coach_sara_bio".tr();
+
+  static String get coachOmarName => "coach_omar_name".tr();
+  static String get coachOmarTitle => "coach_omar_title".tr();
+  static String get coachOmarBio => "coach_omar_bio".tr();
+
+  static String get coachYaraName => "coach_yara_name".tr();
+  static String get coachYaraTitle => "coach_yara_title".tr();
+  static String get coachYaraBio => "coach_yara_bio".tr();
+
+  static String get coachKareemName => "coach_kareem_name".tr();
+  static String get coachKareemTitle => "coach_kareem_title".tr();
+  static String get coachKareemBio => "coach_kareem_bio".tr();
+
   static String get editorsChoice => "editors_choice".tr();
 
   static String get featured => "featured".tr();
@@ -888,6 +1102,25 @@ class AppTexts {
   static String get like => "like".tr();
   static String get plan => "plan".tr();
   static String get share => "share".tr();
+
+  static String get unableToShare => "unable_to_share".tr();
+
+  static String get episodeShareCardTitle => "episode_share_card_title".tr();
+
+  static String get listenWithMe => "listen_with_me".tr();
+
+  static String get shareWhatsApp => "share_whatsapp".tr();
+
+  static String get shareImage => "share_image".tr();
+
+  static String get shareLink => "share_link".tr();
+
+  static String get linkCopied => "link_copied".tr();
+
+  static String get episodeShareFailed => "episode_share_failed".tr();
+
+  static String episodeShareCaption(String title, String url) =>
+      "episode_share_caption".tr(namedArgs: {'title': title, 'url': url});
   static String get download => "download".tr();
 
   static String get offlineLibrary => "offline_library".tr();
@@ -1239,6 +1472,21 @@ class AppTexts {
   static String get levelSteadyListener => "level_steady_listener".tr();
 
   static String get levelNoviceListener => "level_novice_listener".tr();
+
+  static String get levelRankBronze => "level_rank_bronze".tr();
+
+  static String get levelRankSilver => "level_rank_silver".tr();
+
+  static String get levelRankGold => "level_rank_gold".tr();
+
+  static String get levelRankPlatinum => "level_rank_platinum".tr();
+
+  static String get levelRankDiamond => "level_rank_diamond".tr();
+
+  static String levelBadgesHint(String rank, int level) =>
+      "level_badges_hint".tr(
+        namedArgs: {'rank': rank, 'level': '$level'},
+      );
 
   static String levelEpisodesProgress(String current, String target) =>
       "level_episodes_progress".tr(
@@ -2126,8 +2374,52 @@ class AppTexts {
   static String get clubInviteNotifTitle => "club_invite_notif_title".tr();
   static String clubInviteNotifBody(String name, String club) =>
       "club_invite_notif_body".tr(namedArgs: {'name': name, 'club': club});
+
+  static String get clubDiscussions => "club_discussions".tr();
+  static String get clubDiscussionsEmpty => "club_discussions_empty".tr();
+  static String get clubDiscussionTitle => "club_discussion_title".tr();
+  static String get clubDiscussionHint => "club_discussion_hint".tr();
+  static String get clubDiscussionSend => "club_discussion_send".tr();
+  static String get clubDiscussionSent => "club_discussion_sent".tr();
+  static String clubDiscussionDefaultQuestion(String title) =>
+      "club_discussion_default_question".tr(namedArgs: {'title': title});
+  static String clubDiscussionNotifTitle(String club) =>
+      "club_discussion_notif_title".tr(namedArgs: {'club': club});
+  static String clubDiscussionNotifBody(String name, String question) =>
+      "club_discussion_notif_body".tr(
+        namedArgs: {'name': name, 'question': question},
+      );
+
+  static String clubListenReminderTitle(String club) =>
+      "club_listen_reminder_title".tr(namedArgs: {'club': club});
+
+  static String clubListenReminderBody(String time) =>
+      "club_listen_reminder_body".tr(namedArgs: {'time': time});
+
+  static String clubListenReminderBodyLabeled(String label, String time) =>
+      "club_listen_reminder_body_labeled".tr(
+        namedArgs: {'label': label, 'time': time},
+      );
+
+  static String clubListenReminderSoonTitle(String club) =>
+      "club_listen_reminder_soon_title".tr(namedArgs: {'club': club});
+
+  static String clubListenReminderSoonBody(String time) =>
+      "club_listen_reminder_soon_body".tr(namedArgs: {'time': time});
+
+  static String clubListenScheduledTitle(String club) =>
+      "club_listen_scheduled_title".tr(namedArgs: {'club': club});
   static String clubInviteSent(String name) =>
       "club_invite_sent".tr(namedArgs: {'name': name});
+
+  static String get clubInviteAll => "club_invite_all".tr();
+
+  static String clubInviteAllConfirm(int n) =>
+      "club_invite_all_confirm".tr(namedArgs: {'n': '$n'});
+
+  static String clubInviteAllSent(int n) =>
+      "club_invite_all_sent".tr(namedArgs: {'n': '$n'});
+
   static String clubInviteShare(String name, String url) =>
       "club_invite_share".tr(namedArgs: {'name': name, 'url': url});
   static String get dailyReciter => "daily_reciter".tr();

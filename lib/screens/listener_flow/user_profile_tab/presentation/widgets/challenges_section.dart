@@ -159,7 +159,9 @@ class ChallengesSection extends StatelessWidget {
                     ),
                     const Spacer(),
                     Text(
-                      challenge.goal,
+                      done
+                          ? AppTexts.coachChallengeRewardHint
+                          : challenge.goal,
                       style: TextStyle(
                         color: challenge.color,
                         fontWeight: FontWeight.w800,

@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
+import 'package:liste/core/coach/widgets/coach_points_burst.dart';
+import 'package:liste/core/coach/widgets/coach_reflection_banner.dart';
 import 'package:liste/core/global/get_user_data_by_uid.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/monetization/creator_access.dart';
@@ -39,18 +42,32 @@ class PodcastNoteSheet extends StatefulWidget {
     if (!CreatorAccess.guardNote(context)) {
       return Future.value();
     }
+    CoachCubit? coachCubit;
+    try {
+      coachCubit = context.read<CoachCubit>();
+    } catch (_) {}
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => BlocProvider(
-        create: (_) => ArticlesCubit(),
-        child: PodcastNoteSheet(
-          episode: episode,
-          episodeTitle: episodeTitle,
-          sourceName: sourceName,
-        ),
-      ),
+      builder: (_) {
+        Widget sheet = BlocProvider(
+          create: (_) => ArticlesCubit(),
+          child: PodcastNoteSheet(
+            episode: episode,
+            episodeTitle: episodeTitle,
+            sourceName: sourceName,
+          ),
+        );
+        if (coachCubit != null) {
+          sheet = BlocProvider<CoachCubit>.value(
+            value: coachCubit,
+            child: sheet,
+          );
+        }
+        return sheet;
+      },
     );
   }
 
@@ -149,63 +166,74 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
 
     setState(() => _saving = true);
     try {
-    var authorName = '';
-    final profile = await GetUserDataByUID(uid: user.uid).call();
-    if (!mounted) return;
-    authorName = (profile?.username ?? '').trim();
-    if (authorName.isEmpty) {
-      authorName = (user.displayName ?? '').trim();
-    }
-    if (authorName.isEmpty) {
-      final email = user.email ?? '';
-      authorName = email.contains('@')
-          ? email.split('@').first
-          : AppTexts.creatorWriter;
-    }
-
-    var imageUrl = '';
-    if (_pickedImage != null) {
-      imageUrl = await CloudinaryService.uploadImage(_pickedImage!.path);
+      var authorName = '';
+      final profile = await GetUserDataByUID(uid: user.uid)
+          .call()
+          .timeout(const Duration(seconds: 5));
       if (!mounted) return;
-    }
-
-    final article = Article(
-      id: const Uuid().v4(),
-      title: title,
-      body: body,
-      kind: ArticleKind.note,
-      authorId: user.uid,
-      authorName: authorName,
-      sourceEpisodeId: widget.episode.uuid,
-      sourceEpisodeTitle: widget.episodeTitle.trim(),
-      sourceName: () {
-        final podcast = _podcastName();
-        if (podcast.isNotEmpty) return podcast;
-        return widget.sourceName.trim();
-      }(),
-      sourceUrl: _shareUrl(),
-      imageUrl: imageUrl,
-    );
-
-    final ok = await context.read<ArticlesCubit>().save(
-          article,
-          isNew: true,
-          isPremium: CreatorAccess.isPremium(context),
-        );
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (!ok) {
-      final error = context.read<ArticlesCubit>().state.error;
-      if (error != null && error.isNotEmpty) {
-        Toasts.displayToast(error);
+      authorName = (profile?.username ?? '').trim();
+      if (authorName.isEmpty) {
+        authorName = (user.displayName ?? '').trim();
       }
-      if (!CreatorAccess.isPremium(context)) {
-        CreatorAccess.openPaywall(context);
+      if (authorName.isEmpty) {
+        final email = user.email ?? '';
+        authorName = email.contains('@')
+            ? email.split('@').first
+            : AppTexts.creatorWriter;
       }
-      return;
-    }
-    Toasts.displayToast(AppTexts.podcastNoteShared);
-    Navigator.of(context).pop();
+
+      var imageUrl = '';
+      if (_pickedImage != null) {
+        imageUrl = await CloudinaryService.uploadImage(_pickedImage!.path)
+            .timeout(const Duration(seconds: 30));
+        if (!mounted) return;
+      }
+
+      final article = Article(
+        id: const Uuid().v4(),
+        title: title,
+        body: body,
+        kind: ArticleKind.note,
+        authorId: user.uid,
+        authorName: authorName,
+        sourceEpisodeId: widget.episode.uuid,
+        sourceEpisodeTitle: widget.episodeTitle.trim(),
+        sourceName: () {
+          final podcast = _podcastName();
+          if (podcast.isNotEmpty) return podcast;
+          return widget.sourceName.trim();
+        }(),
+        sourceUrl: _shareUrl(),
+        imageUrl: imageUrl,
+      );
+
+      final ok = await context.read<ArticlesCubit>().save(
+            article,
+            isNew: true,
+            isPremium: CreatorAccess.isPremium(context),
+          );
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (!ok) {
+        final error = context.read<ArticlesCubit>().state.error;
+        if (error != null && error.isNotEmpty) {
+          Toasts.displayToast(error);
+        }
+        if (!CreatorAccess.isPremium(context)) {
+          CreatorAccess.openPaywall(context);
+        }
+        return;
+      }
+
+      final earned = await awardAndAnimateCoachNotePoints(
+        context,
+        episodeId: widget.episode.uuid,
+      );
+      if (!mounted) return;
+      if (!earned) {
+        Toasts.displayToast(AppTexts.podcastNoteShared);
+      }
+      Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -265,6 +293,7 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
                   ),
                 ),
                 const SizedBox(height: 12),
+                const CoachReflectionBanner(),
                 ArticleImageField(
                   file: _pickedImage,
                   onPick: _pickImage,
@@ -330,7 +359,9 @@ class _PodcastNoteSheetState extends State<PodcastNoteSheet> {
                       color: PlayerTheme.ink,
                     ),
                     decoration: InputDecoration(
-                      hintText: AppTexts.podcastNoteBodyHint,
+                      hintText: context.watch<CoachCubit>().state.hasCoach
+                          ? AppTexts.coachReflectionPrompt
+                          : AppTexts.podcastNoteBodyHint,
                       hintStyle: TextStyle(
                         color: PlayerTheme.ink.withValues(alpha: 0.35),
                       ),

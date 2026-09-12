@@ -1,35 +1,28 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:in_app_purchase/in_app_purchase.dart';
-import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'monetization_config.dart';
 import 'paymob_service.dart';
 import 'premium_state.dart';
 
+/// Premium entitlement via Paymob (no Google Play / App Store IAP).
 class PremiumCubit extends Cubit<PremiumState> {
   PremiumCubit({
-    InAppPurchase? iap,
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
-  }) : _iap = iap ?? InAppPurchase.instance,
-       _auth = auth ?? FirebaseAuth.instance,
-       _firestore = firestore ?? FirebaseFirestore.instance,
-       super(PremiumState.initial());
+  })  : _auth = auth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance,
+        super(PremiumState.initial());
 
-  final InAppPurchase _iap;
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
-  StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   StreamSubscription<User?>? _authSub;
   SharedPreferences? _prefs;
-  bool _handlingPurchases = false;
 
   static const _kPremium = 'rawi_is_premium';
   static const _kProduct = 'rawi_premium_product_id';
@@ -51,35 +44,6 @@ class PremiumCubit extends Cubit<PremiumState> {
       unawaited(_syncForCurrentUser());
     });
     await _syncForCurrentUser();
-
-    if (kIsWeb) {
-      emit(state.copyWith(isLoading: false, storeAvailable: false));
-      return;
-    }
-
-    final available = await _iap.isAvailable();
-    if (!available) {
-      emit(state.copyWith(isLoading: false, storeAvailable: false));
-      return;
-    }
-
-    _purchaseSub ??= _iap.purchaseStream.listen(
-      _onPurchaseUpdates,
-      onError: (Object error) {
-        if (isClosed) return;
-        if (!state.purchasePending) return;
-        emit(
-          state.copyWith(
-            purchasePending: false,
-            isLoading: false,
-            error: error.toString(),
-          ),
-        );
-      },
-    );
-
-    await loadProducts();
-    await _syncExistingPurchases();
     if (!isClosed) {
       emit(state.copyWith(isLoading: false));
     }
@@ -92,19 +56,11 @@ class PremiumCubit extends Cubit<PremiumState> {
         PremiumState.initial().copyWith(
           isPremium: true,
           isLoading: false,
-          products: state.products,
-          storeAvailable: state.storeAvailable,
         ),
       );
       return;
     }
-    emit(
-      PremiumState.initial().copyWith(
-        isLoading: false,
-        products: state.products,
-        storeAvailable: state.storeAvailable,
-      ),
-    );
+    emit(PremiumState.initial().copyWith(isLoading: false));
   }
 
   String? get savedPhone => _prefs?.getString(_phoneKey());
@@ -268,46 +224,6 @@ class PremiumCubit extends Cubit<PremiumState> {
     }
   }
 
-  Future<void> loadProducts() async {
-    if (kIsWeb) return;
-    try {
-      final response = await _iap.queryProductDetails(
-        MonetizationConfig.productIds,
-      );
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          products: response.productDetails,
-          storeAvailable: true,
-          clearError: true,
-        ),
-      );
-    } catch (e) {
-      if (isClosed) return;
-      emit(state.copyWith(storeAvailable: false));
-    }
-  }
-
-  Future<void> buy(ProductDetails product) async {
-    if (state.purchasePending) return;
-    emit(state.copyWith(purchasePending: true, clearError: true));
-    try {
-      final param = PurchaseParam(productDetails: product);
-      final ok = await _iap.buyNonConsumable(purchaseParam: param);
-      if (!ok && !isClosed) {
-        emit(
-          state.copyWith(
-            purchasePending: false,
-            error: 'purchase_unavailable',
-          ),
-        );
-      }
-    } catch (e) {
-      if (isClosed) return;
-      emit(state.copyWith(purchasePending: false, error: e.toString()));
-    }
-  }
-
   Future<void> _syncForCurrentUser() async {
     final cached = _readCached();
     emit(
@@ -372,100 +288,6 @@ class PremiumCubit extends Cubit<PremiumState> {
     }
   }
 
-  Future<void> _syncExistingPurchases() async {
-    if (kIsWeb) return;
-    try {
-      if (Platform.isAndroid) {
-        final addition = _iap
-            .getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
-        final response = await addition.queryPastPurchases();
-        await _applyPurchases(response.pastPurchases, revokeIfEmpty: false);
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('Premium sync failed: $e');
-    }
-  }
-
-  Future<void> _onPurchaseUpdates(List<PurchaseDetails> purchases) async {
-    await _applyPurchases(purchases, revokeIfEmpty: false);
-  }
-
-  Future<void> _applyPurchases(
-    List<PurchaseDetails> purchases, {
-    required bool revokeIfEmpty,
-  }) async {
-    if (_handlingPurchases) return;
-    _handlingPurchases = true;
-    try {
-      var foundPremium = false;
-      String? productId;
-      String? error;
-
-      for (final purchase in purchases) {
-        final isPremiumSku = MonetizationConfig.productIds.contains(
-          purchase.productID,
-        );
-        if (purchase.status == PurchaseStatus.error) {
-          error = purchase.error?.message ?? 'purchase_failed';
-        } else if (purchase.status == PurchaseStatus.canceled) {
-          error = null;
-        } else if (isPremiumSku &&
-            (purchase.status == PurchaseStatus.purchased ||
-                purchase.status == PurchaseStatus.restored)) {
-          foundPremium = true;
-          productId = purchase.productID;
-        }
-
-        if (purchase.pendingCompletePurchase) {
-          try {
-            await _iap.completePurchase(purchase);
-          } catch (e) {
-            if (kDebugMode) debugPrint('completePurchase failed: $e');
-          }
-        }
-      }
-
-      if (isClosed) return;
-
-      if (foundPremium) {
-        await _grantPremium(productId: productId, source: 'store');
-        return;
-      }
-
-      if (revokeIfEmpty && !state.isPaymob && !state.isPremium) {
-        await _persist(
-          isPremium: false,
-          productId: null,
-          expiresAt: null,
-          source: null,
-        );
-        emit(
-          state.copyWith(
-            isPremium: false,
-            purchasePending: false,
-            isLoading: false,
-            clearActiveProduct: true,
-            clearExpiry: true,
-            clearPaymentSource: true,
-            clearError: true,
-          ),
-        );
-        return;
-      }
-
-      emit(
-        state.copyWith(
-          purchasePending: false,
-          isLoading: false,
-          error: error,
-          clearError: error == null,
-        ),
-      );
-    } finally {
-      _handlingPurchases = false;
-    }
-  }
-
   Future<void> _grantPremium({
     required String? productId,
     DateTime? expiresAt,
@@ -473,13 +295,11 @@ class PremiumCubit extends Cubit<PremiumState> {
     bool cancelsAtPeriodEnd = false,
   }) async {
     final resolvedExpiry = expiresAt ??
-        (source == 'paymob'
-            ? DateTime.now().add(
-                MonetizationConfig.premiumDurationFor(
-                  productId ?? MonetizationConfig.monthlyProductId,
-                ),
-              )
-            : null);
+        DateTime.now().add(
+          MonetizationConfig.premiumDurationFor(
+            productId ?? MonetizationConfig.monthlyProductId,
+          ),
+        );
     await _persist(
       isPremium: true,
       productId: productId,
@@ -600,7 +420,6 @@ class PremiumCubit extends Cubit<PremiumState> {
 
   @override
   Future<void> close() {
-    _purchaseSub?.cancel();
     _authSub?.cancel();
     return super.close();
   }

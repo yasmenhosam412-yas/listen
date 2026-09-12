@@ -139,14 +139,17 @@ class ArticlesCubit extends Cubit<ArticlesState> {
           return false;
         }
       }
-      await _store.save(article, isNew: isNew);
+      await _store
+          .save(article, isNew: isNew)
+          .timeout(const Duration(seconds: 12));
       emit(
         state.copyWith(
           saving: false,
           successMessage: AppTexts.articleSaved,
         ),
       );
-      await _load();
+      // Reload in background so the caller isn't stuck on "saving".
+      unawaited(_load());
       return true;
     } catch (e) {
       emit(state.copyWith(saving: false, error: e.toString()));
@@ -166,7 +169,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
           successMessage: AppTexts.articleDeleted,
         ),
       );
-      await _load();
+      unawaited(_load());
       return true;
     } catch (e) {
       emit(state.copyWith(saving: false, error: e.toString()));
@@ -293,24 +296,24 @@ class ArticlesCubit extends Cubit<ArticlesState> {
 
   Future<void> recordView(String articleId) async {
     if (articleId.isEmpty) return;
-    final uid = _viewerId ?? '';
-    final key = '$uid:$articleId';
-    if (!_recordedViewKeys.add(key)) return;
-
-    final current = _byId(articleId);
-    if (current != null && uid.isNotEmpty && current.authorId == uid) {
-      return;
-    }
+    final uid = (_viewerId ?? '').trim();
+    final key = uid.isEmpty ? 'anon:$articleId' : '$uid:$articleId';
+    if (_recordedViewKeys.contains(key)) return;
 
     try {
       final counted = await _store.recordView(articleId, uid: uid);
-      if (!counted) return;
-      final latest = _byId(articleId);
-      if (latest != null) {
-        _replace(latest.copyWith(viewsCount: latest.viewsCount + 1));
+      if (counted) {
+        _recordedViewKeys.add(key);
+        final latest = _byId(articleId);
+        if (latest != null) {
+          _replace(latest.copyWith(viewsCount: latest.viewsCount + 1));
+        }
+      } else if (uid.isNotEmpty) {
+        // Already counted remotely for this user — don't retry every open.
+        _recordedViewKeys.add(key);
       }
     } catch (_) {
-      _recordedViewKeys.remove(key);
+      // Leave key unset so a later open can retry.
     }
   }
 

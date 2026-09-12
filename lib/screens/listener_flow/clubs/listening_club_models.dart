@@ -121,6 +121,63 @@ class ClubSuggestion {
       uuid.trim().isNotEmpty && mediaUrl.trim().isNotEmpty;
 }
 
+class ClubDiscussion {
+  const ClubDiscussion({
+    required this.id,
+    required this.episodeUuid,
+    required this.episodeTitle,
+    required this.question,
+    required this.authorId,
+    this.authorName = '',
+    this.mediaUrl = '',
+    this.imageUrl = '',
+    this.createdAt,
+  });
+
+  final String id;
+  final String episodeUuid;
+  final String episodeTitle;
+  final String question;
+  final String authorId;
+  final String authorName;
+  final String mediaUrl;
+  final String imageUrl;
+  final DateTime? createdAt;
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'episodeUuid': episodeUuid,
+        'episodeTitle': episodeTitle,
+        'question': question,
+        'authorId': authorId,
+        'authorName': authorName,
+        'mediaUrl': mediaUrl,
+        'imageUrl': imageUrl,
+        if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+      };
+
+  factory ClubDiscussion.fromMap(Map<String, dynamic> map) {
+    DateTime? createdAt;
+    final raw = map['createdAt'];
+    if (raw is Timestamp) {
+      createdAt = raw.toDate();
+    } else if (raw is String && raw.isNotEmpty) {
+      createdAt = DateTime.tryParse(raw);
+    }
+    return ClubDiscussion(
+      id: map['id']?.toString() ?? '',
+      episodeUuid: map['episodeUuid']?.toString() ?? '',
+      episodeTitle: map['episodeTitle']?.toString() ?? '',
+      question: map['question']?.toString() ?? '',
+      authorId: map['authorId']?.toString() ?? '',
+      authorName: map['authorName']?.toString() ?? '',
+      mediaUrl: map['mediaUrl']?.toString() ?? '',
+      imageUrl: map['imageUrl']?.toString() ?? '',
+      createdAt: createdAt,
+    );
+  }
+}
+
 class ListeningClub {
   const ListeningClub({
     required this.id,
@@ -132,6 +189,7 @@ class ListeningClub {
     this.createdAt,
     this.listenTimes = const [],
     this.suggestions = const [],
+    this.discussions = const [],
   });
 
   final String id;
@@ -143,6 +201,7 @@ class ListeningClub {
   final DateTime? createdAt;
   final List<ClubListenTime> listenTimes;
   final List<ClubSuggestion> suggestions;
+  final List<ClubDiscussion> discussions;
 
   bool isOwner(String uid) => uid.isNotEmpty && ownerId == uid;
 
@@ -154,6 +213,14 @@ class ListeningClub {
     if (rawCreated is Timestamp) {
       createdAt = rawCreated.toDate();
     }
+    final discussions = _maps(data['discussions'])
+        .map(ClubDiscussion.fromMap)
+        .toList()
+      ..sort((a, b) {
+        final aMs = a.createdAt?.millisecondsSinceEpoch ?? 0;
+        final bMs = b.createdAt?.millisecondsSinceEpoch ?? 0;
+        return bMs.compareTo(aMs);
+      });
     return ListeningClub(
       id: id,
       name: data['name']?.toString() ?? '',
@@ -175,6 +242,7 @@ class ListeningClub {
           return a.minute.compareTo(b.minute);
         }),
       suggestions: _maps(data['suggestions']).map(ClubSuggestion.fromMap).toList(),
+      discussions: discussions,
     );
   }
 

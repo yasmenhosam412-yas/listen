@@ -34,9 +34,7 @@
 -keep class com.google.android.play.core.review.** { *; }
 -dontwarn com.google.android.play.core.review.**
 
-# AdMob + Play Billing
+# AdMob
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.ads.** { *; }
--keep class com.android.billingclient.** { *; }
 -dontwarn com.google.android.gms.ads.**
--dontwarn com.android.billingclient.**

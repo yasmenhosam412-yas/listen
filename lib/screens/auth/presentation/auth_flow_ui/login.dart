@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -59,6 +60,8 @@ class _LoginState extends State<Login> {
   }
 
   void _navigateAfterLogin(BuildContext context, AuthState state) {
+    context.read<CoachCubit>().hydrate(state.userModel.coachId);
+    context.read<CoachCubit>().syncFromRemote();
     final type = state.userModel.type;
     final cats = state.userModel.listeningCategories;
 

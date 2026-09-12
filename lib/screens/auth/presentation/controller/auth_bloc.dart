@@ -47,6 +47,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           type: event.type,
           favouriteCategories: event.favouriteCategories,
           userImage: event.image,
+          coachId: event.coachId,
         ),
       );
       result.fold(
@@ -193,6 +194,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       image: user.image,
       type: type,
       listeningCategories: user.listeningCategories,
+      coachId: user.coachId,
     );
 
     await saveUserDatalocalUseCase.call(

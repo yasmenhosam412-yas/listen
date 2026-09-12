@@ -76,6 +76,20 @@ class GetUserCompletedEvent extends ProfileEvent {
   const GetUserCompletedEvent();
 }
 
+/// Loads profile + plan + progress + completed in parallel (one event).
+class LoadListenerProfileEvent extends ProfileEvent {
+  final String uid;
+  final bool force;
+
+  const LoadListenerProfileEvent({
+    required this.uid,
+    this.force = false,
+  });
+
+  @override
+  List<Object?> get props => [uid, force];
+}
+
 class ClearProgressesEvent extends ProfileEvent {}
 
 class EditUserPlanEvent extends ProfileEvent {

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive/hive.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/global/rss_cache_manager.dart';
@@ -64,6 +65,7 @@ class AppSessionReset {
     }
 
     tryAdd(() => context.read<PremiumCubit>().onLogout());
+    tryAdd(() => context.read<CoachCubit>().clear());
     tryAdd(() => context.read<AuthBloc>().add(ResetAuthEvent()));
     tryAdd(() => context.read<HomeBloc>().add(ResetHomeEvent()));
     tryAdd(() => context.read<ProfileBloc>().add(ResetProfileEvent()));

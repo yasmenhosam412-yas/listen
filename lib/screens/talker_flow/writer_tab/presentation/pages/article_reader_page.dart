@@ -11,14 +11,13 @@ import 'package:liste/screens/talker_flow/writer_tab/presentation/open_source_ep
 import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_card.dart';
 import 'package:liste/screens/talker_flow/writer_tab/presentation/widgets/article_image.dart';
 
-class ArticleReaderPage extends StatelessWidget {
+class ArticleReaderPage extends StatefulWidget {
   const ArticleReaderPage({super.key, required this.article});
 
   final Article article;
 
   static Future<void> open(BuildContext context, Article article) {
     final cubit = context.read<ArticlesCubit>();
-    cubit.recordView(article.id);
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BlocProvider.value(
@@ -30,12 +29,26 @@ class ArticleReaderPage extends StatelessWidget {
   }
 
   @override
+  State<ArticleReaderPage> createState() => _ArticleReaderPageState();
+}
+
+class _ArticleReaderPageState extends State<ArticleReaderPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<ArticlesCubit>().recordView(widget.article.id);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<ArticlesCubit, ArticlesState>(
       builder: (context, state) {
-        Article latest = article;
+        Article latest = widget.article;
         for (final item in state.articles) {
-          if (item.id == article.id) {
+          if (item.id == widget.article.id) {
             latest = item;
             break;
           }
@@ -200,6 +213,7 @@ class _ReaderScaffold extends StatelessWidget {
                   article.authorName.trim(),
                 if (dateLabel.isNotEmpty) dateLabel,
                 AppTexts.articleMinuteRead(article.minuteRead),
+                '${article.viewsCount} ${AppTexts.views}',
               ].join(' · '),
               style: TextStyle(
                 fontSize: 13,

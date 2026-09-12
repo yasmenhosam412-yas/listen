@@ -5,6 +5,13 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
+import 'package:liste/core/coach/coach_milestone_rewards.dart';
+import 'package:liste/core/coach/coach_points_store.dart';
+import 'package:liste/core/coach/coach_welcome_back_store.dart';
+import 'package:liste/core/coach/widgets/coach_points_burst.dart';
+import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
+import 'package:liste/core/coach/widgets/coach_welcome_back_sheet.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -22,8 +29,10 @@ import 'package:liste/screens/listener_flow/offline_library/offline_playback.dar
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
 import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
+import 'package:liste/screens/listener_flow/clubs/club_discussion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_clubs.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
@@ -94,12 +103,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
   String? _lastHandledEpisodeId;
   String? _lastUnavailableToastId;
   String? _lastCompletedEpisodeUuid;
+  String? _lastPublishedViewUuid;
+  final Set<String> _coachPromptedEpisodes = {};
 
   int _lastSavedSeconds = -1;
   bool _streakRecordedThisSession = false;
   bool _disposing = false;
   Duration? _trackedDuration;
   int _audioLoadGen = 0;
+  /// Episode the UI selected; blocks stale mediaItem sync until audio catches up.
+  String? _desiredPodcastUuid;
 
   Offset? _fabOffset;
   Offset? _fabPointerStart;
@@ -177,6 +190,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
           initialClubId: widget.clubId,
         );
       }
+      _scheduleCoachWelcomeBack();
     });
   }
 
@@ -247,7 +261,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
       _flushListenProgress();
+      unawaited(CoachWelcomeBackStore().markOpen());
+    } else if (state == AppLifecycleState.resumed) {
+      _scheduleCoachWelcomeBack();
     }
+  }
+
+  void _scheduleCoachWelcomeBack() {
+    if (_disposing || !_canUseContext) return;
+    unawaited(maybeShowCoachWelcomeBack(context));
   }
 
   @override
@@ -386,6 +408,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
         ? resolved
         : resolved.copyWith(mediaUrl: mediaUrl);
 
+    final desired = (_desiredPodcastUuid ?? '').trim();
+    if (desired.isNotEmpty && episode.uuid.trim() != desired) {
+      // Still loading the user's pick — don't snap UI back to the previous track.
+      return;
+    }
+    if (desired.isNotEmpty && episode.uuid.trim() == desired) {
+      _desiredPodcastUuid = null;
+    }
+
     final playing = audioHandler.playbackState.value.playing;
     final shouldReveal = revealMiniPlayer || playing;
     final unchanged =
@@ -405,6 +436,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
       currentPodcast = episode;
       if (shouldReveal) showMiniPlayer = true;
     });
+
+    _recordPublishedViewIfNeeded(episode);
 
     if (playing && episode.uuid.isNotEmpty) {
       _startProgressSaving(episode.uuid);
@@ -533,13 +566,146 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     if (_disposing) return;
 
+    CoachPointsAward? listenAward;
+    CoachPointsAward? playlistAward;
+    final challengeAwards = <({CoachPointsAward award, String subtitle})>[];
+    try {
+      if (mounted) {
+        final coachCubit = context.read<CoachCubit>();
+        listenAward = await coachCubit.awardListenPoints(episode.uuid);
+        playlistAward = await coachCubit.markPlaylistEpisodeFinished(
+          episode.uuid,
+          isLastInQueue: isLastInQueue,
+        );
+
+        final streak = (await _streakStore.getInfo()).currentStreak;
+        final unlocks = await CoachMilestoneRewards().onEpisodeCompleted(
+          episodeId: episode.uuid,
+          currentStreak: streak,
+        );
+        for (final unlock in unlocks) {
+          final award = await coachCubit.awardChallengePoints(
+            'milestone_${unlock.milestone.id}',
+            points: unlock.awardPoints,
+          );
+          if (!award.granted) continue;
+          challengeAwards.add((
+            award: award,
+            subtitle: AppTexts.coachMilestoneUnlocked(
+              AppTexts.coachMilestoneTitle(unlock.milestone.id),
+              unlock.awardPoints,
+            ),
+          ));
+        }
+      }
+    } catch (_) {}
+
+    if (_disposing) return;
+
     if (mounted) {
       showConfettiCelebration(context, episodeUuid: episode.uuid);
+      var pointsAnimShown = false;
+      var nextAnimDelayMs = 0;
+      final coach = context.read<CoachCubit>().state.character;
+
+      void enqueueAward({
+        required CoachPointsAward award,
+        required String subtitle,
+      }) {
+        final delayMs = nextAnimDelayMs;
+        Future<void> show() async {
+          if (!mounted || _disposing) return;
+          final shown = showCoachPointsAnimation(
+            context,
+            award: award,
+            coach: coach,
+            subtitle: subtitle,
+          );
+          if (!shown) {
+            Toasts.displayToast(subtitle);
+          }
+        }
+
+        if (delayMs <= 0) {
+          unawaited(show());
+        } else {
+          unawaited(
+            Future<void>.delayed(Duration(milliseconds: delayMs), show),
+          );
+        }
+        pointsAnimShown = true;
+        nextAnimDelayMs = delayMs + 2200;
+      }
+
+      if (listenAward != null && listenAward.granted) {
+        enqueueAward(
+          award: listenAward,
+          subtitle: AppTexts.coachPointsEarnedListen(
+            listenAward.points,
+            coach.name,
+          ),
+        );
+      }
+      if (playlistAward != null && playlistAward.granted) {
+        enqueueAward(
+          award: playlistAward,
+          subtitle: AppTexts.coachPointsEarnedPlaylist(
+            playlistAward.points,
+            coach.name,
+          ),
+        );
+      }
+      for (final item in challengeAwards) {
+        enqueueAward(award: item.award, subtitle: item.subtitle);
+      }
+      if (!isQuranEpisode(episode)) {
+        unawaited(
+          _promptCoachReflection(
+            episode,
+            delayMs: pointsAnimShown
+                ? math.max(900, nextAnimDelayMs + 400)
+                : 900,
+          ),
+        );
+        unawaited(
+          maybePromptClubDiscussion(
+            context,
+            episode: episode,
+            delayMs: pointsAnimShown
+                ? math.max(1600, nextAnimDelayMs + 900)
+                : 1600,
+          ),
+        );
+      }
     }
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid != null) {
-      unawaited(ChallengesStore().recordCompletion(uid, episode.uuid));
+      unawaited(() async {
+        final wonIds =
+            await ChallengesStore().recordCompletion(uid, episode.uuid);
+        if (wonIds.isEmpty || !mounted || _disposing) return;
+        try {
+          final coachCubit = context.read<CoachCubit>();
+          final coach = coachCubit.state.character;
+          for (final id in wonIds) {
+            final award = await coachCubit.awardChallengePoints('duel_$id');
+            if (!award.granted) continue;
+            final subtitle = AppTexts.coachPointsEarnedChallenge(
+              award.points,
+              coach.name,
+            );
+            if (!mounted || _disposing) return;
+            final shown = showCoachPointsAnimation(
+              context,
+              award: award,
+              coach: coach,
+              subtitle: subtitle,
+            );
+            if (!shown) Toasts.displayToast(subtitle);
+          }
+        } catch (_) {}
+      }());
       _profileBloc?.add(
         SaveUserCompletedEvent(
           UserProgressModel(
@@ -554,7 +720,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       );
     }
 
-    if (episode.source == "Published") {
+    if (episode.source == "Published" || isPublishedListenEpisode(episode)) {
       _publishBloc?.add(
         StaticsEvent(
           userId: episode.userId ?? "",
@@ -573,6 +739,22 @@ class _MainScreenListenerState extends State<MainScreenListener>
       // More episodes in queue — keep playing; only this episode finished.
       _progressSaveTimer?.cancel();
     }
+  }
+
+  Future<void> _promptCoachReflection(
+    EpisodeModel episode, {
+    int delayMs = 900,
+  }) async {
+    if (episode.uuid.isEmpty) return;
+    if (!_coachPromptedEpisodes.add(episode.uuid)) return;
+    await Future<void>.delayed(Duration(milliseconds: delayMs));
+    if (!mounted || _disposing) return;
+    await CoachReflectionSheet.openIfNeeded(
+      context,
+      episode: episode,
+      episodeTitle: episode.title,
+      sourceName: episode.source ?? '',
+    );
   }
 
   bool _episodeOpensInVideoOverlay(EpisodeModel ep) => VideoOverlay.opensFor(ep);
@@ -629,6 +811,8 @@ class _MainScreenListenerState extends State<MainScreenListener>
     List<EpisodeModel> episodes,
   ) {
     _lastCompletedEpisodeUuid = null;
+    final gen = ++_audioLoadGen;
+    _desiredPodcastUuid = podcast.uuid.trim().isEmpty ? null : podcast.uuid.trim();
     var playlist = [
       for (final episode in episodes)
         if (episode.hasPlayableMedia) episode,
@@ -647,8 +831,27 @@ class _MainScreenListenerState extends State<MainScreenListener>
       showMiniPlayer = true;
     });
 
-    _handleAudioTransition(podcast, progress.inSeconds);
+    try {
+      final coachCubit = context.read<CoachCubit>();
+      if (coachCubit.state.hasActivePlaylist &&
+          !coachCubit.isActivePlaylistEpisode(podcast.uuid)) {
+        coachCubit.clearActivePlaylist();
+      }
+    } catch (_) {}
+
+    _recordPublishedViewIfNeeded(podcast);
+
+    unawaited(_handleAudioTransition(podcast, progress.inSeconds, gen: gen));
     _requestSeriesEpisodes(podcast);
+  }
+
+  void _recordPublishedViewIfNeeded(EpisodeModel episode) {
+    final uuid = episode.uuid.trim();
+    if (uuid.isEmpty || uuid == _lastPublishedViewUuid) return;
+    if (!isPublishedListenEpisode(episode)) return;
+    _lastPublishedViewUuid = uuid;
+    if (!_canUseContext) return;
+    recordPublishedListenView(context, episode);
   }
 
   List<EpisodeModel> _seriesEpisodesFor(EpisodeModel episode, HomeState state) {
@@ -704,6 +907,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
   void _syncEpisodesFromHomeState(HomeState state) {
     final current = currentPodcast;
     if (current == null || isQuranEpisode(current)) return;
+    try {
+      if (context.read<CoachCubit>().state.hasActivePlaylist) return;
+    } catch (_) {}
+    final desired = (_desiredPodcastUuid ?? '').trim();
+    if (desired.isNotEmpty && desired != current.uuid.trim()) return;
     final list = _seriesEpisodesFor(current, state);
     if (list.length <= 1) return;
     if (list.length <= currentPodcastEpisodes.length &&
@@ -720,6 +928,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
     EpisodeModel current,
   ) {
     if (!_canUseContext) return;
+    final genAtStart = _audioLoadGen;
+    final desired = (_desiredPodcastUuid ?? '').trim();
+    if (desired.isNotEmpty && desired != current.uuid.trim()) return;
+
     final playlist = episodes
         .where((e) => e.mediaUrl.trim().isNotEmpty)
         .toList();
@@ -746,6 +958,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
           ),
         )
         .toList();
+    if (genAtStart != _audioLoadGen || !_canUseContext) return;
     audioHandler.updateQueue(mediaItems);
   }
 
@@ -753,10 +966,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
     EpisodeModel newPodcast,
     int progress, {
     bool autoPlay = true,
+    int? gen,
   }) async {
+    final loadGen = gen ?? ++_audioLoadGen;
     _progressSaveTimer?.cancel();
 
     final savedProgress = await _progressStore.getProgress(newPodcast.uuid);
+    if (loadGen != _audioLoadGen || !_canUseContext) return;
+
     final int startProgress = (progress > (savedProgress?.inSeconds ?? 0))
         ? progress
         : (savedProgress?.inSeconds ?? 0);
@@ -764,8 +981,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
       _lastSavedSeconds = startProgress;
     }
 
-    _loadAudio(newPodcast, progress: startProgress, autoPlay: autoPlay);
+    await _loadAudio(
+      newPodcast,
+      progress: startProgress,
+      autoPlay: autoPlay,
+      gen: loadGen,
+    );
 
+    if (loadGen != _audioLoadGen || !_canUseContext) return;
     if (autoPlay) {
       _saveProgress(newPodcast, Duration(seconds: startProgress));
     }
@@ -781,15 +1004,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
   bool get _canUseContext => !_disposing && context.mounted;
 
-  void _loadAudio(
+  Future<void> _loadAudio(
     EpisodeModel podcast, {
     int progress = 0,
     bool autoPlay = true,
+    int? gen,
   }) async {
-    final gen = ++_audioLoadGen;
+    final loadGen = gen ?? ++_audioLoadGen;
     try {
       await audioHandler.stopEngine();
-      if (gen != _audioLoadGen || !_canUseContext) return;
+      if (loadGen != _audioLoadGen || !_canUseContext) return;
 
       final playlist = currentPodcastEpisodes
           .where((e) => e.mediaUrl.trim().isNotEmpty)
@@ -821,14 +1045,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
             ? (startIndex < 0 ? 0 : startIndex)
             : 0;
 
-        if (gen != _audioLoadGen || !_canUseContext) return;
+        if (loadGen != _audioLoadGen || !_canUseContext) return;
         await audioHandler.replaceQueue(
           mediaItems,
           initialIndex: playIndex,
           initialPosition: Duration(seconds: progress),
           play: canAutoPlay,
         );
-        if (gen != _audioLoadGen || !_canUseContext) return;
+        if (loadGen != _audioLoadGen || !_canUseContext) return;
 
         if (canAutoPlay) {
           _startProgressSaving(podcast.uuid);
@@ -841,7 +1065,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       if (!_canUseContext) return;
       final mediaItem = _mediaItemForEpisode(podcast, progress: progress);
       final vol = autoPlay ? await SystemVolume.getVolume() : 1.0;
-      if (gen != _audioLoadGen || !_canUseContext) return;
+      if (loadGen != _audioLoadGen || !_canUseContext) return;
       final canPlay = autoPlay && vol > 0.0;
       await audioHandler.replaceQueue(
         [mediaItem],
@@ -849,14 +1073,14 @@ class _MainScreenListenerState extends State<MainScreenListener>
         initialPosition: Duration(seconds: progress),
         play: canPlay,
       );
-      if (gen != _audioLoadGen || !_canUseContext) return;
+      if (loadGen != _audioLoadGen || !_canUseContext) return;
       if (canPlay) {
         _startProgressSaving(podcast.uuid);
       } else if (autoPlay) {
         Toasts.displayToast(AppTexts.maxVolume, backGround: Colors.orange);
       }
     } catch (e) {
-      if (gen != _audioLoadGen || !_canUseContext) return;
+      if (loadGen != _audioLoadGen || !_canUseContext) return;
       Toasts.displayToast(
         AppTexts.problemLoadingPodcast,
         backGround: Colors.red,
@@ -1066,10 +1290,17 @@ class _MainScreenListenerState extends State<MainScreenListener>
                     showMiniPlayer = true;
                   });
 
-                  _handleAudioTransition(
-                    lastEpisode,
-                    position.inSeconds,
-                    autoPlay: false,
+                  final gen = ++_audioLoadGen;
+                  _desiredPodcastUuid = lastEpisode.uuid.trim().isEmpty
+                      ? null
+                      : lastEpisode.uuid.trim();
+                  unawaited(
+                    _handleAudioTransition(
+                      lastEpisode,
+                      position.inSeconds,
+                      autoPlay: false,
+                      gen: gen,
+                    ),
                   );
                   _requestSeriesEpisodes(lastEpisode);
                 }
@@ -1237,7 +1468,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
         final savedProgress = await _progressStore.getProgress(
           currentPodcast!.uuid,
         );
-        _loadAudio(currentPodcast!, progress: savedProgress?.inSeconds ?? 0);
+        if (!_canUseContext) return;
+        final gen = ++_audioLoadGen;
+        _desiredPodcastUuid = currentPodcast!.uuid.trim();
+        unawaited(
+          _loadAudio(
+            currentPodcast!,
+            progress: savedProgress?.inSeconds ?? 0,
+            gen: gen,
+          ),
+        );
       }
       return;
     }
@@ -1280,7 +1520,15 @@ class _MainScreenListenerState extends State<MainScreenListener>
         GetPodcastEpisodeByUuid(lastEpisode.uuid),
       );
 
-      _loadAudio(lastEpisode, progress: finalProgressSeconds);
+      final gen = ++_audioLoadGen;
+      _desiredPodcastUuid = lastEpisode.uuid.trim();
+      unawaited(
+        _loadAudio(
+          lastEpisode,
+          progress: finalProgressSeconds,
+          gen: gen,
+        ),
+      );
       _requestSeriesEpisodes(lastEpisode);
     } else {
       Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);

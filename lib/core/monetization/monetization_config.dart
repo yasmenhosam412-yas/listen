@@ -12,7 +12,8 @@ import 'package:flutter/foundation.dart';
 /// 2. Paymob (https://accept.paymob.com): create card / wallet integrations,
 ///    then set secrets on the `paymob-premium` and `paymob-webhook` Edge
 ///    Functions. Never put the Paymob secret key in this app.
-/// 3. Google Play / App Store IAP remains as a restore path for older buys.
+///
+/// Google Play / App Store in-app purchases are not used.
 ///
 /// Never ship [useTestAds] = true. Test IDs pay nothing and can get an
 /// AdMob account limited if used in production traffic.
@@ -29,7 +30,7 @@ abstract final class MonetizationConfig {
 
   static const Set<String> productIds = {monthlyProductId, yearlyProductId};
 
-  /// Display prices shown in-app. Match these in Play Console / App Store.
+  /// Display prices shown in-app (Paymob checkout).
   static const int monthlyPriceEgp = 49;
   static const int yearlyPriceEgp = 299;
   static const String featuredProductId = yearlyProductId;

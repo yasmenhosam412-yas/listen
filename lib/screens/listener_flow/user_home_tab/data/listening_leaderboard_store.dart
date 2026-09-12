@@ -1,73 +1,40 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-enum TopListenersPeriod { today, threeDays, week }
-
 class TopListenerEntry {
   const TopListenerEntry({
     required this.uid,
     required this.username,
     required this.image,
-    required this.todayCount,
-    required this.threeDayCount,
-    required this.weekCount,
+    required this.points,
   });
 
   final String uid;
   final String username;
   final String image;
-  final int todayCount;
-  final int threeDayCount;
-  final int weekCount;
-
-  int scoreFor(TopListenersPeriod period) {
-    switch (period) {
-      case TopListenersPeriod.today:
-        return todayCount;
-      case TopListenersPeriod.threeDays:
-        return threeDayCount;
-      case TopListenersPeriod.week:
-        return weekCount;
-    }
-  }
+  final int points;
 
   TopListenerEntry withProfile(String username, String image) {
     return TopListenerEntry(
       uid: uid,
       username: username,
       image: image,
-      todayCount: todayCount,
-      threeDayCount: threeDayCount,
-      weekCount: weekCount,
+      points: points,
     );
   }
 }
 
 class TopListenersBoard {
   const TopListenersBoard({
-    required this.today,
-    required this.threeDays,
-    required this.week,
+    required this.entries,
     this.me,
   });
 
-  final List<TopListenerEntry> today;
-  final List<TopListenerEntry> threeDays;
-  final List<TopListenerEntry> week;
+  final List<TopListenerEntry> entries;
   final TopListenerEntry? me;
-
-  List<TopListenerEntry> forPeriod(TopListenersPeriod period) {
-    switch (period) {
-      case TopListenersPeriod.today:
-        return today;
-      case TopListenersPeriod.threeDays:
-        return threeDays;
-      case TopListenersPeriod.week:
-        return week;
-    }
-  }
 }
 
+/// Leaderboard ranked by coach points (not episode completion count).
 class ListeningLeaderboardStore {
   ListeningLeaderboardStore({FirebaseFirestore? firestore})
     : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -84,80 +51,59 @@ class ListeningLeaderboardStore {
   CollectionReference<Map<String, dynamic>> get _users =>
       _firestore.collection('users');
 
-  CollectionReference<Map<String, dynamic>> get _completed =>
-      _firestore.collection('completed');
-
-  static String dayKey(DateTime date) {
-    final y = date.year;
-    final m = date.month.toString().padLeft(2, '0');
-    final d = date.day.toString().padLeft(2, '0');
-    return '$y-$m-$d';
-  }
-
-  static DateTime _today() {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month, now.day);
-  }
-
-  Future<void> syncMine() async {
+  /// Push the current user's coach points onto the public board.
+  Future<void> syncMine({int? points}) async {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     if (uid.isEmpty) return;
 
     try {
-      final completedSnap = await _completed.doc(uid).get();
-      final entry = _entryFromCompleted(uid, completedSnap.data() ?? const {});
-      if (entry == null) return;
       final profile = await _profileFor(uid);
-      await _upsertLeaderboard(entry.withProfile(profile.$1, profile.$2));
+      final resolved = points ?? await _coachPointsFor(uid);
+      if (resolved <= 0) {
+        // Still upsert 0 so profile stays fresh if they drop off the board.
+        await _upsertLeaderboard(
+          TopListenerEntry(
+            uid: uid,
+            username: profile.$1,
+            image: profile.$2,
+            points: 0,
+          ),
+        );
+        return;
+      }
+      await _upsertLeaderboard(
+        TopListenerEntry(
+          uid: uid,
+          username: profile.$1,
+          image: profile.$2,
+          points: resolved,
+        ),
+      );
     } catch (_) {}
   }
 
+  /// Kept for call sites that used to count listens — now syncs coach points.
   Future<void> recordCompletion(String uid, String episodeUuid) async {
-    if (uid.isEmpty || episodeUuid.isEmpty) return;
-    try {
-      final profile = await _profileFor(uid);
-      await _firestore.runTransaction((tx) async {
-        final ref = _col.doc(uid);
-        final snap = await tx.get(ref);
-        final data = snap.data();
-        final days = _parseDays(data?['days']);
-        final today = dayKey(_today());
-        days[today] = (days[today] ?? 0) + 1;
-        tx.set(ref, {
-          'uid': uid,
-          'username': profile.$1,
-          'image': profile.$2,
-          ..._payloadFromDays(days),
-        }, SetOptions(merge: true));
-      });
-    } catch (_) {}
+    if (uid.isEmpty) return;
+    await syncMine();
   }
 
   Future<TopListenersBoard> fetchBoard() async {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     var entries = await _entriesFromLeaderboard();
     if (entries.length < visibleLimit) {
-      entries = _merge(entries, await _entriesFromCompleted());
+      entries = _merge(entries, await _entriesFromUsers());
     }
 
-    var today = _ranked(entries, TopListenersPeriod.today);
-    var threeDays = _ranked(entries, TopListenersPeriod.threeDays);
-    var week = _ranked(entries, TopListenersPeriod.week);
-
-    today = _fill(today, entries, TopListenersPeriod.threeDays);
-    today = _fill(today, entries, TopListenersPeriod.week);
-    threeDays = _fill(threeDays, entries, TopListenersPeriod.week);
-    week = _fill(week, entries, TopListenersPeriod.week);
+    final ranked = _ranked(entries);
 
     final needed = <String>{
-      ...today.map((e) => e.uid),
-      ...threeDays.map((e) => e.uid),
-      ...week.map((e) => e.uid),
+      ...ranked.map((e) => e.uid),
       if (uid.isNotEmpty) uid,
     };
     final toHydrate = <String>{};
     for (final id in needed) {
-      final e = _find([...today, ...threeDays, ...week, ...entries], id);
+      final e = _find([...ranked, ...entries], id);
       if (e == null || e.username == 'Listener' || e.image.trim().isEmpty) {
         toHydrate.add(id);
       }
@@ -170,22 +116,28 @@ class ListeningLeaderboardStore {
       return e.withProfile(p.$1, p.$2);
     }
 
-    today = today.map(hydrate).toList();
-    threeDays = threeDays.map(hydrate).toList();
-    week = week.map(hydrate).toList();
+    final top = ranked.map(hydrate).toList();
 
     TopListenerEntry? me;
     if (uid.isNotEmpty) {
-      me = _find([...today, ...threeDays, ...week, ...entries], uid);
-      if (me != null) me = hydrate(me);
+      me = _find([...top, ...entries], uid);
+      if (me != null) {
+        me = hydrate(me);
+      } else {
+        final points = await _coachPointsFor(uid);
+        if (points > 0) {
+          final profile = profiles[uid] ?? await _profileFor(uid);
+          me = TopListenerEntry(
+            uid: uid,
+            username: profile.$1,
+            image: profile.$2,
+            points: points,
+          );
+        }
+      }
     }
 
-    final board = TopListenersBoard(
-      today: today,
-      threeDays: threeDays,
-      week: week,
-      me: me,
-    );
+    final board = TopListenersBoard(entries: top, me: me);
     lastBoard = board;
     return board;
   }
@@ -193,7 +145,7 @@ class ListeningLeaderboardStore {
   Future<List<TopListenerEntry>> _entriesFromLeaderboard() async {
     try {
       final snap = await _col
-          .orderBy('weekCount', descending: true)
+          .orderBy('coachPoints', descending: true)
           .limit(20)
           .get();
       return snap.docs
@@ -202,76 +154,51 @@ class ListeningLeaderboardStore {
           .toList();
     } catch (_) {
       try {
-        final snap = await _col.limit(30).get();
-        return snap.docs
+        final snap = await _col.limit(40).get();
+        final entries = snap.docs
             .map((doc) => _entryFromLeaderboard(doc.id, doc.data()))
             .whereType<TopListenerEntry>()
             .toList();
+        entries.sort((a, b) => b.points.compareTo(a.points));
+        return entries;
       } catch (_) {
         return const [];
       }
     }
   }
 
-  Future<List<TopListenerEntry>> _entriesFromCompleted() async {
+  Future<List<TopListenerEntry>> _entriesFromUsers() async {
     try {
-      final snap = await _completed.limit(15).get();
-      if (snap.docs.isEmpty) return const [];
+      QuerySnapshot<Map<String, dynamic>> snap;
+      try {
+        snap = await _users
+            .orderBy('coachPoints', descending: true)
+            .limit(20)
+            .get();
+      } catch (_) {
+        snap = await _users.limit(40).get();
+      }
       final entries = <TopListenerEntry>[];
       for (final doc in snap.docs) {
-        final entry = _entryFromCompleted(doc.id, doc.data());
+        final entry = _entryFromUser(doc.id, doc.data());
         if (entry != null) entries.add(entry);
       }
+      entries.sort((a, b) => b.points.compareTo(a.points));
       return entries;
     } catch (_) {
       return const [];
     }
   }
 
-  TopListenerEntry? _entryFromCompleted(
-    String uid,
-    Map<String, dynamic> data,
-  ) {
-    final raw = data['completedList'] as List<dynamic>? ?? const [];
-    final items = <Map<String, dynamic>>[];
-    for (final item in raw) {
-      if (item is Map) items.add(Map<String, dynamic>.from(item));
-    }
-    if (items.isEmpty) return null;
-
-    final today = _today();
-    final seen = <String>{};
-    var todayCount = 0;
-    var threeCount = 0;
-    var weekCount = 0;
-
-    for (final item in items) {
-      final uuid = (item['uuid'] ?? '').toString().trim();
-      if (uuid.isEmpty || !seen.add(uuid)) continue;
-      final at = _parseDate(item['updatedAt']);
-      // Legacy rows without a date still count so the board can fill.
-      if (at == null) {
-        todayCount++;
-        threeCount++;
-        weekCount++;
-        continue;
-      }
-      final day = DateTime(at.year, at.month, at.day);
-      final diff = today.difference(day).inDays;
-      if (diff < 0 || diff > 6) continue;
-      weekCount++;
-      if (diff <= 2) threeCount++;
-      if (diff == 0) todayCount++;
-    }
-
-    if (weekCount <= 0 && todayCount <= 0 && threeCount <= 0) return null;
+  TopListenerEntry? _entryFromUser(String id, Map<String, dynamic> data) {
+    final points = _asInt(data['coachPoints'], 0);
+    if (points <= 0) return null;
+    final name = (data['username'] ?? '').toString().trim();
     return TopListenerEntry(
-      uid: uid,
-      username: 'Listener',
-      image: '',
-      todayCount: todayCount,
-      threeDayCount: threeCount,
-      weekCount: weekCount,
+      uid: id,
+      username: name.isNotEmpty ? name : 'Listener',
+      image: (data['image'] ?? '').toString(),
+      points: points,
     );
   }
 
@@ -279,20 +206,17 @@ class ListeningLeaderboardStore {
     String id,
     Map<String, dynamic> data,
   ) {
-    final days = _parseDays(data['days']);
-    final counts = _scoresFromDays(days);
-    final todayCount = _asInt(data['todayCount'], counts.$1);
-    final threeDayCount = _asInt(data['threeDayCount'], counts.$2);
-    final weekCount = _asInt(data['weekCount'], counts.$3);
-    if (todayCount <= 0 && threeDayCount <= 0 && weekCount <= 0) return null;
+    final points = _asInt(
+      data['coachPoints'],
+      _asInt(data['points'], 0),
+    );
+    if (points <= 0) return null;
     final name = (data['username'] ?? '').toString().trim();
     return TopListenerEntry(
       uid: (data['uid'] ?? id).toString(),
       username: name.isNotEmpty ? name : 'Listener',
       image: (data['image'] ?? '').toString(),
-      todayCount: todayCount,
-      threeDayCount: threeDayCount,
-      weekCount: weekCount,
+      points: points,
     );
   }
 
@@ -305,20 +229,18 @@ class ListeningLeaderboardStore {
       byId[e.uid] = e;
     }
     for (final e in primary) {
-      byId[e.uid] = e;
+      final prev = byId[e.uid];
+      if (prev == null || e.points >= prev.points) {
+        byId[e.uid] = e;
+      }
     }
     return byId.values.toList();
   }
 
-  List<TopListenerEntry> _ranked(
-    List<TopListenerEntry> entries,
-    TopListenersPeriod period,
-  ) {
-    final ranked = entries
-        .where((e) => e.scoreFor(period) > 0)
-        .toList()
+  List<TopListenerEntry> _ranked(List<TopListenerEntry> entries) {
+    final ranked = entries.where((e) => e.points > 0).toList()
       ..sort((a, b) {
-        final byScore = b.scoreFor(period).compareTo(a.scoreFor(period));
+        final byScore = b.points.compareTo(a.points);
         if (byScore != 0) return byScore;
         return a.uid.compareTo(b.uid);
       });
@@ -326,34 +248,20 @@ class ListeningLeaderboardStore {
     return ranked.take(visibleLimit).toList();
   }
 
-  List<TopListenerEntry> _fill(
-    List<TopListenerEntry> current,
-    List<TopListenerEntry> pool,
-    TopListenersPeriod fallback,
-  ) {
-    if (current.length >= visibleLimit) return current;
-    final seen = current.map((e) => e.uid).toSet();
-    final extra = pool
-        .where((e) => !seen.contains(e.uid) && e.scoreFor(fallback) > 0)
-        .toList()
-      ..sort((a, b) {
-        final byScore = b.scoreFor(fallback).compareTo(a.scoreFor(fallback));
-        if (byScore != 0) return byScore;
-        return a.uid.compareTo(b.uid);
-      });
-    final next = [...current];
-    for (final e in extra) {
-      if (next.length >= visibleLimit) break;
-      next.add(e);
-    }
-    return next;
-  }
-
   TopListenerEntry? _find(List<TopListenerEntry> entries, String uid) {
     for (final e in entries) {
       if (e.uid == uid) return e;
     }
     return null;
+  }
+
+  Future<int> _coachPointsFor(String uid) async {
+    try {
+      final doc = await _users.doc(uid).get();
+      return _asInt(doc.data()?['coachPoints'], 0);
+    } catch (_) {
+      return 0;
+    }
   }
 
   Future<Map<String, (String, String)>> _profilesFor(Set<String> uids) async {
@@ -385,9 +293,7 @@ class ListeningLeaderboardStore {
     final existing = await _col.doc(entry.uid).get();
     final prev = existing.data();
     if (prev != null &&
-        prev['todayCount'] == entry.todayCount &&
-        prev['threeDayCount'] == entry.threeDayCount &&
-        prev['weekCount'] == entry.weekCount &&
+        prev['coachPoints'] == entry.points &&
         prev['username'] == entry.username &&
         prev['image'] == entry.image) {
       return;
@@ -396,10 +302,8 @@ class ListeningLeaderboardStore {
       'uid': entry.uid,
       'username': entry.username,
       'image': entry.image,
-      'todayCount': entry.todayCount,
-      'threeDayCount': entry.threeDayCount,
-      'weekCount': entry.weekCount,
-      'dayKey': dayKey(_today()),
+      'coachPoints': entry.points,
+      'points': entry.points,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -407,61 +311,6 @@ class ListeningLeaderboardStore {
   int _asInt(dynamic value, int fallback) {
     if (value is num) return value.toInt();
     return int.tryParse('$value') ?? fallback;
-  }
-
-  Map<String, dynamic> _payloadFromDays(Map<String, int> days) {
-    final trimmed = _trimDays(days);
-    final scores = _scoresFromDays(trimmed);
-    return {
-      'days': trimmed,
-      'dayKey': dayKey(_today()),
-      'todayCount': scores.$1,
-      'threeDayCount': scores.$2,
-      'weekCount': scores.$3,
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-  }
-
-  Map<String, int> _trimDays(Map<String, int> days) {
-    final today = _today();
-    final kept = <String, int>{};
-    for (var i = 0; i < 7; i++) {
-      final key = dayKey(today.subtract(Duration(days: i)));
-      final n = days[key] ?? 0;
-      if (n > 0) kept[key] = n;
-    }
-    return kept;
-  }
-
-  (int, int, int) _scoresFromDays(Map<String, int> days) {
-    final today = _today();
-    var todayCount = 0;
-    var three = 0;
-    var week = 0;
-    for (var i = 0; i < 7; i++) {
-      final n = days[dayKey(today.subtract(Duration(days: i)))] ?? 0;
-      week += n;
-      if (i == 0) todayCount = n;
-      if (i <= 2) three += n;
-    }
-    return (todayCount, three, week);
-  }
-
-  Map<String, int> _parseDays(dynamic raw) {
-    if (raw is! Map) return {};
-    final days = <String, int>{};
-    raw.forEach((key, value) {
-      final n = value is num ? value.toInt() : int.tryParse('$value') ?? 0;
-      if (n > 0) days[key.toString()] = n;
-    });
-    return days;
-  }
-
-  DateTime? _parseDate(dynamic value) {
-    if (value == null) return null;
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return DateTime.tryParse(value.toString());
   }
 
   Future<(String, String)> _profileFor(String uid) async {

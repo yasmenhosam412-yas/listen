@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/clubs/club_listen_reminders.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_club_detail.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_club_models.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -64,6 +67,7 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(ClubListenReminders.syncForCurrentUser());
     final id = widget.initialClubId?.trim() ?? '';
     if (id.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -120,6 +124,7 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
       await _col.doc(clubId).update({
         'memberIds': FieldValue.arrayUnion([_uid]),
       });
+      unawaited(ClubListenReminders.syncForCurrentUser());
     } catch (e) {
       Toasts.displayToast(e.toString());
     }
@@ -142,30 +147,71 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
       data: HomePageTheme.pageTheme(context),
       child: Scaffold(
         backgroundColor: HomePageTheme.canvas,
-        appBar: AppBar(title: Text(AppTexts.premiumClubs)),
+        appBar: AppBar(
+          title: Text(AppTexts.premiumClubs),
+          titleSpacing: 16,
+        ),
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: _name,
-                      decoration: InputDecoration(
-                        hintText: AppTexts.premiumClubNameHint,
+                    child: SizedBox(
+                      height: 42,
+                      child: TextField(
+                        controller: _name,
+                        style: const TextStyle(fontSize: 14),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: AppTexts.premiumClubNameHint,
+                          filled: true,
+                          fillColor: HomePageTheme.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: HomePageTheme.hairline),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: HomePageTheme.hairline),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: AppColors.primary.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ),
+                        onSubmitted: (_) => _create(),
                       ),
-                      onSubmitted: (_) => _create(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: _creating ? null : _create,
-                    child: Text(AppTexts.premiumClubCreate),
+                  SizedBox(
+                    height: 42,
+                    child: TextButton(
+                      onPressed: _creating ? null : _create,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: Text(
+                        _creating
+                            ? AppTexts.pleaseWait
+                            : AppTexts.premiumClubCreate,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
+            Divider(height: 1, color: HomePageTheme.hairline),
             Expanded(
               child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: _col.snapshots(),
@@ -173,7 +219,7 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
                   if (snap.hasError) {
                     return Center(
                       child: Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
                           snap.error.toString(),
                           textAlign: TextAlign.center,
@@ -196,19 +242,26 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
                   if (clubs.isEmpty) {
                     return Center(
                       child: Padding(
-                        padding: const EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(24),
                         child: Text(
                           AppTexts.premiumClubsEmpty,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: HomePageTheme.inkMuted),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: HomePageTheme.inkMuted,
+                          ),
                         ),
                       ),
                     );
                   }
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.only(bottom: 20),
                     itemCount: clubs.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      indent: 60,
+                      color: HomePageTheme.hairline,
+                    ),
                     itemBuilder: (context, index) {
                       final club = clubs[index];
                       final uid = _uid;
@@ -217,36 +270,144 @@ class _ListeningClubsPageState extends State<ListeningClubsPage> {
                       final adminName = club.ownerName.trim().isEmpty
                           ? AppTexts.premiumClubAdmin
                           : club.ownerName.trim();
-                      return ListTile(
-                        tileColor: HomePageTheme.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        leading: const Icon(Icons.groups_rounded),
-                        title: Text(club.name),
-                        subtitle: Text(
-                          '${AppTexts.premiumClubMembers(club.memberIds.length)} · ${AppTexts.premiumClubAdmin}: $adminName',
-                        ),
-                        trailing: admin
-                            ? Chip(
-                                label: Text(AppTexts.premiumClubYouAdmin),
-                                visualDensity: VisualDensity.compact,
-                                backgroundColor:
-                                    AppColors.amber.withValues(alpha: 0.25),
-                              )
-                            : joined
-                                ? Text(AppTexts.premiumClubJoined)
-                                : TextButton(
-                                    onPressed: () => _join(club.id),
-                                    child: Text(AppTexts.premiumClubJoin),
-                                  ),
-                        onTap: () => _open(club),
+                      return _ClubRow(
+                        club: club,
+                        adminName: adminName,
+                        isAdmin: admin,
+                        isJoined: joined,
+                        onOpen: () => _open(club),
+                        onJoin: () => _join(club.id),
                       );
                     },
                   );
                 },
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _clubMonogram(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) {
+    final s = parts.first;
+    return s.length >= 2
+        ? s.substring(0, 2).toUpperCase()
+        : s.substring(0, 1).toUpperCase();
+  }
+  final a = parts[0].isNotEmpty ? parts[0][0] : '';
+  final b = parts[1].isNotEmpty ? parts[1][0] : '';
+  return ('$a$b').toUpperCase();
+}
+
+class _ClubRow extends StatelessWidget {
+  const _ClubRow({
+    required this.club,
+    required this.adminName,
+    required this.isAdmin,
+    required this.isJoined,
+    required this.onOpen,
+    required this.onJoin,
+  });
+
+  final ListeningClub club;
+  final String adminName;
+  final bool isAdmin;
+  final bool isJoined;
+  final VoidCallback onOpen;
+  final VoidCallback onJoin;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: HomePageTheme.surfaceMuted,
+              child: Text(
+                _clubMonogram(club.name),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.inkPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    club.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${AppTexts.premiumClubMembers(club.memberIds.length)} · $adminName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: HomePageTheme.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (isAdmin)
+              Text(
+                AppTexts.premiumClubYouAdmin,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              )
+            else if (isJoined)
+              Text(
+                AppTexts.premiumClubJoined,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: HomePageTheme.inkMuted,
+                ),
+              )
+            else
+              TextButton(
+                onPressed: onJoin,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  foregroundColor: AppColors.primary,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  AppTexts.premiumClubJoin,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

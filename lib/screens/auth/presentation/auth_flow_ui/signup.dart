@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/coach/widgets/coach_picker.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -36,6 +37,7 @@ class _SignupState extends State<Signup> {
   final TextEditingController username = TextEditingController();
 
   final Set<String> _selectedCategories = {};
+  String? _selectedCoachId;
   File? _profileImage;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   UserType selectedRole = UserType.listener;
@@ -46,6 +48,7 @@ class _SignupState extends State<Signup> {
         confirmPass.text.isNotEmpty ||
         username.text.trim().isNotEmpty ||
         _selectedCategories.isNotEmpty ||
+        _selectedCoachId != null ||
         _profileImage != null;
   }
 
@@ -150,6 +153,11 @@ class _SignupState extends State<Signup> {
       Toasts.displayToast(AppTexts.selectCat);
       return;
     }
+    if (selectedRole == UserType.listener &&
+        (_selectedCoachId == null || _selectedCoachId!.isEmpty)) {
+      Toasts.displayToast(AppTexts.coachPickRequired);
+      return;
+    }
 
     context.read<AuthBloc>().add(
       SignupEvent(
@@ -160,6 +168,7 @@ class _SignupState extends State<Signup> {
         type: selectedRole.name,
         favouriteCategories: _selectedCategories.toList(),
         image: _profileImage?.path,
+        coachId: _selectedCoachId ?? '',
       ),
     );
   }
@@ -325,6 +334,15 @@ class _SignupState extends State<Signup> {
                   ],
                 ),
               ),
+              if (selectedRole == UserType.listener) ...[
+                const SizedBox(height: AppPadding.large),
+                AuthFormCard(
+                  child: CoachPicker(
+                    selectedId: _selectedCoachId,
+                    onSelected: (id) => setState(() => _selectedCoachId = id),
+                  ),
+                ),
+              ],
               const SizedBox(height: AppPadding.xlarge),
               BlocConsumer<AuthBloc, AuthState>(
                 listener: (context, state) {

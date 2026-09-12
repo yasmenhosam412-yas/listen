@@ -67,6 +67,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
+        coachId: (data['coachId'] ?? '').toString(),
       );
     } on FirebaseAuthException catch (e) {
       if (kDebugMode) {
@@ -124,6 +125,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         image: imageUrl,
         type: signupData.type,
         listeningCategories: signupData.favouriteCategories,
+        coachId: signupData.coachId,
       );
 
       final userModel = await saveUserData(userData);
@@ -159,6 +161,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       "type": userEntity.type,
       "image": userEntity.image,
       "categories": userEntity.listeningCategories,
+      "coachId": userEntity.coachId,
     };
 
     await firestore.collection("users").doc(userEntity.id).set(userMap);
@@ -170,6 +173,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       type: userEntity.type,
       image: userEntity.image,
       listeningCategories: userEntity.listeningCategories,
+      coachId: userEntity.coachId,
     );
   }
 
@@ -273,6 +277,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
                 ?.map((e) => e.toString())
                 .toList() ??
             const [],
+        coachId: (data['coachId'] ?? '').toString(),
       );
     }
 

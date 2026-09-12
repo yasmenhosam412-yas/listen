@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/widgets/coach_companion_card.dart';
+import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -20,7 +22,6 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/c
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_category_sections.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_mood_mix.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
@@ -33,7 +34,6 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/pages/cha
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/talker_episodes_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import '../../data/models/popular_content_model.dart';
 import '../../domain/entity/last_listen.dart';
 import '../controller/home_bloc.dart';
@@ -75,6 +75,7 @@ class PodcastHomePageAllCategoriesState
   );
 
   bool _playTransitionInFlight = false;
+  int _playRequestId = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -244,57 +245,78 @@ class PodcastHomePageAllCategoriesState
     List<EpisodeModel> episodes,
   ) async {
     if (_playTransitionInFlight) return;
+    _playTransitionInFlight = true;
+    final requestId = ++_playRequestId;
 
-    var queueSource = episodes.any((e) => e.uuid == episode.uuid)
-        ? List<EpisodeModel>.from(episodes)
-        : <EpisodeModel>[episode, ...episodes];
+    try {
+      var queueSource = episodes.any((e) => e.uuid == episode.uuid)
+          ? List<EpisodeModel>.from(episodes)
+          : <EpisodeModel>[episode, ...episodes];
 
-    var resolved = resolvePlayableEpisode(episode, queueSource);
+      var resolved = resolvePlayableEpisode(episode, queueSource);
 
-    if (resolved == null) {
-      final seriesUuid = (episode.userId ?? '').trim().isNotEmpty
-          ? episode.userId!.trim()
-          : episode.uuid.trim();
-      if (seriesUuid.isEmpty) {
-        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-        return;
-      }
-
-      _playTransitionInFlight = true;
-      final result = await sl<GetPodcastEpisodesUseCase>().call(
-        seriesUuid,
-      );
-      if (!mounted) {
-        _playTransitionInFlight = false;
-        return;
-      }
-
-      final fetched = result.fold((_) => <EpisodeModel>[], (eps) => eps);
-      _playTransitionInFlight = false;
-
-      if (fetched.isEmpty) {
-        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-        return;
-      }
-
-      queueSource = fetched;
-      final preferred = fetched.any((e) => e.uuid == episode.uuid)
-          ? episode
-          : fetched.first;
-      resolved = resolvePlayableEpisode(preferred, fetched);
       if (resolved == null) {
+        final seriesUuid = (episode.userId ?? '').trim().isNotEmpty
+            ? episode.userId!.trim()
+            : episode.uuid.trim();
+        if (seriesUuid.isEmpty) {
+          Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+          return;
+        }
+
+        final result = await sl<GetPodcastEpisodesUseCase>().call(seriesUuid);
+        if (!mounted || requestId != _playRequestId) return;
+
+        final fetched = result.fold((_) => <EpisodeModel>[], (eps) => eps);
+
+        if (fetched.isEmpty) {
+          Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+          return;
+        }
+
+        queueSource = fetched;
+        final preferred = fetched.any((e) => e.uuid == episode.uuid)
+            ? episode
+            : fetched.first;
+        resolved = resolvePlayableEpisode(preferred, fetched);
+        if (resolved == null) {
+          Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+          return;
+        }
+      }
+
+      if (!mounted || requestId != _playRequestId) return;
+
+      final queue = orderedPlayableQueue(resolved, queueSource);
+      if (queue.isEmpty) {
         Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
         return;
       }
-    }
 
-    final queue = orderedPlayableQueue(resolved, queueSource);
-    if (queue.isEmpty) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-      return;
-    }
+      if (VideoOverlay.opensFor(resolved)) {
+        HapticFeedback.lightImpact();
+        VideoOverlay.show(
+          context,
+          resolved,
+          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(resolved),
+        );
+        return;
+      }
 
-    _startPlayback(resolved, Duration.zero, queue);
+      _startPlayback(resolved, Duration.zero, queue, holdInFlight: true);
+    } finally {
+      if (mounted && requestId == _playRequestId) {
+        Future<void>.delayed(const Duration(milliseconds: 700), () {
+          if (mounted && requestId == _playRequestId) {
+            _playTransitionInFlight = false;
+          }
+        });
+      } else if (mounted) {
+        // A newer request owns the flag.
+      } else {
+        _playTransitionInFlight = false;
+      }
+    }
   }
 
   void _playTalkerSeries(PodcastSeriesModel series) {
@@ -370,41 +392,81 @@ class PodcastHomePageAllCategoriesState
 
   Future<void> _onContinueListeningResume(LastListenEntity last) async {
     if (_playTransitionInFlight) return;
+    _playTransitionInFlight = true;
+    final requestId = ++_playRequestId;
 
-    final episode = last.episodeModel;
-    if (!episode.hasPlayableMedia) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-      return;
+    try {
+      final episode = last.episodeModel;
+      if (!episode.hasPlayableMedia) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
+
+      // YouTube / TV continue items open in the overlay — never the mini player.
+      if (VideoOverlay.opensFor(episode)) {
+        HapticFeedback.lightImpact();
+        if (!mounted || requestId != _playRequestId) return;
+        VideoOverlay.show(
+          context,
+          episode,
+          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(episode),
+        );
+        return;
+      }
+
+      final local = await PodcastProgressStore().getProgress(episode.uuid);
+      final remote = last.position;
+      final seconds = (local != null && local.inSeconds > remote.inSeconds)
+          ? local.inSeconds
+          : remote.inSeconds;
+
+      if (!mounted || requestId != _playRequestId) return;
+
+      final resolved = resolvePlayableEpisode(episode, [episode]);
+      if (resolved == null) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
+
+      if (VideoOverlay.opensFor(resolved)) {
+        HapticFeedback.lightImpact();
+        VideoOverlay.show(
+          context,
+          resolved,
+          useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(resolved),
+        );
+        return;
+      }
+
+      final queue = orderedPlayableQueue(resolved, [episode]);
+      if (queue.isEmpty) {
+        Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+        return;
+      }
+
+      _startPlayback(
+        resolved,
+        Duration(seconds: seconds),
+        queue,
+        holdInFlight: true,
+      );
+    } finally {
+      if (mounted && requestId == _playRequestId) {
+        Future<void>.delayed(const Duration(milliseconds: 700), () {
+          if (mounted && requestId == _playRequestId) {
+            _playTransitionInFlight = false;
+          }
+        });
+      } else if (!mounted) {
+        _playTransitionInFlight = false;
+      }
     }
-
-    final local = await PodcastProgressStore().getProgress(episode.uuid);
-    final remote = last.position;
-    final seconds = (local != null && local.inSeconds > remote.inSeconds)
-        ? local.inSeconds
-        : remote.inSeconds;
-
-    if (!mounted) return;
-
-    final resolved = resolvePlayableEpisode(episode, [episode]);
-    if (resolved == null) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-      return;
-    }
-
-    final queue = orderedPlayableQueue(resolved, [episode]);
-    if (queue.isEmpty) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
-      return;
-    }
-
-    _startPlayback(resolved, Duration(seconds: seconds), queue);
   }
 
   void _onRemoveContinueItem(LastListenEntity item) {
-    final uid =
-        item.uid.isNotEmpty
-            ? item.uid
-            : FirebaseAuth.instance.currentUser?.uid;
+    final uid = item.uid.isNotEmpty
+        ? item.uid
+        : FirebaseAuth.instance.currentUser?.uid;
     if (uid == null || uid.isEmpty) return;
     context.read<HomeBloc>().add(
       RemoveLastListenEvent(uid: uid, episodeUuid: item.episodeModel.uuid),
@@ -424,14 +486,43 @@ class PodcastHomePageAllCategoriesState
   void _startPlayback(
     EpisodeModel episode,
     Duration position,
-    List<EpisodeModel> queue,
-  ) {
-    _playTransitionInFlight = true;
+    List<EpisodeModel> queue, {
+    bool holdInFlight = false,
+  }) {
+    if (VideoOverlay.opensFor(episode)) {
+      if (!holdInFlight) {
+        _playTransitionInFlight = true;
+      }
+      HapticFeedback.lightImpact();
+      VideoOverlay.show(
+        context,
+        episode,
+        useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(episode),
+      );
+      if (!holdInFlight) {
+        final requestId = _playRequestId;
+        Future<void>.delayed(const Duration(milliseconds: 400), () {
+          if (mounted && requestId == _playRequestId) {
+            _playTransitionInFlight = false;
+          }
+        });
+      }
+      return;
+    }
+
+    if (!holdInFlight) {
+      _playTransitionInFlight = true;
+    }
     HapticFeedback.lightImpact();
     widget.onSelectNew(episode, position, queue);
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
-      if (mounted) _playTransitionInFlight = false;
-    });
+    if (!holdInFlight) {
+      final requestId = _playRequestId;
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted && requestId == _playRequestId) {
+          _playTransitionInFlight = false;
+        }
+      });
+    }
   }
 
   List<LastListenEntity> _continueListeningItems(HomeState homeState) {
@@ -509,159 +600,187 @@ class PodcastHomePageAllCategoriesState
             _fetchPodcasts(page: 1, isRefresh: true);
           },
           child: Theme(
-                data: HomePageTheme.pageTheme(context),
-                child: ColoredBox(
-                  color: HomePageTheme.canvas,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                      Positioned(
-                        top: -80,
-                        right: -60,
-                        child: IgnorePointer(
-                          child: Container(
-                            width: 220,
-                            height: 220,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(
-                                colors: [
-                                  AppColors.amber.withValues(
-                                    alpha: HomePageTheme.isDark ? 0.16 : 0.18,
-                                  ),
-                                  Colors.transparent,
-                                ],
+            data: HomePageTheme.pageTheme(context),
+            child: ColoredBox(
+              color: HomePageTheme.canvas,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          top: -80,
+                          right: -60,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 220,
+                              height: 220,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    AppColors.amber.withValues(
+                                      alpha: HomePageTheme.isDark ? 0.16 : 0.18,
+                                    ),
+                                    Colors.transparent,
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      SafeArea(
-                        bottom: false,
-                        child: CustomScrollView(
-                          controller: _scrollController,
-                          cacheExtent: HomePageTheme.scrollCacheExtent,
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
-                          slivers: [
-                            SliverPersistentHeader(
-                              pinned: true,
-                              delegate: HomePinnedToolbarDelegate(
-                                isEnglish: isEnglish,
-                                isDark:
-                                    Theme.of(context).brightness ==
-                                    Brightness.dark,
-                                onToggleLanguage: _changeLanguage,
-                                onSelectNew: widget.onSelectNew,
-                              ),
+                        SafeArea(
+                          bottom: false,
+                          child: CustomScrollView(
+                            controller: _scrollController,
+                            cacheExtent: HomePageTheme.scrollCacheExtent,
+                            physics: const BouncingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics(),
                             ),
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                                child: HomeGreetingHeader(
-                                  key: ValueKey(
-                                    'greeting_${context.locale.languageCode}',
+                            slivers: [
+                              SliverPersistentHeader(
+                                pinned: true,
+                                delegate: HomePinnedToolbarDelegate(
+                                  isEnglish: isEnglish,
+                                  isDark:
+                                      Theme.of(context).brightness ==
+                                      Brightness.dark,
+                                  onToggleLanguage: _changeLanguage,
+                                  onSelectNew: widget.onSelectNew,
+                                ),
+                              ),
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    4,
+                                  ),
+                                  child: HomeGreetingHeader(
+                                    key: ValueKey(
+                                      'greeting_${context.locale.languageCode}',
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            SliverToBoxAdapter(
-                              child: HomeMoodMix(
-                                key: ValueKey(
-                                  'mood_mix_${favedCats.join('|')}',
-                                ),
-                                favedCats: favedCats,
-                                seriesList: seriesList.isNotEmpty
-                                    ? seriesList
-                                    : (state
-                                              .popularContentModel
-                                              ?.podcastSeries ??
-                                          const []),
-                                lang: _getLangCode(),
-                                onPlay: _onPodcastSelected,
-                              ),
-                            ),
-                            if (continueItems.isNotEmpty)
                               SliverToBoxAdapter(
-                                child: HomeContinueStrip(
-                                  items: continueItems,
-                                  onResume: _onContinueListeningResume,
-                                  onRemove: _onRemoveContinueItem,
-                                  onClearAll: _onClearContinueListening,
-                                ),
-                              ),
-                            SliverToBoxAdapter(
-                              child: SmartMixButton(onPlay: widget.onSelectNew),
-                            ),
-                            SliverToBoxAdapter(
-                              child: FeaturedCreatorsStrip(
-                                onOpen: (uid) {
-                                  final published = context
-                                      .read<PublishBloc>()
+                                child: CoachCompanionCard(
+                                  userInterests: favedCats,
+                                  seriesList: seriesList.isNotEmpty
+                                      ? seriesList
+                                      : (state
+                                                .popularContentModel
+                                                ?.podcastSeries ??
+                                            const []),
+                                  publishedSeries: context
+                                      .watch<PublishBloc>()
                                       .state
-                                      .publishedPodcasts;
-                                  for (final series in published) {
-                                    if (series.userId == uid ||
-                                        series.uuid == uid) {
-                                      _openTalkerSeries(series);
+                                      .publishedPodcasts,
+                                  lang: _getLangCode(),
+                                  onPlay: _onPodcastSelected,
+                                  onWriteReflection: () {
+                                    if (continueItems.isNotEmpty) {
+                                      final ep =
+                                          continueItems.first.episodeModel;
+                                      CoachReflectionSheet.open(
+                                        context,
+                                        episode: ep,
+                                        episodeTitle: ep.title,
+                                        sourceName: ep.source ?? '',
+                                      );
                                       return;
                                     }
-                                  }
-                                },
+                                    Toasts.displayToast(
+                                      AppTexts.coachReflectionNeedEpisode,
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
-                            SliverToBoxAdapter(
-                              child: HomeTalkersSection(
-                                onPlaySeries: _playTalkerSeries,
-                                onOpenEpisodes: _openTalkerSeries,
+                              if (continueItems.isNotEmpty)
+                                SliverToBoxAdapter(
+                                  child: HomeContinueStrip(
+                                    items: continueItems,
+                                    onResume: _onContinueListeningResume,
+                                    onRemove: _onRemoveContinueItem,
+                                    onClearAll: _onClearContinueListening,
+                                  ),
+                                ),
+                              SliverToBoxAdapter(
+                                child: SmartMixButton(
+                                  onPlay: widget.onSelectNew,
+                                ),
                               ),
-                            ),
-                            const SliverToBoxAdapter(child: HomeSisterAppsAd()),
-                            HomeCategorySections(
-                              lang: _getLangCode(),
-                              favedCats: favedCats,
-                              reloadToken: _categoryReloadToken,
-                              onSelected: _onPodcastSelected,
-                              onSeeAll: _openCategoryBrowse,
-                            ),
-                            if (!showInitialLoading &&
-                                state.popularRequestState ==
-                                    RequestState.loading &&
-                                seriesList.isNotEmpty)
-                              const HomePopularLoadingMoreSliver(),
-                            if (!showInitialLoading &&
-                                state.popularRequestState ==
-                                    RequestState.error &&
-                                seriesList.isNotEmpty)
-                              HomePopularPaginationErrorSliver(
-                                state: state,
-                                onRetry: () => _retryPopularLoadMore(state),
+                              SliverToBoxAdapter(
+                                child: FeaturedCreatorsStrip(
+                                  onOpen: (uid) {
+                                    final published = context
+                                        .read<PublishBloc>()
+                                        .state
+                                        .publishedPodcasts;
+                                    for (final series in published) {
+                                      if (series.userId == uid ||
+                                          series.uuid == uid) {
+                                        _openTalkerSeries(series);
+                                        return;
+                                      }
+                                    }
+                                  },
+                                ),
                               ),
-                            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                          ],
+                              SliverToBoxAdapter(
+                                child: HomeTalkersSection(
+                                  onPlaySeries: _playTalkerSeries,
+                                  onOpenEpisodes: _openTalkerSeries,
+                                ),
+                              ),
+                              const SliverToBoxAdapter(
+                                child: HomeSisterAppsAd(),
+                              ),
+                              HomeCategorySections(
+                                lang: _getLangCode(),
+                                favedCats: favedCats,
+                                reloadToken: _categoryReloadToken,
+                                onSelected: _onPodcastSelected,
+                                onSeeAll: _openCategoryBrowse,
+                              ),
+                              if (!showInitialLoading &&
+                                  state.popularRequestState ==
+                                      RequestState.loading &&
+                                  seriesList.isNotEmpty)
+                                const HomePopularLoadingMoreSliver(),
+                              if (!showInitialLoading &&
+                                  state.popularRequestState ==
+                                      RequestState.error &&
+                                  seriesList.isNotEmpty)
+                                HomePopularPaginationErrorSliver(
+                                  state: state,
+                                  onRetry: () => _retryPopularLoadMore(state),
+                                ),
+                              const SliverToBoxAdapter(
+                                child: SizedBox(height: 16),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      ScrollToTopButton(
-                        visible: _showScrollToTop,
-                        onPressed: scrollToTop,
-                        bottom: 12,
-                      ),
-                          ],
+                        ScrollToTopButton(
+                          visible: _showScrollToTop,
+                          onPressed: scrollToTop,
+                          bottom: 12,
                         ),
-                      ),
-                      // Ads paused while the app is fully free.
-                      // const BannerAdWidget(),
-                      SizedBox(
-                        height: ListenerBottomNavBar.clearance(
-                          MediaQuery.paddingOf(context).bottom,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  // Ads paused while the app is fully free.
+                  // const BannerAdWidget(),
+                  SizedBox(
+                    height: ListenerBottomNavBar.clearance(
+                      MediaQuery.paddingOf(context).bottom,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },

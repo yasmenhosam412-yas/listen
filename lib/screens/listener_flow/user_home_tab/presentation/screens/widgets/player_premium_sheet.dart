@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/coach/coach_cubit.dart';
+import 'package:liste/core/coach/widgets/coach_points_burst.dart';
 import 'package:liste/core/global/premium_player_cubit.dart';
 import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -17,6 +19,11 @@ Future<void> showPlayerPremiumSheet(
   if (!PremiumAccess.guard(context)) {
     return Future.value();
   }
+  CoachCubit? coachCubit;
+  try {
+    coachCubit = context.read<CoachCubit>();
+  } catch (_) {}
+
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -24,7 +31,14 @@ Future<void> showPlayerPremiumSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (_) => _PlayerPremiumSheet(episode: episode),
+    builder: (_) {
+      final sheet = _PlayerPremiumSheet(episode: episode);
+      if (coachCubit == null) return sheet;
+      return BlocProvider<CoachCubit>.value(
+        value: coachCubit,
+        child: sheet,
+      );
+    },
   );
 }
 
@@ -207,19 +221,35 @@ class _PlayerPremiumSheetState extends State<_PlayerPremiumSheet> {
               const SizedBox(height: 8),
               FilledButton(
                 onPressed: () async {
+                  final text = _noteController.text.trim();
+                  if (text.isEmpty) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(AppTexts.coachReflectionEmpty)),
+                    );
+                    return;
+                  }
                   final messenger = ScaffoldMessenger.of(context);
+                  final episodeId = widget.episode.uuid;
                   await _notes.save(
-                    widget.episode.uuid,
-                    _noteController.text,
+                    episodeId,
+                    text,
                     episodeTitle: widget.episode.title,
                     mediaUrl: widget.episode.mediaUrl,
                     imageUrl: widget.episode.imageUrl,
                     source: widget.episode.source ?? '',
                     podcastName: widget.episode.podcastName,
                   );
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(AppTexts.premiumNoteSaved)),
+                  if (!mounted) return;
+                  final earned = await awardAndAnimateCoachNotePoints(
+                    this.context,
+                    episodeId: episodeId,
                   );
+                  if (!mounted) return;
+                  if (!earned) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(AppTexts.premiumNoteSaved)),
+                    );
+                  }
                 },
                 child: Text(AppTexts.saveChanges),
               ),

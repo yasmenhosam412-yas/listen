@@ -2,11 +2,24 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chewie/chewie.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/routes/app_router.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
+import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/channel_episode_mutations.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
+import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
+import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
 import 'package:video_player/video_player.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
 import '../../../../../core/utils/enums.dart';
@@ -46,6 +59,8 @@ class VideoOverlay extends StatefulWidget {
   static bool opensFor(EpisodeModel ep) {
     if (ep.mediaUrl.trim().isEmpty) return false;
     if (ep.contentType == ContentType.youtube) return true;
+    final source = (ep.source ?? '').toLowerCase();
+    if (source.contains('youtube')) return true;
     return useTelevisionChromeFor(ep);
   }
 
@@ -59,6 +74,7 @@ class VideoOverlay extends StatefulWidget {
     bool? useTelevisionChrome,
   }) {
     if (!context.mounted) return Future.value();
+    recordPublishedListenView(context, episode);
     final pending = _shown;
     if (pending != null && !pending.isCompleted) {
       pending.complete();
@@ -72,6 +88,7 @@ class VideoOverlay extends StatefulWidget {
   static void dismiss() {
     _episode.value = null;
     _chrome = null;
+    suppressForSheet.value = false;
     backBlocked.value = false;
     final pending = _shown;
     _shown = null;
@@ -83,7 +100,11 @@ class VideoOverlay extends StatefulWidget {
   /// True while a fullscreen player should consume the system back button.
   static final ValueNotifier<bool> backBlocked = ValueNotifier(false);
 
+  /// Hides the TV overlay (and lets taps through) so navigator sheets can show above.
+  static final ValueNotifier<bool> suppressForSheet = ValueNotifier(false);
+
   static Future<bool> handleRootBack() async {
+    if (suppressForSheet.value) return false;
     return _VideoOverlayState.handleRootBack();
   }
 
@@ -120,17 +141,29 @@ class _VideoOverlayLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<EpisodeModel?>(
-      valueListenable: VideoOverlay._episode,
-      builder: (context, episode, _) {
-        if (episode == null) {
-          return const IgnorePointer(child: SizedBox.shrink());
-        }
-        return VideoOverlay(
-          key: ValueKey(episode.uuid),
-          activeVideoEpisode: episode,
-          useTelevisionChrome: VideoOverlay._chrome,
-          onClose: VideoOverlay.dismiss,
+    return ValueListenableBuilder<bool>(
+      valueListenable: VideoOverlay.suppressForSheet,
+      builder: (context, suppress, _) {
+        return ValueListenableBuilder<EpisodeModel?>(
+          valueListenable: VideoOverlay._episode,
+          builder: (context, episode, _) {
+            if (episode == null) {
+              return const IgnorePointer(child: SizedBox.shrink());
+            }
+            // Stable tree so player State survives sheet suppress.
+            return IgnorePointer(
+              ignoring: suppress,
+              child: Opacity(
+                opacity: suppress ? 0 : 1,
+                child: VideoOverlay(
+                  key: ValueKey(episode.uuid),
+                  activeVideoEpisode: episode,
+                  useTelevisionChrome: VideoOverlay._chrome,
+                  onClose: VideoOverlay.dismiss,
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -161,6 +194,109 @@ class _VideoOverlayState extends State<VideoOverlay> {
   Offset? _pipPointerStart;
   Offset? _pipPosAtPointerDown;
   bool _pipDidDrag = false;
+  EpisodeModel? _interactionEpisode;
+
+  EpisodeModel get _episode =>
+      _interactionEpisode ?? widget.activeVideoEpisode;
+
+  EpisodeModel _episodeWithFlags() {
+    final episode = _episode;
+    final publisherId = (episode.userId ?? '').trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (publisherId.isEmpty || uid == null) return episode;
+    if (_interactionEpisode != null &&
+        _interactionEpisode!.uuid == episode.uuid) {
+      return _interactionEpisode!;
+    }
+    return EpisodeInteractionCache.instance.apply(episode, publisherId, uid);
+  }
+
+  BuildContext? get _navContext =>
+      AppRouter.instance.navigatorKey.currentContext;
+
+  void _togglePublishedLike() {
+    final raw = widget.activeVideoEpisode;
+    if (!showsPublishedSocialActions(raw)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (raw.userId ?? '').trim();
+    if (publisherId.isEmpty) return;
+
+    final episode = _episodeWithFlags();
+    final wasLiked = episode.isLiked;
+    final updated = withLikeToggled(episode);
+    HapticFeedback.lightImpact();
+    setState(() => _interactionEpisode = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
+
+    final root = _navContext;
+    String username = 'User';
+    if (root != null) {
+      try {
+        username =
+            root.read<ProfileBloc>().state.userModel?.username ?? 'User';
+      } catch (_) {}
+      try {
+        root.read<PublishBloc>().add(
+          StaticsEvent(
+            userId: publisherId,
+            uuid: episode.uuid,
+            field: wasLiked ? 'unlike' : 'like',
+            username: username,
+            userID: uid,
+            episode: episode,
+          ),
+        );
+      } catch (_) {}
+    }
+    Toasts.displayToast(wasLiked ? AppTexts.likeRemoved : AppTexts.likeSent);
+  }
+
+  Future<void> _openPublishedComments() async {
+    final raw = widget.activeVideoEpisode;
+    if (!showsPublishedSocialActions(raw)) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) {
+      Toasts.displayToast(AppTexts.pleaseLoginFirst);
+      return;
+    }
+    final publisherId = (raw.userId ?? '').trim();
+    if (publisherId.isEmpty) return;
+
+    final sheetContext = _navContext;
+    if (sheetContext == null || !sheetContext.mounted) return;
+
+    final episode = _episodeWithFlags();
+    HapticFeedback.selectionClick();
+    VideoOverlay.suppressForSheet.value = true;
+    ReviewModel? result;
+    try {
+      result = await showModalBottomSheet<ReviewModel?>(
+        context: sheetContext,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        useRootNavigator: true,
+        builder: (ctx) => CommentsBottomSheet(
+          uuid: episode.uuid,
+          userId: publisherId,
+          reviews: episode.reviews ?? const <ReviewModel>[],
+          episode: episode,
+          responderName: episode.podcastName.trim().isNotEmpty
+              ? episode.podcastName.trim()
+              : null,
+        ),
+      );
+    } finally {
+      VideoOverlay.suppressForSheet.value = false;
+    }
+    if (!mounted || result == null) return;
+    final updated = withCommentResult(episode, result);
+    setState(() => _interactionEpisode = updated);
+    EpisodeInteractionCache.instance.write(updated, publisherId, uid);
+  }
 
   bool _episodeUsesYoutubePlayer(EpisodeModel ep) {
     final id = YoutubePlayer.convertUrlToId(ep.mediaUrl.trim());
@@ -324,6 +460,10 @@ class _VideoOverlayState extends State<VideoOverlay> {
                       episode: ep,
                       isYoutube: isYoutube,
                       locked: _locked,
+                      showSocial: showsPublishedSocialActions(ep),
+                      isLiked: _episodeWithFlags().isLiked,
+                      onLike: _togglePublishedLike,
+                      onComment: _openPublishedComments,
                       onToggleLock: () => setState(() => _locked = !_locked),
                       onMinimize: _minimize,
                       onClose: _close,
@@ -451,6 +591,10 @@ class _VideoOverlayState extends State<VideoOverlay> {
                           episode: ep,
                           isYoutube: isYoutube,
                           locked: _locked,
+                          showSocial: showsPublishedSocialActions(ep),
+                          isLiked: _episodeWithFlags().isLiked,
+                          onLike: _togglePublishedLike,
+                          onComment: _openPublishedComments,
                           onToggleLock: () =>
                               setState(() => _locked = !_locked),
                           onMinimize: _minimize,
@@ -852,6 +996,10 @@ class _TopControlBar extends StatelessWidget {
   final EpisodeModel episode;
   final bool isYoutube;
   final bool locked;
+  final bool showSocial;
+  final bool isLiked;
+  final VoidCallback? onLike;
+  final VoidCallback? onComment;
   final VoidCallback onToggleLock;
   final VoidCallback onMinimize;
   final VoidCallback onClose;
@@ -860,10 +1008,43 @@ class _TopControlBar extends StatelessWidget {
     required this.episode,
     required this.isYoutube,
     required this.locked,
+    this.showSocial = false,
+    this.isLiked = false,
+    this.onLike,
+    this.onComment,
     required this.onToggleLock,
     required this.onMinimize,
     required this.onClose,
   });
+
+  Widget _chromeButton({
+    required VoidCallback? onTap,
+    required IconData icon,
+    required Color iconColor,
+    Color? fill,
+    Color? border,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: fill ?? Colors.white.withValues(alpha: 0.08),
+            border: Border.all(
+              color: border ?? Colors.white.withValues(alpha: 0.12),
+            ),
+          ),
+          child: Icon(icon, color: iconColor, size: 22),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -893,31 +1074,42 @@ class _TopControlBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
+          if (showSocial) ...[
+            Tooltip(
+              message: AppTexts.like,
+              child: _chromeButton(
+                onTap: locked ? null : onLike,
+                icon: isLiked
+                    ? Icons.thumb_up_rounded
+                    : Icons.thumb_up_outlined,
+                iconColor: locked
+                    ? Colors.white38
+                    : (isLiked ? AppColors.amber : Colors.white70),
+                fill: isLiked && !locked
+                    ? AppColors.amber.withValues(alpha: 0.18)
+                    : null,
+                border: isLiked && !locked
+                    ? AppColors.amber.withValues(alpha: 0.45)
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: AppTexts.comments,
+              child: _chromeButton(
+                onTap: locked ? null : onComment,
+                icon: Icons.mode_comment_outlined,
+                iconColor: locked ? Colors.white38 : Colors.white70,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           Tooltip(
             message: AppTexts.videoPlayerMinimize,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: locked ? null : onMinimize,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Colors.white.withValues(alpha: 0.08),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.picture_in_picture_alt_rounded,
-                    color: locked ? Colors.white38 : Colors.white70,
-                    size: 22,
-                  ),
-                ),
-              ),
+            child: _chromeButton(
+              onTap: locked ? null : onMinimize,
+              icon: Icons.picture_in_picture_alt_rounded,
+              iconColor: locked ? Colors.white38 : Colors.white70,
             ),
           ),
           const SizedBox(width: 6),
@@ -925,59 +1117,25 @@ class _TopControlBar extends StatelessWidget {
             message: locked
                 ? 'Unlock — tap dimmed area outside to close'
                 : 'Lock — ignore taps outside; use ✕ to close',
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onToggleLock,
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: locked
-                        ? AppColors.amber.withValues(alpha: 0.22)
-                        : Colors.white.withValues(alpha: 0.08),
-                    border: Border.all(
-                      color: locked
-                          ? AppColors.amber.withValues(alpha: 0.55)
-                          : Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: Icon(
-                    locked ? Icons.lock_rounded : Icons.lock_open_rounded,
-                    color: locked ? AppColors.amber : Colors.white70,
-                    size: 22,
-                  ),
-                ),
-              ),
+            child: _chromeButton(
+              onTap: onToggleLock,
+              icon: locked ? Icons.lock_rounded : Icons.lock_open_rounded,
+              iconColor: locked ? AppColors.amber : Colors.white70,
+              fill: locked
+                  ? AppColors.amber.withValues(alpha: 0.22)
+                  : Colors.white.withValues(alpha: 0.08),
+              border: locked
+                  ? AppColors.amber.withValues(alpha: 0.55)
+                  : Colors.white.withValues(alpha: 0.12),
             ),
           ),
           const SizedBox(width: 6),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: onClose,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: AppColors.redBlood.withValues(alpha: 0.2),
-                  border: Border.all(
-                    color: AppColors.redBlood.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: const Icon(
-                  Icons.power_settings_new_rounded,
-                  color: Colors.white,
-                  size: 22,
-                ),
-              ),
-            ),
+          _chromeButton(
+            onTap: onClose,
+            icon: Icons.power_settings_new_rounded,
+            iconColor: Colors.white,
+            fill: AppColors.redBlood.withValues(alpha: 0.2),
+            border: AppColors.redBlood.withValues(alpha: 0.45),
           ),
         ],
       ),

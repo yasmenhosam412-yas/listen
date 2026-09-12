@@ -156,6 +156,7 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
           image: data['image'] ?? '',
           type: data['type'] ?? '',
           listeningCategories: List<String>.from(data['categories'] ?? []),
+          coachId: (data['coachId'] ?? '').toString(),
         );
       } else {
         return UserModel(
