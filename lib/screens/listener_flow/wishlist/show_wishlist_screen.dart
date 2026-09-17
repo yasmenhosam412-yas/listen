@@ -18,16 +18,14 @@ Future<void> openShowWishlistScreen(
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  ) onPlay,
+  )
+  onPlay,
 }) async {
   await ShowWishlistStore.instance.ensureLoaded();
   if (!context.mounted) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ShowWishlistScreen(
-        onPlay: onPlay,
-        hostContext: context,
-      ),
+      builder: (_) => ShowWishlistScreen(onPlay: onPlay, hostContext: context),
     ),
   );
 }
@@ -43,7 +41,8 @@ class ShowWishlistScreen extends StatefulWidget {
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  ) onPlay;
+  )
+  onPlay;
 
   /// Listener main / profile context used after this screen is popped.
   final BuildContext hostContext;
@@ -57,27 +56,51 @@ class _ShowWishlistScreenState extends State<ShowWishlistScreen> {
 
   Future<void> _open(ShowWishlistItem item) async {
     if (_openingId != null) return;
+
     setState(() => _openingId = item.id);
+
     try {
       var series = item.toSeries();
 
+      // ------------------------------------------------------------
+      // 1. Try to get ONLY published episodes
+      // ------------------------------------------------------------
       final published = await ChannelEpisodeHydrator().fetchPublishedEpisodes(
         publisherId: item.publisherId,
       );
-      final isPublished = published != null && published.isNotEmpty;
 
+      // IMPORTANT:
+      // Do not consider "non-empty response" alone as proof that
+      // the podcast is published.
+      final publishedEpisodes = <EpisodeModel>[
+        if (published != null)
+          for (final episode in published)
+            if (episode.isListableEpisode) episode,
+      ];
+
+      final bool isPublished = publishedEpisodes.isNotEmpty;
+
+      // ------------------------------------------------------------
+      // 2. Published podcast -> Channel Details
+      // ------------------------------------------------------------
       if (isPublished) {
         series = series.copyWith(
-          episodes: published,
+          episodes: publishedEpisodes,
           userId: item.publisherId,
         );
+
         if (!mounted) return;
+
         HapticFeedback.lightImpact();
+
         final host = widget.hostContext;
         final onPlay = widget.onPlay;
         final publisherId = item.publisherId;
+
         Navigator.of(context).pop();
+
         if (!host.mounted) return;
+
         await Navigator.of(host).push(
           MaterialPageRoute<void>(
             builder: (_) => ChannelDetailsScreen(
@@ -87,58 +110,78 @@ class _ShowWishlistScreenState extends State<ShowWishlistScreen> {
             ),
           ),
         );
+
         return;
       }
 
+      // ------------------------------------------------------------
+      // 3. Unpublished podcast -> Episodes Sheet
+      // ------------------------------------------------------------
       List<EpisodeModel> best = [
         for (final episode in series.episodes)
           if (episode.isListableEpisode) episode,
       ];
+
       final catalogIds = <String>{
         if (item.uuid.trim().isNotEmpty) item.uuid.trim(),
         if (item.userId.trim().isNotEmpty) item.userId.trim(),
         if (item.id.trim().isNotEmpty) item.id.trim(),
       };
+
       for (final id in catalogIds) {
         final result = await sl<GetPodcastEpisodesUseCase>().call(id);
+
         final fetched = result.fold((_) => <EpisodeModel>[], (eps) => eps);
+
         final listable = [
           for (final episode in fetched)
             if (episode.isListableEpisode) episode,
         ];
+
         if (listable.length > best.length) {
           best = listable;
+
           series = series.copyWith(
             uuid: item.uuid.isNotEmpty ? item.uuid : id,
             episodes: fetched,
             userId: item.userId.isNotEmpty ? item.userId : id,
           );
         }
-        if (best.length > 1) break;
+
+        if (best.length > 1) {
+          break;
+        }
       }
 
       if (!mounted) return;
+
       HapticFeedback.lightImpact();
+
       final host = widget.hostContext;
       final onPlay = widget.onPlay;
-      final episodes =
-          series.episodes.isNotEmpty ? series.episodes : best;
-      final seriesUuid =
-          series.uuid.isNotEmpty ? series.uuid : item.id;
+
+      final episodes = series.episodes.isNotEmpty ? series.episodes : best;
+
+      final seriesUuid = series.uuid.isNotEmpty ? series.uuid : item.id;
+
       Navigator.of(context).pop();
+
       if (!host.mounted) return;
+
       await PodcastEpisodesSheet.show(
         host,
         seriesUuid: seriesUuid,
         initialEpisodes: episodes,
-        seriesCoverUrl: series.imageUrl,
         series: series,
+        seriesCoverUrl: series.imageUrl,
         onSelected: (episode, queue) {
           onPlay(episode, Duration.zero, queue);
         },
       );
     } finally {
-      if (mounted) setState(() => _openingId = null);
+      if (mounted) {
+        setState(() => _openingId = null);
+      }
     }
   }
 

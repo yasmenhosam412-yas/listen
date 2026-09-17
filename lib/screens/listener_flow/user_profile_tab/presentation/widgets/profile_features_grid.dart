@@ -8,8 +8,6 @@ import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/store_launcher.dart';
-import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/sleep_timer_sheet.dart';
 import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
@@ -44,7 +42,8 @@ class ProfileFeaturesGrid extends StatelessWidget {
     EpisodeModel episode,
     Duration progress,
     List<EpisodeModel> episodes,
-  ) onPlay;
+  )
+  onPlay;
 
   @override
   Widget build(BuildContext context) {
@@ -67,174 +66,166 @@ class ProfileFeaturesGrid extends StatelessWidget {
             return ValueListenableBuilder<List<ShowWishlistItem>>(
               valueListenable: ShowWishlistStore.instance.items,
               builder: (context, wishlist, _) {
-            return BlocBuilder<SleepTimerCubit, SleepTimerState>(
-              builder: (context, timer) {
-                ShowWishlistStore.instance.ensureLoaded();
-                final tiles = <_FeatureTileData>[
-                  _FeatureTileData(
-                    icon: Icons.watch_later_rounded,
-                    color: const Color(0xFF0D9488),
-                    title: AppTexts.wishlistTitle,
-                    subtitle: wishlist.isEmpty
-                        ? AppTexts.wishlistTile
-                        : AppTexts.wishlistCount(wishlist.length),
-                    onTap: () => openShowWishlistScreen(
-                      context,
-                      onPlay: onPlay,
-                    ),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.queue_music_rounded,
-                    color: const Color(0xFF2A9D8F),
-                    title: AppTexts.premiumPlaylists,
-                    subtitle: AppTexts.premiumPlaylistsTile,
-                    onTap: () => openPlaylistsScreen(
-                      context,
-                      onPlay: onPlay,
-                    ),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.edit_note_rounded,
-                    color: const Color(0xFF118AB2),
-                    title: AppTexts.premiumListenerNotes,
-                    subtitle: AppTexts.premiumNotesTile,
-                    onTap: () => openListenerNotesLibrary(
-                      context,
-                      onPlay: onPlay,
-                    ),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.bookmark_rounded,
-                    color: const Color(0xFFEF476F),
-                    title: AppTexts.premiumMoments,
-                    subtitle: AppTexts.premiumMomentsTile,
-                    onTap: () => openSavedMomentsLibrary(
-                      context,
-                      onPlay: onPlay,
-                    ),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.groups_rounded,
-                    color: const Color(0xFF7B2CBF),
-                    title: AppTexts.premiumClubs,
-                    subtitle: AppTexts.premiumClubsTile,
-                    onTap: () => openListeningClubs(
-                      context,
-                      onPlay: onPlay,
-                    ),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.sports_kabaddi_rounded,
-                    color: const Color(0xFFE85D04),
-                    title: AppTexts.challengeDuel,
-                    subtitle: AppTexts.challengeTileSubtitle,
-                    onTap: () => openChallengesPage(context),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.downloading_rounded,
-                    color: AppColors.primary,
-                    title: AppTexts.offlineLibrary,
-                    subtitle: offlineCount == 0
-                        ? AppTexts.offlineLibraryEmptySubtitle
-                        : AppTexts.offlineEpisodesSaved(offlineCount),
-                    onTap: onOpenDownloads,
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.notifications_none_rounded,
-                    color: const Color(0xFFE53935),
-                    title: AppTexts.allNotifications,
-                    subtitle: unread > 0
-                        ? AppTexts.notificationsInboxHint(unread)
-                        : AppTexts.noNotificationsYet,
-                    badge: unread,
-                    onTap: () => context.pushNamed(Routes.notifications),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.article_outlined,
-                    color: AppColors.purple,
-                    title: AppTexts.profileMyArticles,
-                    subtitle: articleCount == 0
-                        ? AppTexts.profileMyArticlesEmpty
-                        : AppTexts.profileMyArticlesCount(articleCount),
-                    onTap: onOpenArticles,
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.bedtime_rounded,
-                    color: const Color(0xFF5C6BC0),
-                    title: AppTexts.sleepTimerTitle,
-                    subtitle: timer.isActive
-                        ? AppTexts.sleepTimerActive
-                        : AppTexts.sleepTimerSubtitle,
-                    onTap: () => showSleepTimerSheet(context),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.mic_none_rounded,
-                    color: AppColors.amberTwo,
-                    title: AppTexts.switchToCreator,
-                    subtitle: AppTexts.shareYourStory,
-                    onTap: () =>
-                        context.go(Routes.talkerHome, extra: categories),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.group_add_rounded,
-                    color: const Color(0xFF7B2CBF),
-                    title: AppTexts.clubInvite,
-                    subtitle: AppTexts.clubInviteTile,
-                    onTap: () => openClubInviteSheet(context),
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.menu_book_rounded,
-                    color: const Color(0xFF2A9D8F),
-                    title: AppTexts.dailyReciter,
-                    subtitle: dailyQuranPick(
-                      isPremium: PremiumAccess.isPremium(context),
-                    ).subtitle(context),
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      playDailyQuran(
-                        isPremium: PremiumAccess.isPremium(context),
-                        onPlay: onPlay,
-                      );
-                    },
-                  ),
-                  _FeatureTileData(
-                    icon: Icons.star_rounded,
-                    color: AppColors.amberTwo,
-                    title: AppTexts.rateAppTitle,
-                    subtitle: AppTexts.rateAppSubtitle,
-                    onTap: () async {
-                      HapticFeedback.lightImpact();
-                      final opened = await requestListeStoreReview();
-                      if (!opened) {
-                        Toasts.displayToast(
-                          AppTexts.rateAppOpenFailed,
-                          backGround: Colors.orange,
-                        );
-                      }
-                    },
-                  ),
-                ];
+                return BlocBuilder<SleepTimerCubit, SleepTimerState>(
+                  builder: (context, timer) {
+                    ShowWishlistStore.instance.ensureLoaded();
+                    final tiles = <_FeatureTileData>[
+                      _FeatureTileData(
+                        icon: Icons.watch_later_rounded,
+                        color: const Color(0xFF0D9488),
+                        title: AppTexts.wishlistTitle,
+                        subtitle: wishlist.isEmpty
+                            ? AppTexts.wishlistTile
+                            : AppTexts.wishlistCount(wishlist.length),
+                        onTap: () =>
+                            openShowWishlistScreen(context, onPlay: onPlay),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.queue_music_rounded,
+                        color: const Color(0xFF2A9D8F),
+                        title: AppTexts.premiumPlaylists,
+                        subtitle: AppTexts.premiumPlaylistsTile,
+                        onTap: () =>
+                            openPlaylistsScreen(context, onPlay: onPlay),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.edit_note_rounded,
+                        color: const Color(0xFF118AB2),
+                        title: AppTexts.premiumListenerNotes,
+                        subtitle: AppTexts.premiumNotesTile,
+                        onTap: () =>
+                            openListenerNotesLibrary(context, onPlay: onPlay),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.bookmark_rounded,
+                        color: const Color(0xFFEF476F),
+                        title: AppTexts.premiumMoments,
+                        subtitle: AppTexts.premiumMomentsTile,
+                        onTap: () =>
+                            openSavedMomentsLibrary(context, onPlay: onPlay),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.groups_rounded,
+                        color: const Color(0xFF7B2CBF),
+                        title: AppTexts.premiumClubs,
+                        subtitle: AppTexts.premiumClubsTile,
+                        onTap: () =>
+                            openListeningClubs(context, onPlay: onPlay),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.sports_kabaddi_rounded,
+                        color: const Color(0xFFE85D04),
+                        title: AppTexts.challengeDuel,
+                        subtitle: AppTexts.challengeTileSubtitle,
+                        onTap: () => openChallengesPage(context),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.downloading_rounded,
+                        color: AppColors.primary,
+                        title: AppTexts.offlineLibrary,
+                        subtitle: offlineCount == 0
+                            ? AppTexts.offlineLibraryEmptySubtitle
+                            : AppTexts.offlineEpisodesSaved(offlineCount),
+                        onTap: onOpenDownloads,
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.notifications_none_rounded,
+                        color: const Color(0xFFE53935),
+                        title: AppTexts.allNotifications,
+                        subtitle: unread > 0
+                            ? AppTexts.notificationsInboxHint(unread)
+                            : AppTexts.noNotificationsYet,
+                        badge: unread,
+                        onTap: () => context.pushNamed(Routes.notifications),
+                      ),
+                      // _FeatureTileData(
+                      //   icon: Icons.article_outlined,
+                      //   color: AppColors.purple,
+                      //   title: AppTexts.profileMyArticles,
+                      //   subtitle: articleCount == 0
+                      //       ? AppTexts.profileMyArticlesEmpty
+                      //       : AppTexts.profileMyArticlesCount(articleCount),
+                      //   onTap: onOpenArticles,
+                      // ),
+                      _FeatureTileData(
+                        icon: Icons.bedtime_rounded,
+                        color: const Color(0xFF5C6BC0),
+                        title: AppTexts.sleepTimerTitle,
+                        subtitle: timer.isActive
+                            ? AppTexts.sleepTimerActive
+                            : AppTexts.sleepTimerSubtitle,
+                        onTap: () => showSleepTimerSheet(context),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.mic_none_rounded,
+                        color: AppColors.amberTwo,
+                        title: AppTexts.switchToCreator,
+                        subtitle: AppTexts.shareYourStory,
+                        onTap: () =>
+                            context.go(Routes.talkerHome, extra: categories),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.group_add_rounded,
+                        color: const Color(0xFF7B2CBF),
+                        title: AppTexts.clubInvite,
+                        subtitle: AppTexts.clubInviteTile,
+                        onTap: () => openClubInviteSheet(context),
+                      ),
+                      _FeatureTileData(
+                        icon: Icons.menu_book_rounded,
+                        color: const Color(0xFF2A9D8F),
+                        title: AppTexts.dailyReciter,
+                        subtitle: dailyQuranPick(
+                          isPremium: PremiumAccess.isPremium(context),
+                        ).subtitle(context),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          playDailyQuran(
+                            isPremium: PremiumAccess.isPremium(context),
+                            onPlay: onPlay,
+                          );
+                        },
+                      ),
+                      // _FeatureTileData(
+                      //   icon: Icons.star_rounded,
+                      //   color: AppColors.amberTwo,
+                      //   title: AppTexts.rateAppTitle,
+                      //   subtitle: AppTexts.rateAppSubtitle,
+                      //   onTap: () async {
+                      //     HapticFeedback.lightImpact();
 
-                return Column(
-                  children: [
-                    for (var i = 0; i < tiles.length; i += 2) ...[
-                      if (i > 0) const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(child: _FeatureTile(data: tiles[i])),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: i + 1 < tiles.length
-                                ? _FeatureTile(data: tiles[i + 1])
-                                : const SizedBox.shrink(),
+                      //     final success = await requestListeStoreReview();
+
+                      //     if (!success) {
+                      //       Toasts.displayToast(
+                      //         AppTexts.rateAppOpenFailed,
+                      //         backGround: Colors.orange,
+                      //       );
+                      //     }
+                      //   },
+                      // ),
+                    ];
+
+                    return Column(
+                      children: [
+                        for (var i = 0; i < tiles.length; i += 2) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(child: _FeatureTile(data: tiles[i])),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: i + 1 < tiles.length
+                                    ? _FeatureTile(data: tiles[i + 1])
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
-                    ],
-                  ],
+                      ],
+                    );
+                  },
                 );
-              },
-            );
               },
             );
           },

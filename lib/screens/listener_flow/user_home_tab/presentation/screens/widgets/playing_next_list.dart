@@ -4,8 +4,6 @@ import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
-
-import '../../../../../../main.dart';
 import '../../../data/models/popular_content_model.dart';
 import '../home_page_utils.dart';
 import 'player_theme.dart';
@@ -13,13 +11,15 @@ import 'player_theme.dart';
 class PlayingNextList extends StatelessWidget {
   final List<EpisodeModel> episodes;
   final String activeUuid;
-
+  final ValueChanged<EpisodeModel>? onEpisodeTap;
+  final Map<String, GlobalKey> episodeKeys;
   const PlayingNextList({
     super.key,
     required this.episodes,
     required this.activeUuid,
+    required this.episodeKeys,
+    this.onEpisodeTap,
   });
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -65,14 +65,17 @@ class PlayingNextList extends StatelessWidget {
             final episode = episodes[index];
             final isPlaying = episode.uuid == activeUuid;
             final isQuran = isQuranEpisode(episode);
-
+            final key = episodeKeys.putIfAbsent(episode.uuid, GlobalKey.new);
             return RepaintBoundary(
+              key: key,
               child: GestureDetector(
-                onTap: () async {
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
                   if (isPlaying) return;
-                  audioHandler.skipToQueueItem(index);
+                  onEpisodeTap?.call(episode);
                 },
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
                   decoration: BoxDecoration(
                     color: isPlaying
                         ? AppColors.amber.withValues(alpha: 0.12)
@@ -152,8 +155,9 @@ class PlayingNextList extends StatelessWidget {
                                       AppTexts.episodeFullLabel('${index + 1}'),
                                       style: TextStyle(
                                         color: isPlaying
-                                            ? AppColors.amberTwo
-                                                .withValues(alpha: 0.8)
+                                            ? AppColors.amberTwo.withValues(
+                                                alpha: 0.8,
+                                              )
                                             : PlayerTheme.inkMuted,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,

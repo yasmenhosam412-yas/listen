@@ -33,7 +33,6 @@ class ExpandedPlayer extends StatefulWidget {
   final List<EpisodeModel> podcastEpisodes;
   final VoidCallback togglePlayback;
   final String source;
-
   const ExpandedPlayer({
     super.key,
     required this.podcast,
@@ -41,7 +40,6 @@ class ExpandedPlayer extends StatefulWidget {
     required this.podcastEpisodes,
     required this.source,
   });
-
   @override
   State<ExpandedPlayer> createState() => _ExpandedPlayerState();
 }
@@ -50,24 +48,25 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   double _sliderValue = 0;
   bool _dragging = false;
   bool _isYoutubeOverlayVisible = false;
-
-  int _lastRequestedPage = -1; // تحسين: تتبع آخر صفحة تم طلبها
+  int _lastRequestedPage = -1;
   Timer? _loadMoreDebounce;
   String? _lastQueueSyncSig;
   StreamSubscription<PlaybackState>? _playbackSub;
   bool _showConfetti = false;
   String? _confettiEpisodeUuid;
   bool _driverMode = false;
-
+  final Map<String, GlobalKey> _episodeKeys = {};
   String _seriesCacheKey(HomeState homeState) {
     final id = widget.podcast.uuid.trim();
     final uid = (widget.podcast.userId ?? '').trim();
     List<EpisodeModel>? cached(String key) =>
         key.isEmpty ? null : homeState.podcastEpisodes[key];
-
-    if ((cached(uid)?.length ?? 0) > 1) return uid;
-    if ((cached(id)?.length ?? 0) > 1) return id;
-
+    if ((cached(uid)?.length ?? 0) > 1) {
+      return uid;
+    }
+    if ((cached(id)?.length ?? 0) > 1) {
+      return id;
+    }
     String? bestKey;
     var bestLen = 0;
     for (final entry in homeState.podcastEpisodes.entries) {
@@ -77,19 +76,24 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         bestLen = entry.value.length;
       }
     }
-    if (bestKey != null && bestLen > 1) return bestKey;
-    if (uid.isNotEmpty) return uid;
+    if (bestKey != null && bestLen > 1) {
+      return bestKey;
+    }
+    if (uid.isNotEmpty) {
+      return uid;
+    }
     return id;
   }
 
   List<EpisodeModel> _collectEpisodes(HomeState homeState) {
     final episodes = <EpisodeModel>[];
     final seen = <String>{};
-
     void addAll(List<EpisodeModel>? list) {
       if (list == null) return;
       for (final episode in list) {
-        if (episode.uuid.isEmpty || !seen.add(episode.uuid)) continue;
+        if (episode.uuid.isEmpty || !seen.add(episode.uuid)) {
+          continue;
+        }
         episodes.add(episode);
       }
     }
@@ -123,44 +127,49 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         });
       return sorted;
     }
-    if (current.isEmpty || episodes.isEmpty) return episodes;
-
-    final byUuid = <String, EpisodeModel>{};
-    for (final e in episodes) {
-      byUuid[e.uuid] = e;
+    if (current.isEmpty || episodes.isEmpty) {
+      return episodes;
     }
-
+    final byUuid = <String, EpisodeModel>{};
+    for (final episode in episodes) {
+      byUuid[episode.uuid] = episode;
+    }
     final ordered = <EpisodeModel>[];
     final used = <String>{};
-
     for (final item in current) {
       final uuid = item.extras?['uuid'] as String? ?? '';
-      if (uuid.isEmpty) continue;
-      final ep = byUuid[uuid];
-      if (ep != null) {
-        ordered.add(ep);
+      if (uuid.isEmpty) {
+        continue;
+      }
+      final episode = byUuid[uuid];
+      if (episode != null) {
+        ordered.add(episode);
         used.add(uuid);
       }
     }
-
-    for (final e in episodes) {
-      if (!used.contains(e.uuid)) {
-        ordered.add(e);
-        used.add(e.uuid);
+    for (final episode in episodes) {
+      if (!used.contains(episode.uuid)) {
+        ordered.add(episode);
+        used.add(episode.uuid);
       }
     }
-
     return ordered;
   }
 
   void _scheduleQueueSyncIfNeeded(List<EpisodeModel> episodes) {
-    if (episodes.isEmpty) return;
+    if (episodes.isEmpty) {
+      return;
+    }
     final ordered = _orderEpisodesLikeCurrentQueue(episodes);
     final sig = (ordered.map((e) => e.uuid).toList()..sort()).join(',');
-    if (_lastQueueSyncSig == sig) return;
+    if (_lastQueueSyncSig == sig) {
+      return;
+    }
     _lastQueueSyncSig = sig;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       _updateQueueOnce(ordered);
     });
   }
@@ -168,35 +177,39 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   @override
   void initState() {
     super.initState();
-
     final isUserPlan = widget.source == "Plan";
-
     if (!isUserPlan && !isQuranEpisode(widget.podcast)) {
       final homeState = context.read<HomeBloc>().state;
       final seriesKey = _seriesCacheKey(homeState);
       final cached = homeState.podcastEpisodes[seriesKey];
-
       if (seriesKey.isNotEmpty && (cached == null || cached.length <= 1)) {
         _lastRequestedPage = 1;
         context.read<HomeBloc>().add(
-            GetPodcastEpisodesEvent(
-              uuid: seriesKey,
-              page: 1,
-              limit: 25,
-              forceRefresh: cached != null && cached.length <= 1,
-            ),
+          GetPodcastEpisodesEvent(
+            uuid: seriesKey,
+            page: 1,
+            limit: 25,
+            forceRefresh: cached != null && cached.length <= 1,
+          ),
         );
       } else if (seriesKey.isNotEmpty) {
         _lastRequestedPage = homeState.podcastEpisodesPage[seriesKey] ?? 1;
       }
     }
-
     _playbackSub = audioHandler.playbackState.listen((state) {
-      if (state.processingState != AudioProcessingState.completed) return;
+      if (state.processingState != AudioProcessingState.completed) {
+        return;
+      }
       final uuid = audioHandler.mediaItem.value?.extras?['uuid'] as String?;
-      if (uuid == null || uuid.isEmpty) return;
-      if (!ConfettiCelebrationLayer.shouldPlay(uuid)) return;
-      if (!mounted) return;
+      if (uuid == null || uuid.isEmpty) {
+        return;
+      }
+      if (!ConfettiCelebrationLayer.shouldPlay(uuid)) {
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _showConfetti = true;
         _confettiEpisodeUuid = uuid;
@@ -212,8 +225,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
   }
 
   void _updateQueueOnce(List<EpisodeModel> episodes) {
-    if (episodes.isEmpty) return;
-
+    if (episodes.isEmpty) {
+      return;
+    }
     final ordered = _orderEpisodesLikeCurrentQueue(episodes);
     final currentQueue = audioHandler.queue.value;
     final cubit = context.read<OfflineLibraryCubit>();
@@ -224,26 +238,27 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
         _listEqualsIds(oldIds, newIds)) {
       return;
     }
-
-    final newQueue = ordered
-        .map(
-          (e) =>
-              OfflinePlayback.mediaItemFor(
-                e.copyWith(source: _normalizeSource(_resolveEpisodeSource(e))),
-                cubit,
-              ).copyWith(
-                title: e.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
-              ),
-        )
-        .toList();
-
+    final newQueue = ordered.map((episode) {
+      return OfflinePlayback.mediaItemFor(
+        episode.copyWith(
+          source: _normalizeSource(_resolveEpisodeSource(episode)),
+        ),
+        cubit,
+      ).copyWith(
+        title: episode.title.replaceAll(RegExp(r'<[^>]*>|&[^;]+;'), ' '),
+      );
+    }).toList();
     audioHandler.updateQueue(newQueue);
   }
 
   bool _listEqualsIds(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
+    if (a.length != b.length) {
+      return false;
+    }
     for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
+      if (a[i] != b[i]) {
+        return false;
+      }
     }
     return true;
   }
@@ -268,6 +283,81 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
     return normalized;
   }
 
+  Future<void> _selectEpisode(
+    EpisodeModel episode,
+    List<EpisodeModel> episodes,
+  ) async {
+    if (episode.uuid.isEmpty) {
+      return;
+    }
+    final uuid = episode.uuid;
+    var queue = audioHandler.queue.value;
+    var queueIndex = queue.indexWhere((item) => item.extras?['uuid'] == uuid);
+    if (queueIndex == -1) {
+      final ordered = _orderEpisodesLikeCurrentQueue(episodes);
+      _lastQueueSyncSig = null;
+      _updateQueueOnce(ordered);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!mounted) {
+        return;
+      }
+      queue = audioHandler.queue.value;
+      queueIndex = queue.indexWhere((item) => item.extras?['uuid'] == uuid);
+    }
+    if (queueIndex == -1) {
+      return;
+    }
+    try {
+      await audioHandler.skipToQueueItem(queueIndex);
+      await audioHandler.play();
+    } catch (e) {
+      debugPrint('ExpandedPlayer: Failed to select episode $uuid: $e');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      _scrollToEpisode(uuid);
+    });
+  }
+
+  void _scrollToEpisode(String uuid) {
+    final key = _episodeKeys[uuid];
+    if (key == null) {
+      return;
+    }
+    final targetContext = key.currentContext;
+    if (targetContext == null) {
+      /* * The item might not be mounted yet because * the parent ListView hasn't finished rebuilding. * * Try once more after another frame. */
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) {
+          return;
+        }
+        final retryContext = _episodeKeys[uuid]?.currentContext;
+        if (retryContext == null) {
+          return;
+        }
+        Scrollable.ensureVisible(
+          retryContext,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          alignment: 0.35,
+        );
+      });
+      return;
+    }
+    Scrollable.ensureVisible(
+      targetContext,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeOutCubic,
+      alignment: 0.35,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<ProfileBloc, ProfileState>(
@@ -282,14 +372,17 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 final activeUuid =
                     currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
                 final isFromPlan = widget.source == "Plan";
-
                 final seriesKey = _seriesCacheKey(homeState);
                 final List<EpisodeModel> episodes = isFromPlan
                     ? () {
                         final list = <EpisodeModel>[];
                         final seen = <String>{};
-                        for (final e in profileState.userPlan ?? const <EpisodeModel>[]) {
-                          if (seen.add(e.uuid)) list.add(e);
+                        for (final episode
+                            in profileState.userPlan ??
+                                const <EpisodeModel>[]) {
+                          if (seen.add(episode.uuid)) {
+                            list.add(episode);
+                          }
                         }
                         if (seen.add(widget.podcast.uuid)) {
                           list.insert(0, widget.podcast);
@@ -301,7 +394,10 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         reciter: reciterForEpisode(widget.podcast),
                       )
                     : _collectEpisodes(homeState);
-
+                final currentIds = episodes.map((e) => e.uuid).toSet();
+                _episodeKeys.removeWhere(
+                  (uuid, _) => !currentIds.contains(uuid),
+                );
                 final displayEpisode = episodes.firstWhere(
                   (e) => e.uuid == activeUuid,
                   orElse: () => widget.podcast,
@@ -309,25 +405,28 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 final isYoutubeEpisode =
                     displayEpisode.contentType == ContentType.youtube &&
                     displayEpisode.mediaUrl.trim().isNotEmpty;
-
                 if (isYoutubeEpisode && !_isYoutubeOverlayVisible) {
                   _isYoutubeOverlayVisible = true;
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted) return;
+                    if (!mounted) {
+                      return;
+                    }
                     VideoOverlay.show(
                       context,
                       displayEpisode,
-                      useTelevisionChrome:
-                          VideoOverlay.useTelevisionChromeFor(displayEpisode),
+                      useTelevisionChrome: VideoOverlay.useTelevisionChromeFor(
+                        displayEpisode,
+                      ),
                     );
-                    if (!context.mounted) return;
+                    if (!context.mounted) {
+                      return;
+                    }
                     Navigator.of(context).pop();
                   });
                 }
                 if (isYoutubeEpisode) {
                   return const SizedBox.shrink();
                 }
-
                 final cleanedTitle = displayEpisode.title.replaceAll(
                   RegExp(r'<[^>]*>|&[^;]+;'),
                   ' ',
@@ -338,7 +437,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     currentItem: currentItem,
                   ),
                 );
-
                 final isLoadingSeries =
                     !isFromPlan &&
                     !isQuranEpisode(widget.podcast) &&
@@ -347,19 +445,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                 if (!(isLoadingSeries && episodes.length <= 1)) {
                   _scheduleQueueSyncIfNeeded(episodes);
                 }
-
                 final isSameMedia =
                     currentItem?.extras?['uuid'] == displayEpisode.uuid;
-
-                MediaItem playerItem() => OfflinePlayback.mediaItemFor(
-                  displayEpisode.copyWith(source: resolvedSource),
-                  context.read<OfflineLibraryCubit>(),
-                ).copyWith(title: cleanedTitle);
+                MediaItem playerItem() {
+                  return OfflinePlayback.mediaItemFor(
+                    displayEpisode.copyWith(source: resolvedSource),
+                    context.read<OfflineLibraryCubit>(),
+                  ).copyWith(title: cleanedTitle);
+                }
 
                 if (!isSameMedia && currentItem == null) {
                   audioHandler.updateMediaItem(playerItem());
                 }
-
                 void playInitial() {
                   audioHandler.updateMediaItem(playerItem());
                   audioHandler.play();
@@ -384,12 +481,13 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         isMediaLoaded: currentItem != null,
                         onTogglePlayback: widget.togglePlayback,
                         onPlayInitial: playInitial,
-                        onExit: () => setState(() => _driverMode = false),
+                        onExit: () {
+                          setState(() => _driverMode = false);
+                        },
                       );
                     },
                   );
                 }
-
                 return DraggableScrollableSheet(
                   initialChildSize: 0.95,
                   minChildSize: 0.7,
@@ -406,22 +504,24 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                         children: [
                           NotificationListener<ScrollNotification>(
                             onNotification: (ScrollNotification scrollInfo) {
-                              if (isFromPlan || isQuranEpisode(widget.podcast)) {
+                              if (isFromPlan ||
+                                  isQuranEpisode(widget.podcast)) {
                                 return false;
                               }
                               if (homeState.podcastEpisodesRequestState ==
                                   RequestState.loading) {
                                 return false;
                               }
-
                               final maxExtent =
                                   scrollInfo.metrics.maxScrollExtent;
-                              if (maxExtent < 500) return false;
-
+                              if (maxExtent < 500) {
+                                return false;
+                              }
                               final nearBottom =
                                   scrollInfo.metrics.pixels >= maxExtent - 220;
-                              if (!nearBottom) return false;
-
+                              if (!nearBottom) {
+                                return false;
+                              }
                               final hasMore =
                                   homeState
                                       .podcastEpisodesHasReachedMax[seriesKey] ==
@@ -430,13 +530,14 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   (homeState.podcastEpisodesPage[seriesKey] ??
                                       1) +
                                   1;
-
                               if (hasMore && nextPage > _lastRequestedPage) {
                                 _loadMoreDebounce?.cancel();
                                 _loadMoreDebounce = Timer(
                                   const Duration(milliseconds: 300),
                                   () {
-                                    if (!mounted) return;
+                                    if (!mounted) {
+                                      return;
+                                    }
                                     final state = context
                                         .read<HomeBloc>()
                                         .state;
@@ -485,29 +586,30 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         audioHandler.player.position;
                                     final total =
                                         currentItem?.duration ?? Duration.zero;
-
                                     if (!_dragging &&
                                         total.inMilliseconds > 0) {
                                       _sliderValue =
                                           position.inMilliseconds /
                                           total.inMilliseconds;
                                     }
-
                                     return PlayerProgressBar(
                                       sliderValue: _sliderValue,
                                       position: position,
                                       total: total,
-                                      onChanged: (v) =>
-                                          setState(() => _sliderValue = v),
-                                      onChangeStart: () => _dragging = true,
-                                      onChangeEnd: (v) async {
+                                      onChanged: (value) {
+                                        setState(() => _sliderValue = value);
+                                      },
+                                      onChangeStart: () {
+                                        _dragging = true;
+                                      },
+                                      onChangeEnd: (value) async {
                                         _dragging = false;
-                                        final newPos = Duration(
+                                        final newPosition = Duration(
                                           milliseconds:
-                                              (v * total.inMilliseconds)
+                                              (value * total.inMilliseconds)
                                                   .toInt(),
                                         );
-                                        await audioHandler.seek(newPos);
+                                        await audioHandler.seek(newPosition);
                                       },
                                     );
                                   },
@@ -523,7 +625,6 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                             AudioProcessingState.loading ||
                                         state?.processingState ==
                                             AudioProcessingState.buffering;
-
                                     return PlayerControls(
                                       playing: state?.playing ?? false,
                                       isMediaLoaded: currentItem != null,
@@ -544,13 +645,18 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                 const PlayerSpeedPresets(),
                                 const SizedBox(height: 16),
                                 DriverModeEntryChip(
-                                  onTap: () =>
-                                      setState(() => _driverMode = true),
+                                  onTap: () {
+                                    setState(() => _driverMode = true);
+                                  },
                                 ),
                                 const SizedBox(height: 28),
                                 PlayingNextList(
                                   episodes: episodes,
                                   activeUuid: activeUuid,
+                                  episodeKeys: _episodeKeys,
+                                  onEpisodeTap: (episode) async {
+                                    await _selectEpisode(episode, episodes);
+                                  },
                                 ),
                                 if (homeState.podcastEpisodesRequestState ==
                                     RequestState.loading)
@@ -571,7 +677,9 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                               child: ConfettiCelebrationLayer(
                                 episodeUuid: _confettiEpisodeUuid,
                                 onFinished: () {
-                                  if (!mounted) return;
+                                  if (!mounted) {
+                                    return;
+                                  }
                                   setState(() => _showConfetti = false);
                                 },
                               ),
