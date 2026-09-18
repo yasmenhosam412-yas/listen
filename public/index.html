@@ -1,16 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+
   <meta name="theme-color" content="#F4F0E8">
-  <meta name="description" content="Rawi is a podcast app to listen, write, and create. Ad-free Premium, Quran reciters, offline episodes, and a creator studio.">
+  <meta name="description"
+    content="Rawi is a podcast app to listen, write, and create. Quran reciters, offline episodes, and a creator studio.">
+
   <title>Rawi Podcast</title>
+
   <link rel="icon" type="image/png" href="assets/icons/logo.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
   <style>
     :root {
       --canvas: #F4F0E8;
@@ -18,435 +28,1983 @@
       --ink: #1A1714;
       --muted: #7A7268;
       --hairline: #E6DFD4;
+
       --primary: #3e9be8;
       --primary2: #2172b3;
+
       --amber: #FFBF66;
       --amber2: #ffb441;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
     body {
-      font-family: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, sans-serif;
+      font-family:
+        "IBM Plex Sans",
+        "IBM Plex Sans Arabic",
+        system-ui,
+        sans-serif;
+
       background:
-        radial-gradient(1200px 560px at 8% -8%, rgba(255,180,65,.3), transparent 55%),
-        radial-gradient(900px 480px at 100% 0%, rgba(62,155,232,.2), transparent 48%),
+        radial-gradient(1200px 560px at 8% -8%,
+          rgba(255, 180, 65, .3),
+          transparent 55%),
+        radial-gradient(900px 480px at 100% 0%,
+          rgba(62, 155, 232, .2),
+          transparent 48%),
         var(--canvas);
+
       color: var(--ink);
       min-height: 100%;
     }
-    body[dir="rtl"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif; }
-    a { color: inherit; }
-    .wrap { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+
+    body[dir="rtl"] {
+      font-family:
+        "IBM Plex Sans Arabic",
+        "IBM Plex Sans",
+        system-ui,
+        sans-serif;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .wrap {
+      width: min(1080px, calc(100% - 32px));
+      margin: 0 auto;
+    }
+
+    /* =========================
+       Header
+    ========================= */
+
     header {
-      position: sticky; top: 0; z-index: 20;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+
       backdrop-filter: blur(14px);
-      background: rgba(244,240,232,.86);
+
+      background: rgba(244, 240, 232, .86);
+
       border-bottom: 1px solid var(--hairline);
     }
+
     .nav {
-      display: flex; align-items: center; gap: 12px;
-      padding: 12px 0; justify-content: space-between;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+
+      padding: 12px 0;
+
+      justify-content: space-between;
     }
-    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-    .brand img { width: 36px; height: 36px; border-radius: 10px; }
-    .brand b { font-family: Fraunces, Georgia, serif; font-size: 22px; }
-    .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-    .nav-links a, .lang-btn {
-      text-decoration: none; font-size: 13px; font-weight: 700;
-      padding: 8px 12px; border-radius: 999px; color: var(--muted);
-      background: transparent; border: 0; cursor: pointer; font-family: inherit;
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+
+      text-decoration: none;
     }
-    .nav-links a:hover, .lang-btn:hover { color: var(--ink); background: var(--surface); }
+
+    .brand img {
+      width: 36px;
+      height: 36px;
+
+      border-radius: 10px;
+    }
+
+    .brand b {
+      font-family: Fraunces, Georgia, serif;
+      font-size: 22px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .nav-links a,
+    .lang-btn {
+      text-decoration: none;
+
+      font-size: 13px;
+      font-weight: 700;
+
+      padding: 8px 12px;
+
+      border-radius: 999px;
+
+      color: var(--muted);
+
+      background: transparent;
+      border: 0;
+
+      cursor: pointer;
+
+      font-family: inherit;
+    }
+
+    .nav-links a:hover,
+    .lang-btn:hover {
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    /* =========================
+       Buttons
+    ========================= */
+
     .btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      text-decoration: none; border: 0; cursor: pointer; font-family: inherit;
-      border-radius: 14px; padding: 13px 18px; font-size: 15px; font-weight: 700;
+      display: inline-flex;
+
+      align-items: center;
+      justify-content: center;
+
+      text-decoration: none;
+
+      border: 0;
+      cursor: pointer;
+
+      font-family: inherit;
+
+      border-radius: 14px;
+
+      padding: 13px 18px;
+
+      font-size: 15px;
+      font-weight: 700;
     }
-    .btn-amber { background: var(--amber2); color: var(--ink); box-shadow: 0 8px 18px rgba(255,180,65,.32); }
-    .btn-blue { background: linear-gradient(135deg, var(--primary), var(--primary2)); color: #fff; }
-    .btn-ghost { background: var(--surface); border: 1px solid var(--hairline); }
-    .hero { padding: 48px 0 28px; display: grid; gap: 28px; }
+
+    .btn-amber {
+      background: var(--amber2);
+
+      color: var(--ink);
+
+      box-shadow:
+        0 8px 18px rgba(255, 180, 65, .32);
+    }
+
+    .btn-blue {
+      background:
+        linear-gradient(135deg,
+          var(--primary),
+          var(--primary2));
+
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: var(--surface);
+
+      border: 1px solid var(--hairline);
+    }
+
+    /* =========================
+       Hero
+    ========================= */
+
+    .hero {
+      padding: 48px 0 28px;
+
+      display: grid;
+
+      gap: 28px;
+    }
+
     @media (min-width: 860px) {
-      .hero { grid-template-columns: 1.1fr .9fr; align-items: center; padding-top: 64px; }
+      .hero {
+        grid-template-columns: 1.1fr .9fr;
+
+        align-items: center;
+
+        padding-top: 64px;
+      }
     }
-    .kicker { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--primary2); }
-    h1, h2 { font-family: Fraunces, "IBM Plex Sans Arabic", Georgia, serif; letter-spacing: -.4px; }
-    .hero h1 { font-size: clamp(34px, 6vw, 56px); line-height: 1.12; margin: 10px 0 14px; }
-    .lede { font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 42ch; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+    .kicker {
+      font-size: 12px;
+
+      font-weight: 700;
+
+      letter-spacing: 1.5px;
+
+      text-transform: uppercase;
+
+      color: var(--primary2);
+    }
+
+    h1,
+    h2 {
+      font-family:
+        Fraunces,
+        "IBM Plex Sans Arabic",
+        Georgia,
+        serif;
+
+      letter-spacing: -.4px;
+    }
+
+    .hero h1 {
+      font-size: clamp(34px, 6vw, 56px);
+
+      line-height: 1.12;
+
+      margin: 10px 0 14px;
+    }
+
+    .lede {
+      font-size: 18px;
+
+      line-height: 1.55;
+
+      color: var(--muted);
+
+      max-width: 42ch;
+    }
+
+    .hero-actions {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 10px;
+
+      margin-top: 22px;
+    }
+
+    .pills {
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 8px;
+
+      margin-top: 18px;
+    }
+
     .pill {
-      background: var(--surface); border: 1px solid var(--hairline);
-      border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--muted);
+      background: var(--surface);
+
+      border: 1px solid var(--hairline);
+
+      border-radius: 999px;
+
+      padding: 6px 10px;
+
+      font-size: 12px;
+
+      font-weight: 700;
+
+      color: var(--muted);
     }
+
+    /* =========================
+       Phone
+    ========================= */
+
     .phone {
-      background: var(--surface); border: 1px solid var(--hairline); border-radius: 32px;
-      padding: 18px; box-shadow: 0 24px 50px rgba(26,23,20,.12);
+      background: var(--surface);
+
+      border: 1px solid var(--hairline);
+
+      border-radius: 32px;
+
+      padding: 18px;
+
+      box-shadow:
+        0 24px 50px rgba(26, 23, 20, .12);
     }
+
     .cover {
-      position: relative; aspect-ratio: 1; border-radius: 22px; overflow: hidden;
-      background: linear-gradient(145deg, #2172b3, #3e9be8 55%, #ffb441);
+      position: relative;
+
+      aspect-ratio: 1;
+
+      border-radius: 22px;
+
+      overflow: hidden;
+
+      background:
+        linear-gradient(145deg,
+          #2172b3,
+          #3e9be8 55%,
+          #ffb441);
     }
-    .cover img, .cover-fallback { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .cover img { object-fit: cover; }
-    .cover-fallback { display: grid; place-items: center; color: #fff; font-family: Fraunces, Georgia, serif; font-size: 72px; font-weight: 800; }
+
+    .cover img,
+    .cover-fallback {
+      position: absolute;
+
+      inset: 0;
+
+      width: 100%;
+      height: 100%;
+    }
+
+    .cover img {
+      object-fit: cover;
+    }
+
+    .cover-fallback {
+      display: grid;
+
+      place-items: center;
+
+      color: #fff;
+
+      font-family:
+        Fraunces,
+        Georgia,
+        serif;
+
+      font-size: 72px;
+
+      font-weight: 800;
+    }
+
     .play-fab {
-      position: absolute; right: 14px; bottom: 14px; width: 58px; height: 58px; border: 0; border-radius: 50%;
-      background: linear-gradient(135deg, var(--primary), var(--primary2)); color: #fff; cursor: pointer;
-      display: grid; place-items: center; box-shadow: 0 10px 22px rgba(33,114,179,.4);
+      position: absolute;
+
+      right: 14px;
+      bottom: 14px;
+
+      width: 58px;
+      height: 58px;
+
+      border: 0;
+
+      border-radius: 50%;
+
+      background:
+        linear-gradient(135deg,
+          var(--primary),
+          var(--primary2));
+
+      color: #fff;
+
+      cursor: pointer;
+
+      display: grid;
+
+      place-items: center;
+
+      box-shadow:
+        0 10px 22px rgba(33, 114, 179, .4);
     }
-    .play-fab:disabled { opacity: .45; cursor: default; }
-    .play-fab svg { width: 26px; height: 26px; fill: currentColor; }
-    .phone h3 { font-size: 20px; margin: 14px 0 4px; }
-    .muted { color: var(--muted); font-weight: 600; }
-    .progress { cursor: pointer; padding: 10px 0 4px; direction: ltr; }
-    .track { height: 6px; background: rgba(33,114,179,.12); border-radius: 99px; overflow: hidden; }
-    .fill { height: 100%; width: 0; background: linear-gradient(90deg, var(--primary), var(--primary2)); }
-    .times { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
-    .skip { display: flex; justify-content: center; gap: 12px; margin: 8px 0 12px; }
+
+    .play-fab:disabled {
+      opacity: .45;
+
+      cursor: default;
+    }
+
+    .play-fab svg {
+      width: 26px;
+      height: 26px;
+
+      fill: currentColor;
+    }
+
+    .phone h3 {
+      font-size: 20px;
+
+      margin: 14px 0 4px;
+    }
+
+    .muted {
+      color: var(--muted);
+
+      font-weight: 600;
+    }
+
+    /* =========================
+       Player
+    ========================= */
+
+    .progress {
+      cursor: pointer;
+
+      padding: 10px 0 4px;
+
+      direction: ltr;
+    }
+
+    .track {
+      height: 6px;
+
+      background: rgba(33, 114, 179, .12);
+
+      border-radius: 99px;
+
+      overflow: hidden;
+    }
+
+    .fill {
+      height: 100%;
+
+      width: 0;
+
+      background:
+        linear-gradient(90deg,
+          var(--primary),
+          var(--primary2));
+    }
+
+    .times {
+      display: flex;
+
+      justify-content: space-between;
+
+      margin-top: 8px;
+
+      font-size: 12px;
+
+      font-weight: 700;
+
+      font-variant-numeric: tabular-nums;
+
+      color: var(--muted);
+    }
+
+    .skip {
+      display: flex;
+
+      justify-content: center;
+
+      gap: 12px;
+
+      margin: 8px 0 12px;
+    }
+
     .skip button {
-      width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--hairline);
-      background: var(--canvas); color: var(--primary2); font-weight: 800; cursor: pointer;
+      width: 44px;
+      height: 44px;
+
+      border-radius: 50%;
+
+      border: 1px solid var(--hairline);
+
+      background: var(--canvas);
+
+      color: var(--primary2);
+
+      font-weight: 800;
+
+      cursor: pointer;
     }
-    .section { padding: 28px 0 8px; }
-    .section h2 { font-size: 30px; margin: 8px 0 18px; }
-    .grid { display: grid; gap: 12px; }
-    @media (min-width: 720px) { .grid.features { grid-template-columns: repeat(3, 1fr); } .grid.steps, .grid.plans { grid-template-columns: repeat(3, 1fr); } .grid.faq { grid-template-columns: 1fr 1fr; } }
+
+    /* =========================
+       Sections
+    ========================= */
+
+    .section {
+      padding: 28px 0 8px;
+    }
+
+    .section h2 {
+      font-size: 30px;
+
+      margin: 8px 0 18px;
+    }
+
+    .grid {
+      display: grid;
+
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .grid.features {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .grid.steps {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .grid.faq {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
     .card {
-      background: var(--surface); border: 1px solid var(--hairline); border-radius: 20px; padding: 18px;
-      box-shadow: 0 10px 24px rgba(26,23,20,.05);
+      background: var(--surface);
+
+      border: 1px solid var(--hairline);
+
+      border-radius: 20px;
+
+      padding: 18px;
+
+      box-shadow:
+        0 10px 24px rgba(26, 23, 20, .05);
     }
+
     .icon {
-      width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
-      background: rgba(255,180,65,.22); color: #b77700; font-size: 20px; margin-bottom: 12px;
+      width: 42px;
+      height: 42px;
+
+      border-radius: 12px;
+
+      display: grid;
+
+      place-items: center;
+
+      background: rgba(255, 180, 65, .22);
+
+      color: #b77700;
+
+      font-size: 20px;
+
+      margin-bottom: 12px;
     }
-    .card h3 { font-size: 17px; margin-bottom: 6px; }
-    .card p { color: var(--muted); font-size: 14px; line-height: 1.5; }
-    .plan { position: relative; }
-    .plan.featured { border-color: var(--amber2); background: linear-gradient(180deg, rgba(255,180,65,.18), var(--surface)); }
-    .badge {
-      position: absolute; top: 14px; inset-inline-end: 14px;
-      background: var(--amber2); color: var(--ink); font-size: 11px; font-weight: 800;
-      padding: 4px 8px; border-radius: 999px;
+
+    .card h3 {
+      font-size: 17px;
+
+      margin-bottom: 6px;
     }
-    .price { font-size: 28px; font-weight: 800; margin: 10px 0 4px; }
-    .price span { font-size: 14px; color: var(--muted); font-weight: 600; }
-    footer { padding: 36px 0 28px; color: var(--muted); font-size: 13px; }
-    .foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
-    .note { text-align: center; color: var(--muted); font-size: 13px; margin: 8px 0 12px; }
-    .actions { display: grid; gap: 8px; }
-    [hidden] { display: none !important; }
+
+    .card p {
+      color: var(--muted);
+
+      font-size: 14px;
+
+      line-height: 1.5;
+    }
+
+    /* =========================
+       Footer
+    ========================= */
+
+    footer {
+      padding: 36px 0 28px;
+
+      color: var(--muted);
+
+      font-size: 13px;
+    }
+
+    .foot {
+      display: flex;
+
+      justify-content: space-between;
+
+      gap: 12px;
+
+      flex-wrap: wrap;
+
+      align-items: center;
+    }
+
+    .note {
+      text-align: center;
+
+      color: var(--muted);
+
+      font-size: 13px;
+
+      margin: 8px 0 12px;
+    }
+
+    .actions {
+      display: grid;
+
+      gap: 8px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* =========================
+       Mobile
+    ========================= */
+
+    @media (max-width: 600px) {
+      .nav {
+        align-items: flex-start;
+      }
+
+      .nav-links {
+        gap: 4px;
+      }
+
+      .nav-links a,
+      .lang-btn {
+        padding: 7px 8px;
+        font-size: 12px;
+      }
+
+      .nav-links .btn {
+        padding: 9px 12px;
+      }
+
+      .brand b {
+        font-size: 20px;
+      }
+
+      .hero {
+        padding-top: 32px;
+      }
+
+      .hero h1 {
+        font-size: 38px;
+      }
+
+      .lede {
+        font-size: 16px;
+      }
+    }
   </style>
 </head>
+
 <body>
+
+  <!-- =========================
+       Header
+  ========================= -->
+
   <header>
     <div class="wrap nav">
+
       <a class="brand" href="/">
         <img src="assets/icons/logo.png" alt="">
         <b data-i="brand">Rawi</b>
       </a>
+
       <nav class="nav-links">
-        <a href="#features" data-i="navFeatures">Features</a>
-        <a href="#premium" data-i="navPremium">Premium</a>
-        <button class="lang-btn" id="lang-btn" type="button">عربي</button>
-        <a class="btn btn-amber" data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Get the app</a>
+
+        <a href="#features" data-i="navFeatures">
+          Features
+        </a>
+
+        <button class="lang-btn" id="lang-btn" type="button">
+          عربي
+        </button>
+
+        <a class="btn btn-amber" data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">
+          Get the app
+        </a>
+
       </nav>
     </div>
   </header>
 
+
   <main>
+
+    <!-- =========================
+         Landing Hero
+    ========================= -->
+
     <section class="wrap hero" id="landing-hero">
+
       <div>
-        <p class="kicker" data-i="kicker">Listen · Write · Create</p>
-        <h1 data-i="heroTitle">Stories in your pocket. Voices from home.</h1>
-        <p class="lede" data-i="heroLede">Rawi is a podcast app for Arabic and English listeners: discover shows, write, challenge friends, and publish your own episodes.</p>
+
+        <p class="kicker" data-i="kicker">
+          Listen · Write · Create
+        </p>
+
+        <h1 data-i="heroTitle">
+          Stories in your pocket. Voices from home.
+        </h1>
+
+        <p class="lede" data-i="heroLede">
+          Rawi is a podcast app for Arabic and English listeners:
+          discover shows, write, challenge friends, and publish your
+          own episodes.
+        </p>
+
         <div class="hero-actions">
-          <a class="btn btn-amber" data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Get the app</a>
+
+          <a class="btn btn-amber" data-i="getApp"
+            href="https://play.google.com/store/apps/details?id=com.yasmen.liste">
+            Get the app
+          </a>
+
         </div>
+
         <div class="pills">
-          <span class="pill" data-i="pillListen">Podcasts</span>
-          <span class="pill" data-i="pillQuran">Quran reciters</span>
-          <span class="pill" data-i="pillWrite">Writers</span>
-          <span class="pill" data-i="pillStudio">Creator studio</span>
-          <span class="pill" data-i="pillOffline">Offline</span>
+
+          <span class="pill" data-i="pillListen">
+            Podcasts
+          </span>
+
+          <span class="pill" data-i="pillQuran">
+            Quran reciters
+          </span>
+
+          <span class="pill" data-i="pillWrite">
+            Writers
+          </span>
+
+          <span class="pill" data-i="pillStudio">
+            Creator studio
+          </span>
+
+          <span class="pill" data-i="pillOffline">
+            Offline
+          </span>
+
         </div>
+
       </div>
+
+
+      <!-- App Preview -->
+
       <aside class="phone" id="home-card">
+
         <div class="cover">
-          <div class="cover-fallback">ر</div>
+
+          <div class="cover-fallback">
+            ر
+          </div>
+
         </div>
-        <h3 data-i="homeCardTitle">Rawi Podcast</h3>
-        <p class="muted" data-i="homeCardSub">Play, write, and share from one app.</p>
+
+        <h3 data-i="homeCardTitle">
+          Rawi Podcast
+        </h3>
+
+        <p class="muted" data-i="homeCardSub">
+          Play, write, and share from one app.
+        </p>
+
       </aside>
+
     </section>
+
+
+    <!-- =========================
+         Episode Shared View
+    ========================= -->
 
     <section class="wrap" id="episode-view" hidden>
+
       <div class="hero" style="padding-top:28px">
+
         <aside class="phone">
+
           <div class="cover" id="cover">
-            <div class="cover-fallback" id="cover-fallback">ر</div>
+
+            <div class="cover-fallback" id="cover-fallback">
+              ر
+            </div>
+
             <button class="play-fab" id="play-btn" type="button" aria-label="Play">
-              <svg id="play-icon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+
+              <svg id="play-icon" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+
             </button>
+
           </div>
-          <p class="kicker" id="ep-kicker">Shared episode</p>
-          <h3 id="title">Rawi Podcast</h3>
+
+
+          <p class="kicker" id="ep-kicker">
+            Shared episode
+          </p>
+
+
+          <h3 id="title">
+            Rawi Podcast
+          </h3>
+
+
           <p class="muted" id="source"></p>
+
+
           <div id="player-ui">
+
             <div class="progress" id="progress">
-              <div class="track"><div class="fill" id="fill"></div></div>
-              <div class="times"><span id="elapsed">0:00</span><span id="remaining">-0:00</span></div>
+
+              <div class="track">
+                <div class="fill" id="fill"></div>
+              </div>
+
+              <div class="times">
+
+                <span id="elapsed">
+                  0:00
+                </span>
+
+                <span id="remaining">
+                  -0:00
+                </span>
+
+              </div>
+
             </div>
+
+
             <div class="skip">
-              <button id="back-btn" type="button">-15</button>
-              <button id="fwd-btn" type="button">+15</button>
+
+              <button id="back-btn" type="button">
+                -15
+              </button>
+
+              <button id="fwd-btn" type="button">
+                +15
+              </button>
+
             </div>
+
           </div>
+
+
           <p class="note" id="note" hidden></p>
+
+
           <div class="actions">
-            <a class="btn btn-amber" data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Get the app</a>
+
+            <a class="btn btn-amber" data-i="getApp"
+              href="https://play.google.com/store/apps/details?id=com.yasmen.liste">
+              Get the app
+            </a>
+
           </div>
+
         </aside>
+
+
         <div>
-          <p class="kicker" data-i="kickerShare">Someone shared this with you</p>
-          <h1 data-i="shareTitle">Listen on the web, or continue in the app.</h1>
-          <p class="lede" data-i="shareLede">Press play here, or open Rawi to save it offline, add notes, and keep your place.</p>
+
+          <p class="kicker" data-i="kickerShare">
+            Someone shared this with you
+          </p>
+
+          <h1 data-i="shareTitle">
+            Listen on the web, or continue in the app.
+          </h1>
+
+          <p class="lede" data-i="shareLede">
+            Press play here, or open Rawi to save it offline,
+            add notes, and keep your place.
+          </p>
+
         </div>
+
       </div>
+
     </section>
+
+
+    <!-- =========================
+         Features
+    ========================= -->
 
     <section class="wrap section" id="features">
-      <p class="kicker" data-i="navFeatures">Features</p>
-      <h2 data-i="featuresTitle">Everything you need to listen and create</h2>
+
+      <p class="kicker" data-i="navFeatures">
+        Features
+      </p>
+
+      <h2 data-i="featuresTitle">
+        Everything you need to listen and create
+      </h2>
+
+
       <div class="grid features">
-        <article class="card"><div class="icon">▶</div><h3 data-i="f1t">Smart listening</h3><p data-i="f1d">Mood Mix, sleep timers up to 2 hours, extra speeds, and a mini player that stays with you.</p></article>
-        <article class="card"><div class="icon">ق</div><h3 data-i="f2t">Quran reciters</h3><p data-i="f2d">Listen with your favorite voices. Premium unlocks 16 extra reciters including Al-Dosari, Al-Ajmy, and Al-Minshawi.</p></article>
-        <article class="card"><div class="icon">✎</div><h3 data-i="f3t">Writers room</h3><p data-i="f3d">Read and publish articles, insights, and notes. Suggested topics in Egyptian Arabic to get you started.</p></article>
-        <article class="card"><div class="icon">⚡</div><h3 data-i="f4t">Challenges</h3><p data-i="f4d">Duel friends, keep a listening streak, and cheer top listeners on the board.</p></article>
-        <article class="card"><div class="icon">↓</div><h3 data-i="f5t">Offline library</h3><p data-i="f5d">Download episodes and keep going without the internet. Premium makes downloads unlimited.</p></article>
-        <article class="card"><div class="icon">🎙</div><h3 data-i="f6t">Creator studio</h3><p data-i="f6d">Publish episodes, import RSS, and grow your show from the same app your listeners use.</p></article>
+
+        <article class="card">
+
+          <div class="icon">
+            ▶
+          </div>
+
+          <h3 data-i="f1t">
+            Smart listening
+          </h3>
+
+          <p data-i="f1d">
+            Mood Mix, sleep timers up to 2 hours, extra speeds,
+            and a mini player that stays with you.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <div class="icon">
+            ق
+          </div>
+
+          <h3 data-i="f2t">
+            Quran reciters
+          </h3>
+
+          <p data-i="f2d">
+            Listen with your favorite voices. Rawi includes
+            a collection of Quran reciters.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <div class="icon">
+            ✎
+          </div>
+
+          <h3 data-i="f3t">
+            Writers room
+          </h3>
+
+          <p data-i="f3d">
+            Read and publish articles, insights, and notes.
+            Suggested topics in Egyptian Arabic to get you started.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <div class="icon">
+            ⚡
+          </div>
+
+          <h3 data-i="f4t">
+            Challenges
+          </h3>
+
+          <p data-i="f4d">
+            Duel friends, keep a listening streak,
+            and cheer top listeners on the board.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <div class="icon">
+            ↓
+          </div>
+
+          <h3 data-i="f5t">
+            Offline library
+          </h3>
+
+          <p data-i="f5d">
+            Download episodes and keep going without the internet.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <div class="icon">
+            🎙
+          </div>
+
+          <h3 data-i="f6t">
+            Creator studio
+          </h3>
+
+          <p data-i="f6d">
+            Publish episodes, import RSS, and grow your show
+            from the same app your listeners use.
+          </p>
+
+        </article>
+
       </div>
+
     </section>
+
+
+    <!-- =========================
+         How It Works
+    ========================= -->
 
     <section class="wrap section" id="how">
-      <p class="kicker" data-i="howKicker">How it works</p>
-      <h2 data-i="howTitle">Three steps</h2>
+
+      <p class="kicker" data-i="howKicker">
+        How it works
+      </p>
+
+      <h2 data-i="howTitle">
+        Three steps
+      </h2>
+
+
       <div class="grid steps">
-        <article class="card"><h3>1. <span data-i="h1t">Install Rawi</span></h3><p data-i="h1d">Get it on Google Play and sign in.</p></article>
-        <article class="card"><h3>2. <span data-i="h2t">Pick a mood</span></h3><p data-i="h2d">Browse categories, Quran, writers, or a surprise mix.</p></article>
-        <article class="card"><h3>3. <span data-i="h3t">Share a voice</span></h3><p data-i="h3d">Send a link. Friends can listen on the web or in the app.</p></article>
+
+        <article class="card">
+
+          <h3>
+            1.
+            <span data-i="h1t">
+              Install Rawi
+            </span>
+          </h3>
+
+          <p data-i="h1d">
+            Get it on Google Play and sign in.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <h3>
+            2.
+            <span data-i="h2t">
+              Pick a mood
+            </span>
+          </h3>
+
+          <p data-i="h2d">
+            Browse categories, Quran, writers,
+            or a surprise mix.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <h3>
+            3.
+            <span data-i="h3t">
+              Share a voice
+            </span>
+          </h3>
+
+          <p data-i="h3d">
+            Send a link. Friends can listen on the web
+            or in the app.
+          </p>
+
+        </article>
+
       </div>
+
     </section>
 
-    <section class="wrap section" id="premium">
-      <p class="kicker" data-i="navPremium">Premium</p>
-      <h2 data-i="premiumTitle">Same price. More inside.</h2>
-      <div class="grid plans">
-        <article class="card"><h3 data-i="freeTitle">Free</h3><p class="price">0 <span data-i="egp">EGP</span></p><p data-i="freeBody">Listen, write a few pieces, download 3 episodes, and try short sleep timers.</p></article>
-        <article class="card plan featured"><span class="badge" data-i="popular">Popular</span><h3 data-i="monthTitle">Monthly</h3><p class="price">49 <span data-i="perMonth">EGP / month</span></p><p data-i="premiumBody">Ad-free, extra reciters, unlimited downloads, studio, timers, and speeds.</p></article>
-        <article class="card"><h3 data-i="yearTitle">Yearly</h3><p class="price">299 <span data-i="perYear">EGP / year</span></p><p data-i="yearBody">Best value — about 25 EGP a month, less than 1 EGP a day.</p></article>
-      </div>
-      <div class="hero-actions" style="margin-top:16px">
-        <a class="btn btn-blue" data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Get the app</a>
-      </div>
-    </section>
+
+    <!-- =========================
+         FAQ
+    ========================= -->
 
     <section class="wrap section" id="faq">
-      <p class="kicker">FAQ</p>
-      <h2 data-i="faqTitle">Good to know</h2>
+
+      <p class="kicker">
+        FAQ
+      </p>
+
+      <h2 data-i="faqTitle">
+        Good to know
+      </h2>
+
+
       <div class="grid faq">
-        <article class="card"><h3 data-i="q1t">Can I listen in the browser?</h3><p data-i="q1d">Yes, when someone shares an episode link. For downloads, notes, and your library, open the app.</p></article>
-        <article class="card"><h3 data-i="q2t">Is there Arabic?</h3><p data-i="q2d">The app and this site work in Arabic and English. Writers also get Egyptian Arabic topic prompts.</p></article>
-        <article class="card"><h3 data-i="q3t">What does Premium unlock?</h3><p data-i="q3d">No ads, 16 extra Quran voices, unlimited offline and publishing, 2-hour timers, and extra speeds.</p></article>
-        <article class="card"><h3 data-i="q4t">How do I get the app?</h3><p data-i="q4d">Tap Get the app to open Rawi on Google Play.</p></article>
+
+        <article class="card">
+
+          <h3 data-i="q1t">
+            Can I listen in the browser?
+          </h3>
+
+          <p data-i="q1d">
+            Yes, when someone shares an episode link.
+            For downloads, notes, and your library,
+            open the app.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <h3 data-i="q2t">
+            Is there Arabic?
+          </h3>
+
+          <p data-i="q2d">
+            The app and this site work in Arabic and English.
+            Writers also get Egyptian Arabic topic prompts.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <h3 data-i="q3t">
+            Can I listen offline?
+          </h3>
+
+          <p data-i="q3d">
+            Yes. Download episodes from the Rawi app
+            and listen without an internet connection.
+          </p>
+
+        </article>
+
+
+        <article class="card">
+
+          <h3 data-i="q4t">
+            How do I get the app?
+          </h3>
+
+          <p data-i="q4d">
+            Tap Get the app to open Rawi on Google Play.
+          </p>
+
+        </article>
+
       </div>
+
     </section>
+
   </main>
 
+
+  <!-- =========================
+       Footer
+  ========================= -->
+
   <footer>
+
     <div class="wrap foot">
-      <span>© <span id="year"></span> <span data-i="brand">Rawi</span></span>
-      <a data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Google Play</a>
+
+      <span>
+        ©
+        <span id="year"></span>
+        <span data-i="brand">
+          Rawi
+        </span>
+      </span>
+
+
+      <a data-i="getApp" href="https://play.google.com/store/apps/details?id=com.yasmen.liste">
+        Google Play
+      </a>
+
     </div>
+
   </footer>
 
+
+  <!-- =========================
+       Audio
+  ========================= -->
+
   <audio id="audio" preload="metadata"></audio>
+
+
   <script>
+
+    /* =========================
+       Translations
+    ========================= */
+
     const I18N = {
+
       en: {
-        brand: "Rawi", navFeatures: "Features", navPremium: "Premium", getApp: "Get the app",
+
+        brand: "Rawi",
+
+        navFeatures: "Features",
+
+        getApp: "Get the app",
+
         kicker: "Listen · Write · Create",
-        heroTitle: "Stories in your pocket. Voices from home.",
-        heroLede: "Rawi is a podcast app for Arabic and English listeners: discover shows, write, challenge friends, and publish your own episodes.",
-        pillListen: "Podcasts", pillQuran: "Quran reciters", pillWrite: "Writers", pillStudio: "Creator studio", pillOffline: "Offline",
-        homeCardTitle: "Rawi Podcast", homeCardSub: "Play, write, and share from one app.",
-        kickerShare: "Someone shared this with you",
-        shareTitle: "Listen on the web, or continue in the app.",
-        shareLede: "Press play here, or open Rawi to save it offline, add notes, and keep your place.",
-        featuresTitle: "Everything you need to listen and create",
-        f1t: "Smart listening", f1d: "Mood Mix, sleep timers up to 2 hours, extra speeds, and a mini player that stays with you.",
-        f2t: "Quran reciters", f2d: "Listen with your favorite voices. Premium unlocks 16 extra reciters including Al-Dosari, Al-Ajmy, and Al-Minshawi.",
-        f3t: "Writers room", f3d: "Read and publish articles, insights, and notes. Suggested topics in Egyptian Arabic to get you started.",
-        f4t: "Challenges", f4d: "Duel friends, keep a listening streak, and cheer top listeners on the board.",
-        f5t: "Offline library", f5d: "Download episodes and keep going without the internet. Premium makes downloads unlimited.",
-        f6t: "Creator studio", f6d: "Publish episodes, import RSS, and grow your show from the same app your listeners use.",
-        howKicker: "How it works", howTitle: "Three steps",
-        h1t: "Install Rawi", h1d: "Get it on Google Play and sign in.",
-        h2t: "Pick a mood", h2d: "Browse categories, Quran, writers, or a surprise mix.",
-        h3t: "Share a voice", h3d: "Send a link. Friends can listen on the web or in the app.",
-        premiumTitle: "Same price. More inside.",
-        freeTitle: "Free", monthTitle: "Monthly", yearTitle: "Yearly", popular: "Popular",
-        egp: "EGP", perMonth: "EGP / month", perYear: "EGP / year",
-        freeBody: "Listen, write a few pieces, download 3 episodes, and try short sleep timers.",
-        premiumBody: "Ad-free, extra reciters, unlimited downloads, studio, timers, and speeds.",
-        yearBody: "Best value — about 25 EGP a month, less than 1 EGP a day.",
-        faqTitle: "Good to know",
-        q1t: "Can I listen in the browser?", q1d: "Yes, when someone shares an episode link. For downloads, notes, and your library, open the app.",
-        q2t: "Is there Arabic?", q2d: "The app and this site work in Arabic and English. Writers also get Egyptian Arabic topic prompts.",
-        q3t: "What does Premium unlock?", q3d: "No ads, 16 extra Quran voices, unlimited offline and publishing, 2-hour timers, and extra speeds.",
-        q4t: "How do I get the app?", q4d: "Tap Get the app to open Rawi on Google Play.",
-        epKicker: "Shared episode", youtube: "This episode is a video. Open Rawi to watch it.", missing: "Open the app to play this episode."
+
+        heroTitle:
+          "Stories in your pocket. Voices from home.",
+
+        heroLede:
+          "Rawi is a podcast app for Arabic and English listeners: discover shows, write, challenge friends, and publish your own episodes.",
+
+        pillListen: "Podcasts",
+
+        pillQuran: "Quran reciters",
+
+        pillWrite: "Writers",
+
+        pillStudio: "Creator studio",
+
+        pillOffline: "Offline",
+
+        homeCardTitle:
+          "Rawi Podcast",
+
+        homeCardSub:
+          "Play, write, and share from one app.",
+
+        kickerShare:
+          "Someone shared this with you",
+
+        shareTitle:
+          "Listen on the web, or continue in the app.",
+
+        shareLede:
+          "Press play here, or open Rawi to save it offline, add notes, and keep your place.",
+
+        featuresTitle:
+          "Everything you need to listen and create",
+
+        f1t:
+          "Smart listening",
+
+        f1d:
+          "Mood Mix, sleep timers up to 2 hours, extra speeds, and a mini player that stays with you.",
+
+        f2t:
+          "Quran reciters",
+
+        f2d:
+          "Listen with your favorite voices. Rawi includes a collection of Quran reciters.",
+
+        f3t:
+          "Writers room",
+
+        f3d:
+          "Read and publish articles, insights, and notes. Suggested topics in Egyptian Arabic to get you started.",
+
+        f4t:
+          "Challenges",
+
+        f4d:
+          "Duel friends, keep a listening streak, and cheer top listeners on the board.",
+
+        f5t:
+          "Offline library",
+
+        f5d:
+          "Download episodes and keep going without the internet.",
+
+        f6t:
+          "Creator studio",
+
+        f6d:
+          "Publish episodes, import RSS, and grow your show from the same app your listeners use.",
+
+        howKicker:
+          "How it works",
+
+        howTitle:
+          "Three steps",
+
+        h1t:
+          "Install Rawi",
+
+        h1d:
+          "Get it on Google Play and sign in.",
+
+        h2t:
+          "Pick a mood",
+
+        h2d:
+          "Browse categories, Quran, writers, or a surprise mix.",
+
+        h3t:
+          "Share a voice",
+
+        h3d:
+          "Send a link. Friends can listen on the web or in the app.",
+
+        faqTitle:
+          "Good to know",
+
+        q1t:
+          "Can I listen in the browser?",
+
+        q1d:
+          "Yes, when someone shares an episode link. For downloads, notes, and your library, open the app.",
+
+        q2t:
+          "Is there Arabic?",
+
+        q2d:
+          "The app and this site work in Arabic and English. Writers also get Egyptian Arabic topic prompts.",
+
+        q3t:
+          "Can I listen offline?",
+
+        q3d:
+          "Yes. Download episodes from the Rawi app and listen without an internet connection.",
+
+        q4t:
+          "How do I get the app?",
+
+        q4d:
+          "Tap Get the app to open Rawi on Google Play.",
+
+        epKicker:
+          "Shared episode",
+
+        youtube:
+          "This episode is a video. Open Rawi to watch it.",
+
+        missing:
+          "Open the app to play this episode."
       },
+
+
       ar: {
-        brand: "راوي", navFeatures: "المميزات", navPremium: "الاشتراك", getApp: "حمّل التطبيق",
-        kicker: "استمع · اكتب · أنشئ",
-        heroTitle: "قصص في جيبك. أصوات من البيت.",
-        heroLede: "راوي تطبيق بودكاست بالعربي والإنجليزي: اكتشف الحلقات، اكتب، تحدَّ أصحابك، وانشر حلقاتك.",
-        pillListen: "بودكاست", pillQuran: "قرّاء القرآن", pillWrite: "كتّاب", pillStudio: "استوديو المنشئ", pillOffline: "دون اتصال",
-        homeCardTitle: "راوي بودكاست", homeCardSub: "شغّل واكتب وشارك من تطبيق واحد.",
-        kickerShare: "أحدهم شارك هذا معك",
-        shareTitle: "استمع من المتصفح أو أكمل في التطبيق.",
-        shareLede: "اضغط تشغيل هنا، أو افتح راوي للحفظ دون اتصال والملاحظات ومتابعة موضعك.",
-        featuresTitle: "كل ما تحتاجه للاستماع والإنشاء",
-        f1t: "استماع ذكي", f1d: "مزيج المزاج، مؤقت نوم حتى ساعتين، سرعات إضافية، ومشغّل صغير يبقى معك.",
-        f2t: "قرّاء القرآن", f2d: "استمع بصوتك المفضل. الاشتراك يفتح ١٦ قارئاً إضافياً منها الدوسري والعجمي والمنشاوي.",
-        f3t: "غرفة الكتّاب", f3d: "اقرأ وانشر مقالات وملاحظات. مواضيع مقترحة بالمصري عشان تبدأ.",
-        f4t: "تحديات", f4d: "نافس أصحابك، حافظ على سلسلة الاستماع، وشجّع أعلى المستمعين.",
-        f5t: "مكتبة دون اتصال", f5d: "حمّل الحلقات وكمل من غير نت. الاشتراك يجعل التحميل بلا حدود.",
-        f6t: "استوديو المنشئ", f6d: "انشر حلقات واستورد RSS وكبّر عرضك من نفس التطبيق.",
-        howKicker: "كيف يعمل", howTitle: "ثلاث خطوات",
-        h1t: "ثبّت راوي", h1d: "حمّله من Google Play وسجّل الدخول.",
-        h2t: "اختر مزاجك", h2d: "تصفح التصنيفات أو القرآن أو الكتّاب أو مزيجاً مفاجئاً.",
-        h3t: "شارك صوتاً", h3d: "أرسل الرابط. الأصدقاء يستمعون من الويب أو التطبيق.",
-        premiumTitle: "نفس السعر. محتوى أكثر.",
-        freeTitle: "مجاني", monthTitle: "شهري", yearTitle: "سنوي", popular: "الأشهر",
-        egp: "ج.م", perMonth: "ج.م / شهر", perYear: "ج.م / سنة",
-        freeBody: "استمع، اكتب عدداً محدوداً، حمّل ٣ حلقات، وجرّب مؤقتات قصيرة.",
-        premiumBody: "بلا إعلانات، قرّاء إضافيون، تحميل واستوديو ومؤقتات وسرعات بلا حدود.",
-        yearBody: "الأفضل قيمة — حوالي ٢٥ ج.م في الشهر، أقل من جنيه في اليوم.",
-        faqTitle: "أسئلة شائعة",
-        q1t: "هل أستطيع الاستماع من المتصفح؟", q1d: "نعم عند مشاركة رابط حلقة. للتحميل والملاحظات ومكتبتك افتح التطبيق.",
-        q2t: "هل يوجد عربي؟", q2d: "التطبيق والموقع بالعربية والإنجليزية. وللكتّاب مواضيع مقترحة بالمصري.",
-        q3t: "ماذا يفتح الاشتراك؟", q3d: "بدون إعلانات، ١٦ صوتاً إضافياً للقرآن، تحميل ونشر بلا حدود، مؤقت ساعتين وسرعات إضافية.",
-        q4t: "كيف أحصل على التطبيق؟", q4d: "اضغط حمّل التطبيق لفتح راوي على Google Play.",
-        epKicker: "حلقة تمت مشاركتها", youtube: "هذه الحلقة فيديو. افتح راوي لمشاهدتها.", missing: "افتح التطبيق لتشغيل هذه الحلقة."
+
+        brand: "راوي",
+
+        navFeatures:
+          "المميزات",
+
+        getApp:
+          "حمّل التطبيق",
+
+        kicker:
+          "استمع · اكتب · أنشئ",
+
+        heroTitle:
+          "قصص في جيبك. أصوات من البيت.",
+
+        heroLede:
+          "راوي تطبيق بودكاست بالعربي والإنجليزي: اكتشف الحلقات، اكتب، تحدَّ أصحابك، وانشر حلقاتك.",
+
+        pillListen:
+          "بودكاست",
+
+        pillQuran:
+          "قرّاء القرآن",
+
+        pillWrite:
+          "كتّاب",
+
+        pillStudio:
+          "استوديو المنشئ",
+
+        pillOffline:
+          "دون اتصال",
+
+        homeCardTitle:
+          "راوي بودكاست",
+
+        homeCardSub:
+          "شغّل واكتب وشارك من تطبيق واحد.",
+
+        kickerShare:
+          "أحدهم شارك هذا معك",
+
+        shareTitle:
+          "استمع من المتصفح أو أكمل في التطبيق.",
+
+        shareLede:
+          "اضغط تشغيل هنا، أو افتح راوي للحفظ دون اتصال والملاحظات ومتابعة موضعك.",
+
+        featuresTitle:
+          "كل ما تحتاجه للاستماع والإنشاء",
+
+        f1t:
+          "استماع ذكي",
+
+        f1d:
+          "مزيج المزاج، مؤقت نوم حتى ساعتين، سرعات إضافية، ومشغّل صغير يبقى معك.",
+
+        f2t:
+          "قرّاء القرآن",
+
+        f2d:
+          "استمع بصوتك المفضل. راوي يوفر مجموعة من قرّاء القرآن.",
+
+        f3t:
+          "غرفة الكتّاب",
+
+        f3d:
+          "اقرأ وانشر مقالات وملاحظات. مواضيع مقترحة بالمصري عشان تبدأ.",
+
+        f4t:
+          "تحديات",
+
+        f4d:
+          "نافس أصحابك، حافظ على سلسلة الاستماع، وشجّع أعلى المستمعين.",
+
+        f5t:
+          "مكتبة دون اتصال",
+
+        f5d:
+          "حمّل الحلقات وكمل من غير نت.",
+
+        f6t:
+          "استوديو المنشئ",
+
+        f6d:
+          "انشر حلقات واستورد RSS وكبّر عرضك من نفس التطبيق.",
+
+        howKicker:
+          "كيف يعمل",
+
+        howTitle:
+          "ثلاث خطوات",
+
+        h1t:
+          "ثبّت راوي",
+
+        h1d:
+          "حمّله من Google Play وسجّل الدخول.",
+
+        h2t:
+          "اختر مزاجك",
+
+        h2d:
+          "تصفح التصنيفات أو القرآن أو الكتّاب أو مزيجاً مفاجئاً.",
+
+        h3t:
+          "شارك صوتاً",
+
+        h3d:
+          "أرسل الرابط. الأصدقاء يستمعون من الويب أو التطبيق.",
+
+        faqTitle:
+          "أسئلة شائعة",
+
+        q1t:
+          "هل أستطيع الاستماع من المتصفح؟",
+
+        q1d:
+          "نعم عند مشاركة رابط حلقة. للتحميل والملاحظات ومكتبتك افتح التطبيق.",
+
+        q2t:
+          "هل يوجد عربي؟",
+
+        q2d:
+          "التطبيق والموقع بالعربية والإنجليزية. وللكتّاب مواضيع مقترحة بالمصري.",
+
+        q3t:
+          "هل يمكنني الاستماع بدون إنترنت؟",
+
+        q3d:
+          "نعم. حمّل الحلقات من تطبيق راوي واستمع إليها بدون اتصال بالإنترنت.",
+
+        q4t:
+          "كيف أحصل على التطبيق؟",
+
+        q4d:
+          "اضغط حمّل التطبيق لفتح راوي على Google Play.",
+
+        epKicker:
+          "حلقة تمت مشاركتها",
+
+        youtube:
+          "هذه الحلقة فيديو. افتح راوي لمشاهدتها.",
+
+        missing:
+          "افتح التطبيق لتشغيل هذه الحلقة."
       }
+
     };
 
-    const params = new URLSearchParams(location.search);
-    const uuid = params.get("uuid") || "";
-    const title = decode(params.get("title"));
-    const source = decode(params.get("source"));
-    const image = decode(params.get("image"));
-    const audioUrl = decode(params.get("audioUrl"));
-    const isEpisode = Boolean(uuid || audioUrl);
-    const savedLang = localStorage.getItem("rawi-lang");
-    let lang = savedLang || ((navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en");
 
-    document.getElementById("year").textContent = new Date().getFullYear();
-    document.getElementById("lang-btn").onclick = () => {
-      lang = lang === "ar" ? "en" : "ar";
-      localStorage.setItem("rawi-lang", lang);
-      applyLang();
-    };
+    /* =========================
+       URL Parameters
+    ========================= */
+
+    const params =
+      new URLSearchParams(location.search);
+
+
+    const uuid =
+      params.get("uuid") || "";
+
+
+    const title =
+      decode(params.get("title"));
+
+
+    const source =
+      decode(params.get("source"));
+
+
+    const image =
+      decode(params.get("image"));
+
+
+    const audioUrl =
+      decode(params.get("audioUrl"));
+
+
+    const isEpisode =
+      Boolean(uuid || audioUrl);
+
+
+    /* =========================
+       Language
+    ========================= */
+
+    const savedLang =
+      localStorage.getItem("rawi-lang");
+
+
+    let lang =
+      savedLang ||
+      (
+        (navigator.language || "")
+          .toLowerCase()
+          .startsWith("ar")
+          ? "ar"
+          : "en"
+      );
+
+
+    document.getElementById("year").textContent =
+      new Date().getFullYear();
+
+
+    document.getElementById("lang-btn").onclick =
+      () => {
+
+        lang =
+          lang === "ar"
+            ? "en"
+            : "ar";
+
+        localStorage.setItem(
+          "rawi-lang",
+          lang
+        );
+
+        applyLang();
+      };
+
 
     function decode(value) {
-      if (!value) return "";
-      try { return decodeURIComponent(value); } catch (_) { return value; }
-    }
 
-    function applyLang() {
-      const t = I18N[lang];
-      document.documentElement.lang = lang;
-      document.body.dir = lang === "ar" ? "rtl" : "ltr";
-      document.querySelectorAll("[data-i]").forEach((el) => {
-        const key = el.getAttribute("data-i");
-        if (t[key]) el.textContent = t[key];
-      });
-      document.getElementById("lang-btn").textContent = lang === "ar" ? "EN" : "عربي";
-      if (isEpisode) {
-        document.getElementById("ep-kicker").textContent = t.epKicker;
-        document.title = (title || t.brand) + " · Rawi";
-      } else {
-        document.title = t.brand + " Podcast";
+      if (!value) {
+        return "";
+      }
+
+      try {
+
+        return decodeURIComponent(value);
+
+      } catch (_) {
+
+        return value;
+
       }
     }
+
+
+    /* =========================
+       Apply Language
+    ========================= */
+
+    function applyLang() {
+
+      const t =
+        I18N[lang];
+
+
+      document.documentElement.lang =
+        lang;
+
+
+      document.body.dir =
+        lang === "ar"
+          ? "rtl"
+          : "ltr";
+
+
+      document
+        .querySelectorAll("[data-i]")
+        .forEach((el) => {
+
+          const key =
+            el.getAttribute("data-i");
+
+          if (t[key]) {
+            el.textContent =
+              t[key];
+          }
+
+        });
+
+
+      document.getElementById(
+        "lang-btn"
+      ).textContent =
+        lang === "ar"
+          ? "EN"
+          : "عربي";
+
+
+      if (isEpisode) {
+
+        document.getElementById(
+          "ep-kicker"
+        ).textContent =
+          t.epKicker;
+
+
+        document.title =
+          (title || t.brand) +
+          " · Rawi";
+
+      } else {
+
+        document.title =
+          t.brand +
+          " Podcast";
+
+      }
+
+    }
+
 
     applyLang();
 
+
+    /* =========================
+       Episode Page
+    ========================= */
+
     if (isEpisode) {
-      document.getElementById("landing-hero").hidden = true;
-      document.getElementById("episode-view").hidden = false;
-      const t = I18N[lang];
-      document.getElementById("title").textContent = title || t.homeCardTitle;
-      document.getElementById("source").textContent = source || t.brand;
-      document.getElementById("cover-fallback").textContent = (title || t.brand).trim().charAt(0);
+
+      document.getElementById(
+        "landing-hero"
+      ).hidden = true;
+
+
+      document.getElementById(
+        "episode-view"
+      ).hidden = false;
+
+
+      const t =
+        I18N[lang];
+
+
+      document.getElementById(
+        "title"
+      ).textContent =
+        title ||
+        t.homeCardTitle;
+
+
+      document.getElementById(
+        "source"
+      ).textContent =
+        source ||
+        t.brand;
+
+
+      document.getElementById(
+        "cover-fallback"
+      ).textContent =
+        (title || t.brand)
+          .trim()
+          .charAt(0);
+
+
       if (image) {
-        const fallback = document.getElementById("cover-fallback");
-        const img = document.createElement("img");
-        img.src = image;
-        img.alt = title || t.brand;
-        img.onload = () => fallback.remove();
-        img.onerror = () => img.remove();
-        document.getElementById("cover").insertBefore(img, fallback);
+
+        const fallback =
+          document.getElementById(
+            "cover-fallback"
+          );
+
+
+        const img =
+          document.createElement("img");
+
+
+        img.src =
+          image;
+
+
+        img.alt =
+          title ||
+          t.brand;
+
+
+        img.onload =
+          () => fallback.remove();
+
+
+        img.onerror =
+          () => img.remove();
+
+
+        document
+          .getElementById("cover")
+          .insertBefore(
+            img,
+            fallback
+          );
+
       }
-      setupPlayer(audioUrl, t);
+
+
+      setupPlayer(
+        audioUrl,
+        t
+      );
+
     }
 
+
+    /* =========================
+       Time Formatter
+    ========================= */
+
     function fmt(seconds) {
-      if (!isFinite(seconds) || seconds < 0) seconds = 0;
-      const m = Math.floor(seconds / 60);
-      const s = Math.floor(seconds % 60).toString().padStart(2, "0");
+
+      if (
+        !isFinite(seconds) ||
+        seconds < 0
+      ) {
+        seconds = 0;
+      }
+
+
+      const m =
+        Math.floor(
+          seconds / 60
+        );
+
+
+      const s =
+        Math.floor(
+          seconds % 60
+        )
+          .toString()
+          .padStart(2, "0");
+
+
       return m + ":" + s;
     }
 
-    function setupPlayer(url, t) {
-      const audio = document.getElementById("audio");
-      const playBtn = document.getElementById("play-btn");
-      const youtube = /youtu\.?be|youtube\.com/i.test(url);
+
+    /* =========================
+       Audio Player
+    ========================= */
+
+    function setupPlayer(
+      url,
+      t
+    ) {
+
+      const audio =
+        document.getElementById(
+          "audio"
+        );
+
+
+      const playBtn =
+        document.getElementById(
+          "play-btn"
+        );
+
+
+      const youtube =
+        /youtu\.?be|youtube\.com/i.test(
+          url
+        );
+
+
       if (!url || youtube) {
-        document.getElementById("player-ui").hidden = true;
-        playBtn.disabled = true;
-        const note = document.getElementById("note");
-        note.hidden = false;
-        note.textContent = youtube ? t.youtube : t.missing;
+
+        document.getElementById(
+          "player-ui"
+        ).hidden = true;
+
+
+        playBtn.disabled =
+          true;
+
+
+        const note =
+          document.getElementById(
+            "note"
+          );
+
+
+        note.hidden =
+          false;
+
+
+        note.textContent =
+          youtube
+            ? t.youtube
+            : t.missing;
+
+
         return;
       }
-      audio.src = url;
-      const setPlaying = (playing) => {
-        document.getElementById("play-icon").innerHTML = playing
-          ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
-          : '<path d="M8 5v14l11-7z"/>';
-      };
-      playBtn.onclick = () => audio.paused ? audio.play() : audio.pause();
-      document.getElementById("back-btn").onclick = () => { audio.currentTime = Math.max(0, audio.currentTime - 15); };
-      document.getElementById("fwd-btn").onclick = () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); };
-      audio.addEventListener("play", () => setPlaying(true));
-      audio.addEventListener("pause", () => setPlaying(false));
-      audio.addEventListener("timeupdate", () => {
-        const d = audio.duration || 0;
-        const c = audio.currentTime || 0;
-        document.getElementById("fill").style.width = d ? ((c / d) * 100) + "%" : "0%";
-        document.getElementById("elapsed").textContent = fmt(c);
-        document.getElementById("remaining").textContent = "-" + fmt(Math.max(0, d - c));
-      });
-      document.getElementById("progress").onclick = (event) => {
-        const d = audio.duration || 0;
-        if (!d) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        audio.currentTime = Math.max(0, Math.min(d, ((event.clientX - rect.left) / rect.width) * d));
-      };
+
+
+      audio.src =
+        url;
+
+
+      const setPlaying =
+        (playing) => {
+
+          document.getElementById(
+            "play-icon"
+          ).innerHTML =
+            playing
+
+              ? '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'
+
+              : '<path d="M8 5v14l11-7z"/>';
+
+        };
+
+
+      playBtn.onclick =
+        () => {
+
+          audio.paused
+            ? audio.play()
+            : audio.pause();
+
+        };
+
+
+      document.getElementById(
+        "back-btn"
+      ).onclick =
+        () => {
+
+          audio.currentTime =
+            Math.max(
+              0,
+              audio.currentTime - 15
+            );
+
+        };
+
+
+      document.getElementById(
+        "fwd-btn"
+      ).onclick =
+        () => {
+
+          audio.currentTime =
+            Math.min(
+              audio.duration || 0,
+              audio.currentTime + 15
+            );
+
+        };
+
+
+      audio.addEventListener(
+        "play",
+        () => setPlaying(true)
+      );
+
+
+      audio.addEventListener(
+        "pause",
+        () => setPlaying(false)
+      );
+
+
+      audio.addEventListener(
+        "timeupdate",
+        () => {
+
+          const d =
+            audio.duration || 0;
+
+
+          const c =
+            audio.currentTime || 0;
+
+
+          document.getElementById(
+            "fill"
+          ).style.width =
+            d
+              ? ((c / d) * 100) + "%"
+              : "0%";
+
+
+          document.getElementById(
+            "elapsed"
+          ).textContent =
+            fmt(c);
+
+
+          document.getElementById(
+            "remaining"
+          ).textContent =
+            "-" +
+            fmt(
+              Math.max(
+                0,
+                d - c
+              )
+            );
+
+        }
+      );
+
+
+      document.getElementById(
+        "progress"
+      ).onclick =
+        (event) => {
+
+          const d =
+            audio.duration || 0;
+
+
+          if (!d) {
+            return;
+          }
+
+
+          const rect =
+            event.currentTarget
+              .getBoundingClientRect();
+
+
+          audio.currentTime =
+            Math.max(
+              0,
+              Math.min(
+                d,
+                (
+                  (event.clientX - rect.left)
+                  / rect.width
+                ) * d
+              )
+            );
+
+        };
+
     }
+
   </script>
+
 </body>
+
 </html>
