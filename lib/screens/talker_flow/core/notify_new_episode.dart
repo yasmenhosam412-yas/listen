@@ -12,8 +12,10 @@ Future<String?> _podcastDisplayName(
   FirebaseFirestore db,
 ) async {
   try {
-    final podcastDoc =
-        await db.collection('podcasts').doc(publisherUserId).get();
+    final podcastDoc = await db
+        .collection('podcasts')
+        .doc(publisherUserId)
+        .get();
     if (podcastDoc.exists) {
       return podcastDoc.data()?['podcastName'] as String?;
     }
@@ -29,8 +31,7 @@ bool _shouldAutoNotifyEpisode(PodcastEpisodePublishModel episode) {
   final visibility = episode.visibility.trim().toLowerCase();
   if (visibility == 'private' || visibility == 'unlisted') return false;
   final scheduled = episode.scheduledAtMs;
-  if (scheduled != null &&
-      scheduled > DateTime.now().millisecondsSinceEpoch) {
+  if (scheduled != null && scheduled > DateTime.now().millisecondsSinceEpoch) {
     return false;
   }
   return true;
@@ -68,7 +69,6 @@ Future<NewEpisodeNotifyResult> notifyPublishedEpisodeToAllUsers({
   );
 }
 
-/// Manually announce a published episode to all listeners (weekly quota applies).
 Future<NewEpisodeNotifyResult> announceEpisodeToAllUsers({
   required String publisherUserId,
   required PodcastEpisodePublishModel episode,
@@ -77,14 +77,27 @@ Future<NewEpisodeNotifyResult> announceEpisodeToAllUsers({
   String? notificationBody,
 }) async {
   final db = firestore ?? FirebaseFirestore.instance;
-  final isRssEpisode =
-      episode.isFromRss || episode.contentType == ContentType.rss;
-  if (isRssEpisode || episode.title.trim().isEmpty) {
+  if (episode.title.trim().isEmpty) {
     return NewEpisodeNotifyResult.skipped;
+  }
+  if (episode.isFromRss) {
+    try {
+      await db
+          .collection('podcasts')
+          .doc(publisherUserId)
+          .collection('episodes_published')
+          .doc(episode.uuid)
+          .set(episode.toFirestoreDocument(), SetOptions(merge: true));
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint(
+          'announceEpisodeToAllUsers: failed to persist RSS episode: $e',
+        );
+      }
+    }
   }
 
   final podcastName = await _podcastDisplayName(publisherUserId, db);
-
   final result = await NotificationService().queueAllUsersNewEpisode(
     publisherUserId: publisherUserId,
     episodeUuid: episode.uuid,

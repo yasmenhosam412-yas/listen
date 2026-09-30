@@ -20,6 +20,7 @@ type InteractionPayload = {
   publisherId?: string
   episodeId?: string
   articleId?: string
+  commentId?: string
   challengeId?: string
   cheerId?: string
   cheerKind?: string
@@ -175,6 +176,7 @@ Deno.serve(async (req) => {
     const publisherId = (payload.publisherId ?? '').trim()
     const episodeId = (payload.episodeId ?? '').trim()
     const articleId = (payload.articleId ?? '').trim()
+    const commentId = (payload.commentId ?? '').trim()
     const challengeId = (payload.challengeId ?? '').trim()
     const cheerId = (payload.cheerId ?? payload.challengeId ?? '').trim()
     const cheerKind = (payload.cheerKind ?? '').trim()
@@ -341,8 +343,8 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'recipientId and publisherId required' }, 400)
     }
     if (isArticle) {
-      if (kind === 'reply') {
-        return jsonResponse({ error: 'article replies are not supported' }, 400)
+      if (kind === 'reply' && !commentId) {
+        return jsonResponse({ error: 'commentId required for article reply' }, 400)
       }
     } else if (!episodeId) {
       return jsonResponse({
@@ -356,21 +358,38 @@ Deno.serve(async (req) => {
     const accessToken = await getGoogleAccessToken(sa)
 
     if (isArticle) {
-      if (recipientId !== publisherId) {
-        return jsonResponse({ error: 'recipient must be article author' }, 403)
-      }
-      const articleDoc = await getFirestorePath(
-        projectId,
-        accessToken,
-        `articles/${encodeURIComponent(articleId)}`,
-      )
-      const authorId = firestoreString(articleDoc?.fields?.authorId)
-      if (!articleDoc || authorId !== recipientId) {
-        return jsonResponse({ error: 'article not found' }, 403)
-      }
-      const flag = kind === 'like' ? 'likedBy' : 'commentedBy'
-      if (!firestoreArrayContains(articleDoc.fields, flag, user.uid)) {
-        return jsonResponse({ error: 'interaction not found' }, 403)
+      if (kind === 'reply') {
+        const commentDoc = await getFirestorePath(
+          projectId,
+          accessToken,
+          `articles/${encodeURIComponent(articleId)}/comments/${encodeURIComponent(commentId)}`,
+        )
+        const commentUser = firestoreString(commentDoc?.fields?.userId)
+        const replyTo = firestoreString(commentDoc?.fields?.replyToUserId)
+        const parentId = firestoreString(commentDoc?.fields?.parentId)
+        if (!commentDoc || commentUser !== user.uid || !parentId) {
+          return jsonResponse({ error: 'reply not found' }, 403)
+        }
+        if (replyTo !== recipientId) {
+          return jsonResponse({ error: 'recipient must be the person you replied to' }, 403)
+        }
+      } else {
+        if (recipientId !== publisherId) {
+          return jsonResponse({ error: 'recipient must be article author' }, 403)
+        }
+        const articleDoc = await getFirestorePath(
+          projectId,
+          accessToken,
+          `articles/${encodeURIComponent(articleId)}`,
+        )
+        const authorId = firestoreString(articleDoc?.fields?.authorId)
+        if (!articleDoc || authorId !== recipientId) {
+          return jsonResponse({ error: 'article not found' }, 403)
+        }
+        const flag = kind === 'like' ? 'likedBy' : 'commentedBy'
+        if (!firestoreArrayContains(articleDoc.fields, flag, user.uid)) {
+          return jsonResponse({ error: 'interaction not found' }, 403)
+        }
       }
     } else {
       const episodePath =
@@ -416,6 +435,7 @@ Deno.serve(async (req) => {
     if (isArticle) {
       fcmData.articleId = articleId
       fcmData.contentType = 'article'
+      if (commentId) fcmData.commentId = commentId
     } else {
       fcmData.episodeId = episodeId
     }

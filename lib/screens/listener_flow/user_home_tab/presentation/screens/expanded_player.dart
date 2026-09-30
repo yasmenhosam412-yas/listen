@@ -373,27 +373,34 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                     currentItem?.extras?['uuid'] ?? widget.podcast.uuid;
                 final isFromPlan = widget.source == "Plan";
                 final seriesKey = _seriesCacheKey(homeState);
-                final List<EpisodeModel> episodes = isFromPlan
-                    ? () {
-                        final list = <EpisodeModel>[];
-                        final seen = <String>{};
-                        for (final episode
-                            in profileState.userPlan ??
-                                const <EpisodeModel>[]) {
-                          if (seen.add(episode.uuid)) {
-                            list.add(episode);
-                          }
-                        }
-                        if (seen.add(widget.podcast.uuid)) {
-                          list.insert(0, widget.podcast);
-                        }
-                        return list;
-                      }()
-                    : isQuranEpisode(widget.podcast)
-                    ? allQuranSurahEpisodes(
-                        reciter: reciterForEpisode(widget.podcast),
-                      )
-                    : _collectEpisodes(homeState);
+                // NOTE: filtered below to drop episodes with empty/unplayable
+                // data (no title or no playable media) before they're used
+                // anywhere else in this widget.
+                final List<EpisodeModel> episodes = (isFromPlan
+                        ? () {
+                            final list = <EpisodeModel>[];
+                            final seen = <String>{};
+                            for (final episode
+                                in profileState.userPlan ??
+                                    const <EpisodeModel>[]) {
+                              if (seen.add(episode.uuid)) {
+                                list.add(episode);
+                              }
+                            }
+                            if (seen.add(widget.podcast.uuid)) {
+                              list.insert(0, widget.podcast);
+                            }
+                            return list;
+                          }()
+                        : isQuranEpisode(widget.podcast)
+                        ? allQuranSurahEpisodes(
+                            reciter: reciterForEpisode(widget.podcast),
+                          )
+                        : _collectEpisodes(homeState))
+                    .where(
+                      (e) => e.title.trim().isNotEmpty && e.hasPlayableMedia,
+                    )
+                    .toList();
                 final currentIds = episodes.map((e) => e.uuid).toSet();
                 _episodeKeys.removeWhere(
                   (uuid, _) => !currentIds.contains(uuid),

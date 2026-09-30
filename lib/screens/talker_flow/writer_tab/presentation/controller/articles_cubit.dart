@@ -38,16 +38,17 @@ class ArticlesState {
       articles: articles ?? this.articles,
       saving: saving ?? this.saving,
       error: clearError ? null : error ?? this.error,
-      successMessage:
-          clearMessage ? null : successMessage ?? this.successMessage,
+      successMessage: clearMessage
+          ? null
+          : successMessage ?? this.successMessage,
     );
   }
 }
 
 class ArticlesCubit extends Cubit<ArticlesState> {
   ArticlesCubit({ArticlesStore? store})
-      : _store = store ?? ArticlesStore(),
-        super(const ArticlesState());
+    : _store = store ?? ArticlesStore(),
+      super(const ArticlesState());
 
   final ArticlesStore _store;
   static final Set<String> _recordedViewKeys = <String>{};
@@ -90,17 +91,11 @@ class ArticlesCubit extends Cubit<ArticlesState> {
           ? await _store.fetchMine(_authorId!, viewerId: _viewerId)
           : await _store.fetchPublished(viewerId: _viewerId);
       emit(
-        state.copyWith(
-          requestState: RequestState.loaded,
-          articles: articles,
-        ),
+        state.copyWith(requestState: RequestState.loaded, articles: articles),
       );
     } catch (e) {
       emit(
-        state.copyWith(
-          requestState: RequestState.error,
-          error: e.toString(),
-        ),
+        state.copyWith(requestState: RequestState.error, error: e.toString()),
       );
     }
   }
@@ -110,9 +105,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
     required bool isNew,
     bool isPremium = false,
   }) async {
-    emit(
-      state.copyWith(saving: true, clearError: true, clearMessage: true),
-    );
+    emit(state.copyWith(saving: true, clearError: true, clearMessage: true));
     try {
       if (isNew && !isPremium) {
         if (article.kind == ArticleKind.note) {
@@ -143,10 +136,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
           .save(article, isNew: isNew)
           .timeout(const Duration(seconds: 12));
       emit(
-        state.copyWith(
-          saving: false,
-          successMessage: AppTexts.articleSaved,
-        ),
+        state.copyWith(saving: false, successMessage: AppTexts.articleSaved),
       );
       // Reload in background so the caller isn't stuck on "saving".
       unawaited(_load());
@@ -158,16 +148,11 @@ class ArticlesCubit extends Cubit<ArticlesState> {
   }
 
   Future<bool> delete(Article article) async {
-    emit(
-      state.copyWith(saving: true, clearError: true, clearMessage: true),
-    );
+    emit(state.copyWith(saving: true, clearError: true, clearMessage: true));
     try {
       await _store.delete(article.id);
       emit(
-        state.copyWith(
-          saving: false,
-          successMessage: AppTexts.articleDeleted,
-        ),
+        state.copyWith(saving: false, successMessage: AppTexts.articleDeleted),
       );
       unawaited(_load());
       return true;
@@ -192,10 +177,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
     _replace(optimistic);
 
     try {
-      final nowLiked = await _store.toggleLike(
-        articleId: article.id,
-        uid: uid,
-      );
+      final nowLiked = await _store.toggleLike(articleId: article.id, uid: uid);
       if (nowLiked != liked) {
         _replace(
           article.copyWith(
@@ -207,11 +189,7 @@ class ArticlesCubit extends Cubit<ArticlesState> {
         );
       }
       if (nowLiked) {
-        _notifyWriter(
-          article,
-          kind: 'like',
-          actorName: actorName,
-        );
+        _notifyWriter(article, kind: 'like', actorName: actorName);
       }
       return nowLiked;
     } catch (e) {
@@ -229,6 +207,9 @@ class ArticlesCubit extends Cubit<ArticlesState> {
     required String articleId,
     required String text,
     required String username,
+    String parentId = '',
+    String replyToUserId = '',
+    String replyToUsername = '',
   }) async {
     final uid = _viewerId;
     if (uid == null || uid.isEmpty) return null;
@@ -240,6 +221,9 @@ class ArticlesCubit extends Cubit<ArticlesState> {
       uid: uid,
       username: username,
       text: trimmed,
+      parentId: parentId,
+      replyToUserId: replyToUserId,
+      replyToUsername: replyToUsername,
     );
     final current = _byId(articleId);
     if (current != null) {
@@ -249,13 +233,44 @@ class ArticlesCubit extends Cubit<ArticlesState> {
           commentedByMe: true,
         ),
       );
-      _notifyWriter(
+      _notifyAboutComment(
         current,
-        kind: 'comment',
         actorName: username,
+        replyToUserId: replyToUserId,
+        commentId: comment.id,
       );
     }
     return comment;
+  }
+
+  void _notifyAboutComment(
+    Article article, {
+    required String actorName,
+    required String replyToUserId,
+    required String commentId,
+  }) {
+    final uid = _viewerId ?? '';
+    final target = replyToUserId.trim();
+    if (target.isNotEmpty && target != uid) {
+      final name = actorName.trim().isEmpty
+          ? _fallbackActorName()
+          : actorName.trim();
+      unawaited(
+        NotificationService().notifyArticleInteraction(
+          kind: 'reply',
+          recipientId: target,
+          articleId: article.id,
+          commentId: commentId,
+          title: AppTexts.notificationNewReplyTitle,
+          body: AppTexts.notificationArticleReplyBody(name),
+        ),
+      );
+    }
+    if (article.authorId.isNotEmpty &&
+        article.authorId != uid &&
+        article.authorId != target) {
+      _notifyWriter(article, kind: 'comment', actorName: actorName);
+    }
   }
 
   void _notifyWriter(

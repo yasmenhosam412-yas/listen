@@ -7,7 +7,6 @@ import 'package:liste/core/services/episode_broadcast_quota.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/talker_flow/core/notify_new_episode.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -55,15 +54,11 @@ class _AnnounceEpisodeSheetState extends State<AnnounceEpisodeSheet> {
   @override
   void initState() {
     super.initState();
-    _announceable = widget.episodes
-        .where(
-          (e) =>
-              e.title.trim().isNotEmpty &&
-              !e.isFromRss &&
-              e.contentType != ContentType.rss,
-        )
-        .toList();
-    _selected = widget.initialEpisode != null &&
+_announceable = widget.episodes
+    .where((e) => e.title.trim().isNotEmpty)
+    .toList();
+    
+        _selected = widget.initialEpisode != null &&
             _announceable.any((e) => e.uuid == widget.initialEpisode!.uuid)
         ? _announceable.firstWhere((e) => e.uuid == widget.initialEpisode!.uuid)
         : (_announceable.isNotEmpty ? _announceable.first : null);

@@ -83,8 +83,9 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad =
-        ListenerBottomNavBar.clearance(MediaQuery.paddingOf(context).bottom);
+    final bottomPad = ListenerBottomNavBar.clearance(
+      MediaQuery.paddingOf(context).bottom,
+    );
 
     return SafeArea(
       bottom: false,
@@ -126,20 +127,12 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                     authors: _authorCount(state.articles),
                     openingEditor: _openingEditor,
                     onWrite: _openNewArticle,
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: _SearchField(
-                      controller: _search,
-                      onChanged: (value) =>
-                          setState(() => _query = value.trim()),
-                      onClear: () {
-                        _search.clear();
-                        setState(() => _query = '');
-                      },
-                    ),
+                    search: _search,
+                    onSearch: (value) => setState(() => _query = value.trim()),
+                    onClearSearch: () {
+                      _search.clear();
+                      setState(() => _query = '');
+                    },
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -149,7 +142,7 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                         : (topic) => _openNewArticle(topic: topic),
                   ),
                 ),
-                const SliverToBoxAdapter(child: SizedBox(height: 10)),
+                const SliverToBoxAdapter(child: SizedBox(height: 14)),
                 SliverToBoxAdapter(
                   child: _FilterRow(
                     selectedKind: _kind,
@@ -172,7 +165,7 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
                     child: _SortRow(
                       selected: _sort,
                       onSelected: (sort) {
@@ -202,18 +195,13 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
     required List<Article> feed,
     required double bottomPad,
   }) {
-    if (state.requestState == RequestState.loading &&
-        state.articles.isEmpty) {
+    if (state.requestState == RequestState.loading && state.articles.isEmpty) {
       return const [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: _WritersShimmer(),
-        ),
+        SliverFillRemaining(hasScrollBody: false, child: _WritersShimmer()),
       ];
     }
 
-    if (state.requestState == RequestState.error &&
-        state.articles.isEmpty) {
+    if (state.requestState == RequestState.error && state.articles.isEmpty) {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
@@ -272,8 +260,7 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
               article: featured,
               onOpen: () => ArticleReaderPage.open(context, featured),
               onLike: () => ArticleInteractions.like(context, featured),
-              onComment: () =>
-                  ArticleInteractions.comment(context, featured),
+              onComment: () => ArticleInteractions.comment(context, featured),
             ),
           ),
         ),
@@ -287,8 +274,8 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
               icon: _sort == _WritersSort.mostRead
                   ? Icons.remove_red_eye_outlined
                   : _sort == _WritersSort.popular
-                      ? Icons.local_fire_department_rounded
-                      : Icons.menu_book_rounded,
+                  ? Icons.local_fire_department_rounded
+                  : Icons.menu_book_rounded,
             ),
           ),
         ),
@@ -305,13 +292,9 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
                 article: article,
                 onTap: () => ArticleReaderPage.open(context, article),
                 onLike: () => ArticleInteractions.like(context, article),
-                onComment: () =>
-                    ArticleInteractions.comment(context, article),
+                onComment: () => ArticleInteractions.comment(context, article),
                 onEdit: mine
-                    ? () => ArticleEditorPage.open(
-                          context,
-                          article: article,
-                        )
+                    ? () => ArticleEditorPage.open(context, article: article)
                     : null,
                 onDelete: mine ? () => _confirmDelete(article) : null,
               );
@@ -444,10 +427,16 @@ class _WritersTabBodyState extends State<_WritersTabBody> {
       article.likesCount * 4 + article.commentsCount * 3 + article.viewsCount;
 
   DateTime _stamp(Article article) =>
-      article.updatedAt ?? article.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      article.updatedAt ??
+      article.createdAt ??
+      DateTime.fromMillisecondsSinceEpoch(0);
 
   int _authorCount(List<Article> articles) {
-    return articles.map((a) => a.authorId).where((id) => id.isNotEmpty).toSet().length;
+    return articles
+        .map((a) => a.authorId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .length;
   }
 }
 
@@ -457,111 +446,221 @@ class _WritersHeader extends StatelessWidget {
     required this.authors,
     required this.openingEditor,
     required this.onWrite,
+    required this.search,
+    required this.onSearch,
+    required this.onClearSearch,
   });
 
   final int total;
   final int authors;
   final bool openingEditor;
   final VoidCallback onWrite;
+  final TextEditingController search;
+  final ValueChanged<String> onSearch;
+  final VoidCallback onClearSearch;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            AppTexts.discover.toUpperCase(),
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.8,
-              color: HomePageTheme.inkMuted,
-            ),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: HomePageTheme.isDark
+                ? const [Color(0xFF261F18), Color(0xFF14110E)]
+                : const [Color(0xFFFFFBF6), Color(0xFFF0E6D6)],
           ),
-          const SizedBox(height: 6),
-          Row(
+          border: Border.all(color: HomePageTheme.hairline),
+          boxShadow: HomePageTheme.cardShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Stack(
             children: [
-              Expanded(
-                child: Text(
-                  AppTexts.navWriters,
-                  style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.8,
-                    height: 1.08,
-                    color: HomePageTheme.inkPrimary,
-                  ),
+              PositionedDirectional(
+                top: -18,
+                end: -8,
+                child: Icon(
+                  Icons.format_quote_rounded,
+                  size: 108,
+                  color: HomePageTheme.inkPrimary.withValues(alpha: 0.06),
                 ),
               ),
-              Material(
-                color: HomePageTheme.inkPrimary,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  onTap: openingEditor ? null : onWrite,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        if (openingEditor)
-                          SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: HomePageTheme.canvas,
-                            ),
-                          )
-                        else
-                          Icon(
-                            Icons.edit_rounded,
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: HomePageTheme.inkPrimary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.auto_stories_rounded,
                             size: 16,
                             color: HomePageTheme.canvas,
                           ),
-                        const SizedBox(width: 6),
+                        ),
+                        const SizedBox(width: 10),
                         Text(
-                          AppTexts.writersWrite,
+                          AppTexts.discover.toUpperCase(),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            color: HomePageTheme.canvas,
+                            letterSpacing: 1.4,
+                            color: HomePageTheme.inkMuted,
                           ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            AppTexts.navWriters,
+                            style: TextStyle(
+                              fontSize: 32,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1,
+                              height: 1.02,
+                              color: HomePageTheme.inkPrimary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        _WriteButton(opening: openingEditor, onTap: onWrite),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppTexts.writersTabHint,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: HomePageTheme.inkMuted,
+                      ),
+                    ),
+                    if (total > 0) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _StatPill(
+                            icon: Icons.menu_book_rounded,
+                            label: AppTexts.writersPiecesCount(total),
+                          ),
+                          if (authors > 0)
+                            _StatPill(
+                              icon: Icons.groups_outlined,
+                              label: AppTexts.writersAuthorsCount(authors),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    _SearchField(
+                      controller: search,
+                      onChanged: onSearch,
+                      onClear: onClearSearch,
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+        ),
+      ),
+    );
+  }
+}
+
+class _WriteButton extends StatelessWidget {
+  const _WriteButton({required this.opening, required this.onTap});
+
+  final bool opening;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: HomePageTheme.inkPrimary,
+      borderRadius: BorderRadius.circular(16),
+      elevation: 0,
+      child: InkWell(
+        onTap: opening ? null : onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (opening)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: HomePageTheme.canvas,
+                  ),
+                )
+              else
+                Icon(Icons.edit_rounded, size: 16, color: HomePageTheme.canvas),
+              const SizedBox(width: 6),
+              Text(
+                AppTexts.writersWrite,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.canvas,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatPill extends StatelessWidget {
+  const _StatPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: HomePageTheme.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: AppColors.primary2),
+          const SizedBox(width: 6),
           Text(
-            AppTexts.writersTabHint,
+            label,
             style: TextStyle(
-              fontSize: 13,
-              height: 1.35,
-              color: HomePageTheme.inkMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: HomePageTheme.inkPrimary,
             ),
           ),
-          if (total > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              [
-                AppTexts.writersPiecesCount(total),
-                if (authors > 0) AppTexts.writersAuthorsCount(authors),
-              ].join('  ·  '),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: HomePageTheme.inkMuted,
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -581,18 +680,32 @@ class _SuggestedTopicsStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              'مواضيع مقترحة',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: HomePageTheme.inkPrimary,
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary2,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'مواضيع مقترحة',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: HomePageTheme.inkPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
           SizedBox(
-            height: 38,
+            height: 46,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -601,30 +714,59 @@ class _SuggestedTopicsStrip extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final topic = egyptianSuggestedTopics[index];
-                return Material(
-                  color: HomePageTheme.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
-                    onTap: onTopic == null
-                        ? null
-                        : () {
-                            HapticFeedback.selectionClick();
-                            onTopic!(topic);
-                          },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: HomePageTheme.hairline),
-                      ),
-                      child: Text(
-                        topic,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: HomePageTheme.inkPrimary,
+                return Align(
+                  alignment: Alignment.center,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1A1714).withValues(
+                            alpha: HomePageTheme.isDark ? 0.28 : 0.05,
+                          ),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: HomePageTheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        onTap: onTopic == null
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                onTopic!(topic);
+                              },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: HomePageTheme.hairline),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 14,
+                                color: AppColors.primary2,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                topic,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: HomePageTheme.inkPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -683,8 +825,10 @@ class _SearchField extends StatelessWidget {
                 ),
               ),
         filled: true,
-        fillColor: HomePageTheme.surface,
-        contentPadding: const EdgeInsets.symmetric(vertical: 0),
+        fillColor: HomePageTheme.isDark
+            ? const Color(0xFF0E0C0A)
+            : Colors.white,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide.none,
@@ -781,40 +925,50 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? HomePageTheme.inkPrimary : HomePageTheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? Colors.transparent : HomePageTheme.hairline,
-            ),
+    return Align(
+      alignment: Alignment.center,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? HomePageTheme.inkPrimary : HomePageTheme.surface,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? Colors.transparent : HomePageTheme.hairline,
           ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 15,
-                color: selected ? HomePageTheme.canvas : HomePageTheme.inkMuted,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(999),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              child: Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 15,
+                    color: selected
+                        ? HomePageTheme.canvas
+                        : HomePageTheme.inkMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? HomePageTheme.canvas
+                          : HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? HomePageTheme.canvas
-                      : HomePageTheme.inkPrimary,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -830,19 +984,25 @@ class _SortRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (final sort in _WritersSort.values) ...[
-          if (sort != _WritersSort.values.first) const SizedBox(width: 8),
-          Expanded(
-            child: _SortPill(
-              label: _label(sort),
-              selected: selected == sort,
-              onTap: () => onSelected(sort),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: HomePageTheme.hairline),
+      ),
+      child: Row(
+        children: [
+          for (final sort in _WritersSort.values)
+            Expanded(
+              child: _SortPill(
+                label: _label(sort),
+                selected: selected == sort,
+                onTap: () => onSelected(sort),
+              ),
             ),
-          ),
         ],
-      ],
+      ),
     );
   }
 
@@ -871,23 +1031,30 @@ class _SortPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.primary2 : HomePageTheme.canvas,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: selected ? Colors.white : HomePageTheme.inkPrimary,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: selected ? HomePageTheme.inkPrimary : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: selected ? HomePageTheme.canvas : HomePageTheme.inkMuted,
+              ),
             ),
           ),
         ),
@@ -906,17 +1073,27 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.primary2),
-        const SizedBox(width: 6),
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: AppColors.primary2.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 15, color: AppColors.primary2),
+        ),
+        const SizedBox(width: 8),
         Text(
           title,
           style: TextStyle(
-            fontSize: 15,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
+            letterSpacing: -0.3,
             color: HomePageTheme.inkPrimary,
           ),
         ),
+        const SizedBox(width: 12),
+        Expanded(child: Container(height: 1, color: HomePageTheme.hairline)),
       ],
     );
   }
@@ -940,219 +1117,288 @@ class _FeaturedArticleCard extends StatelessWidget {
     final date = article.updatedAt ?? article.createdAt;
     final dateLabel = date == null
         ? ''
-        : DateFormat.MMMd(Localizations.localeOf(context).toString()).format(date);
+        : DateFormat.MMMd(
+            Localizations.localeOf(context).toString(),
+          ).format(date);
     final initial = article.authorName.trim().isEmpty
         ? '?'
         : article.authorName.trim().substring(0, 1).toUpperCase();
 
-    return Material(
-      color: HomePageTheme.inkPrimary,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onOpen,
-        borderRadius: BorderRadius.circular(22),
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: HomePageTheme.isDark
-                  ? const [Color(0xFF2A241E), Color(0xFF1A1714)]
-                  : const [Color(0xFF1A1714), Color(0xFF2C241C)],
-            ),
-            boxShadow: HomePageTheme.heroShadow,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    final meta = [
+      if (dateLabel.isNotEmpty) dateLabel,
+      AppTexts.articleMinuteRead(article.minuteRead),
+    ].join(' · ');
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: HomePageTheme.heroShadow,
+      ),
+      child: Material(
+        color: const Color(0xFF1A1714),
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onOpen,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (article.hasImage)
+                Stack(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.18),
+                    ArticleCover(
+                      url: article.imageUrl,
+                      height: 188,
+                      borderRadius: BorderRadius.zero,
+                    ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0x001A1714), Color(0xFF1A1714)],
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        AppTexts.writersEditorsPick,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                          color: Colors.white,
-                        ),
+                        child: SizedBox(height: 72),
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      Article.kindLabel(article.kind),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.7),
-                      ),
+                    PositionedDirectional(
+                      top: 12,
+                      start: 12,
+                      end: 12,
+                      child: _FeaturedBadges(kind: article.kind),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                if (article.hasImage) ...[
-                  ArticleCover(
-                    url: article.imageUrl,
-                    height: 150,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                Text(
-                  article.title,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: article.textDirection,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    height: 1.22,
-                    letterSpacing: -0.4,
-                    color: Colors.white,
-                  ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  article.hasImage ? 2 : 16,
+                  18,
+                  16,
                 ),
-                if (article.hasSourceEpisode) ...[
-                  const SizedBox(height: 10),
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      onTap: article.canOpenSourceEpisode
-                          ? () => openArticleSourceEpisode(context, article)
-                          : null,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              article.canOpenSourceEpisode
-                                  ? Icons.play_circle_fill_rounded
-                                  : Icons.graphic_eq_rounded,
-                              size: 18,
-                              color: Colors.white,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!article.hasImage) ...[
+                      _FeaturedBadges(kind: article.kind),
+                      const SizedBox(height: 14),
+                    ],
+                    Text(
+                      article.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: article.textDirection,
+                      style: const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        height: 1.22,
+                        letterSpacing: -0.5,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (article.hasSourceEpisode) ...[
+                      const SizedBox(height: 10),
+                      Material(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          onTap: article.canOpenSourceEpisode
+                              ? () => openArticleSourceEpisode(context, article)
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                article.sourceEpisodeTitle.trim().isEmpty
-                                    ? AppTexts.playSourceEpisode
-                                    : article.sourceEpisodeTitle.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  article.canOpenSourceEpisode
+                                      ? Icons.play_circle_fill_rounded
+                                      : Icons.graphic_eq_rounded,
+                                  size: 18,
                                   color: Colors.white,
                                 ),
-                              ),
-                            ),
-                            if (article.canOpenSourceEpisode &&
-                                article.sourceEpisodeTitle.trim().isNotEmpty)
-                              Text(
-                                AppTexts.playSourceEpisode,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white.withValues(alpha: 0.85),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    article.sourceEpisodeTitle.trim().isEmpty
+                                        ? AppTexts.playSourceEpisode
+                                        : article.sourceEpisodeTitle.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                          ],
+                                if (article.canOpenSourceEpisode &&
+                                    article.sourceEpisodeTitle
+                                        .trim()
+                                        .isNotEmpty)
+                                  Text(
+                                    AppTexts.playSourceEpisode,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ],
-                if (article.excerpt.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    article.excerpt,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: article.textDirection,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: Colors.white.withValues(alpha: 0.72),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 14,
-                      backgroundColor: Colors.white.withValues(alpha: 0.16),
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        [
-                          if (article.authorName.trim().isNotEmpty)
-                            article.authorName.trim(),
-                          if (dateLabel.isNotEmpty) dateLabel,
-                          AppTexts.articleMinuteRead(article.minuteRead),
-                          '${article.viewsCount} ${AppTexts.views}',
-                        ].join(' · '),
-                        maxLines: 1,
+                    ],
+                    if (article.excerpt.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        article.excerpt,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
+                        textDirection: article.textDirection,
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.7),
+                          fontSize: 13,
+                          height: 1.45,
+                          color: Colors.white.withValues(alpha: 0.72),
                         ),
                       ),
+                    ],
+                    const SizedBox(height: 16),
+                    Container(
+                      height: 1,
+                      color: Colors.white.withValues(alpha: 0.1),
                     ),
-                    _MiniStat(
-                      icon: article.likedByMe
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      value: '${article.likesCount}',
-                      onTap: onLike,
-                    ),
-                    const SizedBox(width: 10),
-                    _MiniStat(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      value: '${article.commentsCount}',
-                      onTap: onComment,
-                    ),
-                    const SizedBox(width: 10),
-                    _MiniStat(
-                      icon: Icons.remove_red_eye_outlined,
-                      value: '${article.viewsCount}',
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor: Colors.white.withValues(alpha: 0.16),
+                          child: Text(
+                            initial,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (article.authorName.trim().isNotEmpty)
+                                Text(
+                                  article.authorName.trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              if (meta.isNotEmpty)
+                                Text(
+                                  meta,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.62),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        _MiniStat(
+                          icon: article.likedByMe
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          value: '${article.likesCount}',
+                          active: article.likedByMe,
+                          onTap: onLike,
+                        ),
+                        const SizedBox(width: 6),
+                        _MiniStat(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          value: '${article.commentsCount}',
+                          onTap: onComment,
+                        ),
+                        const SizedBox(width: 6),
+                        _MiniStat(
+                          icon: Icons.remove_red_eye_outlined,
+                          value: '${article.viewsCount}',
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _FeaturedBadges extends StatelessWidget {
+  const _FeaturedBadges({required this.kind});
+
+  final ArticleKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE8C27A),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            AppTexts.writersEditorsPick,
+            style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.2,
+              color: Color(0xFF1A1714),
+            ),
+          ),
+        ),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+          ),
+          child: Text(
+            Article.kindLabel(kind),
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1162,33 +1408,45 @@ class _MiniStat extends StatelessWidget {
     required this.icon,
     required this.value,
     this.onTap,
+    this.active = false,
   });
 
   final IconData icon;
   final String value;
   final VoidCallback? onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    final child = Row(
-      children: [
-        Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.8)),
-        const SizedBox(width: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: Colors.white.withValues(alpha: 0.85),
+    final child = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            icon,
+            size: 13,
+            color: active
+                ? const Color(0xFFFF8A8A)
+                : Colors.white.withValues(alpha: 0.85),
           ),
-        ),
-      ],
+          const SizedBox(width: 3),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+          ),
+        ],
+      ),
     );
     if (onTap == null) return child;
-    return GestureDetector(
-      onTap: onTap,
-      child: child,
-    );
+    return GestureDetector(onTap: onTap, child: child);
   }
 }
 
@@ -1214,7 +1472,11 @@ class _WritersShimmer extends StatelessWidget {
     );
   }
 
-  Widget _bone({required double height, double? width, required double radius}) {
+  Widget _bone({
+    required double height,
+    double? width,
+    required double radius,
+  }) {
     return Container(
       height: height,
       width: width,
@@ -1250,22 +1512,25 @@ class _WritersMessage extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72,
-              height: 72,
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
                 color: HomePageTheme.surface,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(28),
                 border: Border.all(color: HomePageTheme.hairline),
+                boxShadow: HomePageTheme.cardShadow,
               ),
-              child: Icon(icon, size: 32, color: HomePageTheme.inkMuted),
+              child: Icon(icon, size: 34, color: AppColors.primary2),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 16,
+                fontSize: 17,
+                height: 1.35,
+                letterSpacing: -0.2,
                 color: HomePageTheme.inkPrimary,
               ),
             ),

@@ -20,7 +20,7 @@ The script deploys both functions. To deploy only this one:
 |------|-----------|----------------|
 | `like` | episode owner **or** article author | listener who liked |
 | `comment` | episode owner **or** article author | listener who reviewed / commented |
-| `reply` | comment author | episode host |
+| `reply` | comment author | episode host, or the person who replied on an article |
 | `challenge_invite` | opponent | host who created the duel |
 | `challenge_accepted` | host | opponent who accepted |
 | `challenge_declined` | host | opponent who declined |
@@ -28,7 +28,7 @@ The script deploys both functions. To deploy only this one:
 | `challenge_completed` | the other duelist | participant after win / draw / time-up |
 | `listener_cheer` | the boosted listener | sender of congrats / support / on fire / keep going |
 
-For articles, send `articleId` (and omit `episodeId`). The function checks `articles/{articleId}.likedBy` or `.commentedBy`.
+For articles, send `articleId` (and omit `episodeId`). Likes and comments check `articles/{articleId}.likedBy` or `.commentedBy`. Article replies also send `commentId`; the function checks `articles/{articleId}/comments/{commentId}` and pushes to the `replyToUserId` on that comment.
 
 For challenges, send `challengeId`. The function checks `listening_challenges/{challengeId}` and that the sender is a participant.
 

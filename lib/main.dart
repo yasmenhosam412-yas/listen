@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -112,6 +113,12 @@ void main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
+  try {
+    await FirebaseAnalytics.instance.logAppOpen();
+  } catch (e) {
+    if (kDebugMode) debugPrint('FirebaseAnalytics.logAppOpen failed: $e');
+  }
+
   await initSupabaseIfConfigured();
 
   FirebaseFirestore.instance.settings = const Settings(
@@ -158,31 +165,30 @@ void main() async {
             create: (context) => OfflineLibraryCubit(sl<OfflineLibraryStore>()),
           ),
           BlocProvider(
-            create: (context) => ProfileBloc(
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-              sl(),
-            )..add(
-                () {
+            create: (context) =>
+                ProfileBloc(
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                  sl(),
+                )..add(() {
                   final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
                   if (uid.isEmpty) {
                     return const GetUserCompletedEvent();
                   }
                   return LoadListenerProfileEvent(uid: uid);
-                }(),
-              ),
+                }()),
           ),
           BlocProvider(
             create: (context) => HomeTalkerBloc(sl(), sl(), sl(), sl(), sl()),
@@ -258,7 +264,8 @@ class _MainAppState extends State<MainApp> {
       final uri = Uri.parse(link);
       final clubId = (uri.queryParameters['clubId'] ?? '').trim();
       final open = (uri.queryParameters['open'] ?? '').trim();
-      final isClubLink = clubId.isNotEmpty ||
+      final isClubLink =
+          clubId.isNotEmpty ||
           open == 'clubs' ||
           (uri.scheme == 'liste' && uri.host == 'club');
 

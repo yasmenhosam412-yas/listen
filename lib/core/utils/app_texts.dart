@@ -250,11 +250,7 @@ class AppTexts {
 
   static String topListenerShareCaption(String rank, int points, String app) =>
       'top_listener_share_caption'.tr(
-        namedArgs: {
-          'rank': rank,
-          'points': '$points',
-          'app': app,
-        },
+        namedArgs: {'rank': rank, 'points': '$points', 'app': app},
       );
 
   static String homeSavedChip(int count) =>
@@ -768,8 +764,7 @@ class AppTexts {
 
   static String get episodeCategoryHint => "episode_category_hint".tr();
 
-  static String get episodeCategoryExisting =>
-      "episode_category_existing".tr();
+  static String get episodeCategoryExisting => "episode_category_existing".tr();
 
   static String get seriesPackageHint => "series_package_hint".tr();
 
@@ -853,15 +848,14 @@ class AppTexts {
     int reflect,
     int playlist,
     int challenge,
-  ) =>
-      "coach_points_how_to".tr(
-        namedArgs: {
-          'listen': '$listen',
-          'reflect': '$reflect',
-          'playlist': '$playlist',
-          'challenge': '$challenge',
-        },
-      );
+  ) => "coach_points_how_to".tr(
+    namedArgs: {
+      'listen': '$listen',
+      'reflect': '$reflect',
+      'playlist': '$playlist',
+      'challenge': '$challenge',
+    },
+  );
 
   static String coachPointsEarnedListen(int points, String name) =>
       "coach_points_earned_listen".tr(
@@ -910,11 +904,7 @@ class AppTexts {
 
   static String coachWelcomeBackBody(String name, int hours, int streak) =>
       "coach_welcome_back_body".tr(
-        namedArgs: {
-          'name': name,
-          'hours': '$hours',
-          'streak': '$streak',
-        },
+        namedArgs: {'name': name, 'hours': '$hours', 'streak': '$streak'},
       );
 
   static String get coachWelcomeBackCta => "coach_welcome_back_cta".tr();
@@ -946,14 +936,13 @@ class AppTexts {
     String categories,
     int count,
     int points,
-  ) =>
-      "coach_companion_suggest_playlist".tr(
-        namedArgs: {
-          'categories': categories,
-          'count': '$count',
-          'points': '$points',
-        },
-      );
+  ) => "coach_companion_suggest_playlist".tr(
+    namedArgs: {
+      'categories': categories,
+      'count': '$count',
+      'points': '$points',
+    },
+  );
 
   static String get coachNouraName => "coach_noura_name".tr();
   static String get coachNouraTitle => "coach_noura_title".tr();
@@ -1196,6 +1185,13 @@ class AppTexts {
   static String get allNotifications => "all_notifications".tr();
 
   static String get clearAllNotifications => "clear_all_notifications".tr();
+
+  static String get clearNotificationsConfirm =>
+      "clear_notifications_confirm".tr();
+
+  static String get notificationsNewest => "notifications_newest".tr();
+
+  static String get notificationsOldest => "notifications_oldest".tr();
 
   static String get noNotificationsYet => "no_notifications_yet".tr();
 
@@ -1484,9 +1480,7 @@ class AppTexts {
   static String get levelRankDiamond => "level_rank_diamond".tr();
 
   static String levelBadgesHint(String rank, int level) =>
-      "level_badges_hint".tr(
-        namedArgs: {'rank': rank, 'level': '$level'},
-      );
+      "level_badges_hint".tr(namedArgs: {'rank': rank, 'level': '$level'});
 
   static String levelEpisodesProgress(String current, String target) =>
       "level_episodes_progress".tr(
@@ -1565,6 +1559,9 @@ class AppTexts {
   static String notificationArticleCommentBody(String username) =>
       "notification_article_comment_body".tr(namedArgs: {'username': username});
 
+  static String notificationArticleReplyBody(String username) =>
+      "notification_article_reply_body".tr(namedArgs: {'username': username});
+
   static String get notificationNewReplyTitle =>
       "notification_new_reply_title".tr();
 
@@ -1635,9 +1632,8 @@ class AppTexts {
 
   static String get streakBest => "streak_best".tr();
 
-  static String streakShare(int n) => "streak_share".tr(
-    namedArgs: {'n': '$n', 'app': appName},
-  );
+  static String streakShare(int n) =>
+      "streak_share".tr(namedArgs: {'n': '$n', 'app': appName});
 
   static String get streakShareTitle => "streak_share_title".tr();
 
@@ -1764,14 +1760,11 @@ class AppTexts {
 
   static String get challengeDraw => "challenge_draw".tr();
 
-  static String challengeScore(int mine, int theirs) => "challenge_score".tr(
-        namedArgs: {'mine': '$mine', 'theirs': '$theirs'},
-      );
+  static String challengeScore(int mine, int theirs) =>
+      "challenge_score".tr(namedArgs: {'mine': '$mine', 'theirs': '$theirs'});
 
-  static String challengeProgress(int score, int target) =>
-      "challenge_progress".tr(
-        namedArgs: {'score': '$score', 'target': '$target'},
-      );
+  static String challengeProgress(int score, int target) => "challenge_progress"
+      .tr(namedArgs: {'score': '$score', 'target': '$target'});
 
   static String challengeTimeLeft(String time) =>
       "challenge_time_left".tr(namedArgs: {'time': time});
@@ -1869,7 +1862,8 @@ class AppTexts {
 
   static String get premiumBenefitAds => "premium_benefit_ads".tr();
 
-  static String get premiumBenefitAdsDetail => "premium_benefit_ads_detail".tr();
+  static String get premiumBenefitAdsDetail =>
+      "premium_benefit_ads_detail".tr();
 
   static String get premiumBenefitDownloads => "premium_benefit_downloads".tr();
 
@@ -2032,9 +2026,7 @@ class AppTexts {
   static String get premiumDownloadLimit => "premium_download_limit".tr();
 
   static String offlineFreeQuota(int used, int max) =>
-      "offline_free_quota".tr(
-        namedArgs: {'used': '$used', 'max': '$max'},
-      );
+      "offline_free_quota".tr(namedArgs: {'used': '$used', 'max': '$max'});
 
   static String get storyAudioAdmin => "story_audio_admin".tr();
 
@@ -2198,6 +2190,11 @@ class AppTexts {
 
   static String get articleCommentSent => "article_comment_sent".tr();
 
+  static String get articleReply => "article_reply".tr();
+
+  static String articleReplyingTo(String name) =>
+      "article_replying_to".tr(namedArgs: {'name': name});
+
   static String get articlePerformance => "article_performance".tr();
 
   static String get pauseRecording => "pause_recording".tr();
@@ -2251,7 +2248,8 @@ class AppTexts {
   static String get premiumPlaylistsLocked => "premium_playlists_locked".tr();
   static String get premiumPlaylistsEmpty => "premium_playlists_empty".tr();
   static String get premiumPlaylistNew => "premium_playlist_new".tr();
-  static String get premiumPlaylistNameHint => "premium_playlist_name_hint".tr();
+  static String get premiumPlaylistNameHint =>
+      "premium_playlist_name_hint".tr();
   static String premiumPlaylistCount(int n) =>
       "premium_playlist_count".tr(namedArgs: {'n': '$n'});
   static String get premiumPlaylistEmptyDetail =>
@@ -2320,7 +2318,8 @@ class AppTexts {
   static String get premiumMushafCopied => "premium_mushaf_copied".tr();
   static String get premiumMushafAutoplay => "premium_mushaf_autoplay".tr();
   static String get premiumMushafTapAyah => "premium_mushaf_tap_ayah".tr();
-  static String get premiumMushafSearchAyah => "premium_mushaf_search_ayah".tr();
+  static String get premiumMushafSearchAyah =>
+      "premium_mushaf_search_ayah".tr();
   static String get premiumMushafSearchTranslation =>
       "premium_mushaf_search_translation".tr();
   static String get premiumMushafOpen => "premium_mushaf_open".tr();
@@ -2429,8 +2428,7 @@ class AppTexts {
   static String get premiumBadgeStreak30 => "premium_badge_streak_30".tr();
   static String get premiumBadgeHifz => "premium_badge_hifz".tr();
   static String get premiumBadgeTop => "premium_badge_top".tr();
-  static String get premiumFeaturedCreators =>
-      "premium_featured_creators".tr();
+  static String get premiumFeaturedCreators => "premium_featured_creators".tr();
   static String get premiumPublishOptions => "premium_publish_options".tr();
   static String get premiumPublishOptionsHint =>
       "premium_publish_options_hint".tr();
@@ -2461,15 +2459,13 @@ class AppTexts {
   static String get premiumDriverLocked => "premium_driver_locked".tr();
   static String get premiumDuelTheme => "premium_duel_theme".tr();
   static String get premiumDuelThemeLocked => "premium_duel_theme_locked".tr();
-  static String get premiumBenefitPlaylists =>
-      "premium_benefit_playlists".tr();
+  static String get premiumBenefitPlaylists => "premium_benefit_playlists".tr();
   static String get premiumBenefitPlaylistsDetail =>
       "premium_benefit_playlists_detail".tr();
   static String get premiumBenefitMixer => "premium_benefit_mixer".tr();
   static String get premiumBenefitMixerDetail =>
       "premium_benefit_mixer_detail".tr();
-  static String get premiumBenefitListening =>
-      "premium_benefit_listening".tr();
+  static String get premiumBenefitListening => "premium_benefit_listening".tr();
   static String get premiumBenefitListeningDetail =>
       "premium_benefit_listening_detail".tr();
   static String get premiumBenefitQuran => "premium_benefit_quran".tr();

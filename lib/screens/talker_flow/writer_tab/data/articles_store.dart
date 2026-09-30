@@ -3,7 +3,7 @@ import 'package:liste/screens/talker_flow/writer_tab/data/article.dart';
 
 class ArticlesStore {
   ArticlesStore({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
@@ -42,10 +42,9 @@ class ArticlesStore {
   }
 
   Future<void> save(Article article, {required bool isNew}) {
-    return _col.doc(article.id).set(
-          article.toMap(isNew: isNew),
-          SetOptions(merge: true),
-        );
+    return _col
+        .doc(article.id)
+        .set(article.toMap(isNew: isNew), SetOptions(merge: true));
   }
 
   Future<void> delete(String id) => _col.doc(id).delete();
@@ -67,14 +66,10 @@ class ArticlesStore {
       } else {
         likedBy.add(uid);
       }
-      tx.set(
-        ref,
-        {
-          'likedBy': likedBy,
-          'likesCount': likedBy.length,
-        },
-        SetOptions(merge: true),
-      );
+      tx.set(ref, {
+        'likedBy': likedBy,
+        'likesCount': likedBy.length,
+      }, SetOptions(merge: true));
       return !liked;
     });
   }
@@ -104,8 +99,12 @@ class ArticlesStore {
     required String uid,
     required String username,
     required String text,
+    String parentId = '',
+    String replyToUserId = '',
+    String replyToUsername = '',
   }) async {
     final commentRef = _col.doc(articleId).collection('comments').doc();
+    final rootId = parentId.trim();
     await _firestore.runTransaction((tx) async {
       final articleRef = _col.doc(articleId);
       final snap = await tx.get(articleRef);
@@ -117,23 +116,21 @@ class ArticlesStore {
       final count = (data['commentsCount'] is num)
           ? (data['commentsCount'] as num).toInt()
           : 0;
-      tx.set(
-        commentRef,
-        {
-          'userId': uid,
-          'username': username,
-          'text': text,
-          'createdAt': FieldValue.serverTimestamp(),
-        },
-      );
-      tx.set(
-        articleRef,
-        {
-          'commentedBy': commentedBy,
-          'commentsCount': count + 1,
-        },
-        SetOptions(merge: true),
-      );
+      tx.set(commentRef, {
+        'userId': uid,
+        'username': username,
+        'text': text,
+        'createdAt': FieldValue.serverTimestamp(),
+        if (rootId.isNotEmpty) 'parentId': rootId,
+        if (replyToUserId.trim().isNotEmpty)
+          'replyToUserId': replyToUserId.trim(),
+        if (replyToUsername.trim().isNotEmpty)
+          'replyToUsername': replyToUsername.trim(),
+      });
+      tx.set(articleRef, {
+        'commentedBy': commentedBy,
+        'commentsCount': count + 1,
+      }, SetOptions(merge: true));
     });
     return ArticleComment(
       id: commentRef.id,
@@ -141,6 +138,9 @@ class ArticlesStore {
       username: username,
       text: text,
       createdAt: DateTime.now(),
+      parentId: rootId,
+      replyToUserId: replyToUserId.trim(),
+      replyToUsername: replyToUsername.trim(),
     );
   }
 
@@ -155,10 +155,9 @@ class ArticlesStore {
     final viewer = uid.trim();
 
     if (viewer.isEmpty) {
-      await ref.set(
-        {'viewsCount': FieldValue.increment(1)},
-        SetOptions(merge: true),
-      );
+      await ref.set({
+        'viewsCount': FieldValue.increment(1),
+      }, SetOptions(merge: true));
       return true;
     }
 
@@ -168,15 +167,10 @@ class ArticlesStore {
         final viewSnap = await tx.get(viewRef);
         if (viewSnap.exists) return false;
 
-        tx.set(viewRef, {
-          'uid': viewer,
-          'at': FieldValue.serverTimestamp(),
-        });
-        tx.set(
-          ref,
-          {'viewsCount': FieldValue.increment(1)},
-          SetOptions(merge: true),
-        );
+        tx.set(viewRef, {'uid': viewer, 'at': FieldValue.serverTimestamp()});
+        tx.set(ref, {
+          'viewsCount': FieldValue.increment(1),
+        }, SetOptions(merge: true));
         return true;
       });
     } catch (_) {
@@ -185,15 +179,10 @@ class ArticlesStore {
         final existing = await viewRef.get();
         if (existing.exists) return false;
         final batch = _firestore.batch();
-        batch.set(viewRef, {
-          'uid': viewer,
-          'at': FieldValue.serverTimestamp(),
-        });
-        batch.set(
-          ref,
-          {'viewsCount': FieldValue.increment(1)},
-          SetOptions(merge: true),
-        );
+        batch.set(viewRef, {'uid': viewer, 'at': FieldValue.serverTimestamp()});
+        batch.set(ref, {
+          'viewsCount': FieldValue.increment(1),
+        }, SetOptions(merge: true));
         await batch.commit();
         return true;
       } catch (_) {
@@ -203,12 +192,10 @@ class ArticlesStore {
   }
 
   int _byUpdated(Article a, Article b) {
-    final left = b.updatedAt ??
-        b.createdAt ??
-        DateTime.fromMillisecondsSinceEpoch(0);
-    final right = a.updatedAt ??
-        a.createdAt ??
-        DateTime.fromMillisecondsSinceEpoch(0);
+    final left =
+        b.updatedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+    final right =
+        a.updatedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
     return left.compareTo(right);
   }
 }

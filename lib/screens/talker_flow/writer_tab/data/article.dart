@@ -165,10 +165,10 @@ class Article {
       likesCount: _int(data['likesCount'], likedBy.length),
       commentsCount: _int(data['commentsCount'], commentedBy.length),
       viewsCount: _int(data['viewsCount'], 0),
-      likedByMe: viewerId != null &&
-          viewerId.isNotEmpty &&
-          likedBy.contains(viewerId),
-      commentedByMe: viewerId != null &&
+      likedByMe:
+          viewerId != null && viewerId.isNotEmpty && likedBy.contains(viewerId),
+      commentedByMe:
+          viewerId != null &&
           viewerId.isNotEmpty &&
           commentedBy.contains(viewerId),
       sourceEpisodeId: (data['sourceEpisodeId'] ?? '').toString(),
@@ -228,6 +228,9 @@ class ArticleComment {
     required this.username,
     required this.text,
     this.createdAt,
+    this.parentId = '',
+    this.replyToUserId = '',
+    this.replyToUsername = '',
   });
 
   final String id;
@@ -236,9 +239,14 @@ class ArticleComment {
   final String text;
   final DateTime? createdAt;
 
-  factory ArticleComment.fromDoc(
-    DocumentSnapshot<Map<String, dynamic>> doc,
-  ) {
+  /// Empty for a top-level comment. Replies point at the root comment.
+  final String parentId;
+  final String replyToUserId;
+  final String replyToUsername;
+
+  bool get isReply => parentId.isNotEmpty;
+
+  factory ArticleComment.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data() ?? const <String, dynamic>{};
     return ArticleComment(
       id: doc.id,
@@ -246,6 +254,9 @@ class ArticleComment {
       username: (data['username'] ?? '').toString(),
       text: (data['text'] ?? '').toString(),
       createdAt: Article._date(data['createdAt']),
+      parentId: (data['parentId'] ?? '').toString(),
+      replyToUserId: (data['replyToUserId'] ?? '').toString(),
+      replyToUsername: (data['replyToUsername'] ?? '').toString(),
     );
   }
 }

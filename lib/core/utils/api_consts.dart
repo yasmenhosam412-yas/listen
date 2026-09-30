@@ -1,20 +1,14 @@
 class ApiConsts {
-  /// Podcast catalog GraphQL endpoint (Taddy-compatible by default).
-  /// Build override: `flutter run --dart-define=LISTE_GRAPHQL_URL=https://your.api/graphql`
   static const String graphQlUrl = String.fromEnvironment(
     'LISTE_GRAPHQL_URL',
     defaultValue: 'https://api.taddy.org/graphql',
   );
 
-  /// Supabase project URL for Edge Functions (episode broadcast delivery).
-  /// Override: `--dart-define=SUPABASE_URL=https://xxxx.supabase.co`
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
     defaultValue: 'https://mgvsneoaiwwytwzpjjba.supabase.co',
   );
 
-  /// Supabase anon / publishable key (safe for client apps).
-  /// Override: `--dart-define=SUPABASE_ANON_KEY=...`
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
     defaultValue: 'sb_publishable_PkdM1hTy3hFrGOFNY306qQ_2bRS32X7',
@@ -50,6 +44,21 @@ class ApiConsts {
       "apiKey":
           "b0961eb451997a5bc4f5a4a6d00c897bd0ae8aca013f95f3610854f388677eaf0b07ff47c813c3f494b1fbede569ca0179",
       "userId": "4432",
+    },
+    {
+      "apiKey":
+          "e2caca88ba08b135247eaf06983a096c024b308682e84a3366214d73f82c7b536d768799947dbc6370f598a834943046c5",
+      "userId": "5528",
+    },
+    {
+      "apiKey":
+          "60e4a769ffed5486b8b1722d9670ed912cdb6645135ebb7a84d5bc4445e6b4547f2073d65d67ccc5fff4c492d987bf86dd",
+      "userId": "5529",
+    },
+    {
+      "apiKey":
+          "cad0417589f4b4e35f1265dbb6b86e4fe7705d27a62af4f8eb0d6c7cfb28f7a65d36341dc5524a0fac303cb43fcf9f8a4e",
+      "userId": "4382",
     },
   ];
 

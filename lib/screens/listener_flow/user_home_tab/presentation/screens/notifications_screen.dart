@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_colors.dart';
@@ -17,6 +18,7 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
+  bool _newestFirst = true;
 
   @override
   void initState() {
@@ -50,11 +52,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   bool _isArticle(Map<String, dynamic> item) {
     final nested = item['data'];
-    final contentType = (item['contentType'] ??
-            (nested is Map ? nested['contentType'] : null))
-        ?.toString()
-        .trim()
-        .toLowerCase();
+    final contentType =
+        (item['contentType'] ?? (nested is Map ? nested['contentType'] : null))
+            ?.toString()
+            .trim()
+            .toLowerCase();
     final articleId =
         (item['articleId'] ?? (nested is Map ? nested['articleId'] : null))
             ?.toString()
@@ -78,6 +80,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           icon: Icons.chat_bubble_rounded,
           accent: AppColors.primary2,
           label: AppTexts.notificationKindComment,
+        );
+      }
+      if (kind == 'reply') {
+        return _NoticeStyle(
+          icon: Icons.reply_rounded,
+          accent: AppColors.primary,
+          label: AppTexts.notificationKindReply,
         );
       }
       return _NoticeStyle(
@@ -159,7 +168,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final now = DateTime.now();
     final diff = now.difference(date);
     if (diff.inMinutes < 1) return AppTexts.notificationJustNow;
-    if (diff.inMinutes < 60) return AppTexts.notificationMinutesAgo(diff.inMinutes);
+    if (diff.inMinutes < 60) {
+      return AppTexts.notificationMinutesAgo(diff.inMinutes);
+    }
     if (diff.inHours < 24 && date.day == now.day) {
       return AppTexts.notificationHoursAgo(diff.inHours);
     }
@@ -169,18 +180,88 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         date.day == yesterday.day) {
       return AppTexts.yesterday;
     }
-    return DateFormat.MMMd(Localizations.localeOf(context).toString())
-        .add_jm()
-        .format(date);
+    return DateFormat.MMMd(
+      Localizations.localeOf(context).toString(),
+    ).add_jm().format(date);
   }
 
-  bool _isToday(dynamic rawTimestamp) {
-    if (rawTimestamp is! int) return false;
-    final date = DateTime.fromMillisecondsSinceEpoch(rawTimestamp);
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  List<Map<String, dynamic>> get _sorted {
+    final copy = List<Map<String, dynamic>>.from(_notifications);
+    copy.sort((a, b) {
+      final at = a['timestamp'] is int ? a['timestamp'] as int : 0;
+      final bt = b['timestamp'] is int ? b['timestamp'] as int : 0;
+      return _newestFirst ? bt.compareTo(at) : at.compareTo(bt);
+    });
+    return copy;
+  }
+
+  List<_DayGroup> get _groups {
+    final groups = <_DayGroup>[];
+    for (final item in _sorted) {
+      final raw = item['timestamp'];
+      final date = raw is int ? DateTime.fromMillisecondsSinceEpoch(raw) : null;
+      final key = date == null
+          ? 'unknown'
+          : '${date.year}-${date.month}-${date.day}';
+      if (groups.isEmpty || groups.last.key != key) {
+        groups.add(_DayGroup(key: key, date: date, items: [item]));
+      } else {
+        groups.last.items.add(item);
+      }
+    }
+    return groups;
+  }
+
+  String _dayLabel(DateTime? date) {
+    if (date == null) return AppTexts.notificationsEarlier;
     final now = DateTime.now();
-    return date.year == now.year &&
-        date.month == now.month &&
-        date.day == now.day;
+    if (_sameDay(date, now)) return AppTexts.notificationsToday;
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (_sameDay(date, yesterday)) return AppTexts.yesterday;
+    return DateFormat.yMMMEd(
+      Localizations.localeOf(context).toString(),
+    ).format(date);
+  }
+
+  Future<void> _confirmClear() async {
+    if (_notifications.isEmpty || _loading) return;
+    HapticFeedback.selectionClick();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: HomePageTheme.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          AppTexts.clearAllNotifications,
+          style: TextStyle(color: HomePageTheme.inkPrimary),
+        ),
+        content: Text(
+          AppTexts.clearNotificationsConfirm,
+          style: TextStyle(color: HomePageTheme.inkMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(AppTexts.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: HomePageTheme.inkPrimary,
+              foregroundColor: HomePageTheme.canvas,
+            ),
+            child: Text(AppTexts.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await NotificationService.clearInboxNotifications();
+    if (!mounted) return;
+    setState(() => _notifications = []);
   }
 
   void _openItem(Map<String, dynamic> item) {
@@ -218,9 +299,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final today = _notifications.where((n) => _isToday(n['timestamp'])).toList();
-    final earlier =
-        _notifications.where((n) => !_isToday(n['timestamp'])).toList();
+    final groups = _groups;
 
     return Theme(
       data: HomePageTheme.pageTheme(context),
@@ -256,6 +335,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         children: [
                           Text(
                             AppTexts.allNotifications,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.w800,
@@ -270,6 +351,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 : AppTexts.notificationsInboxHint(
                                     _notifications.length,
                                   ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -279,21 +362,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ],
                       ),
                     ),
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: HomePageTheme.surfaceMuted,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Icon(
-                        Icons.notifications_rounded,
-                        color: HomePageTheme.inkPrimary,
-                      ),
+                    _ClearButton(
+                      enabled: !_loading && _notifications.isNotEmpty,
+                      onTap: _confirmClear,
                     ),
                   ],
                 ),
               ),
+              if (!_loading && _notifications.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: _DateOrderBar(
+                    newestFirst: _newestFirst,
+                    onChanged: (newest) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _newestFirst = newest);
+                    },
+                  ),
+                ),
               Expanded(
                 child: _loading
                     ? Center(
@@ -302,34 +388,48 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                       )
                     : _notifications.isEmpty
-                        ? const _EmptyInbox()
-                        : RefreshIndicator(
-                            color: HomePageTheme.inkPrimary,
-                            backgroundColor: HomePageTheme.surface,
-                            onRefresh: _loadNotifications,
-                            child: ListView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                              children: [
-                                if (today.isNotEmpty) ...[
-                                  _SectionLabel(label: AppTexts.notificationsToday),
-                                  const SizedBox(height: 10),
-                                  ...today.map(_cardFor),
+                    ? const _EmptyInbox()
+                    : RefreshIndicator(
+                        color: HomePageTheme.inkPrimary,
+                        backgroundColor: HomePageTheme.surface,
+                        onRefresh: _loadNotifications,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                          children: [
+                            for (var i = 0; i < groups.length; i++) ...[
+                              if (i > 0) const SizedBox(height: 18),
+                              _DaySection(
+                                label: _dayLabel(groups[i].date),
+                                count: groups[i].items.length,
+                                children: [
+                                  for (
+                                    var j = 0;
+                                    j < groups[i].items.length;
+                                    j++
+                                  ) ...[
+                                    if (j > 0)
+                                      Divider(
+                                        height: 1,
+                                        indent: 68,
+                                        color: HomePageTheme.hairline,
+                                      ),
+                                    _NotificationCard(
+                                      item: groups[i].items[j],
+                                      style: _styleFor(groups[i].items[j]),
+                                      timeLabel: _formatTimestamp(
+                                        groups[i].items[j]['timestamp'],
+                                      ),
+                                      onTap: () =>
+                                          _openItem(groups[i].items[j]),
+                                    ),
+                                  ],
                                 ],
-                                if (today.isNotEmpty && earlier.isNotEmpty)
-                                  const SizedBox(height: 18),
-                                if (earlier.isNotEmpty) ...[
-                                  _SectionLabel(
-                                    label: today.isEmpty
-                                        ? AppTexts.allNotifications
-                                        : AppTexts.notificationsEarlier,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  ...earlier.map(_cardFor),
-                                ],
-                              ],
-                            ),
-                          ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
               ),
             ],
           ),
@@ -337,18 +437,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
   }
+}
 
-  Widget _cardFor(Map<String, dynamic> item) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: _NotificationCard(
-        item: item,
-        style: _styleFor(item),
-        timeLabel: _formatTimestamp(item['timestamp']),
-        onTap: () => _openItem(item),
-      ),
-    );
-  }
+class _DayGroup {
+  _DayGroup({required this.key, required this.date, required this.items});
+
+  final String key;
+  final DateTime? date;
+  final List<Map<String, dynamic>> items;
 }
 
 class _NoticeStyle {
@@ -363,21 +459,196 @@ class _NoticeStyle {
   final String label;
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.label});
+class _ClearButton extends StatelessWidget {
+  const _ClearButton({required this.enabled, required this.onTap});
 
-  final String label;
+  final bool enabled;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      label.toUpperCase(),
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 1.4,
-        color: HomePageTheme.inkMuted,
+    return Opacity(
+      opacity: enabled ? 1 : 0.35,
+      child: Material(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: HomePageTheme.hairline),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.delete_outline_rounded,
+                  size: 18,
+                  color: HomePageTheme.inkPrimary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  AppTexts.clearAllNotifications,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: HomePageTheme.inkPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _DateOrderBar extends StatelessWidget {
+  const _DateOrderBar({required this.newestFirst, required this.onChanged});
+
+  final bool newestFirst;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: HomePageTheme.hairline),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _OrderPill(
+              label: AppTexts.notificationsNewest,
+              selected: newestFirst,
+              onTap: () => onChanged(true),
+            ),
+          ),
+          Expanded(
+            child: _OrderPill(
+              label: AppTexts.notificationsOldest,
+              selected: !newestFirst,
+              onTap: () => onChanged(false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderPill extends StatelessWidget {
+  const _OrderPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: selected ? HomePageTheme.inkPrimary : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: selected ? HomePageTheme.canvas : HomePageTheme.inkMuted,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DaySection extends StatelessWidget {
+  const _DaySection({
+    required this.label,
+    required this.count,
+    required this.children,
+  });
+
+  final String label;
+  final int count;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: HomePageTheme.surfaceMuted,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.inkMuted,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(height: 1, color: HomePageTheme.hairline),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: HomePageTheme.surface,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: HomePageTheme.hairline),
+            boxShadow: HomePageTheme.cardShadow,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: children),
+        ),
+      ],
     );
   }
 }
@@ -415,29 +686,21 @@ class _NotificationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titleRaw = _plainText(NotificationService.effectiveInboxTitle(item));
-    final title =
-        titleRaw.isEmpty ? AppTexts.genericNotification : titleRaw;
+    final title = titleRaw.isEmpty ? AppTexts.genericNotification : titleRaw;
     final body = _plainText(NotificationService.effectiveInboxBody(item));
 
     return Material(
-      color: HomePageTheme.surface,
-      borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
-            border: Border.all(color: HomePageTheme.hairline),
-            boxShadow: HomePageTheme.cardShadow,
-          ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   color: style.accent.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
@@ -482,7 +745,7 @@ class _NotificationCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       title,
                       style: TextStyle(
@@ -509,14 +772,6 @@ class _NotificationCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Icon(
-                  Icons.chevron_right_rounded,
-                  color: HomePageTheme.inkMuted,
-                ),
-              ),
             ],
           ),
         ),
@@ -537,17 +792,18 @@ class _EmptyInbox extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 88,
-              height: 88,
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
                 color: HomePageTheme.surface,
+                borderRadius: BorderRadius.circular(28),
                 border: Border.all(color: HomePageTheme.hairline),
+                boxShadow: HomePageTheme.cardShadow,
               ),
               child: Icon(
                 Icons.notifications_none_rounded,
-                size: 40,
-                color: HomePageTheme.inkPrimary,
+                size: 34,
+                color: AppColors.primary2,
               ),
             ),
             const SizedBox(height: 18),

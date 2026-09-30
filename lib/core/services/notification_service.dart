@@ -34,6 +34,7 @@ class NotificationService {
   static const String _notificationInboxKey = 'listener_notification_inbox_v1';
   static const String _notificationUnreadCountKey =
       'listener_notification_unread_count_v1';
+
   /// Prevents re-running cold-start navigation on every [init] (e.g. Flutter hot
   /// restart): FCM keeps returning the same [getInitialMessage] until process death.
   static const String _handledFcmInitialDedupeKey =
@@ -45,10 +46,8 @@ class NotificationService {
   static String _dedupeKeyForFcmMessage(RemoteMessage message) {
     final mid = message.messageId;
     if (mid != null && mid.isNotEmpty) return 'fcm:$mid';
-    final parts = message.data.entries
-        .map((e) => '${e.key}=${e.value}')
-        .toList()
-      ..sort();
+    final parts =
+        message.data.entries.map((e) => '${e.key}=${e.value}').toList()..sort();
     return 'fcm:data:${parts.join('|')}';
   }
 
@@ -75,7 +74,8 @@ class NotificationService {
     final data = message.data;
 
     if (title.isEmpty) {
-      title = _dataString(data, const [
+      title =
+          _dataString(data, const [
             'title',
             'notification_title',
             'subject',
@@ -85,7 +85,8 @@ class NotificationService {
           '';
     }
     if (body.isEmpty) {
-      body = _dataString(data, const [
+      body =
+          _dataString(data, const [
             'body',
             'message',
             'content',
@@ -117,8 +118,10 @@ class NotificationService {
     final out = <String, dynamic>{
       for (final e in message.data.entries) e.key: e.value,
     };
-    final hasTitle = _dataString(out, const ['title', 'notification_title']) != null;
-    final hasBody = _dataString(out, const ['body', 'message', 'content']) != null;
+    final hasTitle =
+        _dataString(out, const ['title', 'notification_title']) != null;
+    final hasBody =
+        _dataString(out, const ['body', 'message', 'content']) != null;
     if (!hasTitle) out['title'] = title;
     if (!hasBody) out['body'] = body;
     return out;
@@ -186,10 +189,10 @@ class NotificationService {
         AndroidInitializationSettings('@mipmap/logo');
     const DarwinInitializationSettings initializationSettingsDarwin =
         DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
-    );
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        );
 
     await _localNotifications.initialize(
       settings: InitializationSettings(
@@ -210,8 +213,8 @@ class NotificationService {
     );
 
     final prefs = await SharedPreferences.getInstance();
-    final launchDetails =
-        await _localNotifications.getNotificationAppLaunchDetails();
+    final launchDetails = await _localNotifications
+        .getNotificationAppLaunchDetails();
     if (launchDetails?.didNotificationLaunchApp ?? false) {
       final payload = launchDetails!.notificationResponse?.payload;
       if (payload != null && payload.isNotEmpty) {
@@ -230,7 +233,8 @@ class NotificationService {
 
     final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidPlugin?.createNotificationChannel(_channel);
 
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
@@ -243,7 +247,8 @@ class NotificationService {
       final body = tb.value;
       final dataForStorage = inboxDataWithText(message, title, body);
 
-      final isMobile = !kIsWeb &&
+      final isMobile =
+          !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
               defaultTargetPlatform == TargetPlatform.iOS);
       if (!isMobile) return;
@@ -335,16 +340,12 @@ class NotificationService {
     final out = <String, dynamic>{};
     final raw = row['data'];
     if (raw is Map) {
-      out.addAll(
-        raw.map((k, v) => MapEntry(k.toString(), v)),
-      );
+      out.addAll(raw.map((k, v) => MapEntry(k.toString(), v)));
     } else if (raw is String && raw.trim().isNotEmpty) {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is Map) {
-          out.addAll(
-            decoded.map((k, v) => MapEntry(k.toString(), v)),
-          );
+          out.addAll(decoded.map((k, v) => MapEntry(k.toString(), v)));
         }
       } catch (_) {}
     }
@@ -425,10 +426,7 @@ class NotificationService {
         AppRouter.instance.router.go(
           Uri(
             path: Routes.listenerHome,
-            queryParameters: {
-              'open': 'challenges',
-              'nav': nav,
-            },
+            queryParameters: {'open': 'challenges', 'nav': nav},
           ).toString(),
         );
         return;
@@ -576,6 +574,7 @@ class NotificationService {
     final flat = _flattenInboxData(data);
     final episodeId = _inboxEpisodeId(flat);
     final articleId = _inboxArticleId(flat);
+    final commentId = flat['commentId']?.toString().trim() ?? '';
     final challengeId = _inboxChallengeId(flat);
     final clubId = _inboxClubId(flat);
     final listenTimeId = _inboxListenTimeId(flat);
@@ -587,23 +586,33 @@ class NotificationService {
           episodeId.isNotEmpty && _inboxEpisodeId(existing) == episodeId;
       final sameArticle =
           articleId.isNotEmpty && _inboxArticleId(existing) == articleId;
+      final existingCommentId = existing['commentId']?.toString().trim() ?? '';
+      final differentReply =
+          commentId.isNotEmpty &&
+          existingCommentId.isNotEmpty &&
+          commentId != existingCommentId;
       final sameChallenge =
           challengeId.isNotEmpty && _inboxChallengeId(existing) == challengeId;
-      final sameClubTime = listenTimeId.isNotEmpty &&
+      final sameClubTime =
+          listenTimeId.isNotEmpty &&
           _inboxListenTimeId(existing) == listenTimeId &&
           _inboxClubId(existing) == clubId;
       final sameKind = kind.isEmpty || _inboxKind(existing) == kind;
       final ts = row['timestamp'];
-      final recent = ts is int && (now - ts).abs() < const Duration(hours: 12).inMilliseconds;
+      final recent =
+          ts is int &&
+          (now - ts).abs() < const Duration(hours: 12).inMilliseconds;
       final channelId =
           (flat['channelId'] ?? flat['podcastId'])?.toString().trim() ?? '';
       final existingChannelId =
           (existing['channelId'] ?? existing['podcastId'])?.toString().trim() ??
-              '';
-      final sameChannel = kind == 'new_channel' &&
+          '';
+      final sameChannel =
+          kind == 'new_channel' &&
           channelId.isNotEmpty &&
           channelId == existingChannelId;
-      if ((sameEpisode ||
+      if (!differentReply &&
+          (sameEpisode ||
               sameArticle ||
               sameChallenge ||
               sameClubTime ||
@@ -694,8 +703,9 @@ class NotificationService {
           data.putIfAbsent('episodeId', () => raw['episodeUuid']);
           data.putIfAbsent('uuid', () => raw['episodeUuid']);
         }
-        final title = (raw['title'] ?? AppTexts.listenerSuggestNotificationTitle)
-            .toString();
+        final title =
+            (raw['title'] ?? AppTexts.listenerSuggestNotificationTitle)
+                .toString();
         final body = (raw['body'] ?? '').toString();
         await saveNotificationToInbox(
           title: title,
@@ -717,9 +727,7 @@ class NotificationService {
     if (raw == null || raw.isEmpty) return <Map<String, dynamic>>[];
     try {
       final decoded = jsonDecode(raw) as List<dynamic>;
-      return decoded
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
+      return decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {
       return <Map<String, dynamic>>[];
     }
@@ -773,7 +781,8 @@ class NotificationService {
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         final androidPlugin = _localNotifications
             .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin>();
+              AndroidFlutterLocalNotificationsPlugin
+            >();
         await androidPlugin?.requestNotificationsPermission();
       }
     } catch (e) {
@@ -835,19 +844,50 @@ class NotificationService {
     );
   }
 
-  /// Push to the article author on like / comment. Skips self-interactions.
+  /// Push to the article author on like / comment, or to the comment
+  /// author on reply. Skips self-interactions.
   Future<void> notifyArticleInteraction({
     required String kind,
     required String recipientId,
     required String articleId,
     required String title,
     required String body,
-  }) {
-    return _deliverInteractionNotification(
+    String commentId = '',
+  }) async {
+    final replyCommentId = commentId.trim();
+    if (kind == 'reply' &&
+        replyCommentId.isNotEmpty &&
+        recipientId.isNotEmpty) {
+      final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
+      if (actorId.isNotEmpty && actorId != recipientId) {
+        final data = <String, String>{
+          'kind': 'reply',
+          'type': 'reply',
+          'contentType': 'article',
+          'articleId': articleId,
+          'commentId': replyCommentId,
+          'title': title,
+          'body': body,
+        };
+        try {
+          await _fanoutUserNotices(
+            recipientIds: [recipientId],
+            noticeIdFor: (uid) => 'article_reply_${replyCommentId}_$uid',
+            title: title,
+            body: body,
+            data: data,
+          );
+        } catch (e) {
+          if (kDebugMode) print('article reply notice failed: $e');
+        }
+      }
+    }
+    await _deliverInteractionNotification(
       kind: kind,
       recipientId: recipientId,
       publisherId: recipientId,
       articleId: articleId,
+      commentId: replyCommentId,
       title: title,
       body: body,
     );
@@ -948,8 +988,7 @@ class NotificationService {
     final schedule =
         'Listen together: $dayEn $clock · نستمع معاً: $dayAr $clock';
     final trimmedLabel = label.trim();
-    final body =
-        trimmedLabel.isEmpty ? schedule : '$trimmedLabel\n$schedule';
+    final body = trimmedLabel.isEmpty ? schedule : '$trimmedLabel\n$schedule';
     final title = AppTexts.clubListenScheduledTitle(name);
 
     final data = <String, String>{
@@ -1020,7 +1059,9 @@ class NotificationService {
       const chunk = 8;
       for (var i = 0; i < ids.length; i += chunk) {
         final end = i + chunk > ids.length ? ids.length : i + chunk;
-        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+        await Future.wait(
+          ids.sublist(i, end).map(_deliverBroadcastViaSupabase),
+        );
       }
     } catch (e, st) {
       if (kDebugMode) {
@@ -1129,7 +1170,9 @@ class NotificationService {
       const chunk = 8;
       for (var i = 0; i < ids.length; i += chunk) {
         final end = i + chunk > ids.length ? ids.length : i + chunk;
-        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+        await Future.wait(
+          ids.sublist(i, end).map(_deliverBroadcastViaSupabase),
+        );
       }
     } catch (e, st) {
       if (kDebugMode) {
@@ -1216,7 +1259,9 @@ class NotificationService {
       const chunk = 8;
       for (var i = 0; i < ids.length; i += chunk) {
         final end = i + chunk > ids.length ? ids.length : i + chunk;
-        await Future.wait(ids.sublist(i, end).map(_deliverBroadcastViaSupabase));
+        await Future.wait(
+          ids.sublist(i, end).map(_deliverBroadcastViaSupabase),
+        );
       }
       return recipients.length;
     } catch (e, st) {
@@ -1260,7 +1305,8 @@ class NotificationService {
     Map<String, dynamic>? data,
   }) async {
     if (kIsWeb) return;
-    final isMobile = defaultTargetPlatform == TargetPlatform.android ||
+    final isMobile =
+        defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS;
     if (!isMobile) return;
     try {
@@ -1347,53 +1393,53 @@ class NotificationService {
         .limit(40)
         .snapshots()
         .listen(
-      (snap) async {
-        for (final doc in snap.docs) {
-          if (!await _claimNoticeId(doc.id)) continue;
+          (snap) async {
+            for (final doc in snap.docs) {
+              if (!await _claimNoticeId(doc.id)) continue;
 
-          final raw = doc.data();
-          final createdAt = raw['createdAt'];
-          if (createdAt is Timestamp) {
-            final age = DateTime.now().difference(createdAt.toDate());
-            if (age > const Duration(hours: 48)) continue;
-          } else {
-            // Server timestamp may still be null on the creating device.
-            // Still show — creator already marked their own notice seen.
-          }
+              final raw = doc.data();
+              final createdAt = raw['createdAt'];
+              if (createdAt is Timestamp) {
+                final age = DateTime.now().difference(createdAt.toDate());
+                if (age > const Duration(hours: 48)) continue;
+              } else {
+                // Server timestamp may still be null on the creating device.
+                // Still show — creator already marked their own notice seen.
+              }
 
-          final title = raw['title']?.toString() ?? '';
-          final body = raw['body']?.toString() ?? '';
-          final dataRaw = raw['data'];
-          final data = <String, dynamic>{
-            if (dataRaw is Map)
-              ...dataRaw.map((k, v) => MapEntry(k.toString(), v)),
-          };
-          if (title.isEmpty && body.isEmpty) continue;
+              final title = raw['title']?.toString() ?? '';
+              final body = raw['body']?.toString() ?? '';
+              final dataRaw = raw['data'];
+              final data = <String, dynamic>{
+                if (dataRaw is Map)
+                  ...dataRaw.map((k, v) => MapEntry(k.toString(), v)),
+              };
+              if (title.isEmpty && body.isEmpty) continue;
 
-          await saveNotificationToInbox(
-            title: title,
-            body: body,
-            data: data,
-          );
-          await showTrayNotification(
-            id: Object.hash('user_notice', doc.id) & 0x7fffffff,
-            title: title,
-            body: body,
-            data: data,
-          );
+              await saveNotificationToInbox(
+                title: title,
+                body: body,
+                data: data,
+              );
+              await showTrayNotification(
+                id: Object.hash('user_notice', doc.id) & 0x7fffffff,
+                title: title,
+                body: body,
+                data: data,
+              );
 
-          final kind = (data['kind'] ?? raw['kind'])?.toString() ?? '';
-          if (kind == 'listening_club' ||
-              kind == 'club_invite' ||
-              kind == 'club_discussion') {
-            unawaited(ClubListenReminders.syncForCurrentUser());
-          }
-        }
-      },
-      onError: (Object e, StackTrace st) {
-        if (kDebugMode) print('user_notices watch failed: $e\n$st');
-      },
-    );
+              final kind = (data['kind'] ?? raw['kind'])?.toString() ?? '';
+              if (kind == 'listening_club' ||
+                  kind == 'club_invite' ||
+                  kind == 'club_discussion') {
+                unawaited(ClubListenReminders.syncForCurrentUser());
+              }
+            }
+          },
+          onError: (Object e, StackTrace st) {
+            if (kDebugMode) print('user_notices watch failed: $e\n$st');
+          },
+        );
   }
 
   Future<bool> _deliverInteractionNotification({
@@ -1404,6 +1450,7 @@ class NotificationService {
     required String body,
     String episodeId = '',
     String articleId = '',
+    String commentId = '',
     String challengeId = '',
     String cheerId = '',
     String cheerKind = '',
@@ -1412,9 +1459,7 @@ class NotificationService {
     if (actorId == null || recipientId.isEmpty) {
       return false;
     }
-    if (challengeId.isEmpty &&
-        publisherId.isEmpty &&
-        cheerId.isEmpty) {
+    if (challengeId.isEmpty && publisherId.isEmpty && cheerId.isEmpty) {
       return false;
     }
     if (episodeId.isEmpty &&
@@ -1441,6 +1486,7 @@ class NotificationService {
           'recipientId': recipientId,
           'publisherId': publisherId,
           if (articleId.isNotEmpty) 'articleId': articleId,
+          if (commentId.isNotEmpty) 'commentId': commentId,
           if (episodeId.isNotEmpty) 'episodeId': episodeId,
           if (challengeId.isNotEmpty) 'challengeId': challengeId,
           if (cheerId.isNotEmpty) 'cheerId': cheerId,
@@ -1454,9 +1500,9 @@ class NotificationService {
       if (!ok && kDebugMode) {
         if (kDebugMode) {
           print(
-          'deliver-interaction-notification status=${response.status} '
-          'data=${response.data}',
-        );
+            'deliver-interaction-notification status=${response.status} '
+            'data=${response.data}',
+          );
         }
       }
       return ok;
@@ -1468,16 +1514,16 @@ class NotificationService {
     }
   }
 
-  Future<int> remainingWeeklyNewEpisodeBroadcasts(String publisherUserId) async {
+  Future<int> remainingWeeklyNewEpisodeBroadcasts(
+    String publisherUserId,
+  ) async {
     try {
       final snap = await FirebaseFirestore.instance
           .collection('podcasts')
           .doc(publisherUserId)
           .get();
       final quota = snap.data()?[EpisodeBroadcastQuota.podcastField];
-      final map = quota is Map
-          ? Map<String, dynamic>.from(quota)
-          : null;
+      final map = quota is Map ? Map<String, dynamic>.from(quota) : null;
       return EpisodeBroadcastQuota.remainingFromQuota(map);
     } catch (e) {
       if (kDebugMode) {
@@ -1512,8 +1558,9 @@ class NotificationService {
 
     try {
       final firestore = FirebaseFirestore.instance;
-      final broadcastRef =
-          firestore.collection(_broadcastCollection).doc(docId);
+      final broadcastRef = firestore
+          .collection(_broadcastCollection)
+          .doc(docId);
 
       final result = await firestore.runTransaction((tx) async {
         final existing = await tx.get(broadcastRef);
@@ -1573,8 +1620,8 @@ class NotificationService {
     final title = (customTitle != null && customTitle.isNotEmpty)
         ? customTitle
         : (consumeQuota
-            ? 'حلقة جديدة من $label'
-            : 'New episode from $label · حلقة جديدة من $label');
+              ? 'حلقة جديدة من $label'
+              : 'New episode from $label · حلقة جديدة من $label');
     final body = (customBody != null && customBody.isNotEmpty)
         ? customBody
         : episode;
@@ -1596,8 +1643,9 @@ class NotificationService {
           ? '${publisherUserId}_${episodeUuid}_$weekKey'
           : '${publisherUserId}_${episodeUuid}_publish';
       final firestore = FirebaseFirestore.instance;
-      final broadcastRef =
-          firestore.collection(_broadcastCollection).doc(docId);
+      final broadcastRef = firestore
+          .collection(_broadcastCollection)
+          .doc(docId);
       final podcastRef = firestore.collection('podcasts').doc(publisherUserId);
 
       final result = await firestore.runTransaction((tx) async {
@@ -1625,8 +1673,8 @@ class NotificationService {
         }
 
         final podcastSnap = await tx.get(podcastRef);
-        final rawQuota =
-            podcastSnap.data()?[EpisodeBroadcastQuota.podcastField];
+        final rawQuota = podcastSnap
+            .data()?[EpisodeBroadcastQuota.podcastField];
         final quotaMap = rawQuota is Map
             ? Map<String, dynamic>.from(rawQuota)
             : <String, dynamic>{};
@@ -1647,17 +1695,13 @@ class NotificationService {
           'weekKey': weekKey,
         });
 
-        tx.set(
-          podcastRef,
-          {
-            EpisodeBroadcastQuota.podcastField: {
-              'weekKey': weekKey,
-              'count': used + 1,
-              'updatedAt': FieldValue.serverTimestamp(),
-            },
+        tx.set(podcastRef, {
+          EpisodeBroadcastQuota.podcastField: {
+            'weekKey': weekKey,
+            'count': used + 1,
+            'updatedAt': FieldValue.serverTimestamp(),
           },
-          SetOptions(merge: true),
-        );
+        }, SetOptions(merge: true));
 
         return NewEpisodeNotifyResult.queued;
       });
@@ -1691,8 +1735,10 @@ class NotificationService {
   /// How many all-users episode suggestions this listener can still send today.
   Future<int> remainingDailyListenerSuggestions(String uid) async {
     try {
-      final snap =
-          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
       final quota = snap.data()?[ListenerSuggestQuota.userField];
       final map = quota is Map ? Map<String, dynamic>.from(quota) : null;
       return ListenerSuggestQuota.remainingFromQuota(map);
@@ -1741,8 +1787,9 @@ class NotificationService {
       final dayKey = ListenerSuggestQuota.dayKey();
       final docId = 'suggest_${suggesterId}_$dayKey';
       final firestore = FirebaseFirestore.instance;
-      final broadcastRef =
-          firestore.collection(_broadcastCollection).doc(docId);
+      final broadcastRef = firestore
+          .collection(_broadcastCollection)
+          .doc(docId);
       final userRef = firestore.collection('users').doc(suggesterId);
 
       final result = await firestore.runTransaction((tx) async {
@@ -1777,34 +1824,26 @@ class NotificationService {
           'dayKey': dayKey,
         });
 
-        tx.set(
-          userRef,
-          {
-            ListenerSuggestQuota.userField: {
-              'dayKey': dayKey,
-              'count': used + 1,
-              'updatedAt': FieldValue.serverTimestamp(),
-            },
+        tx.set(userRef, {
+          ListenerSuggestQuota.userField: {
+            'dayKey': dayKey,
+            'count': used + 1,
+            'updatedAt': FieldValue.serverTimestamp(),
           },
-          SetOptions(merge: true),
-        );
+        }, SetOptions(merge: true));
 
         return NewEpisodeNotifyResult.queued;
       });
 
       if (result == NewEpisodeNotifyResult.queued) {
-        await saveNotificationToInbox(
-          title: title,
-          body: body,
-          data: data,
-        );
+        await saveNotificationToInbox(title: title, body: body, data: data);
         final delivered = await _deliverBroadcastViaSupabase(docId);
         if (!delivered && kDebugMode) {
           if (kDebugMode) {
             print(
-            'Supabase deliver-episode-broadcast failed for $docId '
-            '(doc left pending for retry).',
-          );
+              'Supabase deliver-episode-broadcast failed for $docId '
+              '(doc left pending for retry).',
+            );
           }
         }
       } else if (result == NewEpisodeNotifyResult.alreadyQueued) {
@@ -1845,22 +1884,22 @@ class NotificationService {
           .collection(_broadcastCollection)
           .doc(docId)
           .set({
-        'topic': userInboxTopic(recipientId),
-        'title': trimmedTitle,
-        'body': trimmedBody,
-        'kind': 'listener_cheer',
-        'publisherUserId': fromId,
-        'data': {
-          'kind': kind,
-          'type': kind,
-          'cheerId': cheerId,
-          'contentType': 'listener_cheer',
-          'title': trimmedTitle,
-          'body': trimmedBody,
-        },
-        'createdAt': FieldValue.serverTimestamp(),
-        'status': 'pending',
-      });
+            'topic': userInboxTopic(recipientId),
+            'title': trimmedTitle,
+            'body': trimmedBody,
+            'kind': 'listener_cheer',
+            'publisherUserId': fromId,
+            'data': {
+              'kind': kind,
+              'type': kind,
+              'cheerId': cheerId,
+              'contentType': 'listener_cheer',
+              'title': trimmedTitle,
+              'body': trimmedBody,
+            },
+            'createdAt': FieldValue.serverTimestamp(),
+            'status': 'pending',
+          });
       await _deliverBroadcastViaSupabase(docId);
     } catch (e, st) {
       if (kDebugMode) {
