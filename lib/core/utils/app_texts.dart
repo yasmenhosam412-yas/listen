@@ -283,6 +283,8 @@ class AppTexts {
 
   static String get homePublishedSection => 'home_published_section'.tr();
 
+  static String get egyptianPodcasts => 'egyptian_podcasts'.tr();
+
   static String get navWriters => 'nav_writers'.tr();
 
   static String get navProfile => 'nav_profile'.tr();
@@ -1799,6 +1801,14 @@ class AppTexts {
   static String challengeNotifInviteBody(String name) =>
       "challenge_notif_invite_body".tr(namedArgs: {'name': name});
 
+  static String get challengeNotifDailyTitle =>
+      "challenge_notif_daily_title".tr();
+
+  static String challengeNotifDailyBody(String name, int target, int hours) =>
+      "challenge_notif_daily_body".tr(
+        namedArgs: {'name': name, 'target': '$target', 'hours': '$hours'},
+      );
+
   static String get challengeNotifAcceptedTitle =>
       "challenge_notif_accepted_title".tr();
 
@@ -1859,6 +1869,8 @@ class AppTexts {
   static String get premiumActiveTitle => "premium_active_title".tr();
 
   static String get premiumActiveSubtitle => "premium_active_subtitle".tr();
+
+  static String get allFeaturesFree => "all_features_free".tr();
 
   static String get premiumBenefitAds => "premium_benefit_ads".tr();
 
@@ -1936,92 +1948,6 @@ class AppTexts {
       "premium_creator_article_quota".tr(
         namedArgs: {'used': '$used', 'max': '$max'},
       );
-
-  static String get premiumMonthly => "premium_monthly".tr();
-
-  static String get premiumYearly => "premium_yearly".tr();
-
-  static String get premiumBestValue => "premium_best_value".tr();
-
-  static String get premiumFeatured => "premium_featured".tr();
-
-  static String premiumPriceEgp(int price) =>
-      "premium_price_egp".tr(namedArgs: {'price': '$price'});
-
-  static String get premiumPerMonth => "premium_per_month".tr();
-
-  static String get premiumPerYear => "premium_per_year".tr();
-
-  static String get premiumBilledMonthly => "premium_billed_monthly".tr();
-
-  static String get premiumBilledYearly => "premium_billed_yearly".tr();
-
-  static String premiumYearlyEquiv(int price) =>
-      "premium_yearly_equiv".tr(namedArgs: {'price': '$price'});
-
-  static String premiumSavePercent(int percent) =>
-      "premium_save_percent".tr(namedArgs: {'percent': '$percent'});
-
-  static String premiumFromPrice(int price) =>
-      "premium_from_price".tr(namedArgs: {'price': '$price'});
-
-  static String premiumSubscribePrice(int price) =>
-      "premium_subscribe_price".tr(namedArgs: {'price': '$price'});
-
-  static String get premiumContinue => "premium_continue".tr();
-
-  static String get premiumRestore => "premium_restore".tr();
-
-  static String get premiumManage => "premium_manage".tr();
-
-  static String get premiumManageHint => "premium_manage_hint".tr();
-
-  static String get premiumCancel => "premium_cancel".tr();
-
-  static String get premiumCancelTitle => "premium_cancel_title".tr();
-
-  static String get premiumCancelBody => "premium_cancel_body".tr();
-
-  static String premiumCancelBodyUntil(String date) =>
-      "premium_cancel_body_until".tr(namedArgs: {'date': date});
-
-  static String get premiumCancelConfirm => "premium_cancel_confirm".tr();
-
-  static String get premiumCancelled => "premium_cancelled".tr();
-
-  static String premiumCancelledUntil(String date) =>
-      "premium_cancelled_until".tr(namedArgs: {'date': date});
-
-  static String premiumCancelEnds(String date) =>
-      "premium_cancel_ends".tr(namedArgs: {'date': date});
-
-  static String get premiumCancelFailed => "premium_cancel_failed".tr();
-
-  static String get premiumLegal => "premium_legal".tr();
-
-  static String get premiumWelcome => "premium_welcome".tr();
-
-  static String get premiumPurchaseFailed => "premium_purchase_failed".tr();
-
-  static String get premiumStoreUnavailable => "premium_store_unavailable".tr();
-
-  static String get premiumPaymobUnavailable =>
-      "premium_paymob_unavailable".tr();
-
-  static String get premiumPaymobPending => "premium_paymob_pending".tr();
-
-  static String get premiumPaymobSignIn => "premium_paymob_sign_in".tr();
-
-  static String get premiumPaymobCheckout => "premium_paymob_checkout".tr();
-
-  static String get premiumPhoneLabel => "premium_phone_label".tr();
-
-  static String get premiumPhoneHint => "premium_phone_hint".tr();
-
-  static String get premiumPhoneInvalid => "premium_phone_invalid".tr();
-
-  static String premiumActiveUntil(String date) =>
-      "premium_active_until".tr(namedArgs: {'date': date});
 
   static String get premiumDownloadLimit => "premium_download_limit".tr();
 

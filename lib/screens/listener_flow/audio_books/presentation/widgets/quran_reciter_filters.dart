@@ -26,7 +26,7 @@ class QuranReciterFilters extends StatelessWidget {
       builder: (context, premiumState) {
         final isPremium = premiumState.isPremium;
         return Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 0, 4),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 0, 2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

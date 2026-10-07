@@ -52,28 +52,28 @@ class QuranSurahTile extends StatelessWidget {
                   HapticFeedback.mediumImpact();
                   onLongPress!();
                 },
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Ink(
             decoration: BoxDecoration(
               color: isSelected
-                  ? AppColors.amber.withValues(alpha: 0.14)
+                  ? AppColors.amber.withValues(alpha: 0.16)
                   : HomePageTheme.surface,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: isSelected
-                    ? AppColors.amber.withValues(alpha: 0.55)
+                    ? AppColors.amberTwo.withValues(alpha: 0.7)
                     : HomePageTheme.hairline,
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+              padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
               child: Row(
                 children: [
                   if (selectionMode) ...[
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
-                      width: 24,
-                      height: 24,
+                      width: 22,
+                      height: 22,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isSelected
@@ -89,28 +89,27 @@ class QuranSurahTile extends StatelessWidget {
                       child: isSelected
                           ? const Icon(
                               Icons.check_rounded,
-                              size: 15,
+                              size: 14,
                               color: Colors.white,
                             )
                           : null,
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                   ],
                   Container(
-                    width: 46,
-                    height: 46,
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      color: AppColors.amber.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(12),
+                      color: const Color(0xFF1A1714),
                     ),
-                    child: Center(
-                      child: Text(
-                        '$surahNumber',
-                        style: const TextStyle(
-                          color: AppColors.amberTwo,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
+                    child: Text(
+                      '$surahNumber',
+                      style: const TextStyle(
+                        color: Color(0xFFFFD78A),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
                       ),
                     ),
                   ),
@@ -125,38 +124,23 @@ class QuranSurahTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                             color: HomePageTheme.inkPrimary,
                             fontFamily: 'Amiri',
-                            height: 1.2,
+                            height: 1.15,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          surahNameEn,
+                          '$surahNameEn · $place · ${AppTexts.surahVersesShort(versesCount)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: HomePageTheme.inkMuted,
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            _MetaChip(
-                              icon: Icons.place_outlined,
-                              label: place,
-                            ),
-                            _MetaChip(
-                              icon: Icons.format_list_numbered_rounded,
-                              label: AppTexts.surahVersesShort(versesCount),
-                            ),
-                          ],
                         ),
                       ],
                     ),
@@ -235,36 +219,3 @@ class QuranSurahTile extends StatelessWidget {
   }
 }
 
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({required this.icon, required this.label});
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: HomePageTheme.canvas,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: HomePageTheme.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: AppColors.amberTwo),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: HomePageTheme.inkMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

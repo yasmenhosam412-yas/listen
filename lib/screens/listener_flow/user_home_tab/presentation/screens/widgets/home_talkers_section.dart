@@ -27,6 +27,8 @@ class HomeTalkersSection extends StatefulWidget {
 }
 
 class _HomeTalkersSectionState extends State<HomeTalkersSection> {
+  static const double _cardWidth = 128;
+
   final Map<String, List<EpisodeModel>> _rssEpisodes = {};
   final Set<String> _rssLoading = {};
 
@@ -180,23 +182,7 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
                     addAutomaticKeepAlives: false,
                     itemCount: series.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final item = series[index];
-                      final opened = _seriesForOpen(item);
-                      return PublishedCoverCard(
-                        title: item.name.trim().isEmpty
-                            ? AppTexts.navCommunity
-                            : item.name.trim(),
-                        imageUrl: coverUrlForSeries(opened),
-                        itemKey: item.uuid,
-                        episodeCount: _displayEpisodes(item).length,
-                        avgRating: item.avgRating,
-                        width: 128,
-                        series: opened,
-                        onTap: () => widget.onPlaySeries(opened),
-                        onAllEpisodes: () => widget.onOpenEpisodes(opened),
-                      );
-                    },
+                    itemBuilder: (context, index) => _cover(series[index]),
                   ),
                 ),
               ],
@@ -204,6 +190,23 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
           );
         },
       ),
+    );
+  }
+
+  Widget _cover(PodcastSeriesModel item) {
+    final opened = _seriesForOpen(item);
+    return PublishedCoverCard(
+      title: item.name.trim().isEmpty
+          ? AppTexts.navCommunity
+          : item.name.trim(),
+      imageUrl: coverUrlForSeries(opened),
+      itemKey: item.uuid,
+      episodeCount: _displayEpisodes(item).length,
+      avgRating: item.avgRating,
+      width: _cardWidth,
+      series: opened,
+      onTap: () => widget.onPlaySeries(opened),
+      onAllEpisodes: () => widget.onOpenEpisodes(opened),
     );
   }
 }

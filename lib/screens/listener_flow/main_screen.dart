@@ -167,6 +167,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
         _homeBloc?.add(
           GetProfileCategoriesEvent(uid: uid, seed: widget.categories),
         );
+        unawaited(ChallengesStore().ensureDailyHeadToHead());
       }
 
       final deepId = _deeplinkEpisodeId;

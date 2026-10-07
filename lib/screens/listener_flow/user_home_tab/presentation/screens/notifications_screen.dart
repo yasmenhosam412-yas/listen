@@ -19,6 +19,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   List<Map<String, dynamic>> _notifications = [];
   bool _loading = true;
   bool _newestFirst = true;
+  int _loadGen = 0;
 
   @override
   void initState() {
@@ -28,10 +29,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _loadNotifications() async {
+    final gen = ++_loadGen;
     await NotificationService.syncSuggestionBroadcastsIntoInbox();
     await ListenerCheersStore.syncIncomingIntoInbox();
     final data = await NotificationService.getInboxNotifications();
-    if (!mounted) return;
+    if (!mounted || gen != _loadGen) return;
     setState(() {
       _notifications = data;
       _loading = false;
@@ -259,6 +261,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    _loadGen++;
     await NotificationService.clearInboxNotifications();
     if (!mounted) return;
     setState(() => _notifications = []);

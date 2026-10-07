@@ -38,3 +38,6 @@
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.ads.** { *; }
 -dontwarn com.google.android.gms.ads.**
+# Apache Tika - missing Java XML StAX classes
+-dontwarn javax.xml.stream.**
+-dontwarn org.apache.tika.**

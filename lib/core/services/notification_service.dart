@@ -34,6 +34,7 @@ class NotificationService {
   static const String _notificationInboxKey = 'listener_notification_inbox_v1';
   static const String _notificationUnreadCountKey =
       'listener_notification_unread_count_v1';
+  static const String _inboxClearedAtKey = 'listener_notification_cleared_at_v1';
 
   /// Prevents re-running cold-start navigation on every [init] (e.g. Flutter hot
   /// restart): FCM keeps returning the same [getInitialMessage] until process death.
@@ -691,6 +692,7 @@ class NotificationService {
 
       for (final doc in snap.docs) {
         final raw = doc.data();
+        if (await shouldSkipStoredNotice(raw['createdAt'])) continue;
         final status = raw['status']?.toString();
         if (status != null && status != 'sent' && status != 'pending') continue;
         final dataRaw = raw['data'];
@@ -733,11 +735,68 @@ class NotificationService {
     }
   }
 
+  static Future<int> _inboxClearedAtMillis() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_inboxClearedAtKey) ?? 0;
+  }
+
+  /// True when [createdAt] is at or before the last Clear all.
+  /// A missing timestamp is not treated as cleared, so a brand-new notice
+  /// can still arrive before its server time is written.
+  static Future<bool> createdBeforeInboxClear(dynamic createdAt) async {
+    final clearedAt = await _inboxClearedAtMillis();
+    if (clearedAt <= 0) return false;
+    final cleared = DateTime.fromMillisecondsSinceEpoch(clearedAt);
+    if (createdAt is Timestamp) return !createdAt.toDate().isAfter(cleared);
+    if (createdAt is DateTime) return !createdAt.isAfter(cleared);
+    return false;
+  }
+
+  /// Stored broadcasts and cheers with no time are leftovers from before Clear all.
+  static Future<bool> shouldSkipStoredNotice(dynamic createdAt) async {
+    if (await _inboxClearedAtMillis() <= 0) return false;
+    if (createdAt == null) return true;
+    return createdBeforeInboxClear(createdAt);
+  }
+
   static Future<void> clearInboxNotifications() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(
+      _inboxClearedAtKey,
+      DateTime.now().millisecondsSinceEpoch,
+    );
     await prefs.remove(_notificationInboxKey);
     await prefs.setInt(_notificationUnreadCountKey, 0);
     unreadCountNotifier.value = 0;
+    try {
+      await _instance._localNotifications.cancelAll();
+    } catch (e) {
+      if (kDebugMode) print('cancel local notifications failed: $e');
+    }
+    await _deleteUserNotices();
+  }
+
+  static Future<void> _deleteUserNotices() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) return;
+    try {
+      final col = FirebaseFirestore.instance
+          .collection('user_notices')
+          .doc(uid)
+          .collection('items');
+      while (true) {
+        final snap = await col.limit(100).get();
+        if (snap.docs.isEmpty) break;
+        final batch = FirebaseFirestore.instance.batch();
+        for (final doc in snap.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        if (snap.docs.length < 100) break;
+      }
+    } catch (e) {
+      if (kDebugMode) print('clear user notices failed: $e');
+    }
   }
 
   /// Logout / delete account: inbox + cold-start dedupe so the next user is clean.
@@ -911,6 +970,57 @@ class NotificationService {
       title: title,
       body: body,
     );
+  }
+
+  /// Tell both listeners they were drawn into today's head-to-head.
+  Future<void> notifyDailyHeadToHead({
+    required String challengeId,
+    required String hostId,
+    required String hostName,
+    required String opponentId,
+    required String opponentName,
+    required int target,
+    required int durationHours,
+  }) async {
+    if (challengeId.isEmpty || hostId.isEmpty || opponentId.isEmpty) return;
+    final title = AppTexts.challengeNotifDailyTitle;
+    final pairs = [
+      (id: hostId, rival: opponentName),
+      (id: opponentId, rival: hostName),
+    ];
+    for (final person in pairs) {
+      final body = AppTexts.challengeNotifDailyBody(
+        person.rival,
+        target,
+        durationHours,
+      );
+      final data = <String, String>{
+        'kind': 'challenge_daily',
+        'type': 'challenge',
+        'challengeId': challengeId,
+        'open': 'challenges',
+        'title': title,
+        'body': body,
+      };
+      try {
+        await _fanoutUserNotices(
+          recipientIds: [person.id],
+          noticeIdFor: (uid) => 'daily_h2h_${challengeId}_$uid',
+          title: title,
+          body: body,
+          data: data,
+        );
+      } catch (e) {
+        if (kDebugMode) print('daily head-to-head notice failed: $e');
+      }
+      await notifyChallenge(
+        kind: 'challenge_daily',
+        recipientId: person.id,
+        challengeId: challengeId,
+        title: title,
+        body: body,
+      );
+    }
   }
 
   /// Push to the other duelist on invite / accept / decline / result.
@@ -1399,6 +1509,7 @@ class NotificationService {
 
               final raw = doc.data();
               final createdAt = raw['createdAt'];
+              if (await createdBeforeInboxClear(createdAt)) continue;
               if (createdAt is Timestamp) {
                 final age = DateTime.now().difference(createdAt.toDate());
                 if (age > const Duration(hours: 48)) continue;

@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:liste/core/monetization/premium_paywall_screen.dart';
+import 'package:liste/core/monetization/premium_info_screen.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/forget_pass.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/login.dart';
@@ -323,7 +323,7 @@ class AppRouter {
         path: Routes.premium,
         name: Routes.premium,
         pageBuilder: (context, state) =>
-            _slideTransition(state, child: const PremiumPaywallScreen()),
+            _slideTransition(state, child: const PremiumInfoScreen()),
       ),
       GoRoute(
         path: Routes.adminStories,

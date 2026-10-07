@@ -3,6 +3,28 @@ import 'dart:async';
 import 'package:liste/core/services/notification_service.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
+void pushDailyHeadToHead({
+  required String challengeId,
+  required String hostId,
+  required String hostName,
+  required String opponentId,
+  required String opponentName,
+  required int target,
+  required int durationHours,
+}) {
+  unawaited(
+    NotificationService().notifyDailyHeadToHead(
+      challengeId: challengeId,
+      hostId: hostId,
+      hostName: hostName,
+      opponentId: opponentId,
+      opponentName: opponentName,
+      target: target,
+      durationHours: durationHours,
+    ),
+  );
+}
+
 void pushChallengeInvite({
   required String recipientId,
   required String challengeId,

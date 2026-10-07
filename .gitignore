@@ -27,6 +27,8 @@ serviceAccount.json
 .env*.local
 **/secrets.json
 **/*.pem
+**/*.jks
+/android/key.properties
 supabase/.temp/
 supabase/.branches/
 

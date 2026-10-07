@@ -156,7 +156,7 @@ void main() async {
           BlocProvider(create: (context) => SleepTimerCubit()),
           BlocProvider(create: (context) => PlaybackSpeedCubit()),
           BlocProvider(create: (context) => PremiumPlayerCubit()),
-          BlocProvider(create: (context) => PremiumCubit()..init()),
+          BlocProvider(create: (context) => PremiumCubit()),
           BlocProvider(
             create: (context) =>
                 FavBloc(sl<GetUserFavouriteUseCase>(), sl<ToggleFavUseCase>()),

@@ -88,6 +88,9 @@ class ListenerCheersStore {
 
     for (final doc in snap.docs) {
       final data = doc.data();
+      if (await NotificationService.shouldSkipStoredNotice(data['createdAt'])) {
+        continue;
+      }
       final kind = (data['kind'] ?? 'congrats').toString();
       final title = (data['title'] ?? AppTexts.homeTopListenersCheerNotifTitle)
           .toString();

@@ -18,8 +18,8 @@ import 'package:liste/core/widgets/scroll_to_top_button.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episodes_usecase.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/core/utils/enums.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/category_browse_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_category_sections.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_egyptian_section.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_continue_strip.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -178,18 +178,6 @@ class PodcastHomePageAllCategoriesState
         lang: _getLangCode(),
         page: page,
         limit: homePopularPageSize,
-      ),
-    );
-  }
-
-  void _openCategoryBrowse(ListeningCategory category) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CategoryBrowseScreen(
-          initialCategory: category,
-          lang: _getLangCode(),
-          onSelectNew: widget.onSelectNew,
-        ),
       ),
     );
   }
@@ -737,12 +725,18 @@ class PodcastHomePageAllCategoriesState
                               const SliverToBoxAdapter(
                                 child: HomeSisterAppsAd(),
                               ),
+                              SliverToBoxAdapter(
+                                child: HomeEgyptianSection(
+                                  lang: _getLangCode(),
+                                  reloadToken: _categoryReloadToken,
+                                  onSelected: _onPodcastSelected,
+                                ),
+                              ),
                               HomeCategorySections(
                                 lang: _getLangCode(),
                                 favedCats: favedCats,
                                 reloadToken: _categoryReloadToken,
                                 onSelected: _onPodcastSelected,
-                                onSeeAll: _openCategoryBrowse,
                               ),
                               if (!showInitialLoading &&
                                   state.popularRequestState ==

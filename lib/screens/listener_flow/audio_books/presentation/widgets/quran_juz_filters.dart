@@ -21,7 +21,7 @@ class QuranJuzFilters extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 14, 0, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 0, 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

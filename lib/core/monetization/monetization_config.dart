@@ -2,18 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// Store products, Paymob checkout, and AdMob units for Rawi Premium.
+/// Free-feature and AdMob configuration for Rawi.
 ///
 /// Before you can earn money:
 /// 1. AdMob (https://admob.google.com): create the Android/iOS apps, then
 ///    banner + interstitial ad units. Paste the IDs below.
 ///    Android App ID and `banner_home` are already set. Also set the App ID in
 ///    `android/app/src/main/AndroidManifest.xml` and `ios/Runner/Info.plist`.
-/// 2. Paymob (https://accept.paymob.com): create card / wallet integrations,
-///    then set secrets on the `paymob-premium` and `paymob-webhook` Edge
-///    Functions. Never put the Paymob secret key in this app.
-///
-/// Google Play / App Store in-app purchases are not used.
 ///
 /// Never ship [useTestAds] = true. Test IDs pay nothing and can get an
 /// AdMob account limited if used in production traffic.
@@ -24,52 +19,6 @@ abstract final class MonetizationConfig {
   /// Extra switch to force Google test units even in a release build.
   /// Debug builds always use test banner/interstitial units via [kDebugMode].
   static const bool useTestAds = false;
-
-  static const String monthlyProductId = 'rawi_premium_monthly';
-  static const String yearlyProductId = 'rawi_premium_yearly';
-
-  static const Set<String> productIds = {monthlyProductId, yearlyProductId};
-
-  /// Display prices shown in-app (Paymob checkout).
-  static const int monthlyPriceEgp = 49;
-  static const int yearlyPriceEgp = 299;
-  static const String featuredProductId = yearlyProductId;
-
-  static int get yearlyEquivalentMonthlyEgp =>
-      (yearlyPriceEgp / 12).round();
-
-  static int get yearlySavingsPercent {
-    final fullYear = monthlyPriceEgp * 12;
-    if (fullYear <= yearlyPriceEgp) return 0;
-    return (((fullYear - yearlyPriceEgp) / fullYear) * 100).round();
-  }
-
-  static int priceEgpFor(String productId) {
-    if (productId == yearlyProductId) return yearlyPriceEgp;
-    return monthlyPriceEgp;
-  }
-
-  static int amountCentsFor(String productId) => priceEgpFor(productId) * 100;
-
-  static Duration premiumDurationFor(String productId) {
-    if (productId == yearlyProductId) return const Duration(days: 366);
-    return const Duration(days: 31);
-  }
-
-  static const String paymobCurrency = 'EGP';
-  static const String paymobFunctionName = 'paymob-premium';
-  static const String paymobCheckoutHost = 'accept.paymob.com';
-  static const String paymobReturnScheme = 'liste';
-  static const String paymobReturnHost = 'paymob';
-
-  /// Public key is optional in the client. The Edge Function returns the live
-  /// key. Override only for local debugging:
-  /// `--dart-define=PAYMOB_PUBLIC_KEY=egy_pk_...`
-  static const String paymobPublicKey = String.fromEnvironment(
-    'PAYMOB_PUBLIC_KEY',
-  );
-
-  static bool isFeatured(String productId) => productId == featuredProductId;
 
   static const int freeOfflineDownloadLimit = 3;
   static const int freeCreatorEpisodeLimit = 3;
@@ -101,8 +50,6 @@ abstract final class MonetizationConfig {
   ];
   static const List<double> freePlaybackSpeeds = [1.0, 1.25, 1.5, 2.0];
   static const List<double> premiumPlaybackSpeeds = [0.75, 1.75, 2.5];
-
-  static int get yearlyDailyEgp => (yearlyPriceEgp / 365).ceil();
 
   /// Interstitials on podcast opens 3, 6, 9, …
   static const int interstitialFirstAt = 3;

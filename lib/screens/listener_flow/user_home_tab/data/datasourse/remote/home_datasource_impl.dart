@@ -90,6 +90,7 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
     podcastSeries {
       uuid
       name
+      description
       imageUrl
       episodes(limitPerPage: 1) {
         uuid
@@ -113,8 +114,6 @@ query GetTopChartsByCountry(\$limitPerPage: Int, \$page: Int) {
     return PopularContentModel.fromJson(Map<String, dynamic>.from(topCharts));
   }
 
-  /// Maps the app language string to a Taddy `Language` enum value.
-  /// Returns null (no filter) for unknown values.
   String? _taddyLanguage(String lang) {
     switch (lang.trim().toUpperCase()) {
       case 'ARABIC':

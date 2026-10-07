@@ -20,6 +20,10 @@ class FeaturedCreatorsStrip extends StatefulWidget {
 
 class _FeaturedCreatorsStripState extends State<FeaturedCreatorsStrip> {
   static const _ttl = Duration(minutes: 30);
+  static const double _itemWidth = 72;
+  static const double _itemHeight = 92;
+  static const double _gap = 10;
+  static const double _gridHeight = _itemHeight * 2 + _gap;
   static List<_Creator>? _cache;
   static DateTime? _cachedAt;
 
@@ -83,56 +87,74 @@ class _FeaturedCreatorsStripState extends State<FeaturedCreatorsStrip> {
             child: HomeSectionHeader(title: AppTexts.premiumFeaturedCreators),
           ),
           SizedBox(
-            height: 92,
+            height: _gridHeight,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
-              itemCount: _talkers.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemCount: (_talkers.length / 2).ceil(),
+              separatorBuilder: (_, __) => const SizedBox(width: _gap),
               itemBuilder: (context, index) {
-                final talker = _talkers[index];
-                return InkWell(
-                  onTap: () => widget.onOpen(talker.id),
-                  child: SizedBox(
-                    width: 72,
-                    child: Column(
-                      children: [
-                        ClipOval(
-                          child: SizedBox(
-                            width: 52,
-                            height: 52,
-                            child: talker.image.startsWith('http')
-                                ? CompactCachedImage(
-                                    imageUrl: talker.image,
-                                    width: 52,
-                                    height: 52,
-                                    preset: NetworkImagePreset.mini,
-                                  )
-                                : const ColoredBox(
-                                    color: Color(0x142A9D8F),
-                                    child: Icon(Icons.mic_rounded),
-                                  ),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          talker.name.isEmpty ? AppTexts.premium : talker.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: HomePageTheme.inkPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                final top = _talkers[index * 2];
+                final bottomIndex = index * 2 + 1;
+                final bottom = bottomIndex < _talkers.length
+                    ? _talkers[bottomIndex]
+                    : null;
+                return Column(
+                  children: [
+                    _creatorTile(top),
+                    const SizedBox(height: _gap),
+                    if (bottom != null)
+                      _creatorTile(bottom)
+                    else
+                      const SizedBox(width: _itemWidth, height: _itemHeight),
+                  ],
                 );
               },
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _creatorTile(_Creator talker) {
+    return InkWell(
+      onTap: () => widget.onOpen(talker.id),
+      child: SizedBox(
+        width: _itemWidth,
+        height: _itemHeight,
+        child: Column(
+          children: [
+            ClipOval(
+              child: SizedBox(
+                width: 52,
+                height: 52,
+                child: talker.image.startsWith('http')
+                    ? CompactCachedImage(
+                        imageUrl: talker.image,
+                        width: 52,
+                        height: 52,
+                        preset: NetworkImagePreset.mini,
+                      )
+                    : const ColoredBox(
+                        color: Color(0x142A9D8F),
+                        child: Icon(Icons.mic_rounded),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              talker.name.isEmpty ? AppTexts.premium : talker.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

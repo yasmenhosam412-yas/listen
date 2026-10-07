@@ -56,7 +56,7 @@
 				<key>CFBundleTypeRole</key>
 				<string>Editor</string>
 				<key>CFBundleURLName</key>
-				<string>com.yasmen.liste.paymob</string>
+				<string>com.yasmen.liste</string>
 				<key>CFBundleURLSchemes</key>
 				<array>
 					<string>liste</string>

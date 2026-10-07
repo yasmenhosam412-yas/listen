@@ -20,7 +20,7 @@ class QuranSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
       child: TextField(
         controller: controller,
         onChanged: onChanged,

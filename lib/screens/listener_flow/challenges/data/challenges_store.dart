@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
@@ -352,6 +354,142 @@ class ChallengesStore {
     }
   }
 
+  /// One head-to-head per UTC day: two random listeners, random target,
+  /// duration, and theme. Both are placed in an active challenge and notified.
+  Future<void> ensureDailyHeadToHead() async {
+    if ((FirebaseAuth.instance.currentUser?.uid ?? '').isEmpty) return;
+
+    final now = DateTime.now().toUtc();
+    final dayKey =
+        '${now.year.toString().padLeft(4, '0')}-'
+        '${now.month.toString().padLeft(2, '0')}-'
+        '${now.day.toString().padLeft(2, '0')}';
+    final dayRef = _firestore.collection('daily_head_to_head').doc(dayKey);
+
+    try {
+      final existing = await dayRef.get();
+      if (existing.exists) return;
+    } catch (_) {
+      return;
+    }
+
+    final pair = await _sampleTwoUsers();
+    if (pair == null) return;
+
+    const targets = [3, 5, 7];
+    const hoursOptions = [24, 72, 168];
+    const themes = ['classic', 'gold', 'night'];
+    final rng = Random();
+    final target = targets[rng.nextInt(targets.length)];
+    final durationHours = hoursOptions[rng.nextInt(hoursOptions.length)];
+    final theme = themes[rng.nextInt(themes.length)];
+    final id = const Uuid().v4();
+    final started = DateTime.now();
+    final ends = started.add(Duration(hours: durationHours));
+    final host = pair.$1;
+    final opponent = pair.$2;
+
+    String? createdId;
+    try {
+      createdId = await _firestore.runTransaction<String?>((tx) async {
+        final snap = await tx.get(dayRef);
+        if (snap.exists) return null;
+        tx.set(_col.doc(id), {
+          'hostId': host.id,
+          'hostName': host.name,
+          'hostImage': host.image,
+          'opponentId': opponent.id,
+          'opponentName': opponent.name,
+          'opponentImage': opponent.image,
+          'target': target,
+          'durationHours': durationHours,
+          'hostScore': 0,
+          'opponentScore': 0,
+          'hostEpisodeIds': <String>[],
+          'opponentEpisodeIds': <String>[],
+          'status': ChallengeStatus.active.name,
+          'winnerId': '',
+          'participantIds': [host.id, opponent.id],
+          'createdAt': Timestamp.fromDate(started),
+          'startedAt': Timestamp.fromDate(started),
+          'endsAt': Timestamp.fromDate(ends),
+          'theme': theme,
+          'daily': true,
+          'dayKey': dayKey,
+        });
+        tx.set(dayRef, {
+          'challengeId': id,
+          'hostId': host.id,
+          'opponentId': opponent.id,
+          'target': target,
+          'durationHours': durationHours,
+          'theme': theme,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        return id;
+      });
+    } catch (_) {
+      return;
+    }
+
+    if (createdId == null) return;
+    pushDailyHeadToHead(
+      challengeId: createdId,
+      hostId: host.id,
+      hostName: host.name,
+      opponentId: opponent.id,
+      opponentName: opponent.name,
+      target: target,
+      durationHours: durationHours,
+    );
+  }
+
+  Future<(_DailyUser, _DailyUser)?> _sampleTwoUsers() async {
+    final alphabet = '0123456789abcdef';
+    final rng = Random();
+    final seed = List.generate(
+      8,
+      (_) => alphabet[rng.nextInt(alphabet.length)],
+    ).join();
+
+    QuerySnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await _users
+          .orderBy(FieldPath.documentId)
+          .startAt([seed])
+          .limit(40)
+          .get();
+      if (snap.docs.length < 2) {
+        snap = await _users.orderBy(FieldPath.documentId).limit(40).get();
+      }
+    } catch (_) {
+      return null;
+    }
+
+    final users = <_DailyUser>[];
+    final seen = <String>{};
+    for (final doc in snap.docs) {
+      if (!seen.add(doc.id)) continue;
+      final data = doc.data();
+      final name = (data['username'] ?? '').toString().trim();
+      final email = (data['email'] ?? '').toString().trim();
+      final displayName = name.isNotEmpty
+          ? name
+          : (email.contains('@') ? email.split('@').first : '');
+      if (displayName.isEmpty) continue;
+      users.add(
+        _DailyUser(
+          id: doc.id,
+          name: displayName,
+          image: (data['image'] ?? '').toString(),
+        ),
+      );
+    }
+    if (users.length < 2) return null;
+    users.shuffle(rng);
+    return (users[0], users[1]);
+  }
+
   String _applyExpiry(
     Transaction tx,
     DocumentReference<Map<String, dynamic>> ref,
@@ -372,4 +510,16 @@ class ChallengesStore {
     });
     return winner;
   }
+}
+
+class _DailyUser {
+  const _DailyUser({
+    required this.id,
+    required this.name,
+    required this.image,
+  });
+
+  final String id;
+  final String name;
+  final String image;
 }

@@ -48,7 +48,7 @@ class HomeRepositoryImpl extends HomeRepository {
     bool forceRefresh = false,
   }) async {
     final String cacheKey =
-        "popular_podcasts_${lang}_${page}_$limitPerPage";
+        "egypt_podcasts_${lang}_${page}_$limitPerPage";
 
     if (!forceRefresh) {
       final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);

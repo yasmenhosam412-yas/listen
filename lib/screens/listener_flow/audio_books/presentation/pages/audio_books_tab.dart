@@ -255,27 +255,6 @@ class QuranTabState extends State<QuranTab> {
         backgroundColor: HomePageTheme.canvas,
         body: Stack(
           children: [
-            Positioned(
-              top: -90,
-              left: -50,
-              child: IgnorePointer(
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppColors.amber.withValues(
-                          alpha: HomePageTheme.isDark ? 0.22 : 0.2,
-                        ),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
             SafeArea(
               bottom: false,
               child: CustomScrollView(
@@ -287,45 +266,15 @@ class QuranTabState extends State<QuranTab> {
                   SliverToBoxAdapter(
                     child: QuranHeader(
                       surahCount: filteredSurahIndices.length,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => openQuranPremiumHub(
-                                context,
-                                reciter: _reciter,
-                                onSelectNew: widget.onSelectNew,
-                              ),
-                              icon: const Icon(Icons.workspace_premium_rounded),
-                              label: Text(
-                                AppTexts.premiumQuranTools,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: () => openQuranMushaf(
-                                context,
-                                reciter: _reciter,
-                                onSelectNew: widget.onSelectNew,
-                              ),
-                              icon: const Icon(Icons.auto_stories_rounded),
-                              label: Text(
-                                AppTexts.premiumMushafOpen,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ],
+                      onOpenTools: () => openQuranPremiumHub(
+                        context,
+                        reciter: _reciter,
+                        onSelectNew: widget.onSelectNew,
+                      ),
+                      onOpenMushaf: () => openQuranMushaf(
+                        context,
+                        reciter: _reciter,
+                        onSelectNew: widget.onSelectNew,
                       ),
                     ),
                   ),
@@ -351,7 +300,7 @@ class QuranTabState extends State<QuranTab> {
                   ),
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 4),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
                       child: Row(
                         children: [
                           Expanded(
@@ -395,7 +344,7 @@ class QuranTabState extends State<QuranTab> {
                     const SliverFillRemaining(child: QuranEmptyState())
                   else
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(20, 8, 20, listBottomPadding),
+                      padding: EdgeInsets.fromLTRB(16, 6, 16, listBottomPadding),
                       sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
                           (context, index) {
