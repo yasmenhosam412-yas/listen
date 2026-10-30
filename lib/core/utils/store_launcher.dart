@@ -12,6 +12,8 @@ const String reminderyPlayStorePackageId = 'com.yasmen.remindery';
 
 const String pocketlyPlayStorePackageId = 'com.yasmen.pocketly';
 
+const String playoPlayStorePackageId = 'com.yasmen.playo';
+
 final InAppReview _inAppReview = InAppReview.instance;
 
 Future<bool> requestListeStoreReview() async {
@@ -84,4 +86,8 @@ Future<bool> openReminderyOnPlayStore() {
 
 Future<bool> openPocketlyOnPlayStore() {
   return openAppOnPlayStore(pocketlyPlayStorePackageId);
+}
+
+Future<bool> openPlayoOnPlayStore() {
+  return openAppOnPlayStore(playoPlayStorePackageId);
 }

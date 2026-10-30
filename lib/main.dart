@@ -95,13 +95,6 @@ Future<void> _initDeferredServices() async {
   } catch (e) {
     if (kDebugMode) debugPrint('NotificationService.init failed: $e');
   }
-
-  // Ads paused while the app is fully free.
-  // try {
-  //   await AdsService.instance.init();
-  // } catch (e) {
-  //   if (kDebugMode) debugPrint('AdsService.init failed: $e');
-  // }
 }
 
 void main() async {

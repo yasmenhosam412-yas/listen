@@ -24,6 +24,7 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_greeting_header.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_pinned_toolbar.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_recommended_sections.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_talkers_section.dart';
@@ -652,6 +653,9 @@ class PodcastHomePageAllCategoriesState
                                   ),
                                 ),
                               ),
+                              const SliverToBoxAdapter(
+                                child: HomePlayoAd(),
+                              ),
                               SliverToBoxAdapter(
                                 child: CoachCompanionCard(
                                   userInterests: favedCats,
@@ -724,6 +728,12 @@ class PodcastHomePageAllCategoriesState
                               ),
                               const SliverToBoxAdapter(
                                 child: HomeSisterAppsAd(),
+                              ),
+                              SliverToBoxAdapter(
+                                child: HomeRecommendedSections(
+                                  reloadToken: _categoryReloadToken,
+                                  onSelected: _onPodcastSelected,
+                                ),
                               ),
                               SliverToBoxAdapter(
                                 child: HomeEgyptianSection(

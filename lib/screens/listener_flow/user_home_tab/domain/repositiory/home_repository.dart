@@ -48,6 +48,8 @@ abstract class HomeRepository {
 
   Future<Either<Failure, EpisodeModel?>> getPodcastEpisode(String uuid);
 
+  Future<Either<Failure, PodcastSeriesModel?>> getPodcastSeries(String uuid);
+
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,

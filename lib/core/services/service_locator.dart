@@ -88,20 +88,13 @@ import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_e
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
 import 'package:liste/core/services/elevenlabs_service.dart';
-import 'package:liste/screens/admin_flow/stories/data/data_sources/stories_remote_datasource.dart';
-import 'package:liste/screens/admin_flow/stories/data/data_sources/stories_remote_datasource_impl.dart';
-import 'package:liste/screens/admin_flow/stories/data/repositories/stories_repo_impl.dart';
-import 'package:liste/screens/admin_flow/stories/domain/repositories/stories_repo.dart';
-import 'package:liste/screens/admin_flow/stories/domain/usecases/generate_story_audio_usecase.dart';
-import 'package:liste/screens/admin_flow/stories/domain/usecases/get_stories_usecase.dart';
-import 'package:liste/screens/admin_flow/stories/domain/usecases/save_story_usecase.dart';
-import 'package:liste/screens/admin_flow/stories/presentation/controller/stories_bloc.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_category.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_by_genres.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_deep_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_series_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/get_search_history_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/remove_search_query_usecase.dart';
 import '../../screens/listener_flow/user_home_tab/domain/usecases/save_search_history_usecase.dart';
@@ -247,6 +240,7 @@ class ServiceLocator {
       () => SaveUserPlanUseCase(profileRepository: sl()),
     );
     sl.registerLazySingleton(() => GetPodcastEpisodeUseCase(sl()));
+    sl.registerLazySingleton(() => GetPodcastSeriesUseCase(sl()));
     sl.registerLazySingleton(
       () => GetPodcastByCategories(profileRepository: sl()),
     );
@@ -356,24 +350,6 @@ class ServiceLocator {
     sl.registerFactory(() => PublishBloc(sl(), sl()));
 
     sl.registerLazySingleton(() => ElevenLabsService(auth: sl()));
-    sl.registerLazySingleton<StoriesRemoteDatasource>(
-      () => StoriesRemoteDatasourceImpl(elevenLabsService: sl()),
-    );
-    sl.registerLazySingleton<StoriesRepo>(
-      () => StoriesRepoImpl(remoteDatasource: sl()),
-    );
-    sl.registerLazySingleton(() => GetStoriesUsecase(storiesRepo: sl()));
-    sl.registerLazySingleton(() => SaveStoryUsecase(storiesRepo: sl()));
-    sl.registerLazySingleton(
-      () => GenerateStoryAudioUsecase(storiesRepo: sl()),
-    );
-    sl.registerFactory(
-      () => StoriesBloc(
-        getStoriesUsecase: sl(),
-        saveStoryUsecase: sl(),
-        generateStoryAudioUsecase: sl(),
-      ),
-    );
   }
 
   /// Recovers from a corrupted Hive file (common reason users must clear app data).

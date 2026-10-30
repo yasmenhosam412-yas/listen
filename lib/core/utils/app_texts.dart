@@ -285,6 +285,10 @@ class AppTexts {
 
   static String get egyptianPodcasts => 'egyptian_podcasts'.tr();
 
+  static String get recommendedPodcasts => 'recommended_podcasts'.tr();
+
+  static String get recommendedEpisodes => 'recommended_episodes'.tr();
+
   static String get navWriters => 'nav_writers'.tr();
 
   static String get navProfile => 'nav_profile'.tr();
@@ -644,6 +648,12 @@ class AppTexts {
   static String get pocketlyBannerSubtitle => "pocketly_banner_subtitle".tr();
 
   static String get pocketlyBannerCta => "pocketly_banner_cta".tr();
+
+  static String get playoBannerTitle => "playo_banner_title".tr();
+
+  static String get playoBannerSubtitle => "playo_banner_subtitle".tr();
+
+  static String get playoBannerCta => "playo_banner_cta".tr();
 
   static String get switchToCreator => "switch_to_creator".tr();
 

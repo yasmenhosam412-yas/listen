@@ -8,4 +8,5 @@ class AppImages {
   static const String noImage = 'assets/icons/logo.png';
   static const String reminderyAppIcon = 'assets/icons/remindery.webp';
   static const String pocketlyAppIcon = 'assets/icons/pocketly.webp';
+  static const String playoAppIcon = 'assets/icons/playo.png';
 }

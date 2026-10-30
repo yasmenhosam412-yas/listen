@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
@@ -432,6 +433,38 @@ query GetPodcastEpisode(\$uuid: ID!) {
   }
 
   @override
+  Future<PodcastSeriesModel?> getPodcastSeries(String uuid) async {
+    const String query = """
+query GetPodcastSeries(\$uuid: ID!) {
+  getPodcastSeries(uuid: \$uuid) {
+    uuid
+    name
+    imageUrl
+    description
+    episodes(page: 1, limitPerPage: 25) {
+      uuid
+      name
+      imageUrl
+      audioUrl
+    }
+  }
+}
+""";
+
+    try {
+      final data = await _postGraphQL(query, {"uuid": uuid});
+      final series = data["getPodcastSeries"] as Map<String, dynamic>?;
+      if (series == null) return null;
+      return PodcastSeriesModel.fromJson(Map<String, dynamic>.from(series));
+    } catch (e) {
+      if (kDebugMode) {
+        print("HomeDataSource: Error fetching series $uuid: $e");
+      }
+      return null;
+    }
+  }
+
+  @override
   Future<void> saveLastListen(
     String uid,
     EpisodeModel episode,
@@ -447,8 +480,38 @@ query GetPodcastEpisode(\$uuid: ID!) {
         "duration": duration?.inMilliseconds,
         "updatedAt": FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      unawaited(_recordListenStat(uid, episode));
     } catch (e) {
       if (kDebugMode) print("Error saving last listen: $e");
+    }
+  }
+
+  /// One listen per user per episode, so progress updates do not inflate the count.
+  Future<void> _recordListenStat(String uid, EpisodeModel episode) async {
+    final episodeId = episode.uuid.trim();
+    if (uid.trim().isEmpty || episodeId.isEmpty) return;
+    final statRef = firestore.collection('listen_stats').doc(episodeId);
+    final listenerRef = statRef.collection('listeners').doc(uid);
+    try {
+      await firestore.runTransaction((tx) async {
+        final existing = await tx.get(listenerRef);
+        if (existing.exists) return;
+        tx.set(listenerRef, {
+          'uid': uid,
+          'at': FieldValue.serverTimestamp(),
+        });
+        tx.set(statRef, {
+          'episodeUuid': episodeId,
+          'title': episode.title,
+          'imageUrl': episode.imageUrl,
+          'podcastName': episode.podcastName,
+          'seriesId': (episode.userId ?? '').trim(),
+          'listens': FieldValue.increment(1),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      });
+    } catch (e) {
+      if (kDebugMode) print("Listen stat failed for $episodeId: $e");
     }
   }
 

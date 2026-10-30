@@ -228,6 +228,20 @@ class HomeRepositoryImpl extends HomeRepository {
   }
 
   @override
+  Future<Either<Failure, PodcastSeriesModel?>> getPodcastSeries(
+    String uuid,
+  ) async {
+    try {
+      final result = await remoteDataSource.getPodcastSeries(uuid);
+      return Right(result);
+    } on ServerFailure catch (failure) {
+      return Left(ServerFailure(failure.message));
+    } catch (e) {
+      return Left(failureFromException(e));
+    }
+  }
+
+  @override
   Future<Either<Failure, void>> saveLastListen(
     String uid,
     EpisodeModel lastEpisode,

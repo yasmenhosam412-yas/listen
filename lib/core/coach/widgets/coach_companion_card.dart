@@ -31,6 +31,7 @@ class CoachCompanionCard extends StatefulWidget {
 
   final List<String> userInterests;
   final List<PodcastSeriesModel> seriesList;
+
   /// In-app published / talker series to mix into coach playlists.
   final List<PodcastSeriesModel> publishedSeries;
   final String lang;
@@ -200,12 +201,12 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
     final pool = matched.isNotEmpty
         ? matched
         : widget.publishedSeries
-            .where(
-              (s) =>
-                  s.uuid.trim().isNotEmpty &&
-                  !seenSeries.contains(s.uuid.trim()),
-            )
-            .toList();
+              .where(
+                (s) =>
+                    s.uuid.trim().isNotEmpty &&
+                    !seenSeries.contains(s.uuid.trim()),
+              )
+              .toList();
     if (pool.isEmpty) return null;
     pool.shuffle(rnd);
     for (final series in pool) {
@@ -323,8 +324,7 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
     }
     final playable = [
       for (final item in playlist.items)
-        if (item.episode.hasPlayableMedia)
-          _withPlaybackSource(item.episode),
+        if (item.episode.hasPlayableMedia) _withPlaybackSource(item.episode),
     ];
     if (playable.isEmpty) {
       Toasts.displayToast(AppTexts.coachRecommendEmpty);
@@ -350,9 +350,9 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
 
     HapticFeedback.mediumImpact();
     context.read<CoachCubit>().beginPlaylist(
-          playlistId: playlist.id,
-          episodeIds: queue.map((e) => e.uuid).toList(),
-        );
+      playlistId: playlist.id,
+      episodeIds: queue.map((e) => e.uuid).toList(),
+    );
     widget.onPlay(start, queue);
   }
 
@@ -376,7 +376,8 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
         if (!state.loaded) return const SizedBox.shrink();
         final coach = _coachOf(state);
         final playlist = _playlist;
-        final categories = playlist?.categories.toList() ??
+        final categories =
+            playlist?.categories.toList() ??
             coach.recommendCategories(widget.userInterests);
         final categoryLabel = categories.isEmpty
             ? ''
@@ -387,169 +388,163 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  coach.secondary.withValues(
-                    alpha: HomePageTheme.isDark ? 0.35 : 0.95,
-                  ),
-                  coach.primary.withValues(
-                    alpha: HomePageTheme.isDark ? 0.28 : 0.2,
-                  ),
-                ],
-              ),
-              border: Border.all(color: coach.primary.withValues(alpha: 0.35)),
+              color: HomePageTheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: HomePageTheme.hairline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Header: avatar, title + hint, points.
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    CartoonCoachAvatar(character: coach, size: 78),
+                    CartoonCoachAvatar(character: coach, size: 52),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  state.hasCoach
-                                      ? AppTexts.coachCompanionHello(coach.name)
-                                      : AppTexts.coachPickTitle,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: HomePageTheme.inkPrimary,
-                                  ),
-                                ),
-                              ),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 420),
-                                transitionBuilder: (child, anim) {
-                                  return ScaleTransition(
-                                    scale: anim,
-                                    child: FadeTransition(
-                                      opacity: anim,
-                                      child: child,
-                                    ),
-                                  );
-                                },
-                                child: Container(
-                                  key: ValueKey('pts_${state.points}'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: coach.primary,
-                                    borderRadius: BorderRadius.circular(999),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: coach.primary
-                                            .withValues(alpha: 0.35),
-                                        blurRadius: 8,
-                                      ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    AppTexts.coachPointsShort(state.points),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                          Text(
+                            state.hasCoach
+                                ? AppTexts.coachCompanionHello(coach.name)
+                                : AppTexts.coachPickTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: HomePageTheme.inkPrimary,
+                            ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             state.hasCoach
                                 ? AppTexts.coachCompanionSuggestPlaylist(
                                     categoryLabel.isNotEmpty
                                         ? categoryLabel
                                         : (categories.isNotEmpty
-                                            ? categories.first.displayName
-                                            : ''),
+                                              ? categories.first.displayName
+                                              : ''),
                                     playlist?.length ?? _targetLength,
                                     CoachPointsStore.playlistPoints,
                                   )
                                 : AppTexts.coachPickHint,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
-                              height: 1.35,
+                              fontSize: 12.5,
+                              height: 1.3,
                               color: HomePageTheme.inkMuted,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (_finding)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
+                    const SizedBox(width: 8),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 320),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: Container(
+                        key: ValueKey('pts_${state.points}'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: coach.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          AppTexts.coachPointsShort(state.points),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                             color: coach.primary,
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            AppTexts.coachFindingPlaylist,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: HomePageTheme.inkMuted,
-                            ),
+                      ),
+                    ),
+                  ],
+                ),
+                // Playlist / loading.
+                if (_finding) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: coach.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          AppTexts.coachFindingPlaylist,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: HomePageTheme.inkMuted,
                           ),
                         ),
-                      ],
-                    ),
-                  )
-                else if (playlist != null && playlist.items.isNotEmpty)
+                      ),
+                    ],
+                  ),
+                ] else if (playlist != null && playlist.items.isNotEmpty) ...[
+                  const SizedBox(height: 14),
                   _PlaylistPreview(
                     playlist: playlist,
                     coach: coach,
-                    onSelectEpisode: _finding
-                        ? null
-                        : (episode) => _listenPlaylist(startFrom: episode),
+                    onSelectEpisode: (episode) =>
+                        _listenPlaylist(startFrom: episode),
                   ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                ],
+                const SizedBox(height: 14),
+                // Actions: one primary button, two quiet text actions.
+                Row(
                   children: [
-                    _CoachActionChip(
-                      label: AppTexts.coachStartPlaylist,
-                      color: coach.primary,
-                      onTap: _finding ? null : _listenPlaylist,
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _finding ? null : _listenPlaylist,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: coach.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          AppTexts.coachStartPlaylist,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
-                    _CoachActionChip(
-                      label: AppTexts.coachAnotherPick,
-                      color: coach.accent,
-                      foreground: Colors.black87,
-                      onTap: _finding ? null : () => _findPlaylist(),
+                    const SizedBox(width: 6),
+                    IconButton(
+                      tooltip: AppTexts.coachAnotherPick,
+                      onPressed: _finding ? null : () => _findPlaylist(),
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        color: HomePageTheme.inkMuted,
+                      ),
                     ),
                     if (widget.onWriteReflection != null)
-                      _CoachActionChip(
-                        label: AppTexts.coachWriteUnderstanding,
-                        color: HomePageTheme.surfaceMuted,
-                        foreground: HomePageTheme.inkPrimary,
-                        onTap: widget.onWriteReflection,
+                      IconButton(
+                        tooltip: AppTexts.coachWriteUnderstanding,
+                        onPressed: widget.onWriteReflection,
+                        icon: Icon(
+                          Icons.edit_note_rounded,
+                          color: HomePageTheme.inkMuted,
+                        ),
                       ),
                   ],
                 ),
@@ -575,169 +570,83 @@ class _PlaylistPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: HomePageTheme.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: HomePageTheme.hairline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                AppTexts.coachPlaylistForYou,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: coach.primary,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                AppTexts.coachPlaylistCount(playlist.length),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: HomePageTheme.inkMuted,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 72,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: playlist.items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final item = playlist.items[index];
-                final cover = item.coverUrl;
-                final title = plainEpisodeTitle(item.episode.title);
-                final canPlay = onSelectEpisode != null &&
-                    item.episode.hasPlayableMedia;
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: playlist.items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final item = playlist.items[index];
+          final cover = item.coverUrl;
+          final title = plainEpisodeTitle(item.episode.title);
+          final canPlay =
+              onSelectEpisode != null && item.episode.hasPlayableMedia;
 
-                return Material(
-                  color: HomePageTheme.canvas.withValues(alpha: 0.65),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    onTap: canPlay
-                        ? () => onSelectEpisode!(item.episode)
-                        : null,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Opacity(
-                      opacity: canPlay || onSelectEpisode == null ? 1 : 0.5,
-                      child: SizedBox(
-                        width: 158,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: cover.isNotEmpty
-                                    ? CompactCachedImage(
-                                        imageUrl: cover,
-                                        width: 52,
-                                        height: 52,
-                                        fit: BoxFit.cover,
-                                      )
-                                    : Container(
-                                        width: 52,
-                                        height: 52,
-                                        color: coach.primary
-                                            .withValues(alpha: 0.2),
-                                        child: Icon(
-                                          Icons.headphones_rounded,
-                                          color: coach.primary,
-                                        ),
-                                      ),
+          return InkWell(
+            onTap: canPlay ? () => onSelectEpisode!(item.episode) : null,
+            borderRadius: BorderRadius.circular(12),
+            child: Opacity(
+              opacity: canPlay ? 1 : 0.5,
+              child: SizedBox(
+                width: 170,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: cover.isNotEmpty
+                          ? CompactCachedImage(
+                              imageUrl: cover,
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                            )
+                          : Container(
+                              width: 56,
+                              height: 56,
+                              color: coach.primary.withValues(alpha: 0.14),
+                              child: Icon(
+                                Icons.headphones_rounded,
+                                color: coach.primary,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      '${index + 1}. $title',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: HomePageTheme.inkPrimary,
-                                      ),
-                                    ),
-                                    Text(
-                                      item.category.displayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: HomePageTheme.inkMuted,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                            ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.25,
+                              color: HomePageTheme.inkPrimary,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.category.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: HomePageTheme.inkMuted,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CoachActionChip extends StatelessWidget {
-  const _CoachActionChip({
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.foreground = Colors.white,
-  });
-
-  final String label;
-  final Color color;
-  final Color foreground;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: color,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Opacity(
-          opacity: onTap == null ? 0.55 : 1,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: foreground,
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

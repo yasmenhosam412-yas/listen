@@ -33,6 +33,8 @@ abstract class HomeDataSource {
   });
 
   Future<EpisodeModel?> getPodcastEpisode(String uuid);
+
+  Future<PodcastSeriesModel?> getPodcastSeries(String uuid);
   Future<EpisodeModel?> getPodcastDeep(String uid,String type,String channelId);
 
   Future<void> saveLastListen(

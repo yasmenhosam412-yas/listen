@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rawi recommendations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,620;9..144,760&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --canvas: #f4f0e8;
+      --surface: #fffbf6;
+      --ink: #1a1714;
+      --muted: #7a7268;
+      --line: #e6dfd4;
+      --blue: #2172b3;
+      --blue-soft: #e7f3fb;
+      --danger: #9b3b32;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: "IBM Plex Sans", sans-serif;
+    }
+    header, main { width: min(1080px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 28px 0 8px; }
+    h1 {
+      margin: 0;
+      font-family: Fraunces, serif;
+      font-size: 34px;
+      letter-spacing: -0.04em;
+    }
+    .lede { margin: 8px 0 0; color: var(--muted); max-width: 62ch; line-height: 1.45; }
+    .auth {
+      margin-top: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, button {
+      font: inherit;
+      border-radius: 10px;
+    }
+    input {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 10px 12px;
+      min-width: 0;
+    }
+    button {
+      border: 0;
+      background: var(--blue);
+      color: white;
+      padding: 10px 14px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button.ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    button.danger { background: transparent; color: var(--danger); border: 1px solid #efd2ce; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .status { min-height: 1.3em; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+    .status.error { color: var(--danger); }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 18px 0 48px;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+    }
+    h2 { margin: 0 0 4px; font-size: 18px; }
+    .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+    form { display: flex; gap: 8px; }
+    form input { flex: 1; }
+    ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+    li {
+      display: grid;
+      grid-template-columns: 56px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 8px;
+    }
+    img, .ph {
+      width: 56px;
+      height: 56px;
+      border-radius: 10px;
+      object-fit: cover;
+      background: var(--blue-soft);
+    }
+    .ph { display: grid; place-items: center; color: var(--blue); font-weight: 700; }
+    .name { font-weight: 700; }
+    .meta { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
+    .desc {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 4px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .actions { display: grid; gap: 6px; }
+    .actions button { padding: 6px 8px; font-size: 12px; }
+    .span-2 { grid-column: 1 / -1; }
+    .stats-head, .block-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 12px; }
+    .stat-list { display: grid; gap: 8px; margin-top: 10px; }
+    .stat-row {
+      display: grid;
+      grid-template-columns: 28px 44px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 8px;
+    }
+    .stat-row img, .stat-row .ph { width: 44px; height: 44px; }
+    .rank { font-weight: 700; color: var(--blue); text-align: center; }
+    .count { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .uuid-line {
+      margin-top: 3px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .empty { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+    @media (max-width: 800px) {
+      main, .stats-grid { grid-template-columns: 1fr; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Recommendations</h1>
+    <p class="lede">Paste any Taddy podcast or episode id. The home screen reads this list and shows it as Recommended podcasts and Recommended episodes.</p>
+    <div class="auth">
+      <input id="email" type="email" placeholder="Email" autocomplete="username">
+      <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+      <button id="sign-in" type="button">Sign in</button>
+      <button id="sign-out" class="ghost" type="button" hidden>Sign out</button>
+      <span id="who"></span>
+    </div>
+    <p id="status" class="status"></p>
+  </header>
+  <main>
+    <section>
+      <h2>Recommended podcasts</h2>
+      <p class="hint">Series id, for example e416588b-7607-4fdd-bac5-f30152136350</p>
+      <form id="podcast-form">
+        <input id="podcast-id" placeholder="Podcast series id" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <ul id="podcasts"></ul>
+    </section>
+    <section>
+      <h2>Recommended episodes</h2>
+      <p class="hint">Episode id, for example bf2b0457-b51a-4327-80cc-1ae156371b0d</p>
+      <form id="episode-form">
+        <input id="episode-id" placeholder="Episode id" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+      <ul id="episodes"></ul>
+    </section>
+    <section class="span-2">
+      <div class="stats-head">
+        <h2>Listening stats</h2>
+        <button id="refresh-stats" class="ghost" type="button">Refresh</button>
+      </div>
+      <p class="hint">Most listened podcasts, and the episodes behind them. Each episode row includes its id.</p>
+      <p id="stats-status" class="status"></p>
+      <div class="stats-grid">
+        <div>
+          <h3>Most listened podcasts</h3>
+          <div id="top-podcasts" class="stat-list"></div>
+        </div>
+        <div>
+          <h3>Most listened episodes</h3>
+          <div id="top-episodes" class="stat-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCm3PxZx7C3e55OkAtsceuOt_VpUwR5DiA",
+      authDomain: "liste-2556d.firebaseapp.com",
+      projectId: "liste-2556d",
+      storageBucket: "liste-2556d.firebasestorage.app",
+      messagingSenderId: "844840467225",
+      appId: "1:844840467225:web:b68aef15d47f422027a388"
+    };
+    const taddyKeys = [
+      { apiKey: "c034aedfa9d53a0dfb496b858ad3eb44193e5a3235b09894869a6b0c35879c45ecf26a8556b01e539a24115efcddbbd5f7", userId: "3419" },
+      { apiKey: "1ca2ca56da5aa9f213f1437d14851d00a4b4edbdf9941d3777ce6ace7f17732ea11767735465ac30290c06c2ff996eed44", userId: "3469" },
+      { apiKey: "6f6c524795a05913750282bffaff0dfa8c59651cc1f965b2883888c472d61546640f090ba999813a616c7b0ca10631332f", userId: "3470" },
+      { apiKey: "d5e9e9d1c1b372286276ea5c340521c850979190b7dd15080c6af26be2cfd8282ed3d729d0a8ff56f64c9ecce5828120df", userId: "3471" }
+    ];
+    const docRefPath = ["app_config", "home_recommendations"];
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const docRef = db.collection(docRefPath[0]).doc(docRefPath[1]);
+
+    const state = { podcasts: [], episodes: [] };
+    const statusEl = document.getElementById("status");
+
+    function setStatus(message, isError) {
+      statusEl.textContent = message || "";
+      statusEl.classList.toggle("error", Boolean(isError));
+    }
+
+    function idsFrom(raw) {
+      const found = String(raw || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi);
+      if (found && found.length) return [...new Set(found.map((id) => id.toLowerCase()))];
+      const single = String(raw || "").trim();
+      return single ? [single] : [];
+    }
+
+    async function graphql(query, variables) {
+      let lastError = "Could not reach Taddy.";
+      for (const key of taddyKeys) {
+        const response = await fetch("https://api.taddy.org/graphql", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-USER-ID": key.userId,
+            "X-API-KEY": key.apiKey
+          },
+          body: JSON.stringify({ query, variables })
+        });
+        const body = await response.json();
+        const message = JSON.stringify(body.errors || body);
+        if (body.data) return body.data;
+        lastError = message;
+        if (!message.includes("API_RATE_LIMIT_EXCEEDED")) break;
+      }
+      throw new Error(lastError);
+    }
+
+    async function fetchSeries(uuid) {
+      const data = await graphql(`
+        query GetPodcastSeries($uuid: ID!) {
+          getPodcastSeries(uuid: $uuid) {
+            uuid
+            name
+            imageUrl
+            description
+            episodes(page: 1, limitPerPage: 25) {
+              uuid
+              name
+              imageUrl
+              audioUrl
+            }
+          }
+        }
+      `, { uuid });
+      const series = data.getPodcastSeries;
+      if (!series || !series.uuid) throw new Error("No podcast found for that id.");
+      return {
+        uuid: series.uuid,
+        name: series.name || "Untitled podcast",
+        imageUrl: series.imageUrl || "",
+        description: strip(series.description || ""),
+        detail: (series.episodes || []).length + " episodes loaded"
+      };
+    }
+
+    async function fetchEpisode(uuid) {
+      const data = await graphql(`
+        query GetPodcastEpisode($uuid: ID!) {
+          getPodcastEpisode(uuid: $uuid) {
+            uuid
+            name
+            imageUrl
+            description
+            audioUrl
+          }
+        }
+      `, { uuid });
+      const episode = data.getPodcastEpisode;
+      if (!episode || !episode.uuid) throw new Error("No episode found for that id.");
+      return {
+        uuid: episode.uuid,
+        name: episode.name || "Untitled episode",
+        imageUrl: episode.imageUrl || "",
+        description: strip(episode.description || ""),
+        detail: episode.audioUrl ? "Audio ready" : "No audio url"
+      };
+    }
+
+    function strip(value) {
+      return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    function renderList(listId, items, kind) {
+      const root = document.getElementById(listId);
+      root.replaceChildren();
+      items.forEach((item, index) => {
+        const li = document.createElement("li");
+        const visual = item.imageUrl
+          ? Object.assign(document.createElement("img"), { src: item.imageUrl, alt: "" })
+          : Object.assign(document.createElement("div"), { className: "ph", textContent: "♪" });
+        const copy = document.createElement("div");
+        copy.innerHTML = "";
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = item.name || "Loading…";
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = item.detail ? item.uuid + " · " + item.detail : item.uuid;
+        const desc = document.createElement("div");
+        desc.className = "desc";
+        desc.textContent = item.description || "";
+        copy.append(name, meta, desc);
+        const actions = document.createElement("div");
+        actions.className = "actions";
+        actions.append(
+          moveButton("Up", index > 0, () => move(kind, index, -1)),
+          moveButton("Down", index < items.length - 1, () => move(kind, index, 1)),
+          moveButton("Remove", true, () => remove(kind, item.uuid), true)
+        );
+        li.append(visual, copy, actions);
+        root.append(li);
+      });
+    }
+
+    function moveButton(label, enabled, onClick, danger) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.className = danger ? "danger" : "ghost";
+      button.disabled = !enabled;
+      button.addEventListener("click", onClick);
+      return button;
+    }
+
+    function render() {
+      renderList("podcasts", state.podcasts, "podcasts");
+      renderList("episodes", state.episodes, "episodes");
+    }
+
+    async function save() {
+      await docRef.set({
+        podcastIds: state.podcasts.map((item) => item.uuid),
+        episodeIds: state.episodes.map((item) => item.uuid),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+
+    async function move(kind, index, delta) {
+      const list = state[kind];
+      const next = index + delta;
+      const [item] = list.splice(index, 1);
+      list.splice(next, 0, item);
+      render();
+      try {
+        await save();
+        setStatus("Order saved.");
+      } catch (error) {
+        setStatus(error.message || "Could not save.", true);
+      }
+    }
+
+    async function remove(kind, uuid) {
+      state[kind] = state[kind].filter((item) => item.uuid !== uuid);
+      render();
+      try {
+        await save();
+        setStatus("Removed.");
+      } catch (error) {
+        setStatus(error.message || "Could not save.", true);
+      }
+    }
+
+    async function add(kind, raw) {
+      const ids = idsFrom(raw);
+      if (!ids.length) {
+        setStatus("Paste a podcast or episode id.", true);
+        return;
+      }
+      const fetchItem = kind === "podcasts" ? fetchSeries : fetchEpisode;
+      for (const id of ids) {
+        if (state[kind].some((item) => item.uuid === id)) continue;
+        setStatus("Loading " + id + "…");
+        const item = await fetchItem(id);
+        state[kind].push(item);
+      }
+      render();
+      await save();
+      setStatus("Saved. It will show on the home screen.");
+    }
+
+    async function hydrate(ids, fetchItem) {
+      const items = [];
+      for (const id of ids) {
+        try {
+          items.push(await fetchItem(id));
+        } catch (_) {
+          items.push({ uuid: id, name: "Could not load", imageUrl: "", description: "", detail: "" });
+        }
+      }
+      return items;
+    }
+
+    docRef.onSnapshot(async (snap) => {
+      const data = snap.data() || {};
+      const podcastIds = Array.isArray(data.podcastIds) ? data.podcastIds.map(String) : [];
+      const episodeIds = Array.isArray(data.episodeIds) ? data.episodeIds.map(String) : [];
+      const same = (left, right) => left.map((item) => item.uuid).join("|") === right.join("|");
+      if (!same(state.podcasts, podcastIds)) {
+        state.podcasts = await hydrate(podcastIds, fetchSeries);
+      }
+      if (!same(state.episodes, episodeIds)) {
+        state.episodes = await hydrate(episodeIds, fetchEpisode);
+      }
+      render();
+    }, (error) => setStatus(error.message || "Could not read recommendations.", true));
+
+    document.getElementById("podcast-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = document.getElementById("podcast-id");
+      try {
+        await add("podcasts", input.value);
+        input.value = "";
+      } catch (error) {
+        setStatus(error.message || "Could not add that podcast.", true);
+      }
+    });
+
+    document.getElementById("episode-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const input = document.getElementById("episode-id");
+      try {
+        await add("episodes", input.value);
+        input.value = "";
+      } catch (error) {
+        setStatus(error.message || "Could not add that episode.", true);
+      }
+    });
+
+    document.getElementById("sign-in").addEventListener("click", async () => {
+      try {
+        await auth.signInWithEmailAndPassword(
+          document.getElementById("email").value.trim(),
+          document.getElementById("password").value
+        );
+        setStatus("Signed in.");
+      } catch (error) {
+        setStatus(error.message || "Sign in failed.", true);
+      }
+    });
+
+    document.getElementById("sign-out").addEventListener("click", () => auth.signOut());
+
+    auth.onAuthStateChanged((user) => {
+      document.getElementById("who").textContent = user ? user.email || "Signed in" : "Sign in to save";
+      document.getElementById("sign-out").hidden = !user;
+      if (user) loadStats();
+    });
+
+    document.getElementById("refresh-stats").addEventListener("click", () => loadStats());
+
+    function statsStatus(message, isError) {
+      const el = document.getElementById("stats-status");
+      el.textContent = message || "";
+      el.classList.toggle("error", Boolean(isError));
+    }
+
+    function asCount(value) {
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function rememberEpisode(map, partial, listens) {
+      const uuid = String(partial.uuid || "").trim();
+      const amount = asCount(listens);
+      if (!uuid || amount <= 0) return;
+      const current = map.get(uuid) || {
+        uuid,
+        title: "",
+        imageUrl: "",
+        podcastName: "",
+        seriesId: "",
+        listens: 0
+      };
+      if (partial.title) current.title = partial.title;
+      if (partial.imageUrl) current.imageUrl = partial.imageUrl;
+      if (partial.podcastName) current.podcastName = partial.podcastName;
+      if (partial.seriesId) current.seriesId = partial.seriesId;
+      current.listens = Math.max(current.listens, amount);
+      map.set(uuid, current);
+    }
+
+    async function loadStats() {
+      statsStatus("Loading listen counts…");
+      const episodes = new Map();
+      const notes = [];
+
+      try {
+        const snap = await db.collection("listen_stats").get();
+        snap.forEach((doc) => {
+          const data = doc.data() || {};
+          rememberEpisode(episodes, {
+            uuid: data.episodeUuid || doc.id,
+            title: data.title,
+            imageUrl: data.imageUrl,
+            podcastName: data.podcastName,
+            seriesId: data.seriesId
+          }, data.listens);
+        });
+      } catch (error) {
+        notes.push(error.message || "Could not read listen stats.");
+      }
+
+      const recentByEpisode = new Map();
+      try {
+        const snap = await db.collection("last_listen").get();
+        snap.forEach((doc) => {
+          const episode = (doc.data() || {}).episode || {};
+          const uuid = String(episode.uuid || "").trim();
+          if (!uuid) return;
+          recentByEpisode.set(uuid, (recentByEpisode.get(uuid) || 0) + 1);
+          const existing = episodes.get(uuid);
+          if (!existing) {
+            rememberEpisode(episodes, {
+              uuid,
+              title: episode.title || episode.name,
+              imageUrl: episode.imageUrl,
+              podcastName: episode.podcastName,
+              seriesId: episode.userId
+            }, 1);
+          } else if (!existing.title && (episode.title || episode.name)) {
+            existing.title = episode.title || episode.name;
+          }
+        });
+        recentByEpisode.forEach((count, uuid) => {
+          const current = episodes.get(uuid);
+          if (current) current.listens = Math.max(current.listens, count);
+        });
+      } catch (error) {
+        notes.push(error.message || "Could not read recent listens.");
+      }
+
+      try {
+        const snap = await db.collectionGroup("episodes_published").get();
+        snap.forEach((doc) => {
+          const data = doc.data() || {};
+          const stats = data.stats || {};
+          const listens = Math.max(
+            asCount(data.listeners_count),
+            asCount(stats.listeners_count)
+          );
+          const seriesId = doc.ref.parent.parent ? doc.ref.parent.parent.id : (data.userId || "");
+          rememberEpisode(episodes, {
+            uuid: data.uuid || doc.id,
+            title: data.title || data.name,
+            imageUrl: data.imageUrl,
+            podcastName: data.podcastName || data.seriesTitle || "",
+            seriesId
+          }, listens);
+        });
+      } catch (error) {
+        notes.push(error.message || "Could not read published episode counts.");
+      }
+
+      const rankedEpisodes = [...episodes.values()]
+        .filter((item) => item.listens > 0)
+        .sort((a, b) => b.listens - a.listens || a.title.localeCompare(b.title))
+        .slice(0, 15);
+
+      const podcasts = new Map();
+      for (const episode of episodes.values()) {
+        const key = episode.seriesId || episode.podcastName || "unknown";
+        const current = podcasts.get(key) || {
+          id: episode.seriesId,
+          name: episode.podcastName || episode.seriesId || "Untitled podcast",
+          imageUrl: episode.imageUrl,
+          listens: 0
+        };
+        if (episode.podcastName) current.name = episode.podcastName;
+        if (!current.imageUrl && episode.imageUrl) current.imageUrl = episode.imageUrl;
+        if (!current.id && episode.seriesId) current.id = episode.seriesId;
+        current.listens += episode.listens;
+        podcasts.set(key, current);
+      }
+      const rankedPodcasts = [...podcasts.values()]
+        .filter((item) => item.listens > 0 && item.name !== "unknown")
+        .sort((a, b) => b.listens - a.listens || a.name.localeCompare(b.name))
+        .slice(0, 15);
+
+      const names = new Map();
+      await Promise.all(rankedPodcasts.map(async (podcast) => {
+        if (!podcast.id) return;
+        const named = podcast.name && podcast.name !== podcast.id && podcast.name !== "Untitled podcast";
+        if (named) {
+          names.set(podcast.id, podcast.name);
+          return;
+        }
+        try {
+          const doc = await db.collection("podcasts").doc(podcast.id).get();
+          const name = String((doc.data() || {}).podcastName || "").trim();
+          if (!name) return;
+          podcast.name = name;
+          names.set(podcast.id, name);
+        } catch (_) {}
+      }));
+      for (const episode of rankedEpisodes) {
+        if (!episode.podcastName && episode.seriesId && names.has(episode.seriesId)) {
+          episode.podcastName = names.get(episode.seriesId);
+        }
+      }
+
+      renderStats("top-podcasts", rankedPodcasts, "podcast");
+      renderStats("top-episodes", rankedEpisodes, "episode");
+      if (!rankedEpisodes.length && !rankedPodcasts.length) {
+        statsStatus(notes[0] || "No listens recorded yet.", Boolean(notes.length));
+      } else {
+        statsStatus(notes.length ? "Showing the counts that could be read." : "");
+      }
+    }
+
+    function renderStats(rootId, items, kind) {
+      const root = document.getElementById(rootId);
+      root.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty";
+        empty.textContent = "Nothing here yet.";
+        root.append(empty);
+        return;
+      }
+      items.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "stat-row";
+        const rank = document.createElement("div");
+        rank.className = "rank";
+        rank.textContent = String(index + 1);
+        const visual = item.imageUrl
+          ? Object.assign(document.createElement("img"), { src: item.imageUrl, alt: "" })
+          : Object.assign(document.createElement("div"), { className: "ph", textContent: String(index + 1) });
+        const copy = document.createElement("div");
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = kind === "episode"
+          ? (item.title || "Untitled episode")
+          : (item.name || "Untitled podcast");
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = kind === "episode"
+          ? (item.podcastName || item.seriesId || "")
+          : (item.id || "");
+        copy.append(name, meta);
+        if (kind === "episode") {
+          const uuid = document.createElement("div");
+          uuid.className = "uuid-line";
+          uuid.textContent = item.uuid;
+          copy.append(uuid);
+        }
+        const side = document.createElement("div");
+        side.className = "actions";
+        const count = document.createElement("div");
+        count.className = "count";
+        count.textContent = item.listens + (item.listens === 1 ? " listen" : " listens");
+        side.append(count);
+        if (kind === "episode") {
+          side.append(moveButton("Copy id", true, () => navigator.clipboard.writeText(item.uuid)));
+          side.append(moveButton("Recommend", true, () => add("episodes", item.uuid).catch((error) => {
+            setStatus(error.message || "Could not add that episode.", true);
+          })));
+        } else if (item.id) {
+          side.append(moveButton("Recommend", true, () => add("podcasts", item.id).catch((error) => {
+            setStatus(error.message || "Could not add that podcast.", true);
+          })));
+        }
+        row.append(rank, visual, copy, side);
+        root.append(row);
+      });
+    }
+  </script>
+</body>
+</html>

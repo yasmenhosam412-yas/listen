@@ -18,8 +18,6 @@ import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/pages/podcast_details.dart';
 import 'package:liste/screens/talker_flow/talker_home.dart';
 import 'package:lottie/lottie.dart';
-import '../../screens/admin_flow/stories/presentation/controller/stories_bloc.dart';
-import '../../screens/admin_flow/stories/presentation/pages/admin_stories_screen.dart';
 import '../../screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import '../../screens/on_boarding/splash_loading.dart';
 import '../../screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -324,18 +322,6 @@ class AppRouter {
         name: Routes.premium,
         pageBuilder: (context, state) =>
             _slideTransition(state, child: const PremiumInfoScreen()),
-      ),
-      GoRoute(
-        path: Routes.adminStories,
-        name: Routes.adminStories,
-        pageBuilder: (context, state) => _slideTransition(
-          state,
-          child: BlocProvider(
-            create: (context) =>
-                sl<StoriesBloc>()..add(const LoadStoriesEvent()),
-            child: const AdminStoriesScreen(),
-          ),
-        ),
       ),
     ],
   );
