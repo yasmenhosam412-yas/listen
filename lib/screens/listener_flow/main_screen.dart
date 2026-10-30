@@ -36,7 +36,6 @@ import 'package:liste/screens/listener_flow/clubs/club_discussion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_clubs.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/screens/fav_screen.dart';
-import 'package:liste/screens/listener_flow/writers_tab/presentation/writers_tab.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/user_progress_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/save_lastlisten_usecase.dart';
@@ -59,7 +58,6 @@ class MainScreenListener extends StatefulWidget {
   final String? episodeId;
   final String? type;
   final String? channelId;
-  final String? articleId;
   final String? open;
   final String? clubId;
 
@@ -69,7 +67,6 @@ class MainScreenListener extends StatefulWidget {
     this.episodeId,
     this.type,
     this.channelId,
-    this.articleId,
     this.open,
     this.clubId,
   });
@@ -80,8 +77,8 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final List<bool> _tabEverOpened = [true, false, false, false, false];
-  final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
+  final List<bool> _tabEverOpened = [true, false, false, false];
+  final List<Widget?> _tabPageCache = List<Widget?>.filled(4, null);
   final GlobalKey<PodcastHomePageAllCategoriesState> _homeTabKey =
       GlobalKey<PodcastHomePageAllCategoriesState>();
   final GlobalKey<QuranTabState> _quranTabKey = GlobalKey<QuranTabState>();
@@ -132,21 +129,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
     return id;
   }
 
-  String? get _deeplinkArticleId {
-    final id = widget.articleId?.trim();
-    if (id == null || id.isEmpty) return null;
-    return id;
-  }
-
   @override
   void initState() {
     super.initState();
-
-    final articleId = _deeplinkArticleId;
-    if (articleId != null) {
-      currentIndex = 1;
-      _tabEverOpened[1] = true;
-    }
 
     WidgetsBinding.instance.addObserver(this);
     _listenToAudioHandler();
@@ -213,17 +198,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
           channelId: widget.channelId ?? "",
         ),
       );
-    }
-    final newArticle = _deeplinkArticleId;
-    final prevArticle = oldWidget.articleId?.trim();
-    final prevArticleId =
-        (prevArticle == null || prevArticle.isEmpty) ? null : prevArticle;
-    if (newArticle != null && newArticle != prevArticleId) {
-      setState(() {
-        currentIndex = 1;
-        _tabEverOpened[1] = true;
-        _tabPageCache[1] = null;
-      });
     }
     if (widget.open == 'challenges' && oldWidget.open != 'challenges') {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -312,7 +286,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
       _homeTabKey.currentState?.scrollToTop();
       return;
     }
-    if (index == 2) {
+    if (index == 1) {
       _quranTabKey.currentState?.scrollToTop();
     }
   }
@@ -331,8 +305,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
           favedCats: widget.categories,
         );
       case 1:
-        return WritersTab(openArticleId: widget.articleId);
-      case 2:
         return QuranTab(
           key: _quranTabKey,
           onSelectNew: _onSelectNewPodcast,
@@ -342,12 +314,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
             return quranSurahNumber(current);
           },
         );
-      case 3:
+      case 2:
         return FavScreen(onSelectNew: _onSelectNewPodcast);
-      case 4:
+      case 3:
         return ListenerProfilePage(
           onSelectNew: _onSelectNewPodcast,
-          onOpenFavourites: () => changeTap(3),
+          onOpenFavourites: () => changeTap(2),
         );
       default:
         return const SizedBox.shrink();
@@ -1318,7 +1290,6 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 _tabSlot(1),
                 _tabSlot(2),
                 _tabSlot(3),
-                _tabSlot(4),
               ],
             ),
             if (showMiniPlayer && currentPodcast != null)

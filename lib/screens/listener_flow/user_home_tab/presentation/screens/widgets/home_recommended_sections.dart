@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
-import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/usecases/get_podcast_episode_usecase.dart';
@@ -271,11 +270,15 @@ class _PodcastPoster extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      CompactCachedImage(
-                        imageUrl: imageUrl,
-                        width: _PodcastRail._cover,
-                        height: _PodcastRail._cover,
-                        preset: NetworkImagePreset.thumb,
+                      ColoredBox(
+                        color: HomePageTheme.surface,
+                        child: CompactCachedImage(
+                          imageUrl: imageUrl,
+                          width: _PodcastRail._cover,
+                          height: _PodcastRail._cover,
+                          fit: BoxFit.contain,
+                          constrain: false,
+                        ),
                       ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
@@ -351,7 +354,7 @@ class _EpisodeRail extends StatelessWidget {
             accent: AppColors.primary,
           ),
           SizedBox(
-            height: 96,
+            height: 112,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,
@@ -451,11 +454,15 @@ class _EpisodeTicket extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: CompactCachedImage(
-                  imageUrl: imageUrl,
-                  width: 72,
-                  height: 72,
-                  preset: NetworkImagePreset.thumb,
+                child: ColoredBox(
+                  color: HomePageTheme.surface,
+                  child: CompactCachedImage(
+                    imageUrl: imageUrl,
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.contain,
+                    constrain: false,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -466,11 +473,11 @@ class _EpisodeTicket extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      maxLines: 2,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        height: 1.2,
+                        fontSize: 14,
+                        height: 1.25,
                         fontWeight: FontWeight.w800,
                         color: HomePageTheme.inkPrimary,
                       ),

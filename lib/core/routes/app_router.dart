@@ -150,7 +150,6 @@ class AppRouter {
                   episodeId: episodeId,
                   type: type,
                   channelId: channelId,
-                  articleId: articleId,
                   open: open,
                   clubId: clubId,
                 ),
@@ -203,11 +202,10 @@ class AppRouter {
         path: Routes.talkerHome,
         name: Routes.talkerHome,
         pageBuilder: (context, state) {
-          final writerMode = state.queryParameters['mode'] == 'writer';
           return _slideTransition(
             state,
-            child: HomeUpgradeAlert(
-              child: TalkerHome(startAsWriter: writerMode),
+            child: const HomeUpgradeAlert(
+              child: TalkerHome(),
             ),
           );
         },

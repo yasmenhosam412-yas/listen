@@ -16,6 +16,7 @@ class CompactCachedImage extends StatefulWidget {
     required this.height,
     this.preset = NetworkImagePreset.mini,
     this.fit = BoxFit.cover,
+    this.constrain = true,
     this.errorWidget,
   });
 
@@ -24,6 +25,9 @@ class CompactCachedImage extends StatefulWidget {
   final double height;
   final NetworkImagePreset preset;
   final BoxFit fit;
+
+  /// When false, the original URL is loaded with no resize or decode cap.
+  final bool constrain;
   final Widget Function(BuildContext context)? errorWidget;
 
   @override
@@ -46,10 +50,11 @@ class _CompactCachedImageState extends State<CompactCachedImage> {
     return (w * 3).round().clamp(120, 480);
   }
 
-  String get _optimizedUrl => NetworkImageUrlOptimizer.optimize(
-        widget.imageUrl,
-        widget.preset,
-      );
+  String get _optimizedUrl {
+    final raw = widget.imageUrl.trim();
+    if (!widget.constrain) return raw;
+    return NetworkImageUrlOptimizer.optimize(raw, widget.preset);
+  }
 
   void _scheduleRetry(String url) {
     if (_retryScheduled ||
@@ -86,10 +91,10 @@ class _CompactCachedImageState extends State<CompactCachedImage> {
       width: widget.width,
       height: widget.height,
       fit: widget.fit,
-      memCacheWidth: _memPx,
-      memCacheHeight: _memPx,
-      maxWidthDiskCache: _diskPx,
-      maxHeightDiskCache: _diskPx,
+      memCacheWidth: widget.constrain ? _memPx : null,
+      memCacheHeight: widget.constrain ? _memPx : null,
+      maxWidthDiskCache: widget.constrain ? _diskPx : null,
+      maxHeightDiskCache: widget.constrain ? _diskPx : null,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       progressIndicatorBuilder: (context, progressUrl, progress) {

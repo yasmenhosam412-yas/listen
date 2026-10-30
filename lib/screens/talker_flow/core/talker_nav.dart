@@ -10,13 +10,11 @@ class TalkerBottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onChanged,
     required this.bottomPadding,
-    this.writerMode = false,
   });
 
   final int currentIndex;
   final ValueChanged<int> onChanged;
   final double bottomPadding;
-  final bool writerMode;
 
   static const double barHeight = 70;
   static const double horizontalInset = 16;
@@ -30,20 +28,7 @@ class TalkerBottomNavBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     HomePageTheme.isDark = isDark;
 
-    final items = writerMode
-        ? <_TalkerNavSpec>[
-            _TalkerNavSpec(
-              icon: Icons.edit_note_outlined,
-              activeIcon: Icons.edit_note_rounded,
-              label: AppTexts.writerStudio,
-            ),
-            _TalkerNavSpec(
-              icon: Icons.bar_chart_outlined,
-              activeIcon: Icons.bar_chart_rounded,
-              label: AppTexts.statics,
-            ),
-          ]
-        : <_TalkerNavSpec>[
+    final items = <_TalkerNavSpec>[
             _TalkerNavSpec(
               icon: Icons.add_circle_outline_rounded,
               activeIcon: Icons.add_circle_rounded,

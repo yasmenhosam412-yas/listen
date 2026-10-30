@@ -418,9 +418,14 @@ class EpisodeModel extends Equatable {
       viewedUserIds: getIds('viewed_user_ids'),
     );
 
+    String readText(Object? value) => value?.toString().trim() ?? '';
+    final title = [json['name'], json['title'], json['subtitle']]
+        .map(readText)
+        .firstWhere((text) => text.isNotEmpty, orElse: () => '');
+
     return EpisodeModel(
       uuid: uuid,
-      title: json['subtitle'] ?? json['name'] ?? json['title'] ?? "",
+      title: title,
       description: json['description'] ?? json['desc'] ?? "",
       mediaUrl: mediaUrl,
       imageUrl: json['imageUrl'] ?? "",
