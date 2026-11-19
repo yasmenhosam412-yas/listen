@@ -20,12 +20,13 @@ Future<bool> maybeShowCoachWelcomeBack(BuildContext context) async {
 
   final streak = (await ListeningStreakStore().getInfo()).currentStreak;
   final msg = await CoachWelcomeBackStore().consumeIfDue(
-    coachName: cubit.state.character.name,
+    coachName: cubit.state.displayName,
     streak: streak,
   );
   if (msg == null || !context.mounted) return false;
 
   final coach = cubit.state.character;
+  final coachName = cubit.state.displayName;
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: HomePageTheme.surface,
@@ -34,6 +35,7 @@ Future<bool> maybeShowCoachWelcomeBack(BuildContext context) async {
     ),
     builder: (ctx) => _CoachWelcomeBackSheet(
       coach: coach,
+      coachName: coachName,
       awayHours: msg.awayHours,
       streak: streak,
     ),
@@ -44,11 +46,13 @@ Future<bool> maybeShowCoachWelcomeBack(BuildContext context) async {
 class _CoachWelcomeBackSheet extends StatelessWidget {
   const _CoachWelcomeBackSheet({
     required this.coach,
+    required this.coachName,
     required this.awayHours,
     required this.streak,
   });
 
   final CoachCharacter coach;
+  final String coachName;
   final int awayHours;
   final int streak;
 
@@ -72,7 +76,7 @@ class _CoachWelcomeBackSheet extends StatelessWidget {
             CartoonCoachAvatar(character: coach, size: 88),
             const SizedBox(height: 14),
             Text(
-              AppTexts.coachWelcomeBackTitle(coach.name),
+              AppTexts.coachWelcomeBackTitle(coachName),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 18,
@@ -83,7 +87,7 @@ class _CoachWelcomeBackSheet extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               AppTexts.coachWelcomeBackBody(
-                coach.name,
+                coachName,
                 awayHours,
                 streak,
               ),

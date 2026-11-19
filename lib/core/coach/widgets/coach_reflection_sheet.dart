@@ -155,9 +155,11 @@ class _CoachReflectionSheetState extends State<CoachReflectionSheet> {
 
     CoachPointsAward? award;
     CoachCharacter coach = CoachCharacter.catalog.first;
+    var coachName = coach.name;
     try {
       final cubit = context.read<CoachCubit>();
       coach = cubit.state.character;
+      coachName = cubit.state.displayName;
       award = await cubit
           .awardReflectionPoints(widget.episode.uuid)
           .timeout(const Duration(seconds: 3));
@@ -179,7 +181,7 @@ class _CoachReflectionSheetState extends State<CoachReflectionSheet> {
           Toasts.displayToast(
             AppTexts.coachPointsEarnedReflection(
               granted.points,
-              coachForAnim.name,
+              coachName,
             ),
           );
           return;
@@ -190,14 +192,14 @@ class _CoachReflectionSheetState extends State<CoachReflectionSheet> {
           coach: coachForAnim,
           subtitle: AppTexts.coachPointsEarnedReflection(
             granted.points,
-            coachForAnim.name,
+            coachName,
           ),
         );
         if (!shown) {
           Toasts.displayToast(
             AppTexts.coachPointsEarnedReflection(
               granted.points,
-              coachForAnim.name,
+              coachName,
             ),
           );
         }
@@ -272,7 +274,9 @@ class _CoachReflectionSheetState extends State<CoachReflectionSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    AppTexts.coachCompanionHello(coach.name),
+                                    AppTexts.coachCompanionHello(
+                                      coachState.displayName,
+                                    ),
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w800,

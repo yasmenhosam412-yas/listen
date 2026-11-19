@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:liste/core/utils/ad_click_store.dart';
 import 'package:liste/core/utils/app_images.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/store_launcher.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
-Future<void> _openStore(Future<bool> Function() launcher) async {
+Future<void> _openStore(String adId, Future<bool> Function() launcher) async {
   HapticFeedback.lightImpact();
+  unawaited(AdClickStore.record(adId));
   final opened = await launcher();
   if (!opened) {
     Toasts.displayToast(AppTexts.joyBannerOpenFailed);
@@ -31,7 +35,7 @@ class HomePlayoAd extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _openStore(openPlayoOnPlayStore),
+          onTap: () => _openStore(AdClickStore.playo, openPlayoOnPlayStore),
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
@@ -155,7 +159,7 @@ class HomeSisterAppsAd extends StatelessWidget {
               adLabel: AppTexts.reminderyBannerAd,
               accent: _remindery,
               accentDark: _reminderyDark,
-              onTap: () => _openStore(openReminderyOnPlayStore),
+              onTap: () => _openStore(AdClickStore.remindery, openReminderyOnPlayStore),
             ),
           ),
           const SizedBox(width: 8),
@@ -168,7 +172,7 @@ class HomeSisterAppsAd extends StatelessWidget {
               adLabel: AppTexts.reminderyBannerAd,
               accent: _pocketly,
               accentDark: _pocketlyDark,
-              onTap: () => _openStore(openPocketlyOnPlayStore),
+              onTap: () => _openStore(AdClickStore.pocketly, openPocketlyOnPlayStore),
             ),
           ),
         ],

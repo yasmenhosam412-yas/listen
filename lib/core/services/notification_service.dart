@@ -378,7 +378,6 @@ class NotificationService {
   static void navigateFromNotificationPayload(Map<String, dynamic> data) {
     void go() {
       final episodeId = data['episodeId'] ?? data['uuid'];
-      final articleId = data['articleId']?.toString() ?? '';
       final challengeId = data['challengeId']?.toString() ?? '';
       final channelRaw = data['channelId'] ?? data['podcastId'];
       final channelId = channelRaw?.toString() ?? '';
@@ -428,19 +427,6 @@ class NotificationService {
           Uri(
             path: Routes.listenerHome,
             queryParameters: {'open': 'challenges', 'nav': nav},
-          ).toString(),
-        );
-        return;
-      }
-
-      if (articleId.isNotEmpty || contentType == 'article') {
-        AppRouter.instance.router.go(
-          Uri(
-            path: Routes.listenerHome,
-            queryParameters: {
-              if (articleId.isNotEmpty) 'articleId': articleId,
-              'nav': nav,
-            },
           ).toString(),
         );
         return;
@@ -970,6 +956,88 @@ class NotificationService {
       title: title,
       body: body,
     );
+  }
+
+  /// Tell a talker that someone started following their channel.
+  Future<void> notifyCreatorNewFollower({
+    required String creatorUserId,
+    String channelName = '',
+    String followerName = '',
+  }) async {
+    final actorId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final recipientId = creatorUserId.trim();
+    if (actorId.isEmpty || recipientId.isEmpty || actorId == recipientId) {
+      return;
+    }
+
+    var name = followerName.trim();
+    if (name.isEmpty) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(actorId)
+            .get();
+        name = (doc.data()?['username'] ?? '').toString().trim();
+      } catch (_) {}
+    }
+    if (name.isEmpty) {
+      name = (FirebaseAuth.instance.currentUser?.displayName ?? '').trim();
+    }
+    if (name.isEmpty) {
+      final email = (FirebaseAuth.instance.currentUser?.email ?? '').trim();
+      name = email.contains('@') ? email.split('@').first : 'Someone';
+    }
+
+    final channel = channelName.trim();
+    final title = AppTexts.followNotifTitle;
+    final body = channel.isEmpty
+        ? AppTexts.followNotifBody(name)
+        : AppTexts.followNotifBodyChannel(name, channel);
+    final data = <String, String>{
+      'kind': 'channel_follow',
+      'type': 'channel_follow',
+      'contentType': 'channel_follow',
+      'channelId': recipientId,
+      'podcastId': recipientId,
+      'followerId': actorId,
+      'title': title,
+      'body': body,
+    };
+
+    try {
+      await _fanoutUserNotices(
+        recipientIds: [recipientId],
+        noticeIdFor: (uid) => 'follow_${actorId}_$uid',
+        title: title,
+        body: body,
+        data: data,
+      );
+    } catch (e) {
+      if (kDebugMode) print('follow user_notice failed: $e');
+    }
+
+    final docId = 'follow_${actorId}_$recipientId';
+    try {
+      await FirebaseFirestore.instance
+          .collection(_broadcastCollection)
+          .doc(docId)
+          .set({
+            'topic': userInboxTopic(recipientId),
+            'title': title,
+            'body': body,
+            'kind': 'channel_follow',
+            'publisherUserId': actorId,
+            'recipientId': recipientId,
+            'data': data,
+            'createdAt': FieldValue.serverTimestamp(),
+            'status': 'pending',
+          }, SetOptions(merge: true));
+      await _deliverBroadcastViaSupabase(docId);
+    } catch (e, st) {
+      if (kDebugMode) {
+        print('notifyCreatorNewFollower failed: $e\n$st');
+      }
+    }
   }
 
   /// Tell both listeners they were drawn into today's head-to-head.
@@ -1769,8 +1837,10 @@ class NotificationService {
         }
 
         if (!consumeQuota) {
+          // Auto-publish pings followers only (`talker_{uid}`).
+          // Manual announce still uses [allAppUsersTopic] below.
           tx.set(broadcastRef, {
-            'topic': allAppUsersTopic,
+            'topic': 'talker_$publisherUserId',
             'title': title,
             'body': body,
             'kind': 'new_episode',
@@ -1784,14 +1854,17 @@ class NotificationService {
         }
 
         final podcastSnap = await tx.get(podcastRef);
-        final rawQuota = podcastSnap
-            .data()?[EpisodeBroadcastQuota.podcastField];
-        final quotaMap = rawQuota is Map
-            ? Map<String, dynamic>.from(rawQuota)
-            : <String, dynamic>{};
-        final used = EpisodeBroadcastQuota.countForWeek(quotaMap);
-        if (used >= EpisodeBroadcastQuota.maxPerWeek) {
-          return NewEpisodeNotifyResult.quotaExceeded;
+        var used = 0;
+        if (podcastSnap.exists) {
+          final rawQuota = podcastSnap
+              .data()?[EpisodeBroadcastQuota.podcastField];
+          final quotaMap = rawQuota is Map
+              ? Map<String, dynamic>.from(rawQuota)
+              : <String, dynamic>{};
+          used = EpisodeBroadcastQuota.countForWeek(quotaMap);
+          if (used >= EpisodeBroadcastQuota.maxPerWeek) {
+            return NewEpisodeNotifyResult.quotaExceeded;
+          }
         }
 
         tx.set(broadcastRef, {
@@ -1806,13 +1879,15 @@ class NotificationService {
           'weekKey': weekKey,
         });
 
-        tx.set(podcastRef, {
-          EpisodeBroadcastQuota.podcastField: {
-            'weekKey': weekKey,
-            'count': used + 1,
-            'updatedAt': FieldValue.serverTimestamp(),
-          },
-        }, SetOptions(merge: true));
+        if (podcastSnap.exists) {
+          tx.update(podcastRef, {
+            EpisodeBroadcastQuota.podcastField: {
+              'weekKey': weekKey,
+              'count': used + 1,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+          });
+        }
 
         return NewEpisodeNotifyResult.queued;
       });

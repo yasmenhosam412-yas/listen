@@ -69,6 +69,31 @@ Future<NewEpisodeNotifyResult> notifyPublishedEpisodeToAllUsers({
   );
 }
 
+/// Notify followers (`talker_{uid}`) about a new item that appeared on RSS.
+/// Skips the RSS feed placeholder itself; does not consume announce quota.
+Future<NewEpisodeNotifyResult> notifyRssEpisodeToFollowers({
+  required String publisherUserId,
+  required String episodeUuid,
+  required String episodeTitle,
+  FirebaseFirestore? firestore,
+}) async {
+  final uid = publisherUserId.trim();
+  final uuid = episodeUuid.trim();
+  final title = episodeTitle.trim();
+  if (uid.isEmpty || uuid.isEmpty || title.isEmpty) {
+    return NewEpisodeNotifyResult.skipped;
+  }
+  final db = firestore ?? FirebaseFirestore.instance;
+  final podcastName = await _podcastDisplayName(uid, db);
+  return NotificationService().queueAllUsersNewEpisode(
+    publisherUserId: uid,
+    episodeUuid: uuid,
+    episodeTitle: title,
+    podcastDisplayName: podcastName,
+    consumeQuota: false,
+  );
+}
+
 Future<NewEpisodeNotifyResult> announceEpisodeToAllUsers({
   required String publisherUserId,
   required PodcastEpisodePublishModel episode,

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 
 /// Shared editorial chrome for the talker flow.
@@ -245,107 +244,6 @@ class TalkerInkButton extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
                   ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class CreatorModeBar extends StatelessWidget {
-  const CreatorModeBar({
-    super.key,
-    required this.writerMode,
-    required this.onChanged,
-  });
-
-  final bool writerMode;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: HomePageTheme.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: HomePageTheme.hairline),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: Row(
-            children: [
-              Expanded(
-                child: _CreatorModeChip(
-                  label: AppTexts.creatorTalker,
-                  icon: Icons.mic_rounded,
-                  selected: !writerMode,
-                  onTap: () => onChanged(false),
-                ),
-              ),
-              Expanded(
-                child: _CreatorModeChip(
-                  label: AppTexts.creatorWriter,
-                  icon: Icons.menu_book_rounded,
-                  selected: writerMode,
-                  onTap: () => onChanged(true),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CreatorModeChip extends StatelessWidget {
-  const _CreatorModeChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: selected ? HomePageTheme.inkPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: selected ? HomePageTheme.canvas : HomePageTheme.inkMuted,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color:
-                      selected ? HomePageTheme.canvas : HomePageTheme.inkMuted,
                 ),
               ),
             ],

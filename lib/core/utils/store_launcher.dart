@@ -1,8 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+const MethodChannel _playStoreChannel = MethodChannel(
+  'com.yasmen.liste/play_store',
+);
 
 const String listePlayStorePackageId = 'com.yasmen.liste';
 
@@ -44,16 +49,11 @@ Future<bool> openAppOnPlayStore(String packageId) async {
 
   if (!kIsWeb && Platform.isAndroid) {
     try {
-      final marketUri = Uri.parse('market://details?id=$packageId');
-
-      final opened = await launchUrl(
-        marketUri,
-        mode: LaunchMode.externalApplication,
+      final opened = await _playStoreChannel.invokeMethod<bool>(
+        'openAppListing',
+        {'packageId': packageId},
       );
-
-      if (opened) {
-        return true;
-      }
+      if (opened == true) return true;
     } catch (e) {
       debugPrint('Could not open Google Play app: $e');
     }

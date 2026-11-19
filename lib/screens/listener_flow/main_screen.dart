@@ -12,6 +12,7 @@ import 'package:liste/core/coach/coach_welcome_back_store.dart';
 import 'package:liste/core/coach/widgets/coach_points_burst.dart';
 import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
 import 'package:liste/core/coach/widgets/coach_welcome_back_sheet.dart';
+import 'package:liste/core/global/listening_minutes_store.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
 import 'package:liste/core/global/podcast_cache_manager.dart';
 import 'package:liste/core/services/service_locator.dart';
@@ -23,6 +24,7 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/system_volume.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/continue_tab/continue_listening_tab.dart';
 import 'package:liste/screens/listener_flow/audio_books/presentation/pages/audio_books_tab.dart';
 import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/offline_library/offline_playback.dart';
@@ -77,10 +79,12 @@ class MainScreenListener extends StatefulWidget {
 
 class _MainScreenListenerState extends State<MainScreenListener>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  final List<bool> _tabEverOpened = [true, false, false, false];
-  final List<Widget?> _tabPageCache = List<Widget?>.filled(4, null);
+  final List<bool> _tabEverOpened = [true, false, false, false, false];
+  final List<Widget?> _tabPageCache = List<Widget?>.filled(5, null);
   final GlobalKey<PodcastHomePageAllCategoriesState> _homeTabKey =
       GlobalKey<PodcastHomePageAllCategoriesState>();
+  final GlobalKey<ContinueListeningTabState> _continueTabKey =
+      GlobalKey<ContinueListeningTabState>();
   final GlobalKey<QuranTabState> _quranTabKey = GlobalKey<QuranTabState>();
 
   int currentIndex = 0;
@@ -287,6 +291,10 @@ class _MainScreenListenerState extends State<MainScreenListener>
       return;
     }
     if (index == 1) {
+      _continueTabKey.currentState?.scrollToTop();
+      return;
+    }
+    if (index == 2) {
       _quranTabKey.currentState?.scrollToTop();
     }
   }
@@ -305,6 +313,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
           favedCats: widget.categories,
         );
       case 1:
+        return ContinueListeningTab(
+          key: _continueTabKey,
+          onSelectNew: _onSelectNewPodcast,
+        );
+      case 2:
         return QuranTab(
           key: _quranTabKey,
           onSelectNew: _onSelectNewPodcast,
@@ -314,12 +327,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
             return quranSurahNumber(current);
           },
         );
-      case 2:
-        return FavScreen(onSelectNew: _onSelectNewPodcast);
       case 3:
+        return FavScreen(onSelectNew: _onSelectNewPodcast);
+      case 4:
         return ListenerProfilePage(
           onSelectNew: _onSelectNewPodcast,
-          onOpenFavourites: () => changeTap(2),
+          onOpenFavourites: () => changeTap(3),
         );
       default:
         return const SizedBox.shrink();
@@ -527,7 +540,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
     final duration = audioHandler.mediaItem.value?.duration;
     final totalSeconds = duration?.inSeconds ?? 0;
-    final isLastInQueue = stopPlayback || !_hasNextEpisodeInQueue(state);
+    final playingUuid =
+        (audioHandler.mediaItem.value?.extras?['uuid'] as String?)?.trim() ??
+        '';
+    final alreadyOnNext =
+        playingUuid.isNotEmpty && playingUuid != episode.uuid;
+    final isLastInQueue =
+        !alreadyOnNext && (stopPlayback || !_hasNextEpisodeInQueue(state));
 
     await _progressStore.saveProgress(
       episode.uuid,
@@ -579,7 +598,9 @@ class _MainScreenListenerState extends State<MainScreenListener>
       showConfettiCelebration(context, episodeUuid: episode.uuid);
       var pointsAnimShown = false;
       var nextAnimDelayMs = 0;
-      final coach = context.read<CoachCubit>().state.character;
+      final coachState = context.read<CoachCubit>().state;
+      final coach = coachState.character;
+      final coachName = coachState.displayName;
 
       void enqueueAward({
         required CoachPointsAward award,
@@ -615,7 +636,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
           award: listenAward,
           subtitle: AppTexts.coachPointsEarnedListen(
             listenAward.points,
-            coach.name,
+            coachName,
           ),
         );
       }
@@ -624,7 +645,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
           award: playlistAward,
           subtitle: AppTexts.coachPointsEarnedPlaylist(
             playlistAward.points,
-            coach.name,
+            coachName,
           ),
         );
       }
@@ -661,12 +682,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
         try {
           final coachCubit = context.read<CoachCubit>();
           final coach = coachCubit.state.character;
+          final coachName = coachCubit.state.displayName;
           for (final id in wonIds) {
             final award = await coachCubit.awardChallengePoints('duel_$id');
             if (!award.granted) continue;
             final subtitle = AppTexts.coachPointsEarnedChallenge(
               award.points,
-              coach.name,
+              coachName,
             );
             if (!mounted || _disposing) return;
             final shown = showCoachPointsAnimation(
@@ -753,7 +775,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
     List<EpisodeModel> episodes,
   ) {
     if (isQuranEpisode(podcast)) {
-      final premium = _premiumCubit?.state.isPremium ?? false;
+      final premium = _premiumCubit?.unlocksNonCore ?? true;
       podcast = accessibleQuranEpisode(podcast, isPremium: premium);
       episodes = [
         for (final episode in episodes)
@@ -893,13 +915,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
     }
     if (!_canUseContext) return;
     setState(() => currentPodcastEpisodes = list);
-    _growPlaybackQueue(list, current);
+    unawaited(_growPlaybackQueue(list, current));
   }
 
-  void _growPlaybackQueue(
+  Future<void> _growPlaybackQueue(
     List<EpisodeModel> episodes,
     EpisodeModel current,
-  ) {
+  ) async {
     if (!_canUseContext) return;
     final genAtStart = _audioLoadGen;
     final desired = (_desiredPodcastUuid ?? '').trim();
@@ -920,14 +942,24 @@ class _MainScreenListenerState extends State<MainScreenListener>
             ...playlist.sublist(0, startIndex),
           ];
     final liveSeconds = audioHandler.player.position.inSeconds;
-    final resumeSeconds = liveSeconds > 0
+    var resumeSeconds = liveSeconds > 2
         ? liveSeconds
-        : (_lastSavedSeconds > 0 ? _lastSavedSeconds : 0);
+        : (_lastSavedSeconds > 2 ? _lastSavedSeconds : 0);
+    if (resumeSeconds <= 2) {
+      final saved = await _progressStore.getProgress(current.uuid);
+      if (genAtStart != _audioLoadGen || !_canUseContext) return;
+      resumeSeconds = saved?.inSeconds ?? 0;
+    }
+    if (resumeSeconds > 2) {
+      _lastSavedSeconds = resumeSeconds;
+    }
+    final knownDuration = _trackedDuration;
     final mediaItems = ordered
         .map(
           (e) => _mediaItemForEpisode(
             e,
             progress: e.uuid == current.uuid ? resumeSeconds : 0,
+            duration: e.uuid == current.uuid ? knownDuration : null,
           ),
         )
         .toList();
@@ -967,11 +999,16 @@ class _MainScreenListenerState extends State<MainScreenListener>
     }
   }
 
-  MediaItem _mediaItemForEpisode(EpisodeModel episode, {int progress = 0}) {
+  MediaItem _mediaItemForEpisode(
+    EpisodeModel episode, {
+    int progress = 0,
+    Duration? duration,
+  }) {
     return OfflinePlayback.mediaItemFor(
       episode,
       _offlineLibrary,
       progress: progress,
+      duration: duration,
     );
   }
 
@@ -1003,11 +1040,13 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 ...playlist.sublist(startIndex),
                 ...playlist.sublist(0, startIndex),
               ];
+        final knownDuration = _trackedDuration;
         final mediaItems = ordered
             .map(
               (e) => _mediaItemForEpisode(
                 e,
                 progress: e.uuid == podcast.uuid ? progress : 0,
+                duration: e.uuid == podcast.uuid ? knownDuration : null,
               ),
             )
             .toList();
@@ -1036,7 +1075,11 @@ class _MainScreenListenerState extends State<MainScreenListener>
       }
 
       if (!_canUseContext) return;
-      final mediaItem = _mediaItemForEpisode(podcast, progress: progress);
+      final mediaItem = _mediaItemForEpisode(
+        podcast,
+        progress: progress,
+        duration: _trackedDuration,
+      );
       final vol = autoPlay ? await SystemVolume.getVolume() : 1.0;
       if (loadGen != _audioLoadGen || !_canUseContext) return;
       final canPlay = autoPlay && vol > 0.0;
@@ -1134,11 +1177,24 @@ class _MainScreenListenerState extends State<MainScreenListener>
   }
 
   void _saveProgress(EpisodeModel podcast, Duration position) {
+    // A reopen can report a few seconds at the start before the saved
+    // position is applied. Keep the longer position.
+    if (position.inSeconds < 8 &&
+        _lastSavedSeconds > 20 &&
+        audioHandler.player.position.inSeconds < 8) {
+      return;
+    }
     _lastSavedSeconds = position.inSeconds;
     _trackedDuration = _currentAudioDuration();
     _progressStore.saveProgress(podcast.uuid, position);
     if (!_disposing) {
       _maybeRecordListeningStreak(position);
+      unawaited(
+        ListeningMinutesStore.instance.recordPosition(
+          podcast.uuid,
+          position.inSeconds,
+        ),
+      );
     }
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -1253,9 +1309,18 @@ class _MainScreenListenerState extends State<MainScreenListener>
 
                   final lastEpisode = state.lastListenEntity!.episodeModel;
                   final position = state.lastListenEntity!.position;
+                  final knownDuration = state.lastListenEntity!.duration;
 
                   if (!lastEpisode.hasPlayableMedia) {
                     return;
+                  }
+
+                  if (knownDuration != null &&
+                      knownDuration.inMilliseconds > 0) {
+                    _trackedDuration = knownDuration;
+                  }
+                  if (position.inSeconds > 2) {
+                    _lastSavedSeconds = position.inSeconds;
                   }
 
                   setState(() {
@@ -1290,6 +1355,7 @@ class _MainScreenListenerState extends State<MainScreenListener>
                 _tabSlot(1),
                 _tabSlot(2),
                 _tabSlot(3),
+                _tabSlot(4),
               ],
             ),
             if (showMiniPlayer && currentPodcast != null)

@@ -146,7 +146,9 @@ class _ShowWishlistActionButtonState extends State<ShowWishlistActionButton> {
       builder: (context, _, _) {
         final saved = ShowWishlistStore.instance.containsSeries(widget.series);
         return Material(
-          color: saved ? AppColors.primary.withValues(alpha: 0.12) : HomePageTheme.canvas,
+          color: saved
+              ? AppColors.primary.withValues(alpha: 0.12)
+              : HomePageTheme.canvas,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),

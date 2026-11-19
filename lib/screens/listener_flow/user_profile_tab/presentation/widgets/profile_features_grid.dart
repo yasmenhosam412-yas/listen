@@ -17,6 +17,8 @@ import 'package:liste/screens/listener_flow/listener_notes/listener_library_scre
 import 'package:liste/screens/listener_flow/playlists/playlists_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/following/following_screen.dart';
+import 'package:liste/screens/listener_flow/following/following_store.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_screen.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_store.dart';
 
@@ -24,19 +26,15 @@ class ProfileFeaturesGrid extends StatelessWidget {
   const ProfileFeaturesGrid({
     super.key,
     required this.offlineCount,
-    required this.articleCount,
     required this.categories,
     required this.onOpenDownloads,
-    required this.onOpenArticles,
     required this.onOpenPlan,
     required this.onPlay,
   });
 
   final int offlineCount;
-  final int articleCount;
   final List<String> categories;
   final VoidCallback onOpenDownloads;
-  final VoidCallback onOpenArticles;
   final VoidCallback onOpenPlan;
   final void Function(
     EpisodeModel episode,
@@ -64,30 +62,57 @@ class ProfileFeaturesGrid extends StatelessWidget {
           valueListenable: NotificationService.unreadCountNotifier,
           builder: (context, unread, _) {
             return ValueListenableBuilder<List<ShowWishlistItem>>(
-              valueListenable: ShowWishlistStore.instance.items,
-              builder: (context, wishlist, _) {
-                return BlocBuilder<SleepTimerCubit, SleepTimerState>(
-                  builder: (context, timer) {
-                    ShowWishlistStore.instance.ensureLoaded();
-                    final tiles = <_FeatureTileData>[
-                      _FeatureTileData(
-                        icon: Icons.watch_later_rounded,
-                        color: const Color(0xFF0D9488),
-                        title: AppTexts.wishlistTitle,
-                        subtitle: wishlist.isEmpty
-                            ? AppTexts.wishlistTile
-                            : AppTexts.wishlistCount(wishlist.length),
-                        onTap: () =>
-                            openShowWishlistScreen(context, onPlay: onPlay),
-                      ),
-                      _FeatureTileData(
-                        icon: Icons.queue_music_rounded,
-                        color: const Color(0xFF2A9D8F),
-                        title: AppTexts.premiumPlaylists,
-                        subtitle: AppTexts.premiumPlaylistsTile,
-                        onTap: () =>
-                            openPlaylistsScreen(context, onPlay: onPlay),
-                      ),
+              valueListenable: FollowingStore.instance.items,
+              builder: (context, following, _) {
+                return ValueListenableBuilder<List<ShowWishlistItem>>(
+                  valueListenable: ShowWishlistStore.instance.items,
+                  builder: (context, wishlist, _) {
+                    return BlocBuilder<SleepTimerCubit, SleepTimerState>(
+                      builder: (context, timer) {
+                        FollowingStore.instance.ensureLoaded();
+                        ShowWishlistStore.instance.ensureLoaded();
+                        final tiles = <_FeatureTileData>[
+                          _FeatureTileData(
+                            icon: Icons.workspace_premium_rounded,
+                            color: AppColors.amberTwo,
+                            title: AppTexts.premiumTitle,
+                            subtitle: PremiumAccess.isPremium(context)
+                                ? AppTexts.premiumActiveSubtitle
+                                : AppTexts.premiumCardSubtitle,
+                            onTap: () => PremiumAccess.openPaywall(context),
+                          ),
+                          _FeatureTileData(
+                            icon: Icons.person_rounded,
+                            color: const Color(0xFF0D9488),
+                            title: AppTexts.followingTitle,
+                            subtitle: following.isEmpty
+                                ? AppTexts.followingTile
+                                : AppTexts.followingCount(following.length),
+                            onTap: () => openFollowingListScreen(
+                              context,
+                              onPlay: onPlay,
+                            ),
+                          ),
+                          _FeatureTileData(
+                            icon: Icons.bookmarks_rounded,
+                            color: const Color(0xFF457B9D),
+                            title: AppTexts.wishlistTitle,
+                            subtitle: wishlist.isEmpty
+                                ? AppTexts.wishlistTile
+                                : AppTexts.wishlistCount(wishlist.length),
+                            onTap: () => openShowWishlistScreen(
+                              context,
+                              onPlay: onPlay,
+                            ),
+                          ),
+                          _FeatureTileData(
+                            icon: Icons.queue_music_rounded,
+                            color: const Color(0xFF2A9D8F),
+                            title: AppTexts.premiumPlaylists,
+                            subtitle: AppTexts.premiumPlaylistsTile,
+                            onTap: () =>
+                                openPlaylistsScreen(context, onPlay: onPlay),
+                          ),
                       _FeatureTileData(
                         icon: Icons.edit_note_rounded,
                         color: const Color(0xFF118AB2),
@@ -138,15 +163,6 @@ class ProfileFeaturesGrid extends StatelessWidget {
                         badge: unread,
                         onTap: () => context.pushNamed(Routes.notifications),
                       ),
-                      // _FeatureTileData(
-                      //   icon: Icons.article_outlined,
-                      //   color: AppColors.purple,
-                      //   title: AppTexts.profileMyArticles,
-                      //   subtitle: articleCount == 0
-                      //       ? AppTexts.profileMyArticlesEmpty
-                      //       : AppTexts.profileMyArticlesCount(articleCount),
-                      //   onTap: onOpenArticles,
-                      // ),
                       _FeatureTileData(
                         icon: Icons.bedtime_rounded,
                         color: const Color(0xFF5C6BC0),
@@ -176,12 +192,12 @@ class ProfileFeaturesGrid extends StatelessWidget {
                         color: const Color(0xFF2A9D8F),
                         title: AppTexts.dailyReciter,
                         subtitle: dailyQuranPick(
-                          isPremium: PremiumAccess.isPremium(context),
+                          isPremium: PremiumAccess.unlocksNonCore(context),
                         ).subtitle(context),
                         onTap: () {
                           HapticFeedback.lightImpact();
                           playDailyQuran(
-                            isPremium: PremiumAccess.isPremium(context),
+                            isPremium: PremiumAccess.unlocksNonCore(context),
                             onPlay: onPlay,
                           );
                         },
@@ -206,23 +222,25 @@ class ProfileFeaturesGrid extends StatelessWidget {
                       // ),
                     ];
 
-                    return Column(
-                      children: [
-                        for (var i = 0; i < tiles.length; i += 2) ...[
-                          if (i > 0) const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(child: _FeatureTile(data: tiles[i])),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: i + 1 < tiles.length
-                                    ? _FeatureTile(data: tiles[i + 1])
-                                    : const SizedBox.shrink(),
+                        return Column(
+                          children: [
+                            for (var i = 0; i < tiles.length; i += 2) ...[
+                              if (i > 0) const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(child: _FeatureTile(data: tiles[i])),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: i + 1 < tiles.length
+                                        ? _FeatureTile(data: tiles[i + 1])
+                                        : const SizedBox.shrink(),
+                                  ),
+                                ],
                               ),
                             ],
-                          ),
-                        ],
-                      ],
+                          ],
+                        );
+                      },
                     );
                   },
                 );

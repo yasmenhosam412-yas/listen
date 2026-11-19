@@ -222,7 +222,12 @@ class _PublishedTabState extends State<PublishedTab>
     TalkerEpisodesSheet.show(
       context,
       series: opened,
-      episodes: displayEpisodes,
+      // Include placeholders so the sheet can expand the RSS feed itself.
+      episodes: [
+        ...displayEpisodes,
+        for (final episode in rssPlaceholders)
+          if (!displayEpisodes.any((e) => e.uuid == episode.uuid)) episode,
+      ],
       onSelected: (episode, queue) => _onTalkerEpisodeSelected(episode, queue),
       onOpenChannel: () => _pushChannelDetails(opened),
     );

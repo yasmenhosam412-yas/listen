@@ -14,7 +14,10 @@ Future<void> openListenerNotesLibrary(
     List<EpisodeModel> episodes,
   ) onPlay,
 }) async {
-  if (!PremiumAccess.guard(context, toast: AppTexts.premiumFeatureLocked)) {
+  if (!PremiumAccess.guardListenerCore(
+    context,
+    toast: AppTexts.premiumFeatureLocked,
+  )) {
     return;
   }
   await Navigator.of(context).push(
@@ -35,7 +38,10 @@ Future<void> openSavedMomentsLibrary(
     List<EpisodeModel> episodes,
   ) onPlay,
 }) async {
-  if (!PremiumAccess.guard(context, toast: AppTexts.premiumFeatureLocked)) {
+  if (!PremiumAccess.guardListenerCore(
+    context,
+    toast: AppTexts.premiumFeatureLocked,
+  )) {
     return;
   }
   await Navigator.of(context).push(

@@ -23,7 +23,7 @@ class PlayerSpeedPresets extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
       builder: (context, state) {
-        final isPremium = context.watch<PremiumCubit>().state.isPremium;
+        final isPremium = context.watch<PremiumCubit>().unlocksNonCore;
         if (!isPremium && PlaybackSpeedCubit.isPremiumOnly(state.speed)) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!context.mounted) return;

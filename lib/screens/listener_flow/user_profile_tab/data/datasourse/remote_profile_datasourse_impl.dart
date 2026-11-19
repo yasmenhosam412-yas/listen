@@ -87,13 +87,14 @@ class RemoteProfileDataSourceImpl extends RemoteProfileDataSourse {
         imageUrl
         podcastSeries {
           uuid
-          episodes(limitPerPage: 25) {
+          episodes(limitPerPage: 25, sortOrder: OLDEST) {
             uuid
             name
             subtitle
             description
             audioUrl
             imageUrl
+            datePublished
           }
         }
       }

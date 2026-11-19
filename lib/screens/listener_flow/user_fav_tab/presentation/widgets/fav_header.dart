@@ -118,7 +118,7 @@ class FavHeader extends StatelessWidget {
                     child: _ActionButton(
                       icon: Icons.auto_awesome_rounded,
                       label: AppTexts.premiumSmartMix,
-                      locked: !PremiumAccess.isPremium(context),
+                      locked: !PremiumAccess.unlocksNonCore(context),
                       onTap: onSmartMix,
                     ),
                   ),

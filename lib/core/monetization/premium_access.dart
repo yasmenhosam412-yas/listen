@@ -9,6 +9,9 @@ import 'package:liste/core/utils/toasts.dart';
 
 /// Premium feature gates. Free basics stay open: search, background play,
 /// favorites, 3 reciters, 3 downloads, 3 publishes, likes/comments, basic duels.
+///
+/// While [MonetizationConfig.sellListenerCoreOnly] is true, only offline
+/// downloads, Listen+, and Continue+ are enforced via [guardListenerCore].
 abstract final class PremiumAccess {
   static bool isPremium(BuildContext context) {
     if (MonetizationConfig.allFree) return true;
@@ -19,12 +22,31 @@ abstract final class PremiumAccess {
     }
   }
 
+  /// Non-core gates (clubs, Quran extras, speeds, studio, …) stay open while
+  /// we only monetize listener core.
+  static bool unlocksNonCore(BuildContext context) {
+    if (MonetizationConfig.allFree ||
+        MonetizationConfig.sellListenerCoreOnly) {
+      return true;
+    }
+    return isPremium(context);
+  }
+
   static void openPaywall(BuildContext context) {
     if (MonetizationConfig.allFree) return;
     context.push(Routes.premium);
   }
 
   static bool guard(BuildContext context, {String? toast}) {
+    if (MonetizationConfig.sellListenerCoreOnly) return true;
+    if (MonetizationConfig.allFree || isPremium(context)) return true;
+    Toasts.displayToast(toast ?? AppTexts.premiumFeatureLocked);
+    openPaywall(context);
+    return false;
+  }
+
+  /// Offline downloads + Listen+ (and related notes/moments entry points).
+  static bool guardListenerCore(BuildContext context, {String? toast}) {
     if (MonetizationConfig.allFree || isPremium(context)) return true;
     Toasts.displayToast(toast ?? AppTexts.premiumFeatureLocked);
     openPaywall(context);

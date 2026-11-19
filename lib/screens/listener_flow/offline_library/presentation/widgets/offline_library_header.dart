@@ -9,11 +9,13 @@ class OfflineLibraryHeader extends StatelessWidget {
     required this.itemCount,
     required this.storageLabel,
     this.quotaLabel,
+    this.onUpgrade,
   });
 
   final int itemCount;
   final String storageLabel;
   final String? quotaLabel;
+  final VoidCallback? onUpgrade;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +106,28 @@ class OfflineLibraryHeader extends StatelessWidget {
                         color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),
+                    if (onUpgrade != null) ...[
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          onPressed: onUpgrade,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.18),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(AppTexts.premiumOfflineUpgradeCta),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],

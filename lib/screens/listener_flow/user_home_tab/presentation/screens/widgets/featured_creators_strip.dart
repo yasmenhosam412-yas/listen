@@ -54,9 +54,7 @@ class _FeaturedCreatorsStripState extends State<FeaturedCreatorsStrip> {
       for (final doc in snap.docs) {
         final data = doc.data();
         final type = (data['type'] ?? '').toString().toLowerCase();
-        if (!type.contains('talk') &&
-            !type.contains('writer') &&
-            !type.contains('creator')) {
+        if (!type.contains('talk') && !type.contains('creator')) {
           continue;
         }
         talkers.add(

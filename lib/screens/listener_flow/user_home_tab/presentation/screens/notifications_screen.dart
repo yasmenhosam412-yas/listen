@@ -155,6 +155,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           accent: const Color(0xFF7B2CBF),
           label: AppTexts.notificationKindClub,
         );
+      case 'channel_follow':
+        return _NoticeStyle(
+          icon: Icons.person_add_alt_1_rounded,
+          accent: const Color(0xFF0D9488),
+          label: AppTexts.notificationKindFollow,
+        );
       default:
         return _NoticeStyle(
           icon: Icons.notifications_rounded,

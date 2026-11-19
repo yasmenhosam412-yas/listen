@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -31,13 +29,10 @@ import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widget
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/no_plan_section.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/premium_badges_card.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_app_bar.dart';
-import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_articles_sheet.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_features_grid.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/profile_loading_skeleton.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/section_header.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/widgets/user_plan_list.dart';
-import 'package:liste/screens/talker_flow/writer_tab/data/articles_store.dart';
-
 class ListenerProfilePage extends StatefulWidget {
   final Function(
     EpisodeModel episode,
@@ -60,7 +55,6 @@ class ListenerProfilePage extends StatefulWidget {
 
 class _ListenerProfilePageState extends State<ListenerProfilePage> {
   int _streakRefreshKey = 0;
-  int _articleCount = 0;
   final GlobalKey _planSectionKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
 
@@ -84,22 +78,7 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
           );
     }
 
-    // Don't block the profile UI on article count.
-    if (uid != null && uid.isNotEmpty) {
-      unawaited(() async {
-        var articleCount = 0;
-        try {
-          articleCount = (await ArticlesStore().fetchMine(uid)).length;
-        } catch (_) {}
-        if (!mounted) return;
-        setState(() {
-          _streakRefreshKey++;
-          _articleCount = articleCount;
-        });
-      }());
-    } else if (mounted) {
-      setState(() => _streakRefreshKey++);
-    }
+    if (mounted) setState(() => _streakRefreshKey++);
   }
 
   Future<void> _openPlan() async {
@@ -233,7 +212,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                             builder: (context, offline) {
                               return ProfileFeaturesGrid(
                                 offlineCount: offline.count,
-                                articleCount: _articleCount,
                                 categories: categories,
                                 onOpenDownloads: () {
                                   Navigator.of(context).push(
@@ -243,11 +221,6 @@ class _ListenerProfilePageState extends State<ListenerProfilePage> {
                                       ),
                                     ),
                                   );
-                                },
-                                onOpenArticles: () async {
-                                  await showProfileArticlesSheet(context);
-                                  if (!mounted) return;
-                                  refresh();
                                 },
                                 onOpenPlan: _openPlan,
                                 onPlay: widget.onSelectNew,

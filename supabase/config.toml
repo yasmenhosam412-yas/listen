@@ -7,6 +7,9 @@ enabled = true
 [functions.deliver-episode-broadcast]
 verify_jwt = false
 
+[functions.poll-rss-feeds]
+verify_jwt = false
+
 [functions.generate-story-audio]
 enabled = true
 verify_jwt = false

@@ -48,21 +48,27 @@ class DataSourcePublishImpl extends DataSourcePublished {
                   .collection("episodes_published")
                   .get();
             }
-            if (episodesSnap.docs.isEmpty) return null;
-
             final podcastName =
                 (podcastDoc.data()['podcastName'] ?? '').toString().trim();
+            // Quota-only and other stray writes have no channel name.
+            if (podcastName.isEmpty) return null;
+
             final episodes = <Map<String, dynamic>>[];
             for (final doc in episodesSnap.docs) {
               try {
                 final data = Map<String, dynamic>.from(doc.data());
+                final title = (data['title'] ?? '').toString().trim();
+                final media =
+                    (data['mediaUrl'] ?? data['audioUrl'] ?? '')
+                        .toString()
+                        .trim();
+                if (title.isEmpty && media.isEmpty) continue;
                 data['userId'] = podcastDoc.id;
                 data['uuid'] = doc.id;
-                if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
+                data['podcastName'] = podcastName;
                 episodes.add(EpisodeModel.fromJson(data).toJson());
               } catch (_) {}
             }
-            if (episodes.isEmpty) return null;
 
             return PodcastSeriesModel.fromJson({
               ...podcastDoc.data(),

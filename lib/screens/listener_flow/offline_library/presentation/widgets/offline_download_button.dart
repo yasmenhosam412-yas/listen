@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/monetization/premium_state.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_cubit.dart';
 import 'package:liste/screens/listener_flow/offline_library/presentation/offline_library_state.dart';
+import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_limit_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
@@ -82,8 +81,12 @@ class OfflineDownloadButton extends StatelessWidget {
     }
     if (!context.read<PremiumCubit>().state.isPremium &&
         cubit.atFreeLimit(isPremium: false)) {
-      Toasts.displayToast(AppTexts.premiumDownloadLimit);
-      if (context.mounted) context.push(Routes.premium);
+      if (context.mounted) {
+        await showOfflineDownloadLimitSheet(
+          context,
+          used: state.slotCount,
+        );
+      }
       return;
     }
     Toasts.displayToast(AppTexts.downloadStarted);

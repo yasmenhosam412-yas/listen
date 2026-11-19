@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/coach/widgets/coach_companion_card.dart';
@@ -28,8 +29,10 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_talkers_section.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_following_section.dart';
 import 'package:liste/screens/listener_flow/smart_mix/smart_mix.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/featured_creators_strip.dart';
+import 'package:liste/screens/listener_flow/following/following_screen.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/channel_details_screen.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/talker_episodes_sheet.dart';
@@ -322,7 +325,7 @@ class PodcastHomePageAllCategoriesState
     }
     first ??= episodes.isNotEmpty ? episodes.first : null;
     if (first == null) {
-      Toasts.displayToast(AppTexts.selectSomethingToOpenFirst);
+      _openTalkerSeries(series);
       return;
     }
     _onTalkerEpisodeSelected(first, episodes);
@@ -622,7 +625,7 @@ class PodcastHomePageAllCategoriesState
                           bottom: false,
                           child: CustomScrollView(
                             controller: _scrollController,
-                            cacheExtent: HomePageTheme.scrollCacheExtent,
+                            scrollCacheExtent: ScrollCacheExtent.pixels(HomePageTheme.scrollCacheExtent),
                             physics: const BouncingScrollPhysics(
                               parent: AlwaysScrollableScrollPhysics(),
                             ),
@@ -717,6 +720,24 @@ class PodcastHomePageAllCategoriesState
                                         return;
                                       }
                                     }
+                                  },
+                                ),
+                              ),
+                              SliverToBoxAdapter(
+                                child: HomeFollowingSection(
+                                  reloadToken: _categoryReloadToken,
+                                  onPlay: (episode, queue) {
+                                    widget.onSelectNew(
+                                      episode,
+                                      Duration.zero,
+                                      queue,
+                                    );
+                                  },
+                                  onOpenFollowing: () {
+                                    openFollowingListScreen(
+                                      context,
+                                      onPlay: widget.onSelectNew,
+                                    );
                                   },
                                 ),
                               ),

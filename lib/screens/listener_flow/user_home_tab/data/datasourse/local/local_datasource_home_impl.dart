@@ -270,17 +270,25 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
 
   @override
   Future<PopularContentModel?> getCachedPodcasts(String key) async {
-    final data = box.get(key);
+    try {
+      final data = box.get(key);
 
-    if (data == null) return null;
-    if (data is! Map) return null;
-    final map = Map<String, dynamic>.from(data);
-    map.remove(_cachedAtKey);
-    return PopularContentModel.fromJson(map);
+      if (data == null) return null;
+      if (data is! Map) return null;
+      final map = Map<String, dynamic>.from(data);
+      map.remove(_cachedAtKey);
+      return PopularContentModel.fromJson(map);
+    } catch (e) {
+      // Corrupt entry: report a miss but keep the stored data untouched.
+      if (kDebugMode) print('Podcasts cache read failed for $key: $e');
+      return null;
+    }
   }
 
   @override
   Future<void> cachePodcasts(String key, PopularContentModel model) async {
+    // Never overwrite saved data with an empty result.
+    if (model.podcastSeries.isEmpty) return;
     final json = model.toJson();
     json[_cachedAtKey] = DateTime.now().millisecondsSinceEpoch;
     await box.put(key, json);
@@ -293,25 +301,33 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
 
   @override
   Future<List<EpisodeModel>?> getCachedEpisodes(String key) async {
-    final data = box.get(key);
-    if (data == null) return null;
+    try {
+      final data = box.get(key);
+      if (data == null) return null;
 
-    if (data is Map && data['episodes'] is List) {
-      final list = data['episodes'] as List;
-      return list
-          .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
+      if (data is Map && data['episodes'] is List) {
+        final list = data['episodes'] as List;
+        return list
+            .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      if (data is List) {
+        return data
+            .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      return null;
+    } catch (e) {
+      // Corrupt entry: report a miss but keep the stored data untouched.
+      if (kDebugMode) print('Episodes cache read failed for $key: $e');
+      return null;
     }
-    if (data is List) {
-      return data
-          .map((e) => EpisodeModel.fromJson(Map<String, dynamic>.from(e)))
-          .toList();
-    }
-    return null;
   }
 
   @override
   Future<void> cacheEpisodes(String key, List<EpisodeModel> episodes) async {
+    // Never overwrite saved data with an empty result.
+    if (episodes.isEmpty) return;
     await box.put(key, {
       _cachedAtKey: DateTime.now().millisecondsSinceEpoch,
       'episodes': episodes.map((e) => e.toJson()).toList(),
@@ -324,12 +340,16 @@ class LocalDataSourseHomeImpl extends LocalDataSourceHome {
   }
 
   Future<bool> _isFresh(String key, Duration ttl) async {
-    final data = box.get(key);
-    if (data is! Map) return false;
-    final ts = data[_cachedAtKey];
-    if (ts is! num) return false;
-    final at = DateTime.fromMillisecondsSinceEpoch(ts.toInt());
-    return DateTime.now().difference(at) < ttl;
+    try {
+      final data = box.get(key);
+      if (data is! Map) return false;
+      final ts = data[_cachedAtKey];
+      if (ts is! num) return false;
+      final at = DateTime.fromMillisecondsSinceEpoch(ts.toInt());
+      return DateTime.now().difference(at) < ttl;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

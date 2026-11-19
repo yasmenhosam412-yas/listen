@@ -278,6 +278,7 @@ Iterable<EpisodeModel> _parseRssItemsRegex(
       userId: userId,
       source: 'RSS',
       contentType: ContentType.audio,
+      publishedAt: EpisodeModel.parsePublishedAt(_regexTagText(block, 'pubDate')),
     );
   }
 }
@@ -305,6 +306,7 @@ class RssParser {
     int? offset,
     Set<String>? knownNormalizedMediaUrls,
     bool stopAfterFirstKnownMedia = false,
+    bool bypassHttpCache = false,
   }) async {
     final List<EpisodeModel> episodes = [];
     int count = 0;
@@ -316,6 +318,7 @@ class RssParser {
         userId: userId,
         knownNormalizedMediaUrls: knownNormalizedMediaUrls,
         stopAfterFirstKnownMedia: stopAfterFirstKnownMedia,
+        bypassHttpCache: bypassHttpCache,
       )
     ) {
       if (currentOffset > 0) {
@@ -413,10 +416,19 @@ class RssParser {
             userId: userId,
             source: 'RSS',
             contentType: ContentType.audio,
+            publishedAt: EpisodeModel.parsePublishedAt(currentItem['pubDate']),
           );
         }
       }
     }
+  }
+
+  static Uri _requestUri(String url, {required bool bypassHttpCache}) {
+    final uri = Uri.parse(url.trim());
+    if (!bypassHttpCache) return uri;
+    final params = Map<String, String>.from(uri.queryParameters);
+    params['_rawi'] = DateTime.now().millisecondsSinceEpoch.toString();
+    return uri.replace(queryParameters: params);
   }
 
   static Stream<EpisodeModel> parseRssStream(
@@ -424,10 +436,16 @@ class RssParser {
     String? userId,
     Set<String>? knownNormalizedMediaUrls,
     bool stopAfterFirstKnownMedia = false,
+    bool bypassHttpCache = false,
   }) async* {
     final client = http.Client();
     try {
-      final request = http.Request('GET', Uri.parse(url));
+      final request = http.Request(
+        'GET',
+        _requestUri(url, bypassHttpCache: bypassHttpCache),
+      );
+      request.headers['Cache-Control'] = 'no-cache';
+      request.headers['Pragma'] = 'no-cache';
       final streamed = await client.send(request);
       if (streamed.statusCode != 200) return;
 

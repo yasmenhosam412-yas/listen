@@ -392,14 +392,18 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                     state.podcastModel?.podcastCategory,
                                   ),
                                   isPublishing: isActionLoading,
-                                  episodeQuotaLabel: premiumState.isPremium
+                                  episodeQuotaLabel: context
+                                          .read<PremiumCubit>()
+                                          .unlocksNonCore
                                       ? null
                                       : AppTexts.premiumCreatorEpisodeQuota(
                                           podcastState.published.length,
                                           MonetizationConfig
                                               .freeCreatorEpisodeLimit,
                                         ),
-                                  onQuotaTap: premiumState.isPremium
+                                  onQuotaTap: context
+                                          .read<PremiumCubit>()
+                                          .unlocksNonCore
                                       ? null
                                       : () => CreatorAccess.openPaywall(context),
                                   rssLocked: !CreatorAccess.canUseRss(context),

@@ -39,6 +39,131 @@ class HomeRepositoryImpl extends HomeRepository {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // Cache keys (single source of truth: read and write always use these).
+  // ---------------------------------------------------------------------
+  static const int _defaultCategoryLimit = 10;
+  static const int _defaultEpisodesLimit = 25;
+
+  static String _categoryKey(String lang, int page, int limitPerPage) =>
+      'egypt_podcasts_${lang}_${page}_$limitPerPage';
+
+  static String _genreKey(
+    List<Genre> genres,
+    String lang,
+    int page,
+    int limitPerPage,
+  ) {
+    final genreKey = (genres.map((e) => e.name).toList()..sort()).join('-');
+    return 'genre_podcasts_${genreKey}_${lang}_${page}_$limitPerPage';
+  }
+
+  static String _episodesKey(String uuid, int page, int limitPerPage) =>
+      'episodes_${uuid}_${page}_$limitPerPage';
+
+  // ---------------------------------------------------------------------
+  // Safe cache access: a broken local cache must never block a Taddy call.
+  // ---------------------------------------------------------------------
+  Future<PopularContentModel?> _readPodcastsCache(String key) async {
+    try {
+      final cached = await localDataSourceHome.getCachedPodcasts(key);
+      if (cached == null || cached.podcastSeries.isEmpty) return null;
+      return cached;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _isPodcastsCacheFresh(String key, Duration ttl) async {
+    try {
+      return await localDataSourceHome.isPodcastsCacheFresh(key, ttl);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _writePodcastsCache(
+    String key,
+    PopularContentModel model,
+  ) async {
+    // Never replace good saved data with an empty result.
+    if (model.podcastSeries.isEmpty) return;
+    try {
+      await localDataSourceHome.cachePodcasts(key, model);
+    } catch (_) {}
+  }
+
+  static bool _isUsableEpisodes(List<EpisodeModel>? list) =>
+      list != null && list.isNotEmpty && list.any((e) => e.hasPlayableMedia);
+
+  /// A single cached item whose uuid equals the requested id is an
+  /// episode-uuid stub, not the series list. A genuine one-episode series
+  /// has a different episode uuid and is accepted.
+  static bool _isEpisodeStub(List<EpisodeModel> list, String requestedId) =>
+      list.length == 1 && list.first.uuid == requestedId;
+
+  Future<List<EpisodeModel>?> _readEpisodesCache(String key) async {
+    try {
+      final cached = await localDataSourceHome.getCachedEpisodes(key);
+      return _isUsableEpisodes(cached) ? cached : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> _isEpisodesCacheFresh(String key, Duration ttl) async {
+    try {
+      return await localDataSourceHome.isEpisodesCacheFresh(key, ttl);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _writeEpisodesCache(
+    String key,
+    List<EpisodeModel> episodes,
+  ) async {
+    // Never replace good saved data with an empty / unusable result.
+    if (!_isUsableEpisodes(episodes)) return;
+    try {
+      await localDataSourceHome.cacheEpisodes(key, episodes);
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------
+  // Podcasts
+  // ---------------------------------------------------------------------
+
+  /// Fresh cache -> Taddy -> (on failure or empty result) stale cache.
+  Future<Either<Failure, PopularContentModel>> _loadPodcasts({
+    required String cacheKey,
+    required Future<PopularContentModel> Function() fetch,
+    bool forceRefresh = false,
+  }) async {
+    final cached = await _readPodcastsCache(cacheKey);
+
+    if (!forceRefresh &&
+        cached != null &&
+        await _isPodcastsCacheFresh(cacheKey, _catalogTtl)) {
+      return Right(cached);
+    }
+
+    try {
+      final result = await fetch();
+      if (result.podcastSeries.isNotEmpty) {
+        await _writePodcastsCache(cacheKey, result);
+        return Right(result);
+      }
+      // Taddy returned nothing: keep and serve the old data if we have it.
+      if (cached != null) return Right(cached);
+      return Right(result);
+    } catch (e) {
+      // Any failure (ServerFailure, rate limit, network, ...) -> stale cache.
+      if (cached != null) return Right(cached);
+      return Left(failureFromException(e));
+    }
+  }
+
   @override
   Future<Either<Failure, PopularContentModel>> getPodcastByCategory(
     List<Genre> categories,
@@ -46,41 +171,17 @@ class HomeRepositoryImpl extends HomeRepository {
     int page = 1,
     int limitPerPage = 10,
     bool forceRefresh = false,
-  }) async {
-    final String cacheKey =
-        "egypt_podcasts_${lang}_${page}_$limitPerPage";
-
-    if (!forceRefresh) {
-      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
-      if (cachedData != null &&
-          cachedData.podcastSeries.isNotEmpty &&
-          await localDataSourceHome.isPodcastsCacheFresh(
-            cacheKey,
-            _catalogTtl,
-          )) {
-        return Right(cachedData);
-      }
-    }
-
-    try {
-      final result = await remoteDataSource.getPodcastByCategory(
+  }) {
+    return _loadPodcasts(
+      cacheKey: _categoryKey(lang, page, limitPerPage),
+      forceRefresh: forceRefresh,
+      fetch: () => remoteDataSource.getPodcastByCategory(
         categories,
         lang,
         page: page,
         limitPerPage: limitPerPage,
-      );
-
-      await localDataSourceHome.cachePodcasts(cacheKey, result);
-
-      return Right(result);
-    } on ServerFailure catch (failure) {
-      return Left(ServerFailure(failure.message));
-    } catch (e) {
-      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
-      if (cachedData != null) return Right(cachedData);
-
-      return Left(failureFromException(e));
-    }
+      ),
+    );
   }
 
   @override
@@ -89,36 +190,16 @@ class HomeRepositoryImpl extends HomeRepository {
     String lang, {
     int page = 1,
     int limitPerPage = 10,
-  }) async {
-    final genreKey = (genres.map((e) => e.name).toList()..sort()).join('-');
-    final cacheKey = "genre_podcasts_${genreKey}_${lang}_${page}_$limitPerPage";
-
-    final cached = await localDataSourceHome.getCachedPodcasts(cacheKey);
-    if (cached != null &&
-        cached.podcastSeries.isNotEmpty &&
-        await localDataSourceHome.isPodcastsCacheFresh(cacheKey, _catalogTtl)) {
-      return Right(cached);
-    }
-
-    try {
-      final result = await remoteDataSource.getPodcastByGenres(
+  }) {
+    return _loadPodcasts(
+      cacheKey: _genreKey(genres, lang, page, limitPerPage),
+      fetch: () => remoteDataSource.getPodcastByGenres(
         genres,
         lang,
         page: page,
         limitPerPage: limitPerPage,
-      );
-
-      await localDataSourceHome.cachePodcasts(cacheKey, result);
-
-      return Right(result);
-    } on ServerFailure catch (failure) {
-      return Left(ServerFailure(failure.message));
-    } catch (e) {
-      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
-      if (cachedData != null) return Right(cachedData);
-
-      return Left(failureFromException(e));
-    }
+      ),
+    );
   }
 
   @override
@@ -127,8 +208,10 @@ class HomeRepositoryImpl extends HomeRepository {
     int page,
   ) async {
     try {
-      final String cacheKey = "popular_podcasts_${lang}_$page";
-      final cachedData = await localDataSourceHome.getCachedPodcasts(cacheKey);
+      // Same key that getPodcastByCategory writes (default page size).
+      final cachedData = await _readPodcastsCache(
+        _categoryKey(lang, page, _defaultCategoryLimit),
+      );
       return Right(cachedData);
     } catch (e) {
       return Left(failureFromException(e));
@@ -150,26 +233,24 @@ class HomeRepositoryImpl extends HomeRepository {
     }
   }
 
+  // ---------------------------------------------------------------------
+  // Episodes
+  // ---------------------------------------------------------------------
   @override
   Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(
     String uuid, {
     int page = 1,
     int limitPerPage = 25,
-    bool forceRefresh = false, // 🔵 Added to match interface
+    bool forceRefresh = false,
   }) async {
-    final String cacheKey = "episodes_${uuid}_$page";
+    final cacheKey = _episodesKey(uuid, page, limitPerPage);
+    final cached = await _readEpisodesCache(cacheKey);
 
-    if (!forceRefresh) {
-      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
-      // A 1-item cache is usually an episode-uuid stub, not the full series.
-      if (cachedData != null &&
-          cachedData.length > 1 &&
-          await localDataSourceHome.isEpisodesCacheFresh(
-            cacheKey,
-            _episodeTtl,
-          )) {
-        return Right(cachedData);
-      }
+    if (!forceRefresh &&
+        cached != null &&
+        !_isEpisodeStub(cached, uuid) &&
+        await _isEpisodesCacheFresh(cacheKey, _episodeTtl)) {
+      return Right(cached);
     }
 
     try {
@@ -179,24 +260,27 @@ class HomeRepositoryImpl extends HomeRepository {
         limitPerPage: limitPerPage,
       );
 
-      await localDataSourceHome.cacheEpisodes(cacheKey, result);
+      if (!_isUsableEpisodes(result)) {
+        // Empty / unusable Taddy result: keep and serve the old data.
+        if (cached != null) return Right(cached);
+        return Right(result);
+      }
+
+      await _writeEpisodesCache(cacheKey, result);
       final seriesId = result
           .map((e) => (e.userId ?? '').trim())
           .firstWhere((id) => id.isNotEmpty, orElse: () => '');
       if (seriesId.isNotEmpty && seriesId != uuid && result.length > 1) {
-        await localDataSourceHome.cacheEpisodes(
-          'episodes_${seriesId}_$page',
+        await _writeEpisodesCache(
+          _episodesKey(seriesId, page, limitPerPage),
           result,
         );
       }
 
       return Right(result);
-    } on ServerFailure catch (failure) {
-      return Left(ServerFailure(failure.message));
     } catch (e) {
-      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
-      if (cachedData != null) return Right(cachedData);
-
+      // Any failure (ServerFailure, rate limit, network, ...) -> stale cache.
+      if (cached != null) return Right(cached);
       return Left(failureFromException(e));
     }
   }
@@ -204,11 +288,13 @@ class HomeRepositoryImpl extends HomeRepository {
   @override
   Future<Either<Failure, List<EpisodeModel>?>> getCachedEpisodes(
     String uuid,
-    int page,
-  ) async {
+    int page, {
+    int limitPerPage = _defaultEpisodesLimit,
+  }) async {
     try {
-      final String cacheKey = "episodes_${uuid}_$page";
-      final cachedData = await localDataSourceHome.getCachedEpisodes(cacheKey);
+      final cachedData = await _readEpisodesCache(
+        _episodesKey(uuid, page, limitPerPage),
+      );
       return Right(cachedData);
     } catch (e) {
       return Left(failureFromException(e));

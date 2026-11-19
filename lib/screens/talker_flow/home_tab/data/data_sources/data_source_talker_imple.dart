@@ -67,6 +67,21 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(updatedPodcastData.uuid)
           .set(updatedPodcastData.toFirestoreDocument(), SetOptions(merge: true));
 
+      if (updatedPodcastData.contentType == ContentType.rss &&
+          mediaUrl.trim().isNotEmpty) {
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        await firebaseFirestore.collection('podcasts').doc(userId).set({
+          'rssFeedUrl': mediaUrl.trim(),
+          'rssNotifyWatermarkMs': nowMs,
+        }, SetOptions(merge: true));
+        await firebaseFirestore.collection('rss_feeds').doc(userId).set({
+          'publisherUserId': userId,
+          'feedUrl': mediaUrl.trim(),
+          'watermarkMs': nowMs,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+
       QuerySnapshot<Map<String, dynamic>> querySnapshot;
       try {
         querySnapshot = await firebaseFirestore

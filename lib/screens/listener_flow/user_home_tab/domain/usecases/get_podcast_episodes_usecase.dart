@@ -24,8 +24,13 @@ class GetPodcastEpisodesUseCase {
 
   Future<Either<Failure, List<EpisodeModel>?>> executeCached(
     String uuid,
-    int page,
-  ) async {
-    return await repository.getCachedEpisodes(uuid, page);
+    int page, {
+    int limitPerPage = 25,
+  }) async {
+    return await repository.getCachedEpisodes(
+      uuid,
+      page,
+      limitPerPage: limitPerPage,
+    );
   }
 }

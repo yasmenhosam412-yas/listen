@@ -32,7 +32,7 @@ Future<void> showSleepTimerSheet(BuildContext context) async {
     builder: (sheetContext) {
       final theme = Theme.of(sheetContext);
       final isDark = theme.brightness == Brightness.dark;
-      final isPremium = sheetContext.read<PremiumCubit>().state.isPremium;
+      final isPremium = sheetContext.read<PremiumCubit>().unlocksNonCore;
       final options = isPremium
           ? MonetizationConfig.premiumSleepTimerMinutes
           : [

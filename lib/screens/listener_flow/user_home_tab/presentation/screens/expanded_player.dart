@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/global/audio_handler.dart';
 import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_event.dart';
@@ -584,15 +585,21 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                   subtitle: displayEpisode.podcastName,
                                 ),
                                 const SizedBox(height: 18),
-                                StreamBuilder<Duration>(
+                                StreamBuilder<Duration?>(
+                                  stream: audioHandler.player.durationStream,
+                                  initialData: audioHandler.player.duration,
+                                  builder: (context, durationSnapshot) {
+                                    final total = visiblePlaybackDuration(
+                                      currentItem,
+                                      durationSnapshot.data,
+                                    );
+                                    return StreamBuilder<Duration>(
                                   stream: audioHandler.player.positionStream,
                                   initialData: audioHandler.player.position,
                                   builder: (context, snapshot) {
                                     final position =
                                         snapshot.data ??
                                         audioHandler.player.position;
-                                    final total =
-                                        currentItem?.duration ?? Duration.zero;
                                     if (!_dragging &&
                                         total.inMilliseconds > 0) {
                                       _sliderValue =
@@ -603,11 +610,12 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                       sliderValue: _sliderValue,
                                       position: position,
                                       total: total,
+                                      seeking: _dragging,
                                       onChanged: (value) {
                                         setState(() => _sliderValue = value);
                                       },
                                       onChangeStart: () {
-                                        _dragging = true;
+                                        setState(() => _dragging = true);
                                       },
                                       onChangeEnd: (value) async {
                                         _dragging = false;
@@ -619,6 +627,8 @@ class _ExpandedPlayerState extends State<ExpandedPlayer> {
                                         await audioHandler.seek(newPosition);
                                       },
                                     );
+                                  },
+                                );
                                   },
                                 ),
                                 const SizedBox(height: 8),

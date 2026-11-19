@@ -32,7 +32,7 @@ class CoachReflectionBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      coach.name,
+                      state.displayName,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,

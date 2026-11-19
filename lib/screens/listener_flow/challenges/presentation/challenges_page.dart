@@ -642,7 +642,7 @@ class _NewChallengeSheetState extends State<NewChallengeSheet> {
           target: _target,
           durationHours: _hours,
           maxOpen: PremiumAccess.challengeLimit(
-            PremiumAccess.isPremium(context),
+            PremiumAccess.unlocksNonCore(context),
           ),
           theme: _theme,
         );

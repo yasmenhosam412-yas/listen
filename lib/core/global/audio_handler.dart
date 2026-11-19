@@ -18,6 +18,10 @@ class PodcastAudioHandler extends BaseAudioHandler
   Future<void> _queueOp = Future.value();
   bool _crossfadeEnabled = false;
   bool _fadingOut = false;
+  String? _resumeId;
+  Duration _resumeAt = Duration.zero;
+  bool _resumeSeeking = false;
+  final Map<String, Duration> _knownDurations = {};
 
   PodcastAudioHandler()
       : _loudness = (!kIsWeb && Platform.isAndroid)
@@ -119,6 +123,9 @@ class PodcastAudioHandler extends BaseAudioHandler
             queueIndex: event.currentIndex,
           ),
         );
+        if (_player.processingState == ProcessingState.ready) {
+          unawaited(_seekResumeIfNeeded());
+        }
       },
       onError: (Object e, StackTrace st) {
         debugPrint('Playback stream error: $e');
@@ -130,8 +137,7 @@ class PodcastAudioHandler extends BaseAudioHandler
     _player.currentIndexStream.listen((index) {
       final playlist = queue.value;
       if (index != null && index < playlist.length) {
-        final item = playlist[index];
-        mediaItem.add(item.copyWith(duration: _player.duration));
+        mediaItem.add(_withKnownDuration(playlist[index], _player.duration));
       }
     });
   }
@@ -139,16 +145,17 @@ class PodcastAudioHandler extends BaseAudioHandler
   void _listenToDuration() {
     _player.durationStream.listen((duration) {
       final index = _player.currentIndex;
-      if (index != null && index < queue.value.length) {
+      if (index != null && index < queue.value.length && _positive(duration)) {
         final newQueue = List<MediaItem>.from(queue.value);
         final oldItem = newQueue[index];
-        if (oldItem.duration != duration) {
-          final newItem = oldItem.copyWith(duration: duration);
+        final newItem = _withKnownDuration(oldItem, duration);
+        if (newItem.duration != oldItem.duration) {
           newQueue[index] = newItem;
           queue.add(newQueue);
           mediaItem.add(newItem);
         }
       }
+      unawaited(_seekResumeIfNeeded());
     });
   }
 
@@ -160,11 +167,21 @@ class PodcastAudioHandler extends BaseAudioHandler
       for (final source in sequence) {
         final tag = source.tag;
         if (tag is MediaItem) {
-          items.add(tag);
+          items.add(_withKnownDuration(tag, tag.duration));
         }
       }
       if (items.isEmpty) return;
       queue.add(items);
+      final index = _player.currentIndex;
+      if (index != null && index < items.length) {
+        final next = items[index];
+        final current = mediaItem.value;
+        if (current == null ||
+            current.id != next.id ||
+            current.duration != next.duration) {
+          mediaItem.add(next);
+        }
+      }
     });
   }
 
@@ -178,10 +195,16 @@ class PodcastAudioHandler extends BaseAudioHandler
 
   Future<void> _saveCurrentProgress() async {
     final item = mediaItem.value;
-    if (item != null) {
-      final uuid = item.extras?['uuid'] ?? item.id;
-      await _progressStore.saveProgress(uuid, _player.position);
+    if (item == null) return;
+    final key = _itemKey(item);
+    // Don't replace a restored position with the few seconds played
+    // before the resume seek lands.
+    if (_resumeId == key &&
+        _resumeAt.inSeconds > 2 &&
+        _player.position.inSeconds + 2 < _resumeAt.inSeconds) {
+      return;
     }
+    await _progressStore.saveProgress(key, _player.position);
   }
 
   @override
@@ -239,6 +262,8 @@ class PodcastAudioHandler extends BaseAudioHandler
 
   @override
   Future<void> seek(Duration position) async {
+    _resumeAt = Duration.zero;
+    _resumeId = null;
     try {
       await _player.seek(position);
     } catch (e) {
@@ -281,6 +306,7 @@ class PodcastAudioHandler extends BaseAudioHandler
     final initialPosition = Duration(
       seconds: extraSeconds >= savedSeconds ? extraSeconds : savedSeconds,
     );
+    _armResume(item, initialPosition);
 
     try {
       if (_player.currentIndex == index && _player.audioSource != null) {
@@ -360,7 +386,10 @@ class PodcastAudioHandler extends BaseAudioHandler
     required Duration initialPosition,
     required bool play,
   }) async {
-    queue.add(items);
+    final stamped = [
+      for (final item in items) _withKnownDuration(item, item.duration),
+    ];
+    queue.add(stamped);
     try {
       await _player.stop();
       if (epoch != _sourceEpoch) return;
@@ -369,17 +398,22 @@ class PodcastAudioHandler extends BaseAudioHandler
         return;
       }
       _playlist = ConcatenatingAudioSource(
-        children: items.map(_sourceFor).toList(),
+        children: stamped.map(_sourceFor).toList(),
         useLazyPreparation: true,
       );
-      final idx = initialIndex.clamp(0, items.length - 1);
+      final idx = initialIndex.clamp(0, stamped.length - 1);
+      _armResume(stamped[idx], initialPosition);
+      mediaItem.add(stamped[idx]);
       await _player.setAudioSource(
         _playlist,
         initialIndex: idx,
-        initialPosition: initialPosition,
+        initialPosition: initialPosition.inSeconds > 0
+            ? initialPosition
+            : (_resumeId == _itemKey(items[idx]) ? _resumeAt : Duration.zero),
         preload: true,
       );
       if (epoch != _sourceEpoch) return;
+      await _seekResumeIfNeeded();
       if (play) {
         await _player.play();
       }
@@ -405,8 +439,10 @@ class PodcastAudioHandler extends BaseAudioHandler
     final oldIds = oldQueue.map((e) => e.id).toList();
     final newIds = queue.map((e) => e.id).toList();
 
-    if (listEquals(oldIds, newIds)) {
-      this.queue.add(queue);
+      if (listEquals(oldIds, newIds)) {
+      this.queue.add([
+        for (final item in queue) _withKnownDuration(item, item.duration),
+      ]);
       return;
     }
 
@@ -414,6 +450,13 @@ class PodcastAudioHandler extends BaseAudioHandler
     final currentId = currentItem?.id;
     var currentPosition = _player.position;
     final wasPlaying = _player.playing;
+
+    if (currentPosition.inMilliseconds < 1500 &&
+        _resumeAt.inSeconds > 2 &&
+        currentItem != null &&
+        _itemKey(currentItem) == _resumeId) {
+      currentPosition = _resumeAt;
+    }
 
     if (currentPosition.inMilliseconds < 1500) {
       final extraRaw = currentItem?.extras?['progress'];
@@ -442,7 +485,9 @@ class PodcastAudioHandler extends BaseAudioHandler
 
       if (_player.audioSource == _playlist) {
         await _playlist.addAll(newSources);
-        this.queue.add(queue);
+        this.queue.add([
+          for (final item in queue) _withKnownDuration(item, item.duration),
+        ]);
         return;
       }
     }
@@ -461,6 +506,75 @@ class PodcastAudioHandler extends BaseAudioHandler
       initialPosition: nextIndex != -1 ? currentPosition : Duration.zero,
       play: wasPlaying,
     );
+  }
+
+  bool _positive(Duration? duration) =>
+      duration != null && duration.inMilliseconds > 0;
+
+  MediaItem _withKnownDuration(MediaItem item, Duration? incoming) {
+    final key = _itemKey(item);
+    if (_positive(incoming)) {
+      _knownDurations[key] = incoming!;
+      return item.duration == incoming ? item : item.copyWith(duration: incoming);
+    }
+    final known = _knownDurations[key];
+    if (_positive(known)) {
+      return item.duration == known ? item : item.copyWith(duration: known);
+    }
+    if (_positive(item.duration)) {
+      _knownDurations[key] = item.duration!;
+      return item;
+    }
+    return item;
+  }
+
+  String _itemKey(MediaItem item) {
+    final uuid = (item.extras?['uuid'] as String?)?.trim() ?? '';
+    return uuid.isNotEmpty ? uuid : item.id;
+  }
+
+  /// Streaming sources often ignore the first seek until duration is known.
+  void _armResume(MediaItem item, Duration position) {
+    final id = _itemKey(item);
+    if (position.inSeconds > 2) {
+      _resumeId = id;
+      _resumeAt = position;
+      return;
+    }
+    if (_resumeId == id && _resumeAt.inSeconds > 2) return;
+    _resumeAt = Duration.zero;
+    _resumeId = null;
+  }
+
+  Future<void> _seekResumeIfNeeded() async {
+    if (_resumeSeeking || _resumeAt.inSeconds <= 2 || _resumeId == null) return;
+    final item = mediaItem.value;
+    if (item != null && _itemKey(item) != _resumeId) return;
+    final dur = _player.duration;
+    if (dur == null || dur.inMilliseconds <= 0) return;
+    final target = _resumeAt < dur ? _resumeAt : dur;
+    if (target.inSeconds <= 2) {
+      _resumeAt = Duration.zero;
+      _resumeId = null;
+      return;
+    }
+    if (_player.position.inSeconds >= target.inSeconds - 2) {
+      _resumeAt = Duration.zero;
+      _resumeId = null;
+      return;
+    }
+    _resumeSeeking = true;
+    try {
+      await _player.seek(target);
+      if (_player.position.inSeconds >= target.inSeconds - 2) {
+        _resumeAt = Duration.zero;
+        _resumeId = null;
+      }
+    } catch (e) {
+      debugPrint('resume seek: $e');
+    } finally {
+      _resumeSeeking = false;
+    }
   }
 
   AudioSource _sourceFor(MediaItem item) {
@@ -517,4 +631,15 @@ class PodcastAudioHandler extends BaseAudioHandler
   }
 
   AudioPlayer get player => _player;
+}
+
+/// Length to show in the player. Ignores the temporary zero reported before
+/// the episode metadata or a saved length is available.
+Duration visiblePlaybackDuration(MediaItem? item, Duration? playerDuration) {
+  if (playerDuration != null && playerDuration.inMilliseconds > 0) {
+    return playerDuration;
+  }
+  final stored = item?.duration;
+  if (stored != null && stored.inMilliseconds > 0) return stored;
+  return Duration.zero;
 }

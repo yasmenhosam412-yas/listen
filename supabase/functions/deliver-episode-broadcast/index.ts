@@ -257,6 +257,7 @@ Deno.serve(async (req) => {
       kind === 'listening_club' ||
       kind === 'club_invite' ||
       kind === 'club_discussion' ||
+      kind === 'channel_follow' ||
       kind === 'new_channel' ||
       kind === 'new_episode'
 

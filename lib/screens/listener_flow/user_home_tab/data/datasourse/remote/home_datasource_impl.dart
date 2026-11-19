@@ -237,6 +237,10 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
     int limitPerPage = 25,
   }) async {
     List<EpisodeModel> best = const [];
+    // Errors from the data sources. They are only surfaced when no source
+    // produced data, so the repository can fall back to its cache.
+    Object? taddyError;
+    Object? otherError;
     try {
       best = await _fetchTaddySeriesEpisodes(
         uuid,
@@ -244,6 +248,7 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
         limitPerPage: limitPerPage,
       );
     } catch (e) {
+      taddyError = e;
       if (kDebugMode) {
         print('Taddy series episodes failed for $uuid: $e');
       }
@@ -251,8 +256,14 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
 
     // Episode UUIDs can look like a 1-episode series. Resolve the real series.
     if (best.length <= 1) {
-      final seriesId = await _resolveSeriesUuid(uuid);
-      if (seriesId != null && seriesId.isNotEmpty && seriesId != uuid) {
+      // If Taddy itself failed (rate limit / network), do not hit it again.
+      final seriesId = taddyError == null
+          ? await _resolveSeriesUuid(uuid)
+          : await _resolveSeriesUuidFromFirebase(uuid);
+      if (taddyError == null &&
+          seriesId != null &&
+          seriesId.isNotEmpty &&
+          seriesId != uuid) {
         try {
           final fromSeries = await _fetchTaddySeriesEpisodes(
             seriesId,
@@ -270,6 +281,7 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
             ];
           }
         } catch (e) {
+          taddyError = e;
           if (kDebugMode) {
             print('Taddy series episodes failed for $seriesId: $e');
           }
@@ -279,12 +291,26 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
       final channelId = (seriesId != null && seriesId.isNotEmpty)
           ? seriesId
           : uuid;
-      final published = await _fetchPublishedChannelEpisodes(
-        channelId,
-        page: page,
-        limitPerPage: limitPerPage,
-      );
-      if (published.length > best.length) return published;
+      try {
+        final published = await _fetchPublishedChannelEpisodes(
+          channelId,
+          page: page,
+          limitPerPage: limitPerPage,
+        );
+        if (published.length > best.length) return published;
+      } catch (e) {
+        otherError = e;
+        if (kDebugMode) {
+          print('Published episodes failed for $channelId: $e');
+        }
+      }
+    }
+
+    // Every source failed and nothing was found: do not hide it behind an
+    // empty list, let the repository decide (cache fallback / Failure).
+    if (best.isEmpty) {
+      final error = taddyError ?? otherError;
+      if (error != null) throw error;
     }
 
     return best;
@@ -299,12 +325,13 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
 query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
   getPodcastSeries(uuid: \$uuid) {
     uuid
-    episodes(page: \$page, limitPerPage: \$limitPerPage) {
+    episodes(page: \$page, limitPerPage: \$limitPerPage, sortOrder: OLDEST) {
       uuid
       subtitle
       name
       audioUrl
       imageUrl
+      datePublished
     }
   }
 }
@@ -338,6 +365,11 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
       final seriesId = taddy?.userId?.trim();
       if (seriesId != null && seriesId.isNotEmpty) return seriesId;
     } catch (_) {}
+    return _resolveSeriesUuidFromFirebase(uuid);
+  }
+
+  Future<String?> _resolveSeriesUuidFromFirebase(String uuid) async {
+    if (uuid.trim().isEmpty) return null;
     try {
       final published = await _searchFirebase(uuid, '');
       final seriesId = published?.userId?.trim();
@@ -441,11 +473,12 @@ query GetPodcastSeries(\$uuid: ID!) {
     name
     imageUrl
     description
-    episodes(page: 1, limitPerPage: 25) {
+    episodes(page: 1, limitPerPage: 25, sortOrder: OLDEST) {
       uuid
       name
       imageUrl
       audioUrl
+      datePublished
     }
   }
 }

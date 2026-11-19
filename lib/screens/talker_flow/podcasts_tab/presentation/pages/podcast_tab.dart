@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,6 +11,7 @@ import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/talker_flow/core/rss_follower_notify.dart';
 import 'package:liste/screens/talker_flow/core/talker_chrome.dart';
 import 'package:liste/screens/talker_flow/core/talker_nav.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -174,7 +177,22 @@ class _PodcastTabState extends State<PodcastTab> {
           } else {
              _rssOffset += parsed.length;
           }
-          
+
+          if (!isLoadMore) {
+            final ownerId = (item.userId.trim().isNotEmpty
+                    ? item.userId
+                    : parsed.first.userId ?? '')
+                .trim();
+            if (ownerId.isNotEmpty) {
+              unawaited(
+                RssFollowerNotify.syncNewEpisodes(
+                  publisherUserId: ownerId,
+                  feedUrl: item.mediaUrl,
+                  parsedNewestFirst: parsed,
+                ),
+              );
+            }
+          }
         } catch (e) {
           debugPrint("Error expanding RSS: $e");
         }
@@ -384,7 +402,7 @@ class _PodcastSearchField extends StatelessWidget {
           title: AppTexts.podcastsE,
           subtitle: AppTexts.yourPodcastsAppearHere,
         ),
-        if (!context.watch<PremiumCubit>().state.isPremium)
+        if (!context.watch<PremiumCubit>().unlocksNonCore)
           TalkerQuotaBanner(
             label: AppTexts.premiumCreatorEpisodeQuota(
               context.watch<PodcastBloc>().state.published.length,

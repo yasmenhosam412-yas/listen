@@ -8,6 +8,7 @@ class OfflinePlayback {
     EpisodeModel episode,
     OfflineLibraryCubit? cubit, {
     int progress = 0,
+    Duration? duration,
   }) {
     final local = cubit?.localFilePath(episode.uuid);
     final id = local != null ? Uri.file(local).toString() : episode.mediaUrl;
@@ -27,6 +28,7 @@ class OfflinePlayback {
         return Uri.tryParse(optimized);
       }(),
       displayDescription: episode.description,
+      duration: duration != null && duration.inMilliseconds > 0 ? duration : null,
       extras: {
         'uuid': episode.uuid,
         'progress': progress,

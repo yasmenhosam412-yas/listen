@@ -180,6 +180,9 @@ class _PodcastRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Aclonica draws taller than fontSize * height, so the rail follows the scaler.
+    final titleBlock =
+        MediaQuery.textScalerOf(context).scale(13 * 1.2) * 2 + 8;
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Column(
@@ -190,7 +193,7 @@ class _PodcastRail extends StatelessWidget {
             accent: AppColors.amberTwo,
           ),
           SizedBox(
-            height: _cover + 30,
+            height: _cover + 8 + titleBlock,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               scrollDirection: Axis.horizontal,

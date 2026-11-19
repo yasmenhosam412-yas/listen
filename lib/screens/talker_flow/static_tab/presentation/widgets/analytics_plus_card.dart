@@ -11,7 +11,7 @@ class AnalyticsPlusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final premium = PremiumAccess.isPremium(context);
+    final premium = PremiumAccess.unlocksNonCore(context);
     final listeners = episodes.fold<int>(0, (s, e) => s + e.stats.listenersCount);
     final likes = episodes.fold<int>(0, (s, e) => s + e.stats.likesCount);
     final comments = episodes.fold<int>(0, (s, e) => s + e.stats.commentsCount);

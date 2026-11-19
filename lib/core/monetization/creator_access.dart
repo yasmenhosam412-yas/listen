@@ -9,7 +9,10 @@ import 'package:liste/core/utils/toasts.dart';
 
 abstract final class CreatorAccess {
   static bool isPremium(BuildContext context) {
-    if (MonetizationConfig.allFree) return true;
+    if (MonetizationConfig.allFree ||
+        MonetizationConfig.sellListenerCoreOnly) {
+      return true;
+    }
     try {
       return context.read<PremiumCubit>().state.isPremium;
     } catch (_) {
@@ -24,15 +27,11 @@ abstract final class CreatorAccess {
 
   static bool canUseRss(BuildContext context) => isPremium(context);
 
-  static bool canPublishArticle(BuildContext context, int articleCount) {
-    if (isPremium(context)) return true;
-    return articleCount < MonetizationConfig.freeCreatorArticleLimit;
-  }
-
-  static bool canPublishNote(BuildContext context) => isPremium(context);
-
   static void openPaywall(BuildContext context) {
-    if (MonetizationConfig.allFree) return;
+    if (MonetizationConfig.allFree ||
+        MonetizationConfig.sellListenerCoreOnly) {
+      return;
+    }
     context.push(Routes.premium);
   }
 
@@ -41,7 +40,10 @@ abstract final class CreatorAccess {
     required int publishedCount,
     required bool isRss,
   }) {
-    if (MonetizationConfig.allFree) return true;
+    if (MonetizationConfig.allFree ||
+        MonetizationConfig.sellListenerCoreOnly) {
+      return true;
+    }
     if (isRss && !canUseRss(context)) {
       Toasts.displayToast(AppTexts.premiumCreatorRssLimit);
       openPaywall(context);
@@ -57,25 +59,5 @@ abstract final class CreatorAccess {
       return false;
     }
     return true;
-  }
-
-  static bool guardArticle(BuildContext context, {required int articleCount}) {
-    if (MonetizationConfig.allFree) return true;
-    if (canPublishArticle(context, articleCount)) return true;
-    Toasts.displayToast(
-      AppTexts.premiumCreatorArticleLimit(
-        MonetizationConfig.freeCreatorArticleLimit,
-      ),
-    );
-    openPaywall(context);
-    return false;
-  }
-
-  static bool guardNote(BuildContext context) {
-    if (MonetizationConfig.allFree) return true;
-    if (canPublishNote(context)) return true;
-    Toasts.displayToast(AppTexts.premiumCreatorNoteLimit);
-    openPaywall(context);
-    return false;
   }
 }

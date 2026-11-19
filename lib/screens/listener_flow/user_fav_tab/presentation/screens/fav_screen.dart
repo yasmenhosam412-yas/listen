@@ -444,7 +444,7 @@ class _FavScreenState extends State<FavScreen> {
     var queue = _longestQueue(podcast, episodes);
 
     if (isQuranEpisode(podcast)) {
-      final premium = context.read<PremiumCubit>().state.isPremium;
+      final premium = context.read<PremiumCubit>().unlocksNonCore;
       podcast = accessibleQuranEpisode(podcast, isPremium: premium);
       queue = expandSeries
           ? allQuranSurahEpisodes(reciter: reciterForEpisode(podcast))

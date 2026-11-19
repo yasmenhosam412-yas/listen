@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -17,7 +18,6 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_premium_sheet.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/podcast_note_sheet.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/player_theme.dart';
 import 'package:liste/screens/listener_flow/suggest_episode.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
@@ -252,16 +252,6 @@ class _PlayerActionsState extends State<PlayerActions> {
             ),
           ),
           _ActionButton(
-            icon: Icons.edit_note_rounded,
-            label: AppTexts.podcastNoteAction,
-            onTap: () => PodcastNoteSheet.open(
-              context,
-              episode: displayEpisode,
-              episodeTitle: cleanedTitle,
-              sourceName: source,
-            ),
-          ),
-          _ActionButton(
             icon: Icons.campaign_outlined,
             label: AppTexts.suggestToEveryone,
             onTap: () => suggestEpisodeToEveryone(context, displayEpisode),
@@ -273,6 +263,11 @@ class _PlayerActionsState extends State<PlayerActions> {
               context,
               episode: displayEpisode,
             ),
+          ),
+          _ActionButton(
+            icon: Icons.workspace_premium_rounded,
+            label: AppTexts.premiumTitle,
+            onTap: () => PremiumAccess.openPaywall(context),
           ),
           _ActionButton(
             icon: Icons.queue_music_rounded,

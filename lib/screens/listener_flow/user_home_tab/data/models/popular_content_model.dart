@@ -185,6 +185,7 @@ class EpisodeModel extends Equatable {
   final bool isViewed;
   final String categoryName;
   final String podcastName;
+  final DateTime? publishedAt;
 
   const EpisodeModel({
     required this.uuid,
@@ -208,6 +209,7 @@ class EpisodeModel extends Equatable {
     this.isViewed = false,
     this.categoryName = '',
     this.podcastName = '',
+    this.publishedAt,
   });
 
   int get likesCount => stats.likesCount;
@@ -280,6 +282,78 @@ class EpisodeModel extends Equatable {
     return '';
   }
 
+  static const _monthNumbers = {
+    'jan': 1,
+    'feb': 2,
+    'mar': 3,
+    'apr': 4,
+    'may': 5,
+    'jun': 6,
+    'jul': 7,
+    'aug': 8,
+    'sep': 9,
+    'oct': 10,
+    'nov': 11,
+    'dec': 12,
+  };
+
+  /// Unix seconds, milliseconds, ISO-8601, or an RSS `pubDate`.
+  static DateTime? parsePublishedAt(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is DateTime) return raw;
+    if (raw is num) {
+      final n = raw.toInt();
+      if (n <= 0) return null;
+      final ms = n < 100000000000 ? n * 1000 : n;
+      return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    }
+    if (raw is Map) {
+      final seconds = raw['seconds'] ?? raw['_seconds'];
+      if (seconds != null) return parsePublishedAt(seconds);
+    }
+    final text = raw.toString().trim();
+    if (text.isEmpty) return null;
+    final iso = DateTime.tryParse(text);
+    if (iso != null) return iso;
+    final asNum = int.tryParse(text);
+    if (asNum != null) return parsePublishedAt(asNum);
+    final match = RegExp(
+      r'(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2})(?::(\d{2}))?',
+    ).firstMatch(text);
+    if (match == null) return null;
+    final month = _monthNumbers[match.group(2)!.toLowerCase()];
+    if (month == null) return null;
+    return DateTime.utc(
+      int.parse(match.group(3)!),
+      month,
+      int.parse(match.group(1)!),
+      int.parse(match.group(4)!),
+      int.parse(match.group(5)!),
+      int.parse(match.group(6) ?? '0'),
+    );
+  }
+
+  /// Earliest publish date first. Episodes with no date keep their order.
+  static List<EpisodeModel> oldestFirst(List<EpisodeModel> episodes) {
+    if (episodes.length < 2) return episodes;
+    final dated = <(int, EpisodeModel)>[];
+    for (var i = 0; i < episodes.length; i++) {
+      if (episodes[i].publishedAt != null) dated.add((i, episodes[i]));
+    }
+    if (dated.length < 2) return List<EpisodeModel>.from(episodes);
+    dated.sort((a, b) {
+      final byDate = a.$2.publishedAt!.compareTo(b.$2.publishedAt!);
+      if (byDate != 0) return byDate;
+      return a.$1.compareTo(b.$1);
+    });
+    final datedIndexes = {for (final item in dated) item.$1};
+    return [
+      for (final item in dated) item.$2,
+      for (var i = 0; i < episodes.length; i++)
+        if (!datedIndexes.contains(i)) episodes[i],
+    ];
+  }
+
   EpisodeModel copyWith({
     String? uuid,
     String? title,
@@ -302,6 +376,7 @@ class EpisodeModel extends Equatable {
     bool? isViewed,
     String? categoryName,
     String? podcastName,
+    DateTime? publishedAt,
   }) {
     return EpisodeModel(
       uuid: uuid ?? this.uuid,
@@ -325,6 +400,7 @@ class EpisodeModel extends Equatable {
       isViewed: isViewed ?? this.isViewed,
       categoryName: categoryName ?? this.categoryName,
       podcastName: podcastName ?? this.podcastName,
+      publishedAt: publishedAt ?? this.publishedAt,
     );
   }
 
@@ -462,6 +538,13 @@ class EpisodeModel extends Equatable {
       isViewed: json['isViewed'] ?? false,
       categoryName: EpisodeModel.categoryNameFromJson(json),
       podcastName: EpisodeModel.podcastNameFromJson(json),
+      publishedAt: EpisodeModel.parsePublishedAt(
+        json['datePublished'] ??
+            json['publishedAt'] ??
+            json['pubDate'] ??
+            json['createdAt'] ??
+            json['scheduledAtMs'],
+      ),
     );
   }
 
@@ -488,6 +571,8 @@ class EpisodeModel extends Equatable {
       "isViewed": isViewed,
       "categoryName": categoryName,
       if (podcastName.trim().isNotEmpty) "podcastName": podcastName.trim(),
+      if (publishedAt != null)
+        "publishedAt": publishedAt!.toUtc().toIso8601String(),
     };
   }
 
@@ -513,6 +598,7 @@ class EpisodeModel extends Equatable {
     isViewed,
     categoryName,
     podcastName,
+    publishedAt,
     ratingSum,
     ratingCount,
     stats,

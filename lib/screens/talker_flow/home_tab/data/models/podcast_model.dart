@@ -34,7 +34,7 @@ class PodcastModel extends PodcastEntity {
       "podcastDesc": podcastDesc,
       "podcastCategory": podcastCategory?.name,
       "podcastId": podcastId,
-      "rating": rating ?? 0.0,
+      if (rating != null && rating! > 0) "rating": rating,
     };
   }
 }

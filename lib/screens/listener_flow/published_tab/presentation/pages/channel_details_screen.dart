@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/channel_details_controller.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
@@ -14,6 +15,7 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/c
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/comments_bottom_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/controllers/profile_bloc.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/data/models/review_model.dart';
@@ -220,11 +222,22 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
         if (episode.isListableEpisode) episode,
     ];
     final selected = _selectedEpisodeCategory;
-    if (selected == null) return listable;
-    return [
-      for (final episode in listable)
-        if (episode.categoryName.trim() == selected) episode,
-    ];
+    final visible = selected == null
+        ? listable
+        : [
+            for (final episode in listable)
+              if (episode.categoryName.trim() == selected) episode,
+          ];
+    if (visible.any(isQuranEpisode)) {
+      final sorted = List<EpisodeModel>.from(visible)
+        ..sort((a, b) {
+          final left = quranSurahNumber(a) ?? 0;
+          final right = quranSurahNumber(b) ?? 0;
+          return left.compareTo(right);
+        });
+      return sorted;
+    }
+    return EpisodeModel.oldestFirst(visible);
   }
 
   List<EpisodeModel> _playbackQueueFor(
@@ -290,6 +303,22 @@ class _ChannelDetailsScreenState extends State<ChannelDetailsScreen> {
                         : visibleEpisodes.length,
                   ),
                 ),
+                if (visibleEpisodes.isEmpty && !_controller.showRssPlaceholder)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: Text(
+                        AppTexts.noEpsiodesYet,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: HomePageTheme.inkPrimary.withValues(
+                            alpha: 0.55,
+                          ),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   sliver: SliverList(

@@ -7,8 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
+import 'package:liste/core/global/audio_handler.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -311,7 +313,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   void _cycleSpeed() {
     final cubit = context.read<PlaybackSpeedCubit>();
-    final premium = context.read<PremiumCubit>().state.isPremium;
+    final premium = context.read<PremiumCubit>().unlocksNonCore;
     final options = <double>[
       ...PlaybackSpeedCubit.freePresets,
       if (premium) ...PlaybackSpeedCubit.premiumPresets,
@@ -434,12 +436,19 @@ class _MiniPlayerState extends State<MiniPlayer> {
       return const SizedBox(height: 10);
     }
 
-    return StreamBuilder<Duration>(
+    return StreamBuilder<Duration?>(
+      stream: audioHandler.player.durationStream,
+      initialData: audioHandler.player.duration,
+      builder: (context, durationSnapshot) {
+        final total = visiblePlaybackDuration(
+          currentMediaItem,
+          durationSnapshot.data,
+        );
+        return StreamBuilder<Duration>(
       stream: audioHandler.player.positionStream,
       initialData: audioHandler.player.position,
       builder: (context, posSnapshot) {
         final position = posSnapshot.data ?? audioHandler.player.position;
-        final total = currentMediaItem?.duration ?? Duration.zero;
 
         if (total.inMilliseconds == 0) {
           return const SizedBox(height: 10);
@@ -453,7 +462,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
         return Directionality(
           textDirection: TextDirection.ltr,
           child: GestureDetector(
-          onHorizontalDragStart: (_) => _isDragging = true,
+          onHorizontalDragStart: (_) => setState(() => _isDragging = true),
           onHorizontalDragUpdate: (d) {
             final box = context.findRenderObject() as RenderBox?;
             if (box == null) return;
@@ -546,6 +555,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
           ),
         ),
         );
+      },
+    );
       },
     );
   }
@@ -769,6 +780,12 @@ class _MiniPlayerState extends State<MiniPlayer> {
               episode: episode,
             ),
           ),
+          _toolIcon(
+            tooltip: AppTexts.premiumTitle,
+            icon: Icons.workspace_premium_rounded,
+            color: AppColors.amberTwo,
+            onTap: () => PremiumAccess.openPaywall(context),
+          ),
           BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
             builder: (context, speedState) {
               final speed = speedState.speed;
@@ -958,24 +975,43 @@ class _MiniPlayerState extends State<MiniPlayer> {
             () => _seekBy(const Duration(seconds: -5)),
             onLongPress: () => _seekBy(const Duration(seconds: -15)),
           ),
-          StreamBuilder<Duration>(
+          StreamBuilder<Duration?>(
+            stream: audioHandler.player.durationStream,
+            initialData: audioHandler.player.duration,
+            builder: (context, durationSnapshot) {
+              final total = visiblePlaybackDuration(
+                currentMediaItem,
+                durationSnapshot.data,
+              );
+              return StreamBuilder<Duration>(
             stream: audioHandler.player.positionStream,
             initialData: audioHandler.player.position,
             builder: (context, posSnapshot) {
               final position = posSnapshot.data ?? audioHandler.player.position;
-              final total = currentMediaItem?.duration ?? Duration.zero;
-              final remaining = total > position ? total - position : Duration.zero;
+              final shown = _isDragging && total.inMilliseconds > 0
+                  ? Duration(
+                      milliseconds:
+                          (_sliderValue.clamp(0.0, 1.0) *
+                                  total.inMilliseconds)
+                              .round(),
+                    )
+                  : position;
+              final remaining = total > shown ? total - shown : Duration.zero;
               return Text(
                 total.inMilliseconds == 0
-                    ? _formatDuration(position)
-                    : '${_formatDuration(position)}  -${_formatDuration(remaining)}',
+                    ? _formatDuration(shown)
+                    : '${_formatDuration(shown)}  -${_formatDuration(remaining)}',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
-                  color: PlayerTheme.inkMuted,
+                  color: _isDragging
+                      ? AppColors.primary2
+                      : PlayerTheme.inkMuted,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               );
+            },
+          );
             },
           ),
           _transportIcon(

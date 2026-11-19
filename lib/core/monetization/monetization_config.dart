@@ -14,7 +14,10 @@ import 'package:flutter/foundation.dart';
 /// AdMob account limited if used in production traffic.
 abstract final class MonetizationConfig {
   /// When true, ads stay off and every premium / creator lock is open.
-  static const bool allFree = true;
+  static const bool allFree = false;
+
+  /// Sell offline downloads + Listen+ + Continue+; other premium gates stay open.
+  static const bool sellListenerCoreOnly = true;
 
   /// Extra switch to force Google test units even in a release build.
   /// Debug builds always use test banner/interstitial units via [kDebugMode].
@@ -22,7 +25,6 @@ abstract final class MonetizationConfig {
 
   static const int freeOfflineDownloadLimit = 3;
   static const int freeCreatorEpisodeLimit = 3;
-  static const int freeCreatorArticleLimit = 3;
   static const int freeConcurrentChallenges = 2;
   static const int premiumConcurrentChallenges = 8;
   static const int freeStreakFreezesPerMonth = 0;

@@ -15,6 +15,16 @@ class PremiumState extends Equatable {
   final bool isPremium;
   final bool isLoading;
 
+  PremiumState copyWith({
+    bool? isPremium,
+    bool? isLoading,
+  }) {
+    return PremiumState(
+      isPremium: isPremium ?? this.isPremium,
+      isLoading: isLoading ?? this.isLoading,
+    );
+  }
+
   @override
   List<Object?> get props => [isPremium, isLoading];
 }

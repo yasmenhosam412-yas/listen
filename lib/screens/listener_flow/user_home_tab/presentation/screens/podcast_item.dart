@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:html/parser.dart' as html_parser;
+import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/deferred_grid_cover_image.dart';
@@ -8,8 +12,10 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
+import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
+import 'package:liste/screens/listener_flow/following/follow_button.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -512,6 +518,23 @@ class _EpisodesDialogContent extends StatefulWidget {
 
 class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
   int _lastRequestedPage = 1;
+  List<EpisodeModel> _rssEpisodes = const [];
+  bool _loadingRss = false;
+
+  /// First published episode on top. Quran stays in surah order.
+  List<EpisodeModel> _firstEpisodeOnTop(List<EpisodeModel> episodes) {
+    if (episodes.length < 2) return episodes;
+    if (episodes.any(isQuranEpisode)) {
+      final sorted = List<EpisodeModel>.from(episodes)
+        ..sort((a, b) {
+          final left = quranSurahNumber(a) ?? 0;
+          final right = quranSurahNumber(b) ?? 0;
+          return left.compareTo(right);
+        });
+      return sorted;
+    }
+    return EpisodeModel.oldestFirst(episodes);
+  }
 
   String _resolveEpisodeArtUrl(EpisodeModel ep, List<EpisodeModel> list) {
     for (final candidate in [
@@ -541,6 +564,94 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
         );
       }
     }
+    unawaited(_expandRssIfNeeded());
+  }
+
+  String? _rssFeedUrl() {
+    for (final episode in [
+      ...widget.initialEpisodes,
+      ...?widget.series?.episodes,
+    ]) {
+      final media = episode.mediaUrl.trim();
+      if (media.isEmpty) continue;
+      if (episode.isRssPlaceholder ||
+          EpisodeModel.looksLikeRssFeedUrl(media)) {
+        return media;
+      }
+    }
+    return null;
+  }
+
+  List<EpisodeModel> _decorateRss(
+    List<EpisodeModel> parsed, {
+    required String ownerId,
+  }) {
+    return [
+      for (final episode in parsed)
+        if (episode.isListableEpisode)
+          episode.copyWith(
+            podcastName: episode.podcastName.trim().isNotEmpty
+                ? episode.podcastName
+                : (widget.series?.name ?? ''),
+            imageUrl: episode.imageUrl.trim().isNotEmpty
+                ? episode.imageUrl
+                : widget.seriesCoverUrl,
+            source: 'RSS',
+            userId: episode.userId ??
+                (ownerId.isEmpty ? episode.userId : ownerId),
+          ),
+    ];
+  }
+
+  Future<void> _expandRssIfNeeded() async {
+    final feedUrl = _rssFeedUrl();
+    if (feedUrl == null) return;
+
+    setState(() => _loadingRss = true);
+    final ownerId = (widget.series?.userId ?? '').trim().isNotEmpty
+        ? widget.series!.userId!.trim()
+        : (widget.podcastSeriesUuid ?? widget.series?.uuid ?? '').trim();
+    final cache = RssCacheManager();
+
+    try {
+      // Paint cache first, then always re-fetch so newly published RSS items show.
+      final cached = await cache.getCachedEpisodeModels(feedUrl);
+      if (cached != null && cached.isNotEmpty && mounted) {
+        setState(() {
+          _rssEpisodes = _decorateRss(cached, ownerId: ownerId);
+        });
+      }
+
+      final parsed = await RssParser.parseRss(
+        feedUrl,
+        userId: ownerId.isEmpty ? null : ownerId,
+        bypassHttpCache: true,
+      );
+      if (parsed.isEmpty) {
+        if (mounted) setState(() => _loadingRss = false);
+        return;
+      }
+      await cache.cacheEpisodeModels(feedUrl, parsed);
+      if (!mounted) return;
+      setState(() {
+        _rssEpisodes = _decorateRss(parsed, ownerId: ownerId);
+        _loadingRss = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingRss = false);
+    }
+  }
+
+  List<EpisodeModel> _mergeWithRss(List<EpisodeModel> base) {
+    if (_rssEpisodes.isEmpty) return base;
+    final byId = <String, EpisodeModel>{
+      for (final episode in base)
+        if (episode.isListableEpisode) episode.uuid: episode,
+    };
+    for (final episode in _rssEpisodes) {
+      byId.putIfAbsent(episode.uuid, () => episode);
+    }
+    return byId.values.toList();
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -660,11 +771,13 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                 p.podcastEpisodes[widget.podcastSeriesUuid] !=
                                     c.podcastEpisodes[widget.podcastSeriesUuid],
                             builder: (context, state) {
-                              final episodes = widget.podcastSeriesUuid != null
+                              final base = widget.podcastSeriesUuid != null
                                   ? (state.podcastEpisodes[
                                           widget.podcastSeriesUuid] ??
                                       widget.initialEpisodes)
                                   : widget.initialEpisodes;
+                              final episodes =
+                                  _firstEpisodeOnTop(_mergeWithRss(base));
                               return Text(
                                 AppTexts.episodesCount(episodes.length),
                                 style: TextStyle(
@@ -679,8 +792,10 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         ],
                       ),
                     ),
-                    if (widget.series != null)
+                    if (widget.series != null) ...[
+                      FollowIconButton(series: widget.series!),
                       ShowWishlistIconButton(series: widget.series!),
+                    ],
                     IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: Icon(
@@ -700,14 +815,16 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                           c.podcastEpisodesRequestState ||
                       p.error != c.error,
                   builder: (context, state) {
-                    final episodes = widget.podcastSeriesUuid != null
+                    final base = widget.podcastSeriesUuid != null
                         ? (state.podcastEpisodes[widget.podcastSeriesUuid] ??
                               widget.initialEpisodes)
                         : widget.initialEpisodes;
+                    final episodes = _firstEpisodeOnTop(_mergeWithRss(base));
 
                     final loading =
                         state.podcastEpisodesRequestState ==
-                        RequestState.loading;
+                            RequestState.loading ||
+                        (_loadingRss && episodes.isEmpty);
                     final failed =
                         state.podcastEpisodesRequestState ==
                         RequestState.error;

@@ -76,10 +76,166 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
     }
   }
 
-  Future<void> _findPlaylist({bool auto = false}) async {
-    if (_finding) return;
-    final coach = _coachOf(context.read<CoachCubit>().state);
-    final categories = coach.recommendCategories(widget.userInterests);
+  Future<void> _renameCoach() async {
+    final cubit = context.read<CoachCubit>();
+    final current = cubit.state;
+    if (!current.hasCoach || current.saving) return;
+
+    final controller = TextEditingController(text: current.displayName);
+    final saved = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: HomePageTheme.surface,
+          title: Text(AppTexts.coachRenameTitle),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLength: 24,
+            textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: AppTexts.coachRenameHint,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(AppTexts.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text),
+              child: Text(AppTexts.saveChanges),
+            ),
+          ],
+        );
+      },
+    );
+    controller.dispose();
+    if (saved == null || !mounted) return;
+    final changed = await cubit.renameCoach(saved);
+    if (!mounted || !changed) return;
+    Toasts.displayToast(AppTexts.coachNameUpdated);
+  }
+
+  Future<void> _editInterests() async {
+    final cubit = context.read<CoachCubit>();
+    final current = cubit.state;
+    if (!current.hasCoach || current.saving) return;
+
+    final selected = current.focusCategories.map((c) => c.name).toSet();
+    final saved = await showDialog<Set<String>>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setLocal) {
+            return AlertDialog(
+              backgroundColor: HomePageTheme.surface,
+              title: Text(AppTexts.coachInterestsTitle),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        AppTexts.coachInterestsHint,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: HomePageTheme.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final category in ListeningCategory.values)
+                            FilterChip(
+                              label: Text(category.displayName),
+                              selected: selected.contains(category.name),
+                              showCheckmark: false,
+                              selectedColor: current.character.primary
+                                  .withValues(alpha: 0.18),
+                              labelStyle: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: selected.contains(category.name)
+                                    ? current.character.primary
+                                    : HomePageTheme.inkPrimary,
+                              ),
+                              onSelected: (on) {
+                                setLocal(() {
+                                  if (on) {
+                                    selected.add(category.name);
+                                  } else {
+                                    selected.remove(category.name);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    setLocal(() {
+                      selected
+                        ..clear()
+                        ..addAll(
+                          current.character.focusCategories.map((c) => c.name),
+                        );
+                    });
+                  },
+                  child: Text(AppTexts.coachInterestsDefaults),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(AppTexts.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, {...selected}),
+                  child: Text(AppTexts.saveChanges),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (saved == null || !mounted) return;
+    final changed = await cubit.setCoachInterests(saved.toList());
+    if (!mounted || !changed) return;
+    Toasts.displayToast(AppTexts.coachInterestsUpdated);
+    _findPlaylist(restart: true);
+  }
+
+  Future<void> _selectCoach(CoachCharacter coach) async {
+    final cubit = context.read<CoachCubit>();
+    if (cubit.state.saving || cubit.state.coachId == coach.storageId) return;
+    HapticFeedback.selectionClick();
+    await cubit.selectCoach(coach.storageId);
+    if (!mounted) return;
+    Toasts.displayToast(AppTexts.coachUpdated);
+    if (!mounted) return;
+    _findPlaylist(restart: true);
+  }
+
+  Future<void> _findPlaylist({bool auto = false, bool restart = false}) async {
+    if (_finding && !restart) return;
+    final coachState = context.read<CoachCubit>().state;
+    final coach = _coachOf(coachState);
+    final categories = coachState.hasCustomInterests
+        ? coachState.focusCategories
+        : coach.recommendCategories(widget.userInterests);
+    final fallbackCategory = categories.isNotEmpty
+        ? categories.first
+        : coach.focusCategories.first;
     final id = ++_requestId;
 
     setState(() {
@@ -126,7 +282,7 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
           series,
           categories.isNotEmpty
               ? categories[items.length % categories.length]
-              : coach.focusCategories.first,
+              : fallbackCategory,
           rnd,
           seenEpisodes,
           seenSeries,
@@ -153,7 +309,7 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
         seenSeries.add(seriesId);
         final category = categories.isNotEmpty
             ? categories[items.length % categories.length]
-            : coach.focusCategories.first;
+            : fallbackCategory;
         items.add(
           CoachPlaylistItem(
             episode: episode,
@@ -376,9 +532,12 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
         if (!state.loaded) return const SizedBox.shrink();
         final coach = _coachOf(state);
         final playlist = _playlist;
+        final focus = state.focusCategories;
         final categories =
             playlist?.categories.toList() ??
-            coach.recommendCategories(widget.userInterests);
+            (state.hasCustomInterests
+                ? focus
+                : coach.recommendCategories(widget.userInterests));
         final categoryLabel = categories.isEmpty
             ? ''
             : categories.map((c) => c.displayName).take(3).join(' · ');
@@ -405,17 +564,46 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            state.hasCoach
-                                ? AppTexts.coachCompanionHello(coach.name)
-                                : AppTexts.coachPickTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: HomePageTheme.inkPrimary,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: GestureDetector(
+                                  onTap: state.hasCoach && !state.saving
+                                      ? _renameCoach
+                                      : null,
+                                  child: Text(
+                                    state.hasCoach
+                                        ? AppTexts.coachCompanionHello(
+                                            state.displayName,
+                                          )
+                                        : AppTexts.coachPickTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: HomePageTheme.inkPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (state.hasCoach)
+                                IconButton(
+                                  tooltip: AppTexts.coachRenameTitle,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  onPressed: state.saving ? null : _renameCoach,
+                                  icon: Icon(
+                                    Icons.edit_rounded,
+                                    size: 16,
+                                    color: HomePageTheme.inkMuted,
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -470,6 +658,91 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  state.hasCoach ? AppTexts.coachChange : AppTexts.coachPickTitle,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: HomePageTheme.inkMuted,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 100,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: CoachCharacter.catalog.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    itemBuilder: (context, index) {
+                      final item = CoachCharacter.catalog[index];
+                      final selected = state.coachId == item.storageId;
+                      return _CoachIconChoice(
+                        coach: item,
+                        label: selected ? state.displayName : item.name,
+                        selected: selected,
+                        enabled: !state.saving,
+                        onTap: () => _selectCoach(item),
+                      );
+                    },
+                  ),
+                ),
+                if (state.hasCoach) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          AppTexts.coachInterestsTitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: AppTexts.coachInterestsTitle,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: state.saving ? null : _editInterests,
+                        icon: Icon(
+                          Icons.tune_rounded,
+                          size: 16,
+                          color: HomePageTheme.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(
+                    height: 32,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: focus.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        return ActionChip(
+                          label: Text(focus[index].displayName),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: coach.primary,
+                          ),
+                          backgroundColor: coach.primary.withValues(
+                            alpha: 0.12,
+                          ),
+                          side: BorderSide.none,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: state.saving ? null : _editInterests,
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 // Playlist / loading.
                 if (_finding) ...[
                   const SizedBox(height: 14),
@@ -647,6 +920,69 @@ class _PlaylistPreview extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _CoachIconChoice extends StatelessWidget {
+  const _CoachIconChoice({
+    required this.coach,
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final CoachCharacter coach;
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 68,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(16),
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? coach.primary : HomePageTheme.hairline,
+                    width: selected ? 2.5 : 1,
+                  ),
+                ),
+                child: CartoonCoachAvatar(
+                  character: coach,
+                  size: 48,
+                  animate: selected,
+                  selected: selected,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected ? coach.primary : HomePageTheme.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

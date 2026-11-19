@@ -44,10 +44,12 @@ class ShowWishlistItem {
     var rss = '';
     var listable = 0;
     for (final episode in series.episodes) {
-      if (episode.isRssPlaceholder &&
-          episode.mediaUrl.trim().isNotEmpty &&
-          rss.isEmpty) {
-        rss = episode.mediaUrl.trim();
+      final media = episode.mediaUrl.trim();
+      if (rss.isEmpty &&
+          media.isNotEmpty &&
+          (episode.isRssPlaceholder ||
+              EpisodeModel.looksLikeRssFeedUrl(media))) {
+        rss = media;
       }
       if (episode.isListableEpisode) listable++;
     }
@@ -124,6 +126,32 @@ class ShowWishlistItem {
       episodes: episodes,
       genres: genres,
       userId: publisherId,
+    );
+  }
+
+  ShowWishlistItem copyWith({
+    String? id,
+    String? uuid,
+    String? userId,
+    String? name,
+    String? imageUrl,
+    String? description,
+    List<String>? genres,
+    int? savedAtMs,
+    int? episodeCount,
+    String? rssFeedUrl,
+  }) {
+    return ShowWishlistItem(
+      id: id ?? this.id,
+      uuid: uuid ?? this.uuid,
+      userId: userId ?? this.userId,
+      name: name ?? this.name,
+      imageUrl: imageUrl ?? this.imageUrl,
+      description: description ?? this.description,
+      genres: genres ?? this.genres,
+      savedAtMs: savedAtMs ?? this.savedAtMs,
+      episodeCount: episodeCount ?? this.episodeCount,
+      rssFeedUrl: rssFeedUrl ?? this.rssFeedUrl,
     );
   }
 }

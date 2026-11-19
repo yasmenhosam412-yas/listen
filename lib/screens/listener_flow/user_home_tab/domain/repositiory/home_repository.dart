@@ -43,8 +43,9 @@ abstract class HomeRepository {
 
   Future<Either<Failure, List<EpisodeModel>?>> getCachedEpisodes(
     String uuid,
-    int page,
-  );
+    int page, {
+    int limitPerPage = 25,
+  });
 
   Future<Either<Failure, EpisodeModel?>> getPodcastEpisode(String uuid);
 

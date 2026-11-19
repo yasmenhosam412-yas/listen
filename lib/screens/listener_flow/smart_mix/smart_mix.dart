@@ -53,7 +53,7 @@ Future<void> openSmartMix(
     completed: profile.userCompltedModel ?? const [],
     lastListen: home?.state.lastListenEntity,
     popularSeries: home?.state.popularContentModel?.podcastSeries ?? const [],
-    isPremium: PremiumAccess.isPremium(context),
+    isPremium: PremiumAccess.unlocksNonCore(context),
     minutes: minutes,
     now: DateTime.now(),
   );
@@ -344,7 +344,7 @@ class SmartMixButton extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (!PremiumAccess.isPremium(context))
+                if (!PremiumAccess.unlocksNonCore(context))
                   const Icon(Icons.lock_rounded, size: 18),
               ],
             ),

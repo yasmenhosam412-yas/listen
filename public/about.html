@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="About Rawi Podcast, a digital podcast listening and creator application.">
+    <meta name="theme-color" content="#F4F0E8">
+    <title>About Rawi | Rawi Podcast</title>
+    <link rel="icon" type="image/png" href="assets/icons/logo.png">
+    <link rel="stylesheet" href="assets/css/site.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <header>
+        <div class="wrap nav"><a class="brand" href="index.html"><img src="assets/icons/logo.png" alt=""><b>Rawi</b></a>
+            <nav class="nav-links"><a href="index.html" data-lang-en="Home" data-lang-ar="الرئيسية">Home</a><a
+                    href="pricing.html" data-lang-en="Pricing" data-lang-ar="الأسعار">Pricing</a><a href="about.html"
+                    aria-current="page" data-lang-en="About" data-lang-ar="عن راوي">About</a><a href="contact.html"
+                    data-lang-en="Contact" data-lang-ar="تواصل معنا">Contact</a><button class="lang-btn" id="lang-btn"
+                    type="button">عربي</button></nav>
+        </div>
+    </header>
+    <main class="wrap page-main">
+        <div class="page-intro">
+            <p class="kicker">Rawi Podcast</p>
+            <h1 data-lang-en="About Rawi" data-lang-ar="عن راوي">About Rawi</h1>
+            <p data-lang-en="Learn about the Rawi Podcast digital application."
+                data-lang-ar="اعرف أكتر عن تطبيق راوي بودكاست الرقمي.">Learn about the Rawi Podcast digital application.
+            </p>
+        </div>
+        <div class="prose">
+            <h2 data-lang-en="Our story" data-lang-ar="قصتنا">Our story</h2>
+            <p data-lang-en="Rawi is a digital podcast application designed to bring listening, writing, and audio creation together. It helps listeners discover podcasts and Quran recitations, and gives creators tools to publish and share their episodes."
+                data-lang-ar="راوي تطبيق بودكاست رقمي بيجمع بين الاستماع والكتابة وصناعة المحتوى الصوتي. بيساعد المستمعين يكتشفوا البودكاست وتلاوات القرآن، وبيوفر لصناع المحتوى أدوات لنشر ومشاركة حلقاتهم.">
+                Rawi is a digital podcast application designed to bring listening, writing, and audio creation together.
+                It helps listeners discover podcasts and Quran recitations, and gives creators tools to publish and
+                share their episodes.</p>
+            <h2 data-lang-en="What you can do with Rawi" data-lang-ar="ماذا يمكنك أن تفعل مع راوي">What you can do with
+                Rawi</h2>
+            <ul>
+                <li data-lang-en="Discover podcasts and audio content."
+                    data-lang-ar="اكتشاف البودكاست والمحتوى الصوتي.">Discover podcasts and audio content.</li>
+                <li data-lang-en="Read and publish written content in the Writers Room."
+                    data-lang-ar="قراءة ونشر المحتوى المكتوب في غرفة الكتّاب.">Read and publish written content in the
+                    Writers Room.</li>
+                <li data-lang-en="Use listening tools such as playback speed and sleep timer."
+                    data-lang-ar="استخدام أدوات الاستماع مثل سرعة التشغيل ومؤقت النوم.">Use listening tools such as
+                    playback speed and sleep timer.</li>
+                <li data-lang-en="Creators can use the Creator Studio to publish episodes and import RSS feeds."
+                    data-lang-ar="يمكن لصناع المحتوى استخدام استوديو المنشئ لنشر الحلقات واستيراد خلاصات RSS.">Creators
+                    can use the Creator Studio to publish episodes and import RSS feeds.</li>
+            </ul>
+            <h2 data-lang-en="Our goal" data-lang-ar="هدفنا">Our goal</h2>
+            <p data-lang-en="We want to make audio discovery and creation more accessible through a simple experience for Arabic and English speakers."
+                data-lang-ar="هدفنا نخلي اكتشاف المحتوى الصوتي وصناعته أسهل من خلال تجربة بسيطة للمتحدثين بالعربية والإنجليزية.">
+                We want to make audio discovery and creation more accessible through a simple experience for Arabic and
+                English speakers.</p>
+            <p data-lang-en="Download Rawi from Google Play." data-lang-ar="حمّل راوي من Google Play.">Download Rawi
+                from Google Play.</p><a class="btn btn-blue"
+                href="https://play.google.com/store/apps/details?id=com.yasmen.liste">Google Play</a>
+        </div>
+    </main>
+    <footer>
+        <div class="wrap foot"><span>© <span id="year"></span> Rawi Podcast</span>
+            <div class="foot-links"><a href="pricing.html" data-lang-en="Pricing" data-lang-ar="الأسعار">Pricing</a><a
+                    href="about.html" aria-current="page" data-lang-en="About" data-lang-ar="عن راوي">About</a><a
+                    href="contact.html" data-lang-en="Contact" data-lang-ar="تواصل معنا">Contact</a><a
+                    href="privacy-policy.html" data-lang-en="Privacy" data-lang-ar="الخصوصية">Privacy</a><a
+                    href="refund-policy.html" data-lang-en="Refunds" data-lang-ar="الاسترداد">Refunds</a><a
+                    href="delivery-policy.html" data-lang-en="Digital delivery" data-lang-ar="تقديم الخدمة">Digital
+                    delivery</a></div>
+        </div>
+    </footer>
+    <script>
+        const langKey = 'rawi-lang';
+        function applyLang(lang) { document.documentElement.lang = lang; document.body.dir = lang === 'ar' ? 'rtl' : 'ltr'; document.querySelectorAll('[data-lang-en][data-lang-ar]').forEach(el => el.textContent = el.getAttribute(lang === 'ar' ? 'data-lang-ar' : 'data-lang-en')); document.getElementById('lang-btn').textContent = lang === 'ar' ? 'EN' : 'عربي'; localStorage.setItem(langKey, lang); }
+        let lang = localStorage.getItem(langKey) || ((navigator.language || '').toLowerCase().startsWith('ar') ? 'ar' : 'en');
+        document.getElementById('lang-btn').addEventListener('click', () => { lang = lang === 'ar' ? 'en' : 'ar'; applyLang(lang) }); document.getElementById('year').textContent = new Date().getFullYear(); applyLang(lang);
+    </script>
+</body>
+
+</html>

@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liste/core/global/rss_cache_manager.dart';
+import 'package:liste/core/helpers/rss_parser.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
+import 'package:liste/screens/listener_flow/following/follow_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
@@ -21,11 +26,6 @@ class TalkerEpisodesSheet {
         onSelected,
     VoidCallback? onOpenChannel,
   }) {
-    final listable = [
-      for (final episode in episodes)
-        if (episode.isListableEpisode) episode,
-    ];
-
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -33,7 +33,7 @@ class TalkerEpisodesSheet {
       builder: (sheetContext) {
         return _TalkerEpisodesSheetBody(
           series: series,
-          episodes: listable,
+          seedEpisodes: episodes,
           onSelected: (episode, queue) {
             Navigator.pop(sheetContext);
             onSelected(episode, queue);
@@ -50,29 +50,124 @@ class TalkerEpisodesSheet {
   }
 }
 
-class _TalkerEpisodesSheetBody extends StatelessWidget {
+class _TalkerEpisodesSheetBody extends StatefulWidget {
   const _TalkerEpisodesSheetBody({
     required this.series,
-    required this.episodes,
+    required this.seedEpisodes,
     required this.onSelected,
     this.onOpenChannel,
   });
 
   final PodcastSeriesModel series;
-  final List<EpisodeModel> episodes;
+  final List<EpisodeModel> seedEpisodes;
   final void Function(EpisodeModel episode, List<EpisodeModel> queue) onSelected;
   final VoidCallback? onOpenChannel;
 
+  @override
+  State<_TalkerEpisodesSheetBody> createState() =>
+      _TalkerEpisodesSheetBodyState();
+}
+
+class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
+  late List<EpisodeModel> _episodes;
+  bool _loadingRss = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _episodes = [
+      for (final episode in widget.seedEpisodes)
+        if (episode.isListableEpisode) episode,
+    ];
+    unawaited(_expandRssIfNeeded());
+  }
+
+  String? _feedUrl() {
+    for (final episode in [...widget.seedEpisodes, ...widget.series.episodes]) {
+      final media = episode.mediaUrl.trim();
+      if (media.isEmpty) continue;
+      if (episode.isRssPlaceholder ||
+          EpisodeModel.looksLikeRssFeedUrl(media)) {
+        return media;
+      }
+    }
+    return null;
+  }
+
+  void _mergeParsed(
+    List<EpisodeModel> parsed, {
+    required String ownerId,
+  }) {
+    final byId = <String, EpisodeModel>{
+      for (final episode in _episodes) episode.uuid: episode,
+    };
+    for (final episode in parsed) {
+      if (!episode.isListableEpisode) continue;
+      final decorated = episode.copyWith(
+        podcastName: episode.podcastName.trim().isNotEmpty
+            ? episode.podcastName
+            : widget.series.name,
+        imageUrl: episode.imageUrl.trim().isNotEmpty
+            ? episode.imageUrl
+            : widget.series.imageUrl,
+        source: 'RSS',
+        userId: episode.userId ?? ownerId,
+      );
+      // Prefer the freshly fetched copy so title/media updates win.
+      byId[episode.uuid] = decorated;
+    }
+    _episodes = byId.values.toList();
+  }
+
+  Future<void> _expandRssIfNeeded() async {
+    final feedUrl = _feedUrl();
+    if (feedUrl == null) return;
+
+    setState(() => _loadingRss = true);
+    final ownerId = (widget.series.userId ?? '').trim().isNotEmpty
+        ? widget.series.userId!.trim()
+        : widget.series.uuid;
+    final cache = RssCacheManager();
+
+    try {
+      // Show cache immediately, then always re-fetch so new items appear.
+      final cached = await cache.getCachedEpisodeModels(feedUrl);
+      if (cached != null && cached.isNotEmpty && mounted) {
+        setState(() {
+          _mergeParsed(cached, ownerId: ownerId);
+        });
+      }
+
+      final parsed = await RssParser.parseRss(
+        feedUrl,
+        userId: ownerId,
+        bypassHttpCache: true,
+      );
+      if (parsed.isEmpty) {
+        if (mounted) setState(() => _loadingRss = false);
+        return;
+      }
+      await cache.cacheEpisodeModels(feedUrl, parsed);
+      if (!mounted) return;
+      setState(() {
+        _mergeParsed(parsed, ownerId: ownerId);
+        _loadingRss = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingRss = false);
+    }
+  }
+
   String get _title {
-    final name = series.name.trim();
+    final name = widget.series.name.trim();
     return name.isEmpty ? AppTexts.allEpisodes2 : name;
   }
 
-  String _artFor(EpisodeModel episode) {
+  String _artFor(EpisodeModel episode, List<EpisodeModel> list) {
     for (final candidate in [
       episode.imageUrl,
-      series.imageUrl,
-      for (final item in episodes) item.imageUrl,
+      widget.series.imageUrl,
+      for (final item in list) item.imageUrl,
     ]) {
       final raw = candidate.trim();
       final url = raw.startsWith('//') ? 'https:$raw' : raw;
@@ -83,6 +178,7 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ordered = EpisodeModel.oldestFirst(_episodes);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.45,
@@ -127,7 +223,7 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            AppTexts.episodesCount(episodes.length),
+                            AppTexts.episodesCount(ordered.length),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -139,11 +235,12 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
                         ],
                       ),
                     ),
-                    ShowWishlistIconButton(series: series),
-                    if (onOpenChannel != null)
+                    FollowIconButton(series: widget.series),
+                    ShowWishlistIconButton(series: widget.series),
+                    if (widget.onOpenChannel != null)
                       IconButton(
                         tooltip: AppTexts.podcast,
-                        onPressed: onOpenChannel,
+                        onPressed: widget.onOpenChannel,
                         icon: Icon(
                           Icons.open_in_new_rounded,
                           color: HomePageTheme.inkPrimary.withValues(alpha: 0.5),
@@ -159,37 +256,47 @@ class _TalkerEpisodesSheetBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (_loadingRss && ordered.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
               Expanded(
-                child: episodes.isEmpty
+                child: ordered.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(
-                            AppTexts.noEpsiodesYet,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: HomePageTheme.inkPrimary.withValues(
-                                alpha: 0.55,
-                              ),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: _loadingRss
+                              ? const CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: AppColors.primary2,
+                                )
+                              : Text(
+                                  AppTexts.noEpsiodesYet,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: HomePageTheme.inkPrimary.withValues(
+                                      alpha: 0.55,
+                                    ),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                         ),
                       )
                     : ListView.separated(
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: episodes.length,
+                        itemCount: ordered.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
-                          final episode = episodes[index];
+                          final episode = ordered[index];
                           return _TalkerEpisodeTile(
                             episode: episode,
-                            series: episodes,
+                            series: ordered,
                             title: plainEpisodeTitle(episode.title),
                             index: index,
-                            imageUrl: _artFor(episode),
-                            onTap: () => onSelected(episode, episodes),
+                            imageUrl: _artFor(episode, ordered),
+                            onTap: () => widget.onSelected(episode, ordered),
                           );
                         },
                       ),

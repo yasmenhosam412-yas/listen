@@ -270,6 +270,72 @@ class AppTexts {
 
   static String get navHome => 'nav_home'.tr();
 
+  static String get navContinue => 'nav_continue'.tr();
+
+  static String get continueTabEmpty => 'continue_tab_empty'.tr();
+
+  static String get continueChartTitle => 'continue_chart_title'.tr();
+
+  static String continueOfGoal(int current, int target) =>
+      'continue_of_goal'.tr(namedArgs: {
+        'current': '$current',
+        'target': '$target',
+      });
+
+  static String get continueGoals => 'continue_goals'.tr();
+
+  static String get continueGoalDaily => 'continue_goal_daily'.tr();
+
+  static String get continueGoalWeekly => 'continue_goal_weekly'.tr();
+
+  static String get continueSetGoal => 'continue_set_goal'.tr();
+
+  static String get continueEpisodesToday => 'continue_episodes_today'.tr();
+
+  static String get continueEpisodesWeek => 'continue_episodes_week'.tr();
+
+  static String continueMinutesShort(int n) =>
+      'continue_minutes_short'.tr(namedArgs: {'n': '$n'});
+
+  static String get continueRandom => 'continue_random'.tr();
+
+  static String get continueRandomEmpty => 'continue_random_empty'.tr();
+
+  static String get continuePlusFinishToday =>
+      'continue_plus_finish_today'.tr();
+  static String get continuePlusFinishTodayHint =>
+      'continue_plus_finish_today_hint'.tr();
+  static String get continuePlusCatchUp => 'continue_plus_catch_up'.tr();
+  static String get continuePlusCatchUpHint =>
+      'continue_plus_catch_up_hint'.tr();
+  static String get continuePlusInsights => 'continue_plus_insights'.tr();
+  static String get continuePlusInsightsLocked =>
+      'continue_plus_insights_locked'.tr();
+  static String continuePlusInsightsMonth(int minutes) =>
+      'continue_plus_insights_month'.tr(namedArgs: {'minutes': '$minutes'});
+  static String continuePlusGoalHitRate(int days) =>
+      'continue_plus_goal_hit_rate'.tr(namedArgs: {'days': '$days'});
+  static String get continuePlusShareWeek => 'continue_plus_share_week'.tr();
+  static String continuePlusShareWeekBody({
+    required int weekMin,
+    required int streak,
+    required int goal,
+  }) =>
+      'continue_plus_share_week_body'.tr(
+        namedArgs: {
+          'weekMin': '$weekMin',
+          'streak': '$streak',
+          'goal': '$goal',
+        },
+      );
+  static String get continuePlusEmptyQueue =>
+      'continue_plus_empty_queue'.tr();
+  static String get continuePlusGoalDone => 'continue_plus_goal_done'.tr();
+  static String get premiumBenefitContinue =>
+      'premium_benefit_continue'.tr();
+  static String get premiumBenefitContinueDetail =>
+      'premium_benefit_continue_detail'.tr();
+
   static String get scrollToTop => 'scroll_to_top'.tr();
 
   static String get navCommunity => 'nav_community'.tr();
@@ -803,6 +869,22 @@ class AppTexts {
 
   static String get coachSectionTitle => "coach_section_title".tr();
 
+  static String get coachChange => "coach_change".tr();
+
+  static String get coachRenameTitle => "coach_rename_title".tr();
+
+  static String get coachRenameHint => "coach_rename_hint".tr();
+
+  static String get coachNameUpdated => "coach_name_updated".tr();
+
+  static String get coachInterestsTitle => "coach_interests_title".tr();
+
+  static String get coachInterestsHint => "coach_interests_hint".tr();
+
+  static String get coachInterestsUpdated => "coach_interests_updated".tr();
+
+  static String get coachInterestsDefaults => "coach_interests_defaults".tr();
+
   static String get coachPickTitle => "coach_pick_title".tr();
 
   static String get coachPickHint => "coach_pick_hint".tr();
@@ -1247,6 +1329,18 @@ class AppTexts {
   static String get notificationKindCheer => "notification_kind_cheer".tr();
 
   static String get notificationKindClub => "notification_kind_club".tr();
+
+  static String get notificationKindFollow => "notification_kind_follow".tr();
+
+  static String get followNotifTitle => "follow_notif_title".tr();
+
+  static String followNotifBody(String name) =>
+      "follow_notif_body".tr(namedArgs: {'name': name});
+
+  static String followNotifBodyChannel(String name, String channel) =>
+      "follow_notif_body_channel".tr(
+        namedArgs: {'name': name, 'channel': channel},
+      );
 
   static String get noSignal => "no_signal".tr();
 
@@ -1874,11 +1968,49 @@ class AppTexts {
 
   static String get premiumCta => "premium_cta".tr();
 
+  static String get premiumCtaLocal => "premium_cta_local".tr();
+
+  static String get premiumMonthly => "premium_monthly".tr();
+
+  static String get premiumYearly => "premium_yearly".tr();
+
+  static String get premiumBestValue => "premium_best_value".tr();
+
+  static String get premiumChoosePlan => "premium_choose_plan".tr();
+
+  static String get premiumPriceMonthly => "premium_price_monthly".tr();
+
+  static String get premiumPriceYearly => "premium_price_yearly".tr();
+
+  static String get premiumTrialNote => "premium_trial_note".tr();
+
   static String get premiumBadge => "premium_badge".tr();
 
   static String get premiumActiveTitle => "premium_active_title".tr();
 
   static String get premiumActiveSubtitle => "premium_active_subtitle".tr();
+
+  static String get premiumCoreIncluded => "premium_core_included".tr();
+
+  static String get premiumDownloadLimitTitle =>
+      "premium_download_limit_title".tr();
+
+  static String premiumDownloadLimitBody(int max) =>
+      "premium_download_limit_body".tr(namedArgs: {'max': '$max'});
+
+  static String get premiumDownloadUnlockCta =>
+      "premium_download_unlock_cta".tr();
+
+  static String get premiumOfflineUpgradeCta =>
+      "premium_offline_upgrade_cta".tr();
+
+  static String get premiumListenPlusPreview =>
+      "premium_listen_plus_preview".tr();
+
+  static String get premiumListenPlusLockedHint =>
+      "premium_listen_plus_locked_hint".tr();
+
+  static String get premiumManageClear => "premium_manage_clear".tr();
 
   static String get allFeaturesFree => "all_features_free".tr();
 
@@ -2179,6 +2311,19 @@ class AppTexts {
   static String get wishlistSavedAction => "wishlist_saved_action".tr();
   static String wishlistCount(int n) =>
       "wishlist_count".tr(namedArgs: {'n': '$n'});
+
+  static String get followAction => "follow_action".tr();
+  static String get followingAction => "following_action".tr();
+  static String get followAdded => "follow_added".tr();
+  static String get followRemoved => "follow_removed".tr();
+  static String get followOnlyTalkers => "follow_only_talkers".tr();
+  static String get followingTitle => "following_title".tr();
+  static String get followingTile => "following_tile".tr();
+  static String get followingEmpty => "following_empty".tr();
+  static String followingCount(int n) =>
+      "following_count".tr(namedArgs: {'n': '$n'});
+  static String get followingFeedTitle => "following_feed_title".tr();
+  static String get followingFeedEmpty => "following_feed_empty".tr();
 
   static String get premiumPlaylists => "premium_playlists".tr();
   static String get premiumPlaylistsLocked => "premium_playlists_locked".tr();

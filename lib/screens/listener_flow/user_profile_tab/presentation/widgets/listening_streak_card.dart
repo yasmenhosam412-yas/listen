@@ -34,7 +34,7 @@ class _ListeningStreakCardState extends State<ListeningStreakCard> {
   }
 
   Future<void> _load() async {
-    final premium = PremiumAccess.isPremium(context);
+    final premium = PremiumAccess.unlocksNonCore(context);
     final info = await _store.getInfo(
       freezeLimit: PremiumAccess.streakFreezes(premium),
     );

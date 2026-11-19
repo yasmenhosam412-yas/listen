@@ -16,9 +16,7 @@ Future<void> showPlayerPremiumSheet(
   BuildContext context, {
   required EpisodeModel episode,
 }) {
-  if (!PremiumAccess.guard(context)) {
-    return Future.value();
-  }
+  final unlocked = PremiumAccess.isPremium(context);
   CoachCubit? coachCubit;
   try {
     coachCubit = context.read<CoachCubit>();
@@ -32,7 +30,9 @@ Future<void> showPlayerPremiumSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) {
-      final sheet = _PlayerPremiumSheet(episode: episode);
+      final Widget sheet = unlocked
+          ? _PlayerPremiumSheet(episode: episode)
+          : const _ListenPlusLockedPreview();
       if (coachCubit == null) return sheet;
       return BlocProvider<CoachCubit>.value(
         value: coachCubit,
@@ -40,6 +40,75 @@ Future<void> showPlayerPremiumSheet(
       );
     },
   );
+}
+
+class _ListenPlusLockedPreview extends StatelessWidget {
+  const _ListenPlusLockedPreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              AppTexts.premiumListenPlusPreview,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              AppTexts.premiumListenPlusLockedHint,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: HomePageTheme.inkMuted,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(AppTexts.premiumSkipSilence),
+              subtitle: Text(AppTexts.premiumSkipSilenceDetail),
+              value: false,
+              onChanged: null,
+              secondary: const Icon(Icons.lock_rounded, size: 18),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(AppTexts.premiumNormalize),
+              subtitle: Text(AppTexts.premiumNormalizeDetail),
+              value: false,
+              onChanged: null,
+              secondary: const Icon(Icons.lock_rounded, size: 18),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(AppTexts.premiumCrossfade),
+              subtitle: Text(AppTexts.premiumCrossfadeDetail),
+              value: false,
+              onChanged: null,
+              secondary: const Icon(Icons.lock_rounded, size: 18),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                PremiumAccess.openPaywall(context);
+              },
+              child: Text(AppTexts.premiumCta),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _PlayerPremiumSheet extends StatefulWidget {

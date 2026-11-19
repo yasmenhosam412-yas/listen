@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -196,7 +197,7 @@ class _HomeEgyptianSectionState extends State<HomeEgyptianSection> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
-                cacheExtent: 240,
+                scrollCacheExtent: ScrollCacheExtent.pixels(240),
                 addAutomaticKeepAlives: false,
                 itemCount: columnCount + (_loadingMore ? 1 : 0),
                 separatorBuilder: (_, __) => const SizedBox(width: _gap),

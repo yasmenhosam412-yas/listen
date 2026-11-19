@@ -16,7 +16,7 @@ class StudioMixer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final premium = PremiumAccess.isPremium(context);
+    final premium = PremiumAccess.unlocksNonCore(context);
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),

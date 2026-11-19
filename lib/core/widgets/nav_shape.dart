@@ -31,6 +31,11 @@ class ListenerBottomNavBar extends StatelessWidget {
       labelKey: _NavLabel.home,
     ),
     _NavSpec(
+      icon: Icons.play_circle_outline_rounded,
+      activeIcon: Icons.play_circle_rounded,
+      labelKey: _NavLabel.continueListening,
+    ),
+    _NavSpec(
       icon: Icons.menu_book_outlined,
       activeIcon: Icons.menu_book_rounded,
       labelKey: _NavLabel.quran,
@@ -101,7 +106,7 @@ class ListenerBottomNavBar extends StatelessWidget {
   }
 }
 
-enum _NavLabel { home, quran, favourites, profile }
+enum _NavLabel { home, continueListening, quran, favourites, profile }
 
 class _NavSpec {
   const _NavSpec({
@@ -118,6 +123,8 @@ class _NavSpec {
     switch (labelKey) {
       case _NavLabel.home:
         return AppTexts.navHome;
+      case _NavLabel.continueListening:
+        return AppTexts.navContinue;
       case _NavLabel.quran:
         return AppTexts.quran;
       case _NavLabel.favourites:

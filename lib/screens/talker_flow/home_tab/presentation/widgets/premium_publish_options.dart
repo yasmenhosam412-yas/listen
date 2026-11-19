@@ -38,7 +38,7 @@ class PremiumPublishOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final premium = PremiumAccess.isPremium(context);
+    final premium = PremiumAccess.unlocksNonCore(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(

@@ -81,7 +81,7 @@ Future<bool> awardAndAnimateCoachNotePoints(
   final coach = cubit.state.character;
   final subtitle = AppTexts.coachPointsEarnedReflection(
     award.points,
-    coach.name,
+    cubit.state.displayName,
   );
 
   void show() {

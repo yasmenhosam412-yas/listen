@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/global/rss_cache_manager.dart';
 import 'package:liste/core/helpers/rss_parser.dart';
@@ -178,7 +179,7 @@ class _HomeTalkersSectionState extends State<HomeTalkersSection> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
-                    cacheExtent: 120,
+                    scrollCacheExtent: ScrollCacheExtent.pixels(120),
                     addAutomaticKeepAlives: false,
                     itemCount: series.length,
                     separatorBuilder: (_, __) => const SizedBox(width: 12),

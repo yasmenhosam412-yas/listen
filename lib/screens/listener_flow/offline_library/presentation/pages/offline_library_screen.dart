@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/widgets/nav_shape.dart';
@@ -121,6 +122,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen> {
                             ),
                             MonetizationConfig.freeOfflineDownloadLimit,
                           ),
+                    onUpgrade: premium
+                        ? null
+                        : () => PremiumAccess.openPaywall(context),
                   ),
                   if (state.items.isNotEmpty)
                     FavSearchBar(

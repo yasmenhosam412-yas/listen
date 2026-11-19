@@ -67,7 +67,7 @@ class QuranTabState extends State<QuranTab> {
 
   bool get _isPremium {
     try {
-      return context.read<PremiumCubit>().state.isPremium;
+      return context.read<PremiumCubit>().unlocksNonCore;
     } catch (_) {
       return false;
     }
@@ -243,7 +243,8 @@ class QuranTabState extends State<QuranTab> {
     return BlocListener<PremiumCubit, PremiumState>(
       listenWhen: (prev, next) => prev.isPremium != next.isPremium,
       listener: (context, state) {
-        if (!state.isPremium && _reciter.requiresPremium) {
+        if (!context.read<PremiumCubit>().unlocksNonCore &&
+            _reciter.requiresPremium) {
           _applyAccessibleReciter(kDefaultQuranReciter);
           final surah = widget.playingQuranSurah?.call();
           if (surah != null) _playSingle(surah);
