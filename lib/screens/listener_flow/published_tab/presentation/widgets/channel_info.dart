@@ -9,8 +9,6 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-import 'package:liste/screens/listener_flow/following/follow_button.dart';
-import 'package:liste/screens/listener_flow/following/following_topic_sync.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 
 class ChannelInfo extends StatelessWidget {
@@ -123,10 +121,6 @@ class ChannelInfo extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              if (FollowingTopicSync.isFollowablePublisher(series.userId)) ...[
-                FollowActionButton(series: series),
-                const SizedBox(height: 8),
-              ],
               Row(
                 children: [
                   Expanded(

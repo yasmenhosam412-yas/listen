@@ -10,7 +10,6 @@ import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
 import 'package:liste/core/global/audio_handler.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
-import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -779,12 +778,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
               context,
               episode: episode,
             ),
-          ),
-          _toolIcon(
-            tooltip: AppTexts.premiumTitle,
-            icon: Icons.workspace_premium_rounded,
-            color: AppColors.amberTwo,
-            onTap: () => PremiumAccess.openPaywall(context),
           ),
           BlocBuilder<PlaybackSpeedCubit, PlaybackSpeedState>(
             builder: (context, speedState) {

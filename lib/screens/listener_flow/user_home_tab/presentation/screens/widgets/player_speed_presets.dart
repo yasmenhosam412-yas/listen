@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 
@@ -71,7 +70,7 @@ class PlayerSpeedPresets extends StatelessWidget {
                         locked: !isPremium,
                         onTap: () {
                           if (!isPremium) {
-                            context.push(Routes.premium);
+                            PremiumAccess.openPaywall(context);
                             return;
                           }
                           context.read<PlaybackSpeedCubit>().setSpeed(speed);

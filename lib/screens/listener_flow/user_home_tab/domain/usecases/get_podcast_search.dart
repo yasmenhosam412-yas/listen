@@ -17,4 +17,11 @@ class GetPodcastSearch {
   }) async {
     return await homeRepository.getSearchPodcast(query, lang);
   }
+
+  Future<Either<Failure, List<EpisodeModel>>> episodes(
+    String query,
+    String lang,
+  ) {
+    return homeRepository.searchEpisodes(query, lang);
+  }
 }

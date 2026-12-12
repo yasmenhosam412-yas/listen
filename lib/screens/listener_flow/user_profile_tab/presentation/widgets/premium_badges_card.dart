@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/coach/coach_milestone_rewards.dart';
 import 'package:liste/core/global/listening_streak_store.dart';
-import 'package:liste/core/monetization/premium_access.dart';
-import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/domain/listener_level.dart';
@@ -22,7 +19,6 @@ class PremiumBadgesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final premium = context.watch<PremiumCubit>().state.isPremium;
     final level = ListenerLevelInfo.fromCompleted(completedEpisodes);
 
     final levelBadges = <(IconData, String, bool, Color)>[
@@ -36,18 +32,16 @@ class PremiumBadgesCard extends StatelessWidget {
     ];
 
     final extraBadges = <(IconData, String, bool, Color?)>[
-      (Icons.workspace_premium_rounded, AppTexts.premiumBadge, premium, null),
       (
         Icons.local_fire_department_rounded,
         AppTexts.premiumBadgeStreak30,
         streak >= 30,
         null,
       ),
-      (Icons.menu_book_rounded, AppTexts.premiumBadgeHifz, premium, null),
       (
         Icons.emoji_events_rounded,
         AppTexts.premiumBadgeTop,
-        premium && streak >= 7,
+        streak >= 7,
         null,
       ),
       (
@@ -95,12 +89,6 @@ class PremiumBadgesCard extends StatelessWidget {
                 color: HomePageTheme.inkPrimary,
               ),
             ),
-            const Spacer(),
-            if (!premium)
-              TextButton(
-                onPressed: () => PremiumAccess.openPaywall(context),
-                child: Text(AppTexts.premiumCta),
-              ),
           ],
         ),
         const SizedBox(height: 6),
@@ -144,14 +132,6 @@ class PremiumBadgesCard extends StatelessWidget {
               ),
           ],
         ),
-        if (!premium)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              AppTexts.premiumBadgesLocked,
-              style: TextStyle(fontSize: 12, color: HomePageTheme.inkMuted),
-            ),
-          ),
       ],
     );
   }

@@ -14,7 +14,10 @@ import 'package:liste/core/utils/toasts.dart';
 /// downloads, Listen+, and Continue+ are enforced via [guardListenerCore].
 abstract final class PremiumAccess {
   static bool isPremium(BuildContext context) {
-    if (MonetizationConfig.allFree) return true;
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled) {
+      return true;
+    }
     try {
       return context.read<PremiumCubit>().state.isPremium;
     } catch (_) {
@@ -26,6 +29,7 @@ abstract final class PremiumAccess {
   /// we only monetize listener core.
   static bool unlocksNonCore(BuildContext context) {
     if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
         MonetizationConfig.sellListenerCoreOnly) {
       return true;
     }
@@ -33,12 +37,18 @@ abstract final class PremiumAccess {
   }
 
   static void openPaywall(BuildContext context) {
-    if (MonetizationConfig.allFree) return;
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled) {
+      return;
+    }
     context.push(Routes.premium);
   }
 
   static bool guard(BuildContext context, {String? toast}) {
-    if (MonetizationConfig.sellListenerCoreOnly) return true;
+    if (MonetizationConfig.sellListenerCoreOnly ||
+        !MonetizationConfig.subscriptionsEnabled) {
+      return true;
+    }
     if (MonetizationConfig.allFree || isPremium(context)) return true;
     Toasts.displayToast(toast ?? AppTexts.premiumFeatureLocked);
     openPaywall(context);
@@ -47,7 +57,11 @@ abstract final class PremiumAccess {
 
   /// Offline downloads + Listen+ (and related notes/moments entry points).
   static bool guardListenerCore(BuildContext context, {String? toast}) {
-    if (MonetizationConfig.allFree || isPremium(context)) return true;
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
+        isPremium(context)) {
+      return true;
+    }
     Toasts.displayToast(toast ?? AppTexts.premiumFeatureLocked);
     openPaywall(context);
     return false;

@@ -354,97 +354,128 @@ class ChallengesStore {
     }
   }
 
-  /// One head-to-head per UTC day: two random listeners, random target,
-  /// duration, and theme. Both are placed in an active challenge and notified.
+  /// Today's head-to-head for the signed-in listener.
+  ///
+  /// Each person gets one active daily match. Opening the app pairs them
+  /// with another listener who does not already have today's match.
   Future<void> ensureDailyHeadToHead() async {
-    if ((FirebaseAuth.instance.currentUser?.uid ?? '').isEmpty) return;
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (uid.isEmpty) return;
 
     final now = DateTime.now().toUtc();
     final dayKey =
         '${now.year.toString().padLeft(4, '0')}-'
         '${now.month.toString().padLeft(2, '0')}-'
         '${now.day.toString().padLeft(2, '0')}';
-    final dayRef = _firestore.collection('daily_head_to_head').doc(dayKey);
+    final myLock = _dailyLock(uid, dayKey);
 
     try {
-      final existing = await dayRef.get();
-      if (existing.exists) return;
+      final lock = await myLock.get();
+      if (lock.exists) return;
+      final mine = await _col
+          .where('participantIds', arrayContains: uid)
+          .limit(20)
+          .get();
+      final alreadyActive = mine.docs.any((doc) {
+        final data = doc.data();
+        return data['daily'] == true &&
+            data['status'] == ChallengeStatus.active.name;
+      });
+      if (alreadyActive) return;
     } catch (_) {
       return;
     }
 
-    final pair = await _sampleTwoUsers();
-    if (pair == null) return;
+    final me = await _dailyUser(uid);
+    if (me == null) return;
+    final candidates = await _sampleListeners(exclude: uid);
+    if (candidates.isEmpty) return;
 
     const targets = [3, 5, 7];
-    const hoursOptions = [24, 72, 168];
     const themes = ['classic', 'gold', 'night'];
     final rng = Random();
     final target = targets[rng.nextInt(targets.length)];
-    final durationHours = hoursOptions[rng.nextInt(hoursOptions.length)];
+    const durationHours = 24;
     final theme = themes[rng.nextInt(themes.length)];
-    final id = const Uuid().v4();
-    final started = DateTime.now();
-    final ends = started.add(Duration(hours: durationHours));
-    final host = pair.$1;
-    final opponent = pair.$2;
 
-    String? createdId;
-    try {
-      createdId = await _firestore.runTransaction<String?>((tx) async {
-        final snap = await tx.get(dayRef);
-        if (snap.exists) return null;
-        tx.set(_col.doc(id), {
-          'hostId': host.id,
-          'hostName': host.name,
-          'hostImage': host.image,
-          'opponentId': opponent.id,
-          'opponentName': opponent.name,
-          'opponentImage': opponent.image,
-          'target': target,
-          'durationHours': durationHours,
-          'hostScore': 0,
-          'opponentScore': 0,
-          'hostEpisodeIds': <String>[],
-          'opponentEpisodeIds': <String>[],
-          'status': ChallengeStatus.active.name,
-          'winnerId': '',
-          'participantIds': [host.id, opponent.id],
-          'createdAt': Timestamp.fromDate(started),
-          'startedAt': Timestamp.fromDate(started),
-          'endsAt': Timestamp.fromDate(ends),
-          'theme': theme,
-          'daily': true,
-          'dayKey': dayKey,
+    for (final opponent in candidates.take(5)) {
+      final theirLock = _dailyLock(opponent.id, dayKey);
+      final id = const Uuid().v4();
+      final started = DateTime.now();
+      final ends = started.add(const Duration(hours: durationHours));
+      String? createdId;
+      try {
+        createdId = await _firestore.runTransaction<String?>((tx) async {
+          final mineSnap = await tx.get(myLock);
+          if (mineSnap.exists) return null;
+          final theirsSnap = await tx.get(theirLock);
+          if (theirsSnap.exists) return 'taken';
+          tx.set(_col.doc(id), {
+            'hostId': me.id,
+            'hostName': me.name,
+            'hostImage': me.image,
+            'opponentId': opponent.id,
+            'opponentName': opponent.name,
+            'opponentImage': opponent.image,
+            'target': target,
+            'durationHours': durationHours,
+            'hostScore': 0,
+            'opponentScore': 0,
+            'hostEpisodeIds': <String>[],
+            'opponentEpisodeIds': <String>[],
+            'status': ChallengeStatus.active.name,
+            'winnerId': '',
+            'participantIds': [me.id, opponent.id],
+            'createdAt': Timestamp.fromDate(started),
+            'startedAt': Timestamp.fromDate(started),
+            'endsAt': Timestamp.fromDate(ends),
+            'theme': theme,
+            'daily': true,
+            'dayKey': dayKey,
+          });
+          final stamp = {
+            'challengeId': id,
+            'dayKey': dayKey,
+            'createdAt': FieldValue.serverTimestamp(),
+          };
+          tx.set(myLock, stamp);
+          tx.set(theirLock, stamp);
+          return id;
         });
-        tx.set(dayRef, {
-          'challengeId': id,
-          'hostId': host.id,
-          'opponentId': opponent.id,
-          'target': target,
-          'durationHours': durationHours,
-          'theme': theme,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-        return id;
-      });
-    } catch (_) {
+      } catch (_) {
+        return;
+      }
+      if (createdId == null) return;
+      if (createdId == 'taken') continue;
+      pushDailyHeadToHead(
+        challengeId: createdId,
+        hostId: me.id,
+        hostName: me.name,
+        opponentId: opponent.id,
+        opponentName: opponent.name,
+        target: target,
+        durationHours: durationHours,
+      );
       return;
     }
-
-    if (createdId == null) return;
-    pushDailyHeadToHead(
-      challengeId: createdId,
-      hostId: host.id,
-      hostName: host.name,
-      opponentId: opponent.id,
-      opponentName: opponent.name,
-      target: target,
-      durationHours: durationHours,
-    );
   }
 
-  Future<(_DailyUser, _DailyUser)?> _sampleTwoUsers() async {
+  DocumentReference<Map<String, dynamic>> _dailyLock(String uid, String dayKey) {
+    return _firestore.collection('daily_head_to_head').doc('${uid}_$dayKey');
+  }
+
+  Future<_DailyUser?> _dailyUser(String uid) async {
+    try {
+      final doc = await _users.doc(uid).get();
+      final data = doc.data();
+      if (data == null) return null;
+      return _userFromDoc(uid, data);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<_DailyUser>> _sampleListeners({required String exclude}) async {
     final alphabet = '0123456789abcdef';
     final rng = Random();
     final seed = List.generate(
@@ -463,31 +494,33 @@ class ChallengesStore {
         snap = await _users.orderBy(FieldPath.documentId).limit(40).get();
       }
     } catch (_) {
-      return null;
+      return const [];
     }
 
     final users = <_DailyUser>[];
     final seen = <String>{};
     for (final doc in snap.docs) {
-      if (!seen.add(doc.id)) continue;
-      final data = doc.data();
-      final name = (data['username'] ?? '').toString().trim();
-      final email = (data['email'] ?? '').toString().trim();
-      final displayName = name.isNotEmpty
-          ? name
-          : (email.contains('@') ? email.split('@').first : '');
-      if (displayName.isEmpty) continue;
-      users.add(
-        _DailyUser(
-          id: doc.id,
-          name: displayName,
-          image: (data['image'] ?? '').toString(),
-        ),
-      );
+      if (doc.id == exclude || !seen.add(doc.id)) continue;
+      final user = _userFromDoc(doc.id, doc.data());
+      if (user == null) continue;
+      users.add(user);
     }
-    if (users.length < 2) return null;
     users.shuffle(rng);
-    return (users[0], users[1]);
+    return users;
+  }
+
+  _DailyUser? _userFromDoc(String id, Map<String, dynamic> data) {
+    final name = (data['username'] ?? '').toString().trim();
+    final email = (data['email'] ?? '').toString().trim();
+    final displayName = name.isNotEmpty
+        ? name
+        : (email.contains('@') ? email.split('@').first : '');
+    if (displayName.isEmpty) return null;
+    return _DailyUser(
+      id: id,
+      name: displayName,
+      image: (data['image'] ?? '').toString(),
+    );
   }
 
   String _applyExpiry(

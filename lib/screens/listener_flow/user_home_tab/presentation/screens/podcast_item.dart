@@ -12,10 +12,9 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
-import 'package:liste/screens/listener_flow/audio_books/quran_playback.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/episode_sheet_order.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
-import 'package:liste/screens/listener_flow/following/follow_button.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 import '../../../../../screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import '../../../user_fav_tab/presentation/controller/fav_bloc.dart';
@@ -520,20 +519,10 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
   int _lastRequestedPage = 1;
   List<EpisodeModel> _rssEpisodes = const [];
   bool _loadingRss = false;
+  final _order = EpisodeSheetOrderState();
 
-  /// First published episode on top. Quran stays in surah order.
-  List<EpisodeModel> _firstEpisodeOnTop(List<EpisodeModel> episodes) {
-    if (episodes.length < 2) return episodes;
-    if (episodes.any(isQuranEpisode)) {
-      final sorted = List<EpisodeModel>.from(episodes)
-        ..sort((a, b) {
-          final left = quranSurahNumber(a) ?? 0;
-          final right = quranSurahNumber(b) ?? 0;
-          return left.compareTo(right);
-        });
-      return sorted;
-    }
-    return EpisodeModel.oldestFirst(episodes);
+  List<EpisodeModel> _orderedEpisodes(List<EpisodeModel> episodes) {
+    return _order.apply(episodes);
   }
 
   String _resolveEpisodeArtUrl(EpisodeModel ep, List<EpisodeModel> list) {
@@ -777,7 +766,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                       widget.initialEpisodes)
                                   : widget.initialEpisodes;
                               final episodes =
-                                  _firstEpisodeOnTop(_mergeWithRss(base));
+                                  _orderedEpisodes(_mergeWithRss(base));
                               return Text(
                                 AppTexts.episodesCount(episodes.length),
                                 style: TextStyle(
@@ -792,10 +781,8 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         ],
                       ),
                     ),
-                    if (widget.series != null) ...[
-                      FollowIconButton(series: widget.series!),
+                    if (widget.series != null)
                       ShowWishlistIconButton(series: widget.series!),
-                    ],
                     IconButton(
                       onPressed: () => Navigator.pop(context),
                       icon: Icon(
@@ -819,7 +806,8 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                         ? (state.podcastEpisodes[widget.podcastSeriesUuid] ??
                               widget.initialEpisodes)
                         : widget.initialEpisodes;
-                    final episodes = _firstEpisodeOnTop(_mergeWithRss(base));
+                    final ordered = _orderedEpisodes(_mergeWithRss(base));
+                    final episodes = _order.visible(ordered);
 
                     final loading =
                         state.podcastEpisodesRequestState ==
@@ -874,6 +862,23 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (episodes.length > 1 || _order.focusedId != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: EpisodeSheetOrderBar(
+                              order: _order.order,
+                              onChanged: (next) {
+                                if (next == _order.order &&
+                                    _order.focusedId == null) {
+                                  return;
+                                }
+                                setState(() => _order.select(next));
+                              },
+                              onRandom: () => setState(
+                                () => _order.showRandom(ordered),
+                              ),
+                            ),
+                          ),
                         if (failed && episodes.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -961,7 +966,7 @@ class _EpisodesDialogContentState extends State<_EpisodesDialogContent> {
                                 isQuran: isQuran,
                                 isYoutube: isYoutube,
                                 onTap: () {
-                                  widget.onSelected(ep, episodes);
+                                  widget.onSelected(ep, ordered);
                                   Navigator.pop(context);
                                 },
                               );

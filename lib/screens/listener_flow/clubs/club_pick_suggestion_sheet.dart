@@ -118,11 +118,29 @@ class _ClubPickSuggestionSheetState extends State<ClubPickSuggestionSheet> {
     final gen = ++_searchGen;
     setState(() => _searching = true);
     final lang = context.locale.languageCode;
-    final result = await sl<GetPodcastSearch>().call(query, lang);
+    final search = sl<GetPodcastSearch>();
+    final episodeFuture = search.episodes(query, '');
+    final seriesFuture = search.call(query, lang);
+    final episodeResult = await episodeFuture;
+    final seriesResult = await seriesFuture;
     if (!mounted || gen != _searchGen) return;
-    final series = result.fold((_) => <PodcastSeriesModel>[], (items) => items);
+    final episodeHits = episodeResult.fold(
+      (_) => <EpisodeModel>[],
+      (items) => items,
+    );
+    final series = seriesResult.fold(
+      (_) => <PodcastSeriesModel>[],
+      (items) => items,
+    );
     final found = <EpisodeModel>[];
     final seen = <String>{};
+    final needle = query.trim().toLowerCase();
+    bool textHit(EpisodeModel episode) {
+      return episode.title.toLowerCase().contains(needle) ||
+          episode.description.toLowerCase().contains(needle) ||
+          episode.podcastName.toLowerCase().contains(needle);
+    }
+
     void add(EpisodeModel episode, {String? showName}) {
       if (!episode.hasPlayableMedia || !seen.add(episode.uuid)) return;
       if (widget.takenUuids.contains(episode.uuid)) return;
@@ -134,8 +152,13 @@ class _ClubPickSuggestionSheetState extends State<ClubPickSuggestionSheet> {
       );
     }
 
+    for (final episode in episodeHits) {
+      add(episode);
+    }
     for (final show in series) {
+      final showHit = show.name.toLowerCase().contains(needle);
       for (final episode in show.episodes) {
+        if (!showHit && !textHit(episode)) continue;
         add(episode, showName: show.name);
       }
     }
@@ -145,7 +168,6 @@ class _ClubPickSuggestionSheetState extends State<ClubPickSuggestionSheet> {
     });
 
     for (final show in series.take(8)) {
-      if (show.episodes.where((e) => e.hasPlayableMedia).length > 1) continue;
       final extra = await sl<GetPodcastEpisodesUseCase>().call(
         show.uuid,
         page: 1,
@@ -153,8 +175,20 @@ class _ClubPickSuggestionSheetState extends State<ClubPickSuggestionSheet> {
       );
       if (!mounted || gen != _searchGen) return;
       extra.fold((_) {}, (episodes) {
-        for (final episode in episodes) {
+        final showHit = show.name.toLowerCase().contains(needle);
+        final ranked = [...episodes]..sort((a, b) {
+          final ah = textHit(a) ? 0 : 1;
+          final bh = textHit(b) ? 0 : 1;
+          return ah.compareTo(bh);
+        });
+        var kept = 0;
+        for (final episode in ranked) {
+          final matches = textHit(episode);
+          if (!showHit && !matches) continue;
+          if (showHit && !matches && kept >= 6) continue;
           add(episode, showName: show.name);
+          kept++;
+          if (kept >= 12) break;
         }
         setState(() => _catalog = List<EpisodeModel>.from(found));
       });

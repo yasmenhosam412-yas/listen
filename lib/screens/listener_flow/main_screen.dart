@@ -34,6 +34,7 @@ import 'package:liste/screens/listener_flow/published_tab/presentation/manager/p
 import 'package:liste/screens/listener_flow/published_tab/presentation/utils/published_listen_statics.dart';
 import 'package:liste/screens/listener_flow/challenges/data/challenges_store.dart';
 import 'package:liste/screens/listener_flow/challenges/presentation/challenges_page.dart';
+import 'package:liste/screens/listener_flow/clubs/club_activity.dart';
 import 'package:liste/screens/listener_flow/clubs/club_discussion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_clubs.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/video_overlay.dart';
@@ -678,6 +679,12 @@ class _MainScreenListenerState extends State<MainScreenListener>
       unawaited(() async {
         final wonIds =
             await ChallengesStore().recordCompletion(uid, episode.uuid);
+            unawaited(
+              ClubActivity.recordListenIfSuggested(
+                episodeId: episode.uuid,
+                episodeTitle: episode.title,
+              ),
+            );
         if (wonIds.isEmpty || !mounted || _disposing) return;
         try {
           final coachCubit = context.read<CoachCubit>();

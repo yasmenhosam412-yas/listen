@@ -1,2 +1,5 @@
 CFBundleDisplayName = "راوي بودكاست";
 CFBundleName = "راوي بودكاست";
+NSPhotoLibraryUsageDescription = "يستخدم راوي مكتبة الصور لتعيين صورة الحساب وإضافة صور لأندية الاستماع.";
+NSCameraUsageDescription = "يستخدم راوي الكاميرا لالتقاط صورة الحساب أو صورة النادي.";
+NSMicrophoneUsageDescription = "يستخدم راوي الميكروفون ليتمكن المبدعون من تسجيل الصوت في الاستوديو.";

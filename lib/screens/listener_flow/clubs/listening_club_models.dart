@@ -185,6 +185,7 @@ class ListeningClub {
     required this.ownerId,
     required this.memberIds,
     this.ownerName = '',
+    this.imageUrl = '',
     this.weeklyGoal = 3,
     this.createdAt,
     this.listenTimes = const [],
@@ -196,6 +197,7 @@ class ListeningClub {
   final String name;
   final String ownerId;
   final String ownerName;
+  final String imageUrl;
   final List<String> memberIds;
   final int weeklyGoal;
   final DateTime? createdAt;
@@ -226,6 +228,7 @@ class ListeningClub {
       name: data['name']?.toString() ?? '',
       ownerId: data['ownerId']?.toString() ?? '',
       ownerName: data['ownerName']?.toString() ?? '',
+      imageUrl: data['imageUrl']?.toString() ?? '',
       memberIds: List<String>.from(
         (data['memberIds'] as List?)?.map((e) => e.toString()) ?? const [],
       ),

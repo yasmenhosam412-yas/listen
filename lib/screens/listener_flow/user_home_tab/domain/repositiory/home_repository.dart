@@ -34,6 +34,11 @@ abstract class HomeRepository {
     String lang,
   );
 
+  Future<Either<Failure, List<EpisodeModel>>> searchEpisodes(
+    String query,
+    String lang,
+  );
+
   Future<Either<Failure, List<EpisodeModel>>> getPodcastEpisodes(
     String uuid, {
     int page = 1,

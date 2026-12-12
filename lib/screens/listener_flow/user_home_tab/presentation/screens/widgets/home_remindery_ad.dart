@@ -18,186 +18,15 @@ Future<void> _openStore(String adId, Future<bool> Function() launcher) async {
   }
 }
 
-/// PLAYO promo shown at the top of the listener home feed.
-class HomePlayoAd extends StatelessWidget {
-  const HomePlayoAd({super.key});
-
-  static const Color _navy = Color(0xFF0B1524);
-  static const Color _cyan = Color(0xFF3DDCFF);
-  static const Color _lime = Color(0xFFC6F135);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      child: Material(
-        color: _navy,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _openStore(AdClickStore.playo, openPlayoOnPlayStore),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _cyan.withValues(alpha: 0.45)),
-            ),
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.asset(
-                    AppImages.playoAppIcon,
-                    width: 52,
-                    height: 52,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              AppTexts.playoBannerTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _cyan.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              AppTexts.reminderyBannerAd,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                color: _cyan,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AppTexts.playoBannerSubtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.25,
-                          color: Colors.white.withValues(alpha: 0.78),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _lime,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    AppTexts.playoBannerCta,
-                    style: const TextStyle(
-                      color: _navy,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Side-by-side cross-promos for Remindery and Pocketly on the home feed.
-class HomeSisterAppsAd extends StatelessWidget {
-  const HomeSisterAppsAd({super.key});
-
-  static const Color _remindery = Color(0xFF4A9FD4);
-  static const Color _reminderyDark = Color(0xFF2B6CB0);
-  static const Color _pocketly = Color(0xFF2A9D8F);
-  static const Color _pocketlyDark = Color(0xFF1B6B61);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: _AppPromoCard(
-              iconPath: AppImages.reminderyAppIcon,
-              title: AppTexts.reminderyBannerTitle,
-              subtitle: AppTexts.reminderyBannerSubtitle,
-              cta: AppTexts.reminderyBannerCta,
-              adLabel: AppTexts.reminderyBannerAd,
-              accent: _remindery,
-              accentDark: _reminderyDark,
-              onTap: () => _openStore(AdClickStore.remindery, openReminderyOnPlayStore),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _AppPromoCard(
-              iconPath: AppImages.pocketlyAppIcon,
-              title: AppTexts.pocketlyBannerTitle,
-              subtitle: AppTexts.pocketlyBannerSubtitle,
-              cta: AppTexts.pocketlyBannerCta,
-              adLabel: AppTexts.reminderyBannerAd,
-              accent: _pocketly,
-              accentDark: _pocketlyDark,
-              onTap: () => _openStore(AdClickStore.pocketly, openPocketlyOnPlayStore),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Kept for older imports; shows the Remindery and Pocketly row.
-class HomeReminderyAd extends StatelessWidget {
-  const HomeReminderyAd({super.key});
-
-  @override
-  Widget build(BuildContext context) => const HomeSisterAppsAd();
-}
-
-class _AppPromoCard extends StatelessWidget {
-  const _AppPromoCard({
+class _AppBanner {
+  const _AppBanner({
     required this.iconPath,
     required this.title,
     required this.subtitle,
     required this.cta,
-    required this.adLabel,
     required this.accent,
-    required this.accentDark,
+    required this.wash,
+    required this.washDark,
     required this.onTap,
   });
 
@@ -205,106 +34,272 @@ class _AppPromoCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final String cta;
-  final String adLabel;
   final Color accent;
-  final Color accentDark;
+  final Color wash;
+  final Color washDark;
   final VoidCallback onTap;
+}
+
+/// Playo, Remindery, and Pockio as one banner carousel.
+class HomeAppsBannerCarousel extends StatefulWidget {
+  const HomeAppsBannerCarousel({super.key});
+
+  @override
+  State<HomeAppsBannerCarousel> createState() => _HomeAppsBannerCarouselState();
+}
+
+class _HomeAppsBannerCarouselState extends State<HomeAppsBannerCarousel> {
+  final _page = PageController(viewportFraction: 0.9);
+  Timer? _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || !_page.hasClients) return;
+      final next = (_index + 1) % 3;
+      _page.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 480),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _page.dispose();
+    super.dispose();
+  }
+
+  List<_AppBanner> _banners() {
+    return [
+      _AppBanner(
+        iconPath: AppImages.playoAppIcon,
+        title: AppTexts.playoBannerTitle,
+        subtitle: AppTexts.playoBannerSubtitle,
+        cta: AppTexts.playoBannerCta,
+        accent: const Color(0xFF1493C9),
+        wash: const Color(0xFFD9F1FB),
+        washDark: const Color(0xFF143044),
+        onTap: () => _openStore(AdClickStore.playo, openPlayoOnPlayStore),
+      ),
+      _AppBanner(
+        iconPath: AppImages.reminderyAppIcon,
+        title: AppTexts.reminderyBannerTitle,
+        subtitle: AppTexts.reminderyBannerSubtitle,
+        cta: AppTexts.reminderyBannerCta,
+        accent: const Color(0xFF3B82F6),
+        wash: const Color(0xFFE4F0FF),
+        washDark: const Color(0xFF1A2C4A),
+        onTap: () =>
+            _openStore(AdClickStore.remindery, openReminderyOnPlayStore),
+      ),
+      _AppBanner(
+        iconPath: AppImages.pocketlyAppIcon,
+        title: AppTexts.pocketlyBannerTitle,
+        subtitle: AppTexts.pocketlyBannerSubtitle,
+        cta: AppTexts.pocketlyBannerCta,
+        accent: const Color(0xFFE07A4A),
+        wash: const Color(0xFFFDE8DF),
+        washDark: const Color(0xFF3A261E),
+        onTap: () => _openStore(AdClickStore.pocketly, openPocketlyOnPlayStore),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: HomePageTheme.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: accent.withValues(alpha: 0.28)),
+    final banners = _banners();
+    final accent = banners[_index].accent;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 2),
+      child: Column(
+        children: [
+          SizedBox(
+            height: 132,
+            child: PageView.builder(
+              controller: _page,
+              itemCount: banners.length,
+              onPageChanged: (index) => setState(() => _index = index),
+              itemBuilder: (context, index) {
+                return _BannerCard(banner: banners[index]);
+              },
+            ),
           ),
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Image.asset(
-                      iconPath,
-                      width: 32,
-                      height: 32,
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: HomePageTheme.inkPrimary,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      adLabel,
-                      style: TextStyle(
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
-                        color: accentDark.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  height: 1.25,
-                  color: HomePageTheme.inkMuted,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
+              for (var i = 0; i < banners.length; i++)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _index ? 22 : 7,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    cta,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    color: i == _index
+                        ? accent
+                        : HomePageTheme.inkMuted.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(99),
                   ),
                 ),
-              ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerCard extends StatelessWidget {
+  const _BannerCard({required this.banner});
+
+  final _AppBanner banner;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = HomePageTheme.inkPrimary;
+    final muted = HomePageTheme.inkMuted;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: HomePageTheme.cardShadow,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: banner.onTap,
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: HomePageTheme.hairline),
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.centerStart,
+                  end: AlignmentDirectional.centerEnd,
+                  colors: [
+                    dark ? banner.washDark : banner.wash,
+                    HomePageTheme.surface,
+                  ],
+                  stops: const [0.0, 0.55],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 14, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? const Color(0xFF12100E)
+                            : Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: banner.accent.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.asset(
+                          banner.iconPath,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  banner.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: banner.accent.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  AppTexts.reminderyBannerAd,
+                                  style: TextStyle(
+                                    color: banner.accent,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            banner.subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 12.5,
+                              height: 1.25,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                banner.cta,
+                                style: TextStyle(
+                                  color: banner.accent,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Icon(
+                                rtl
+                                    ? Icons.arrow_back_rounded
+                                    : Icons.arrow_forward_rounded,
+                                size: 16,
+                                color: banner.accent,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

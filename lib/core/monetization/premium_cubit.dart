@@ -13,6 +13,7 @@ class PremiumCubit extends Cubit<PremiumState> {
   /// Non-core features stay unlocked while selling listener core only.
   bool get unlocksNonCore {
     if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
         MonetizationConfig.sellListenerCoreOnly) {
       return true;
     }
@@ -20,7 +21,8 @@ class PremiumCubit extends Cubit<PremiumState> {
   }
 
   Future<void> _load() async {
-    if (MonetizationConfig.allFree) {
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled) {
       emit(const PremiumState(isPremium: true, isLoading: false));
       return;
     }
@@ -32,7 +34,10 @@ class PremiumCubit extends Cubit<PremiumState> {
   }
 
   Future<void> activatePremium() async {
-    if (MonetizationConfig.allFree) return;
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_premiumKey, true);
     if (isClosed) return;
@@ -40,7 +45,10 @@ class PremiumCubit extends Cubit<PremiumState> {
   }
 
   Future<void> clearPremium() async {
-    if (MonetizationConfig.allFree) return;
+    if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled) {
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_premiumKey, false);
     if (isClosed) return;

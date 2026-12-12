@@ -4,11 +4,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/helpers/save_image_cloudinary.dart';
 import 'package:liste/core/services/notification_service.dart';
-import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/listener_flow/clubs/club_activity.dart';
 import 'package:liste/screens/listener_flow/clubs/club_invite.dart';
+import 'package:liste/screens/listener_flow/clubs/club_style.dart';
 import 'package:liste/screens/listener_flow/clubs/club_listen_reminders.dart';
 import 'package:liste/screens/listener_flow/clubs/club_pick_suggestion_sheet.dart';
 import 'package:liste/screens/listener_flow/clubs/listening_club_models.dart';
@@ -35,12 +38,28 @@ class ListeningClubDetailPage extends StatelessWidget {
   DocumentReference<Map<String, dynamic>> get _doc =>
       FirebaseFirestore.instance.collection('listening_clubs').doc(clubId);
 
+  Future<void> _changePhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (picked == null) return;
+      final url = await CloudinaryService.uploadImage(picked.path);
+      await _doc.update({'imageUrl': url});
+    } catch (e) {
+      Toasts.displayToast(e.toString());
+    }
+  }
+
   Future<void> _join() async {
     if (_uid.isEmpty) return;
     try {
       await _doc.update({
         'memberIds': FieldValue.arrayUnion([_uid]),
       });
+      unawaited(ClubActivity.recordVisit(clubId));
       unawaited(ClubListenReminders.syncForCurrentUser());
     } catch (e) {
       Toasts.displayToast(e.toString());
@@ -104,6 +123,7 @@ class ListeningClubDetailPage extends StatelessWidget {
         name: club.name,
         ownerId: club.ownerId,
         ownerName: club.ownerName,
+        imageUrl: club.imageUrl,
         memberIds: club.memberIds,
         weeklyGoal: club.weeklyGoal,
         createdAt: club.createdAt,
@@ -184,6 +204,17 @@ class ListeningClubDetailPage extends StatelessWidget {
       Duration.zero,
       ordered.map((s) => s.toEpisode()).toList(),
     );
+    unawaited(
+      ClubActivity.recordListen(
+        club.id,
+        episodeId: suggestion.uuid,
+        episodeTitle: suggestion.title,
+      ),
+    );
+  }
+
+  void _returnToMain(BuildContext context) {
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -210,13 +241,22 @@ class ListeningClubDetailPage extends StatelessWidget {
           final admin = club.isOwner(uid);
           final member = club.isMember(uid);
 
+          final accent = clubAccent(club.name);
           return Scaffold(
             backgroundColor: HomePageTheme.canvas,
             appBar: AppBar(
+              backgroundColor: HomePageTheme.canvas,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
               title: Text(
                 club.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: HomePageTheme.inkPrimary,
+                ),
               ),
               titleSpacing: 0,
               actions: [
@@ -242,107 +282,103 @@ class ListeningClubDetailPage extends StatelessWidget {
               ],
             ),
             body: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                _ClubMetaStrip(club: club, isAdmin: admin),
+                _ClubPresence(clubId: club.id),
+                _ClubCover(
+                  club: club,
+                  accent: accent,
+                  isAdmin: admin,
+                  onChangePhoto: admin ? _changePhoto : null,
+                ),
+                const SizedBox(height: 12),
+                _ClubTodayStats(clubId: club.id, accent: accent),
                 if (!member) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
                   SizedBox(
-                    height: 40,
                     width: double.infinity,
-                    child: OutlinedButton(
+                    height: 50,
+                    child: FilledButton(
                       onPressed: _join,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: BorderSide(color: HomePageTheme.hairline),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
                       ),
                       child: Text(AppTexts.premiumClubJoin),
                     ),
                   ),
                 ],
                 const SizedBox(height: 16),
-                _SectionHeader(
+                _SectionCard(
+                  accent: accent,
+                  icon: Icons.schedule_rounded,
                   title: AppTexts.premiumClubListenTimes,
                   actionLabel: admin ? AppTexts.premiumClubAddTime : null,
                   onAction: admin ? () => _addTime(context, club) : null,
+                  child: club.listenTimes.isEmpty
+                      ? _EmptyHint(AppTexts.premiumClubNoTimes)
+                      : Column(
+                          children: [
+                            for (final time in club.listenTimes)
+                              _TimeTile(
+                                time: time,
+                                accent: accent,
+                                isAdmin: admin,
+                                onRemove: admin
+                                    ? () => _saveTimes(
+                                          club,
+                                          club.listenTimes
+                                              .where((t) => t.id != time.id)
+                                              .toList(),
+                                        )
+                                    : null,
+                              ),
+                          ],
+                        ),
                 ),
-                if (club.listenTimes.isEmpty)
-                  _EmptyHint(AppTexts.premiumClubNoTimes)
-                else
-                  ...club.listenTimes.map((time) {
-                    return _TimeTile(
-                      time: time,
-                      isAdmin: admin,
-                      onRemove: admin
-                          ? () => _saveTimes(
-                                club,
-                                club.listenTimes
-                                    .where((t) => t.id != time.id)
-                                    .toList(),
-                              )
-                          : null,
-                    );
-                  }),
-                const SizedBox(height: 14),
-                Divider(height: 1, color: HomePageTheme.hairline),
-                const SizedBox(height: 14),
-                _SectionHeader(
+                const SizedBox(height: 12),
+                _SectionCard(
+                  accent: accent,
+                  icon: Icons.queue_music_rounded,
                   title: AppTexts.premiumClubSuggestions,
-                  actionLabel: admin ? AppTexts.premiumClubAddSuggestion : null,
-                  onAction: admin ? () => _addSuggestion(context, club) : null,
+                  actionLabel:
+                      member ? AppTexts.premiumClubAddSuggestion : null,
+                  onAction:
+                      member ? () => _addSuggestion(context, club) : null,
+                  child: club.suggestions.isEmpty
+                      ? _EmptyHint(AppTexts.premiumClubNoSuggestions)
+                      : Column(
+                          children: [
+                            for (final suggestion in club.suggestions)
+                              _SuggestionRow(
+                                suggestion: suggestion,
+                                accent: accent,
+                                isAdmin: admin,
+                                onPlay: suggestion.isPlayable
+                                    ? () {
+                                        _playSuggestion(club, suggestion);
+                                        _returnToMain(context);
+                                      }
+                                    : null,
+                                onRemove: admin
+                                    ? () => _saveSuggestions(
+                                          club,
+                                          club.suggestions
+                                              .where((s) => s.id != suggestion.id)
+                                              .toList(),
+                                        )
+                                    : null,
+                              ),
+                          ],
+                        ),
                 ),
-                if (club.suggestions.isEmpty)
-                  _EmptyHint(AppTexts.premiumClubNoSuggestions)
-                else
-                  ...club.suggestions.map((suggestion) {
-                    return _SuggestionRow(
-                      suggestion: suggestion,
-                      isAdmin: admin,
-                      onPlay: suggestion.isPlayable
-                          ? () {
-                              _playSuggestion(club, suggestion);
-                              Navigator.pop(context);
-                              Navigator.pop(context);
-                            }
-                          : null,
-                      onRemove: admin
-                          ? () => _saveSuggestions(
-                                club,
-                                club.suggestions
-                                    .where((s) => s.id != suggestion.id)
-                                    .toList(),
-                              )
-                          : null,
-                    );
-                  }),
-                const SizedBox(height: 14),
-                Divider(height: 1, color: HomePageTheme.hairline),
-                const SizedBox(height: 14),
-                _SectionHeader(title: AppTexts.clubDiscussions),
-                if (club.discussions.isEmpty)
-                  _EmptyHint(AppTexts.clubDiscussionsEmpty)
-                else
-                  ...club.discussions.take(12).map((item) {
-                    return _DiscussionRow(
-                      discussion: item,
-                      onOpen: item.episodeUuid.isNotEmpty &&
-                              item.mediaUrl.trim().isNotEmpty
-                          ? () {
-                              final ep = EpisodeModel(
-                                uuid: item.episodeUuid,
-                                title: item.episodeTitle,
-                                description: '',
-                                mediaUrl: item.mediaUrl,
-                                imageUrl: item.imageUrl,
-                                source: 'Club',
-                              );
-                              onPlay(ep, Duration.zero, [ep]);
-                              Navigator.pop(context);
-                              Navigator.pop(context);
-                            }
-                          : null,
-                    );
-                  }),
               ],
             ),
           );
@@ -352,91 +388,466 @@ class ListeningClubDetailPage extends StatelessWidget {
   }
 }
 
-class _ClubMetaStrip extends StatelessWidget {
-  const _ClubMetaStrip({required this.club, required this.isAdmin});
+class _ClubCover extends StatelessWidget {
+  const _ClubCover({
+    required this.club,
+    required this.accent,
+    required this.isAdmin,
+    this.onChangePhoto,
+  });
 
   final ListeningClub club;
+  final Color accent;
   final bool isAdmin;
+  final Future<void> Function()? onChangePhoto;
 
   @override
   Widget build(BuildContext context) {
-    final adminName = club.ownerName.trim().isEmpty
+    final host = club.ownerName.trim().isEmpty
         ? AppTexts.premiumClubAdmin
         : club.ownerName.trim();
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '${AppTexts.premiumClubMembers(club.memberIds.length)} · ${AppTexts.premiumClubAdmin}: $adminName',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: HomePageTheme.inkMuted,
+    final deep = Color.lerp(accent, const Color(0xFF120E18), 0.55)!;
+    final next = nextClubListen(club.listenTimes, DateTime.now());
+    final nextLabel = next == null
+        ? AppTexts.premiumClubListenTimes
+        : _shortWhen(context, next);
+    final hasPhoto = club.imageUrl.trim().isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: HomePageTheme.heroShadow,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: clubPhoto(
+                name: club.name,
+                imageUrl: club.imageUrl,
+                monogramSize: 36,
               ),
             ),
-          ),
-          if (isAdmin)
-            Text(
-              AppTexts.premiumClubYouAdmin,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: hasPhoto ? 0.12 : 0.0),
+                      deep.withValues(alpha: 0.94),
+                    ],
+                    stops: const [0.28, 1],
+                  ),
+                ),
               ),
             ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 14, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      if (isAdmin)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            AppTexts.premiumClubYouAdmin,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      const Spacer(),
+                      if (onChangePhoto != null)
+                        _PhotoButton(
+                          tooltip: AppTexts.clubPhoto,
+                          onPressed: onChangePhoto!,
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: hasPhoto ? 78 : 28),
+                  Text(
+                    club.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '$host · ${AppTexts.premiumClubMembers(club.memberIds.length)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.86),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _CoverStat(
+                        icon: Icons.flag_rounded,
+                        label: AppTexts.clubWeeklyGoal(club.weeklyGoal),
+                      ),
+                      const SizedBox(width: 8),
+                      _CoverStat(
+                        icon: Icons.schedule_rounded,
+                        label: nextLabel,
+                      ),
+                      const SizedBox(width: 8),
+                      _CoverStat(
+                        icon: Icons.queue_music_rounded,
+                        label: '${club.suggestions.length}',
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _shortWhen(BuildContext context, DateTime when) {
+    final locale = context.locale.languageCode;
+    final day = DateFormat.E(locale).format(when);
+    final clock = TimeOfDay.fromDateTime(when).format(context);
+    return '$day · $clock';
+  }
+}
+
+class _PhotoButton extends StatefulWidget {
+  const _PhotoButton({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final Future<void> Function() onPressed;
+
+  @override
+  State<_PhotoButton> createState() => _PhotoButtonState();
+}
+
+class _PhotoButtonState extends State<_PhotoButton> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.35),
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: widget.tooltip,
+        onPressed: _busy
+            ? null
+            : () async {
+                setState(() => _busy = true);
+                try {
+                  await widget.onPressed();
+                } finally {
+                  if (mounted) setState(() => _busy = false);
+                }
+              },
+        icon: _busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.photo_camera_rounded, color: Colors.white),
       ),
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
+class _CoverStat extends StatelessWidget {
+  const _CoverStat({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 16, color: Colors.white),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClubPresence extends StatefulWidget {
+  const _ClubPresence({required this.clubId});
+
+  final String clubId;
+
+  @override
+  State<_ClubPresence> createState() => _ClubPresenceState();
+}
+
+class _ClubPresenceState extends State<_ClubPresence> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ClubActivity.recordVisit(widget.clubId));
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+class _ClubTodayStats extends StatelessWidget {
+  const _ClubTodayStats({required this.clubId, required this.accent});
+
+  final String clubId;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: ClubActivity.watchToday(clubId),
+      builder: (context, snap) {
+        final data = snap.data?.data();
+        final entered = ClubActivity.people(data?['visits']);
+        final listened = ClubActivity.people(data?['listens'], withListen: true);
+        return _SectionCard(
+          accent: accent,
+          icon: Icons.insights_rounded,
+          title: AppTexts.clubStatsToday,
+          child: entered.isEmpty && listened.isEmpty
+              ? _EmptyHint(AppTexts.clubStatsNone)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (entered.isNotEmpty)
+                      _StatGroup(
+                        accent: accent,
+                        icon: Icons.login_rounded,
+                        label: AppTexts.clubStatsEntered,
+                        count: entered.length,
+                        people: entered,
+                      ),
+                    if (entered.isNotEmpty && listened.isNotEmpty)
+                      const SizedBox(height: 10),
+                    if (listened.isNotEmpty)
+                      _StatGroup(
+                        accent: accent,
+                        icon: Icons.headphones_rounded,
+                        label: AppTexts.clubStatsListened,
+                        count: listened.length,
+                        people: listened,
+                        showTitle: true,
+                      ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _StatGroup extends StatelessWidget {
+  const _StatGroup({
+    required this.accent,
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.people,
+    this.showTitle = false,
+  });
+
+  final Color accent;
+  final IconData icon;
+  final String label;
+  final int count;
+  final List<ClubDayPerson> people;
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: accent),
+            const SizedBox(width: 6),
+            Text(
+              '$label · $count',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: HomePageTheme.inkPrimary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (people.isEmpty)
+          Text(
+            AppTexts.clubStatsNone,
+            style: TextStyle(fontSize: 12, color: HomePageTheme.inkMuted),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final person in people)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: HomePageTheme.canvas,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    _personLabel(person),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: HomePageTheme.inkPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  String _personLabel(ClubDayPerson person) {
+    final title = person.title.trim();
+    if (showTitle && title.isNotEmpty) {
+      final extra = person.count > 1 ? ' · ${person.count}' : '';
+      return '${person.name}$extra · $title';
+    }
+    if (person.count > 1) return '${person.name} · ${person.count}';
+    return person.name;
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.accent,
+    required this.icon,
     required this.title,
+    required this.child,
     this.actionLabel,
     this.onAction,
   });
 
+  final Color accent;
+  final IconData icon;
   final String title;
+  final Widget child;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: HomePageTheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: HomePageTheme.hairline),
+        boxShadow: HomePageTheme.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: HomePageTheme.inkPrimary,
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: accent),
               ),
-            ),
-          ),
-          if (actionLabel != null && onAction != null)
-            TextButton(
-              onPressed: onAction,
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                minimumSize: const Size(40, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: HomePageTheme.inkPrimary,
+                  ),
                 ),
               ),
-            ),
+              if (actionLabel != null && onAction != null)
+                TextButton(
+                  onPressed: onAction,
+                  style: TextButton.styleFrom(
+                    foregroundColor: accent,
+                    backgroundColor: accent.withValues(alpha: 0.12),
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          child,
         ],
       ),
     );
@@ -451,10 +862,14 @@ class _EmptyHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6, top: 2),
+      padding: const EdgeInsets.only(bottom: 4, top: 2),
       child: Text(
         text,
-        style: TextStyle(fontSize: 12, color: HomePageTheme.inkMuted),
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.35,
+          color: HomePageTheme.inkMuted,
+        ),
       ),
     );
   }
@@ -463,134 +878,68 @@ class _EmptyHint extends StatelessWidget {
 class _TimeTile extends StatelessWidget {
   const _TimeTile({
     required this.time,
+    required this.accent,
     required this.isAdmin,
     this.onRemove,
   });
 
   final ClubListenTime time;
+  final Color accent;
   final bool isAdmin;
   final Future<void> Function()? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final day = DateFormat.EEEE(context.locale.languageCode).format(
-      DateTime(2024, 1, time.weekday),
-    );
-    final clock =
-        TimeOfDay(hour: time.hour, minute: time.minute).format(context);
+    final locale = context.locale.languageCode;
+    final day = DateFormat.E(locale).format(DateTime(2024, 1, time.weekday));
+    final fullDay = DateFormat.EEEE(locale).format(DateTime(2024, 1, time.weekday));
+    final clock = TimeOfDay(hour: time.hour, minute: time.minute).format(context);
     final label = time.label.trim();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Icon(
-            Icons.schedule_rounded,
-            size: 18,
-            color: HomePageTheme.inkMuted,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '$day · $clock',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: HomePageTheme.inkPrimary,
-                  ),
-                ),
-                if (label.isNotEmpty)
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: HomePageTheme.inkMuted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (isAdmin)
-            IconButton(
-              icon: const Icon(Icons.close, size: 18),
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              onPressed: onRemove == null
-                  ? null
-                  : () async {
-                      try {
-                        await onRemove!();
-                      } catch (e) {
-                        Toasts.displayToast(e.toString());
-                      }
-                    },
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SuggestionRow extends StatelessWidget {
-  const _SuggestionRow({
-    required this.suggestion,
-    required this.isAdmin,
-    this.onPlay,
-    this.onRemove,
-  });
-
-  final ClubSuggestion suggestion;
-  final bool isAdmin;
-  final VoidCallback? onPlay;
-  final Future<void> Function()? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final source = suggestion.podcastName.isEmpty
-        ? suggestion.source
-        : suggestion.podcastName;
-    return InkWell(
-      onTap: onPlay,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: HomePageTheme.canvas,
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              constraints: const BoxConstraints(minWidth: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: HomePageTheme.surfaceMuted,
-                borderRadius: BorderRadius.circular(8),
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
-                Icons.podcasts_rounded,
-                size: 18,
-                color: HomePageTheme.inkMuted,
+              child: Text(
+                day,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: accent,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    suggestion.title,
+                    '$fullDay · $clock',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: HomePageTheme.inkPrimary,
                     ),
                   ),
-                  if (source.isNotEmpty)
+                  if (label.isNotEmpty)
                     Text(
-                      source,
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -603,7 +952,7 @@ class _SuggestionRow extends StatelessWidget {
             ),
             if (isAdmin)
               IconButton(
-                icon: const Icon(Icons.close, size: 18),
+                icon: Icon(Icons.close, size: 18, color: HomePageTheme.inkMuted),
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                 onPressed: onRemove == null
@@ -615,11 +964,6 @@ class _SuggestionRow extends StatelessWidget {
                           Toasts.displayToast(e.toString());
                         }
                       },
-              )
-            else if (onPlay != null)
-              Icon(
-                Icons.play_arrow_rounded,
-                color: HomePageTheme.inkMuted,
               ),
           ],
         ),
@@ -628,69 +972,151 @@ class _SuggestionRow extends StatelessWidget {
   }
 }
 
-class _DiscussionRow extends StatelessWidget {
-  const _DiscussionRow({
-    required this.discussion,
-    this.onOpen,
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.suggestion,
+    required this.accent,
+    required this.isAdmin,
+    this.onPlay,
+    this.onRemove,
   });
 
-  final ClubDiscussion discussion;
-  final VoidCallback? onOpen;
+  final ClubSuggestion suggestion;
+  final Color accent;
+  final bool isAdmin;
+  final VoidCallback? onPlay;
+  final Future<void> Function()? onRemove;
 
   @override
   Widget build(BuildContext context) {
-    final author = discussion.authorName.trim().isEmpty
-        ? AppTexts.premiumClubAdmin
-        : discussion.authorName.trim();
-    return InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.forum_outlined,
-              size: 18,
-              color: HomePageTheme.inkMuted,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    discussion.question,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: HomePageTheme.inkPrimary,
+    final source = suggestion.podcastName.isEmpty
+        ? suggestion.source
+        : suggestion.podcastName;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: HomePageTheme.canvas,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onPlay,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 4, 8),
+            child: Row(
+              children: [
+                _Artwork(url: suggestion.imageUrl, accent: accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        suggestion.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                          color: HomePageTheme.inkPrimary,
+                        ),
+                      ),
+                      if (source.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          source,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (onPlay != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4),
+                    child: Material(
+                      color: accent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onPlay,
+                        child: const SizedBox(
+                          width: 36,
+                          height: 36,
+                          child: Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '$author · ${discussion.episodeTitle}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
+                if (isAdmin)
+                  IconButton(
+                    icon: Icon(
+                      Icons.close,
+                      size: 18,
                       color: HomePageTheme.inkMuted,
                     ),
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    onPressed: onRemove == null
+                        ? null
+                        : () async {
+                            try {
+                              await onRemove!();
+                            } catch (e) {
+                              Toasts.displayToast(e.toString());
+                            }
+                          },
                   ),
-                ],
-              ),
+              ],
             ),
-            if (onOpen != null)
-              Icon(
-                Icons.play_arrow_rounded,
-                size: 18,
-                color: HomePageTheme.inkMuted,
-              ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _Artwork extends StatelessWidget {
+  const _Artwork({required this.url, required this.accent});
+
+  final String url;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final trimmed = url.trim();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: 52,
+        height: 52,
+        child: trimmed.isEmpty
+            ? _fallback()
+            : Image.network(
+                trimmed,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _fallback(),
+              ),
+      ),
+    );
+  }
+
+  Widget _fallback() {
+    return ColoredBox(
+      color: accent.withValues(alpha: 0.14),
+      child: Icon(Icons.podcasts_rounded, color: accent, size: 22),
     );
   }
 }

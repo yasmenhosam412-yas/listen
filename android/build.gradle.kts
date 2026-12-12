@@ -13,6 +13,15 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 
+// Kotlin incremental compilation stores source paths relative to android/.
+// Pub-cache plugins live on another drive on this machine, and Windows
+// cannot relativize those paths (KT-63983). Leave :app incremental.
+subprojects {
+    if (!projectDir.canonicalPath.startsWith(rootDir.canonicalPath)) {
+        extra["kotlin.incremental"] = "false"
+    }
+}
+
 // fluttertoast 8.2.14 still compiles against Android 33. Register this before
 // evaluationDependsOn, which evaluates :app immediately.
 subprojects {

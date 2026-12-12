@@ -16,6 +16,9 @@ abstract final class MonetizationConfig {
   /// When true, ads stay off and every premium / creator lock is open.
   static const bool allFree = false;
 
+  /// Payment and subscription are removed. Previously paid features stay open.
+  static const bool subscriptionsEnabled = false;
+
   /// Sell offline downloads + Listen+ + Continue+; other premium gates stay open.
   static const bool sellListenerCoreOnly = true;
 

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
@@ -167,7 +166,9 @@ Future<void> showSleepTimerSheet(BuildContext context) async {
                         onPressed: () {
                           if (locked) {
                             Navigator.of(sheetContext).pop();
-                            if (context.mounted) context.push(Routes.premium);
+                            if (context.mounted) {
+                              PremiumAccess.openPaywall(context);
+                            }
                             return;
                           }
                           context.read<SleepTimerCubit>().start(

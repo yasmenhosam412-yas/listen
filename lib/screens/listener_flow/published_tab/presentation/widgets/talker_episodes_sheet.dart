@@ -9,11 +9,11 @@ import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/core/widgets/compact_cached_image.dart';
-import 'package:liste/screens/listener_flow/following/follow_button.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_bloc.dart';
 import 'package:liste/screens/listener_flow/user_fav_tab/presentation/controller/fav_event.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/home_page_utils.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/episode_sheet_order.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
 import 'package:liste/screens/listener_flow/wishlist/show_wishlist_button.dart';
 
@@ -71,6 +71,7 @@ class _TalkerEpisodesSheetBody extends StatefulWidget {
 class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
   late List<EpisodeModel> _episodes;
   bool _loadingRss = false;
+  final _order = EpisodeSheetOrderState();
 
   @override
   void initState() {
@@ -178,7 +179,8 @@ class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
 
   @override
   Widget build(BuildContext context) {
-    final ordered = EpisodeModel.oldestFirst(_episodes);
+    final ordered = _order.apply(_episodes);
+    final visible = _order.visible(ordered);
     return DraggableScrollableSheet(
       initialChildSize: 0.72,
       minChildSize: 0.45,
@@ -235,7 +237,6 @@ class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
                         ],
                       ),
                     ),
-                    FollowIconButton(series: widget.series),
                     ShowWishlistIconButton(series: widget.series),
                     if (widget.onOpenChannel != null)
                       IconButton(
@@ -261,8 +262,23 @@ class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
                   padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
                   child: LinearProgressIndicator(minHeight: 2),
                 ),
+              if (ordered.length > 1 || _order.focusedId != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: EpisodeSheetOrderBar(
+                    order: _order.order,
+                    onChanged: (next) {
+                      if (next == _order.order && _order.focusedId == null) {
+                        return;
+                      }
+                      setState(() => _order.select(next));
+                    },
+                    onRandom: () =>
+                        setState(() => _order.showRandom(ordered)),
+                  ),
+                ),
               Expanded(
-                child: ordered.isEmpty
+                child: visible.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
@@ -286,10 +302,10 @@ class _TalkerEpisodesSheetBodyState extends State<_TalkerEpisodesSheetBody> {
                     : ListView.separated(
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        itemCount: ordered.length,
+                        itemCount: visible.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
-                          final episode = ordered[index];
+                          final episode = visible[index];
                           return _TalkerEpisodeTile(
                             episode: episode,
                             series: ordered,

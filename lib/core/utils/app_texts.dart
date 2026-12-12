@@ -1287,6 +1287,8 @@ class AppTexts {
 
   static String get notificationsOldest => "notifications_oldest".tr();
 
+  static String get episodeOrderRandom => "episode_order_random".tr();
+
   static String get noNotificationsYet => "no_notifications_yet".tr();
 
   static String get genericNotification => "generic_notification".tr();
@@ -1331,16 +1333,6 @@ class AppTexts {
   static String get notificationKindClub => "notification_kind_club".tr();
 
   static String get notificationKindFollow => "notification_kind_follow".tr();
-
-  static String get followNotifTitle => "follow_notif_title".tr();
-
-  static String followNotifBody(String name) =>
-      "follow_notif_body".tr(namedArgs: {'name': name});
-
-  static String followNotifBodyChannel(String name, String channel) =>
-      "follow_notif_body_channel".tr(
-        namedArgs: {'name': name, 'channel': channel},
-      );
 
   static String get noSignal => "no_signal".tr();
 
@@ -2312,19 +2304,6 @@ class AppTexts {
   static String wishlistCount(int n) =>
       "wishlist_count".tr(namedArgs: {'n': '$n'});
 
-  static String get followAction => "follow_action".tr();
-  static String get followingAction => "following_action".tr();
-  static String get followAdded => "follow_added".tr();
-  static String get followRemoved => "follow_removed".tr();
-  static String get followOnlyTalkers => "follow_only_talkers".tr();
-  static String get followingTitle => "following_title".tr();
-  static String get followingTile => "following_tile".tr();
-  static String get followingEmpty => "following_empty".tr();
-  static String followingCount(int n) =>
-      "following_count".tr(namedArgs: {'n': '$n'});
-  static String get followingFeedTitle => "following_feed_title".tr();
-  static String get followingFeedEmpty => "following_feed_empty".tr();
-
   static String get premiumPlaylists => "premium_playlists".tr();
   static String get premiumPlaylistsLocked => "premium_playlists_locked".tr();
   static String get premiumPlaylistsEmpty => "premium_playlists_empty".tr();
@@ -2412,6 +2391,21 @@ class AppTexts {
   static String get premiumClubsLocked => "premium_clubs_locked".tr();
   static String get premiumClubsEmpty => "premium_clubs_empty".tr();
   static String get premiumClubsTile => "premium_clubs_tile".tr();
+  static String get clubSectionYours => "club_section_yours".tr();
+  static String get clubSectionDiscover => "club_section_discover".tr();
+  static String get clubHomeEmpty => "club_home_empty".tr();
+  static String get clubSendEpisode => "club_send_episode".tr();
+  static String get clubSendNone => "club_send_none".tr();
+  static String clubSendAdded(String name) =>
+      "club_send_added".tr(namedArgs: {'name': name});
+  static String get clubSendAlready => "club_send_already".tr();
+  static String clubWeeklyGoal(int n) =>
+      "club_weekly_goal".tr(namedArgs: {'n': '$n'});
+  static String get clubPhoto => "club_photo".tr();
+  static String get clubStatsToday => "club_stats_today".tr();
+  static String get clubStatsEntered => "club_stats_entered".tr();
+  static String get clubStatsListened => "club_stats_listened".tr();
+  static String get clubStatsNone => "club_stats_none".tr();
   static String get premiumClubNameHint => "premium_club_name_hint".tr();
   static String get premiumClubCreate => "premium_club_create".tr();
   static String premiumClubMembers(int n) =>

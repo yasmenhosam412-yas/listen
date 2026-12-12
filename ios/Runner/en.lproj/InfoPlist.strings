@@ -1,2 +1,5 @@
 CFBundleDisplayName = "Rawi Podcast";
 CFBundleName = "Rawi Podcast";
+NSPhotoLibraryUsageDescription = "Rawi uses your photo library so you can set a profile photo and add images to listening clubs.";
+NSCameraUsageDescription = "Rawi uses the camera so you can take a profile photo or a club image.";
+NSMicrophoneUsageDescription = "Rawi uses the microphone so creators can record audio in the studio.";

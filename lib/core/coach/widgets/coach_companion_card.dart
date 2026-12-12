@@ -93,9 +93,7 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
             autofocus: true,
             maxLength: 24,
             textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              hintText: AppTexts.coachRenameHint,
-            ),
+            decoration: InputDecoration(hintText: AppTexts.coachRenameHint),
           ),
           actions: [
             TextButton(
@@ -660,7 +658,9 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  state.hasCoach ? AppTexts.coachChange : AppTexts.coachPickTitle,
+                  state.hasCoach
+                      ? AppTexts.coachChange
+                      : AppTexts.coachPickTitle,
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -669,7 +669,7 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
                 ),
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 100,
+                  height: 90,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: CoachCharacter.catalog.length,
@@ -778,7 +778,6 @@ class _CoachCompanionCardState extends State<CoachCompanionCard> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                // Actions: one primary button, two quiet text actions.
                 Row(
                   children: [
                     Expanded(

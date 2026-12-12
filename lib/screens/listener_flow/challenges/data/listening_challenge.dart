@@ -23,6 +23,7 @@ class ListeningChallenge {
     this.createdAt,
     this.startedAt,
     this.endsAt,
+    this.daily = false,
   });
 
   final String id;
@@ -44,6 +45,7 @@ class ListeningChallenge {
   final DateTime? createdAt;
   final DateTime? startedAt;
   final DateTime? endsAt;
+  final bool daily;
 
   bool get isPending => status == ChallengeStatus.pending;
   bool get isActive => status == ChallengeStatus.active;
@@ -120,6 +122,7 @@ class ListeningChallenge {
       createdAt: parseDate(data['createdAt']),
       startedAt: parseDate(data['startedAt']),
       endsAt: parseDate(data['endsAt']),
+      daily: data['daily'] == true,
     );
   }
 

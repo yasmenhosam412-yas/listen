@@ -231,6 +231,59 @@ query SearchPodcastEpisodes(\$keyword: String!, ${language != null ? '\$language
   }
 
   @override
+  Future<List<EpisodeModel>> searchEpisodes(
+    String keyword,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 20,
+  }) async {
+    if (keyword.trim().isEmpty) return const [];
+
+    final language = _taddyLanguage(lang);
+    final String searchQuery =
+        """
+query SearchEpisodeHits(\$keyword: String!, ${language != null ? '\$languages: [Language], ' : ''}\$page: Int, \$limitPerPage: Int) {
+  search(term: \$keyword, filterForTypes: [PODCASTEPISODE], ${language != null ? 'filterForLanguages: \$languages, ' : ''}page: \$page, limitPerPage: \$limitPerPage) {
+    searchId
+    podcastEpisodes {
+      uuid
+      name
+      description
+      audioUrl
+      imageUrl
+      podcastSeries {
+        uuid
+        name
+      }
+    }
+  }
+}
+""";
+
+    final searchVariables = <String, dynamic>{
+      "keyword": keyword,
+      "page": page,
+      "limitPerPage": limitPerPage > 25 ? 25 : limitPerPage,
+    };
+    if (language != null) {
+      searchVariables["languages"] = [language];
+    }
+    final data = await _postGraphQL(searchQuery, searchVariables);
+    final searchData = data["search"] as Map<String, dynamic>?;
+    final raw = searchData?["podcastEpisodes"] as List<dynamic>? ?? [];
+    return raw.where((e) => e != null).map((e) {
+      final json = Map<String, dynamic>.from(e as Map);
+      final series = json['podcastSeries'];
+      if (series is Map) {
+        final seriesMap = Map<String, dynamic>.from(series);
+        json['userId'] = seriesMap['uuid'];
+        json['podcastName'] = seriesMap['name'];
+      }
+      return EpisodeModel.fromJson(json);
+    }).toList();
+  }
+
+  @override
   Future<List<EpisodeModel>> getPodcastEpisodes(
     String uuid, {
     int page = 1,

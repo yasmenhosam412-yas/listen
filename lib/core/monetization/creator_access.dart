@@ -10,6 +10,7 @@ import 'package:liste/core/utils/toasts.dart';
 abstract final class CreatorAccess {
   static bool isPremium(BuildContext context) {
     if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
         MonetizationConfig.sellListenerCoreOnly) {
       return true;
     }
@@ -29,6 +30,7 @@ abstract final class CreatorAccess {
 
   static void openPaywall(BuildContext context) {
     if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
         MonetizationConfig.sellListenerCoreOnly) {
       return;
     }
@@ -41,6 +43,7 @@ abstract final class CreatorAccess {
     required bool isRss,
   }) {
     if (MonetizationConfig.allFree ||
+        !MonetizationConfig.subscriptionsEnabled ||
         MonetizationConfig.sellListenerCoreOnly) {
       return true;
     }

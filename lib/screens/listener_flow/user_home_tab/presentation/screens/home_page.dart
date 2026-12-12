@@ -28,11 +28,9 @@ import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/w
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_recommended_sections.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_remindery_ad.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_popular_states.dart';
+import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_clubs_section.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_talkers_section.dart';
-import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_following_section.dart';
-import 'package:liste/screens/listener_flow/smart_mix/smart_mix.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/featured_creators_strip.dart';
-import 'package:liste/screens/listener_flow/following/following_screen.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/publish_bloc.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/pages/channel_details_screen.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/widgets/talker_episodes_sheet.dart';
@@ -641,6 +639,9 @@ class PodcastHomePageAllCategoriesState
                                   onSelectNew: widget.onSelectNew,
                                 ),
                               ),
+                              const SliverToBoxAdapter(
+                                child: HomeAppsBannerCarousel(),
+                              ),
                               SliverToBoxAdapter(
                                 child: Padding(
                                   padding: const EdgeInsets.fromLTRB(
@@ -655,9 +656,6 @@ class PodcastHomePageAllCategoriesState
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SliverToBoxAdapter(
-                                child: HomePlayoAd(),
                               ),
                               SliverToBoxAdapter(
                                 child: CoachCompanionCard(
@@ -702,11 +700,6 @@ class PodcastHomePageAllCategoriesState
                                   ),
                                 ),
                               SliverToBoxAdapter(
-                                child: SmartMixButton(
-                                  onPlay: widget.onSelectNew,
-                                ),
-                              ),
-                              SliverToBoxAdapter(
                                 child: FeaturedCreatorsStrip(
                                   onOpen: (uid) {
                                     final published = context
@@ -724,21 +717,8 @@ class PodcastHomePageAllCategoriesState
                                 ),
                               ),
                               SliverToBoxAdapter(
-                                child: HomeFollowingSection(
-                                  reloadToken: _categoryReloadToken,
-                                  onPlay: (episode, queue) {
-                                    widget.onSelectNew(
-                                      episode,
-                                      Duration.zero,
-                                      queue,
-                                    );
-                                  },
-                                  onOpenFollowing: () {
-                                    openFollowingListScreen(
-                                      context,
-                                      onPlay: widget.onSelectNew,
-                                    );
-                                  },
+                                child: HomeClubsSection(
+                                  onPlay: widget.onSelectNew,
                                 ),
                               ),
                               SliverToBoxAdapter(
@@ -746,9 +726,6 @@ class PodcastHomePageAllCategoriesState
                                   onPlaySeries: _playTalkerSeries,
                                   onOpenEpisodes: _openTalkerSeries,
                                 ),
-                              ),
-                              const SliverToBoxAdapter(
-                                child: HomeSisterAppsAd(),
                               ),
                               SliverToBoxAdapter(
                                 child: HomeRecommendedSections(

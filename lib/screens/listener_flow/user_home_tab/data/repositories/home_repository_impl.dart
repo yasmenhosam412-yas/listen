@@ -233,6 +233,21 @@ class HomeRepositoryImpl extends HomeRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, List<EpisodeModel>>> searchEpisodes(
+    String query,
+    String lang,
+  ) async {
+    try {
+      final result = await remoteDataSource.searchEpisodes(query, lang);
+      return Right(result);
+    } on ServerFailure catch (failure) {
+      return Left(ServerFailure(failure.message));
+    } catch (e) {
+      return Left(failureFromException(e));
+    }
+  }
+
   // ---------------------------------------------------------------------
   // Episodes
   // ---------------------------------------------------------------------

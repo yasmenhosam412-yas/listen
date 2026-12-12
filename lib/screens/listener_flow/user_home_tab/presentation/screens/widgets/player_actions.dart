@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:liste/core/coach/widgets/coach_reflection_sheet.dart';
-import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/screens/listener_flow/share/episode_share_card.dart';
 
 import 'package:liste/screens/listener_flow/offline_library/presentation/widgets/offline_download_button.dart';
+import 'package:liste/screens/listener_flow/clubs/club_send_sheet.dart';
 import 'package:liste/screens/listener_flow/playlists/add_to_playlist_sheet.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/channel_episode_mutations.dart';
 import 'package:liste/screens/listener_flow/published_tab/presentation/manager/channel_details/episode_interaction_cache.dart';
@@ -265,9 +265,12 @@ class _PlayerActionsState extends State<PlayerActions> {
             ),
           ),
           _ActionButton(
-            icon: Icons.workspace_premium_rounded,
-            label: AppTexts.premiumTitle,
-            onTap: () => PremiumAccess.openPaywall(context),
+            icon: Icons.groups_rounded,
+            label: AppTexts.clubSendEpisode,
+            onTap: () => showSendEpisodeToClubSheet(
+              context,
+              episode: displayEpisode,
+            ),
           ),
           _ActionButton(
             icon: Icons.queue_music_rounded,

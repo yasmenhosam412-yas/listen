@@ -354,6 +354,27 @@ class EpisodeModel extends Equatable {
     ];
   }
 
+  /// Latest publish date first. Episodes with no date stay after dated ones.
+  static List<EpisodeModel> newestFirst(List<EpisodeModel> episodes) {
+    if (episodes.length < 2) return episodes;
+    final dated = <(int, EpisodeModel)>[];
+    for (var i = 0; i < episodes.length; i++) {
+      if (episodes[i].publishedAt != null) dated.add((i, episodes[i]));
+    }
+    if (dated.length < 2) return List<EpisodeModel>.from(episodes.reversed);
+    dated.sort((a, b) {
+      final byDate = b.$2.publishedAt!.compareTo(a.$2.publishedAt!);
+      if (byDate != 0) return byDate;
+      return b.$1.compareTo(a.$1);
+    });
+    final datedIndexes = {for (final item in dated) item.$1};
+    return [
+      for (final item in dated) item.$2,
+      for (var i = episodes.length - 1; i >= 0; i--)
+        if (!datedIndexes.contains(i)) episodes[i],
+    ];
+  }
+
   EpisodeModel copyWith({
     String? uuid,
     String? title,

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
 import 'package:liste/core/monetization/premium_state.dart';
-import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -86,7 +85,7 @@ class QuranTabState extends State<QuranTab> {
   Future<void> _onReciterSelected(QuranReciter reciter) async {
     if (reciter.isLockedFor(_isPremium)) {
       Toasts.displayToast(AppTexts.premiumReciterLocked);
-      if (mounted) context.push(Routes.premium);
+      if (mounted) PremiumAccess.openPaywall(context);
       return;
     }
     if (_reciter.id == reciter.id) return;

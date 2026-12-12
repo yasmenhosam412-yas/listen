@@ -1,0 +1,67 @@
+# App Store release for Rawi (com.yasmen.liste).
+#
+# In Codemagic, before the first build:
+# 1. Team settings → Integrations → App Store Connect, and name the key exactly: rawi
+#    (Issuer ID, Key ID, and the .p8 file from App Store Connect → Users and Access → Integrations).
+# 2. Add an environment variable APP_STORE_APPLE_ID with the numeric Apple ID
+#    of the app (App Store Connect → App Information → Apple ID).
+# 3. Create the app record in App Store Connect with bundle ID com.yasmen.liste.
+# 4. In the Firebase project liste-2556d, register an iOS app with that same bundle ID.
+#
+# Start the workflow from Codemagic, or push a tag such as v0.2.52.
+workflows:
+  ios-app-store:
+    name: iOS App Store
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: rawi
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "v*"
+          include: true
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yasmen.liste
+      vars:
+        BUNDLE_ID: com.yasmen.liste
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Set up App Store code signing
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create \
+            --strict-match-identifier
+          keychain add-certificates
+          xcode-project use-profiles
+      - name: Flutter packages
+        script: flutter pub get
+      - name: Install CocoaPods
+        script: find . -name "Podfile" -execdir pod install \;
+      - name: Build the App Store IPA
+        script: |
+          BUILD_ARGS=()
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
+            BUILD_ARGS+=(--build-number=$((LATEST + 1)))
+          fi
+          flutter build ipa --release \
+            "${BUILD_ARGS[@]}" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: true
+        release_type: MANUAL
+        cancel_previous_submissions: true

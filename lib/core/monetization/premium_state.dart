@@ -8,7 +8,8 @@ class PremiumState extends Equatable {
   });
 
   factory PremiumState.initial() => PremiumState(
-        isPremium: MonetizationConfig.allFree,
+        isPremium: MonetizationConfig.allFree ||
+            !MonetizationConfig.subscriptionsEnabled,
         isLoading: false,
       );
 

@@ -12,7 +12,7 @@ class AdClickStore {
   static const _names = {
     playo: 'PLAYO',
     remindery: 'Remindery',
-    pocketly: 'Pocketly',
+    pocketly: 'Pockio',
   };
 
   static Future<void> record(String adId) async {

@@ -26,6 +26,13 @@ abstract class HomeDataSource {
     int limitPerPage = 10,
   });
 
+  Future<List<EpisodeModel>> searchEpisodes(
+    String keyword,
+    String lang, {
+    int page = 1,
+    int limitPerPage = 20,
+  });
+
   Future<List<EpisodeModel>> getPodcastEpisodes(
     String uuid, {
     int page = 1,

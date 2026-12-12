@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
-import 'package:liste/core/routes/routes.dart';
+import 'package:liste/core/monetization/premium_access.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -75,7 +74,7 @@ Future<void> showOfflineDownloadLimitSheet(
               FilledButton(
                 onPressed: () {
                   Navigator.of(sheetContext).pop();
-                  context.push(Routes.premium);
+                  PremiumAccess.openPaywall(context);
                 },
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),

@@ -64,7 +64,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '844840467225',
     projectId: 'liste-2556d',
     storageBucket: 'liste-2556d.firebasestorage.app',
-    iosBundleId: 'com.example.liste',
+    iosBundleId: 'com.yasmen.liste',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -73,7 +73,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '844840467225',
     projectId: 'liste-2556d',
     storageBucket: 'liste-2556d.firebasestorage.app',
-    iosBundleId: 'com.example.liste',
+    iosBundleId: 'com.yasmen.liste',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
