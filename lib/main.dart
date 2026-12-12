@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:liste/core/coach/coach_cubit.dart';
+import 'package:liste/core/global/audio_handler_instance.dart';
 import 'package:liste/core/global/sleep_timer_cubit.dart';
 import 'package:liste/core/global/playback_speed_cubit.dart';
 import 'package:liste/core/global/premium_player_cubit.dart';
@@ -45,7 +46,7 @@ import 'core/services/notification_service.dart';
 import 'core/services/supabase_bootstrap.dart';
 import 'firebase_options.dart';
 
-late final PodcastAudioHandler audioHandler;
+export 'core/global/audio_handler_instance.dart';
 
 const int _firestoreCacheBytes = 40 * 1024 * 1024;
 
@@ -305,7 +306,7 @@ class _MainAppState extends State<MainApp> {
         });
       }
     } catch (e) {
-      debugPrint("Error parsing deep link: $e");
+      debugPrint("Error parsing link: $e");
     }
   }
 

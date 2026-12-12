@@ -34,7 +34,8 @@ class NotificationService {
   static const String _notificationInboxKey = 'listener_notification_inbox_v1';
   static const String _notificationUnreadCountKey =
       'listener_notification_unread_count_v1';
-  static const String _inboxClearedAtKey = 'listener_notification_cleared_at_v1';
+  static const String _inboxClearedAtKey =
+      'listener_notification_cleared_at_v1';
 
   /// Prevents re-running cold-start navigation on every [init] (e.g. Flutter hot
   /// restart): FCM keeps returning the same [getInitialMessage] until process death.
@@ -261,6 +262,14 @@ class NotificationService {
       if (kind == 'listening_club' ||
           kind == 'club_invite' ||
           kind == 'club_discussion') {
+        return;
+      }
+
+      // iOS displays FCM notification payloads natively in foreground
+      // because setForegroundNotificationPresentationOptions is enabled.
+      // Avoid showing the same notification again as a local notification.
+      if (defaultTargetPlatform == TargetPlatform.iOS &&
+          message.notification != null) {
         return;
       }
 

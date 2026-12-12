@@ -26,10 +26,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:uuid/uuid.dart';
+import 'package:liste/core/global/audio_handler_instance.dart';
 
 class InspirationTab extends StatefulWidget {
   final void Function(String url, String title, {String? description})?
-      onUploadSuccess;
+  onUploadSuccess;
 
   const InspirationTab({super.key, this.onUploadSuccess});
 
@@ -180,7 +181,15 @@ class _InspirationTabState extends State<InspirationTab>
 
     try {
       await _stopPreview();
+
+      // Pause podcast playback before recording on iOS.
+      if (Platform.isIOS && audioHandler.playbackState.value.playing) {
+        await audioHandler.pause();
+      }
+
       await _recorder.start(const RecordConfig(), path: path);
+
+      if (!mounted) return;
 
       setState(() {
         _isRecording = true;
@@ -189,6 +198,7 @@ class _InspirationTabState extends State<InspirationTab>
         _lastRecordPath = null;
         _activeDraftId = null;
       });
+
       _pulseController.repeat(reverse: true);
       _startTimer();
     } catch (e) {
@@ -523,7 +533,9 @@ class _InspirationTabState extends State<InspirationTab>
                                 CreatorAccess.openPaywall(context);
                                 return;
                               }
-                              final n = await StudioBackup.backupDrafts(_drafts);
+                              final n = await StudioBackup.backupDrafts(
+                                _drafts,
+                              );
                               if (!mounted) return;
                               Toasts.displayToast(
                                 AppTexts.premiumBackupDone(n),
@@ -592,10 +604,7 @@ class _InspirationTabState extends State<InspirationTab>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hasTake) ...[
-            _buildPreviewBar(),
-            const SizedBox(height: 12),
-          ],
+          if (hasTake) ...[_buildPreviewBar(), const SizedBox(height: 12)],
           if (_isRecording)
             Row(
               children: [
@@ -880,18 +889,18 @@ class _RecordStage extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: isRecording
                     ? (isPaused
-                        ? HomePageTheme.inkPrimary
-                        : const Color(0xFFC44536))
+                          ? HomePageTheme.inkPrimary
+                          : const Color(0xFFC44536))
                     : HomePageTheme.inkPrimary,
               ),
               child: Icon(
                 isRecording
                     ? (isPaused
-                        ? Icons.play_arrow_rounded
-                        : Icons.pause_rounded)
+                          ? Icons.play_arrow_rounded
+                          : Icons.pause_rounded)
                     : hasTake
-                        ? Icons.check_rounded
-                        : Icons.mic_none_rounded,
+                    ? Icons.check_rounded
+                    : Icons.mic_none_rounded,
                 color: HomePageTheme.canvas,
                 size: 48,
               ),
@@ -913,8 +922,8 @@ class _RecordStage extends StatelessWidget {
             isRecording
                 ? (isPaused ? AppTexts.recordingPaused : AppTexts.recording)
                 : hasTake
-                    ? AppTexts.recordingSaved
-                    : AppTexts.startStudioRecording,
+                ? AppTexts.recordingSaved
+                : AppTexts.startStudioRecording,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 13,
@@ -922,10 +931,7 @@ class _RecordStage extends StatelessWidget {
               color: HomePageTheme.inkMuted,
             ),
           ),
-          if (live) ...[
-            const SizedBox(height: 20),
-            const _WaveBars(),
-          ],
+          if (live) ...[const SizedBox(height: 20), const _WaveBars()],
         ],
       ),
     );
