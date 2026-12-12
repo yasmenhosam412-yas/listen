@@ -60,10 +60,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCTCnEZoqH5sc-y2tUw-lgrAtg65aEUDhI',
-    appId: '1:844840467225:ios:6b70d506a2dc72c727a388',
+    appId: '1:844840467225:ios:bd5d3f6928620af727a388',
     messagingSenderId: '844840467225',
     projectId: 'liste-2556d',
     storageBucket: 'liste-2556d.firebasestorage.app',
+    iosClientId:
+        '844840467225-aa94s6iqajjed51b49gb258j8392ji48.apps.googleusercontent.com',
     iosBundleId: 'com.yasmen.liste',
   );
 

@@ -23,9 +23,9 @@ workflows:
         - pattern: "v*"
           include: true
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yasmen.liste
+      # Do not set ios_signing here. Codemagic fetches profiles before the
+      # scripts run and fails when none exist yet. The signing script below
+      # creates the App Store certificate and profile on the first build.
       vars:
         BUNDLE_ID: com.yasmen.liste
       flutter: stable
