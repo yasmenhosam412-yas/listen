@@ -12,6 +12,8 @@ import 'package:liste/core/coach/coach_cubit.dart';
 import 'package:liste/core/coach/widgets/cartoon_coach_avatar.dart';
 import 'package:liste/core/errors/errors_handle.dart';
 import 'package:liste/core/global/theme_cubit.dart';
+import 'package:liste/core/moderation/data/moderation_service.dart';
+import 'package:liste/core/moderation/moderation_constants.dart';
 import 'package:liste/core/routes/routes.dart';
 import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
@@ -21,6 +23,7 @@ import 'package:liste/core/utils/bloc_enum.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
@@ -217,6 +220,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                                 const SizedBox(height: 28),
                                 _SettingsSection(
+                                  title: AppTexts.safetyAndPrivacy,
+                                  child: _SafetyActionsCard(
+                                    onBlockedUsers: () =>
+                                        context.push(Routes.blockedUsers),
+                                    onGuidelines: () => context.push(
+                                      Routes.communityGuidelines,
+                                    ),
+                                    onContact: () => launchUrl(
+                                      Uri.parse(ModerationConstants.contactUrl),
+                                      mode: LaunchMode.externalApplication,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 28),
+                                _SettingsSection(
                                   title: AppTexts.account,
                                   child: _AccountActionsCard(
                                     onLogout: _handleLogout,
@@ -312,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => _SettingsDialog(
         title: AppTexts.confirmDeletion,
-        message: AppTexts.confirmDeletionMessage,
+        message: AppTexts.deleteAccountFullMessage,
         confirmLabel: AppTexts.delete,
         confirmColor: Colors.redAccent,
       ),
@@ -323,97 +341,136 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
+    setState(() => _loggingOut = true);
     try {
-      await user.delete();
+      await _deleteAccountWithOptionalReauth(user);
       if (!mounted) return;
       AppSessionReset.dispatchBlocResets(context);
       await AppSessionReset.clearLocalCaches();
       if (!mounted) return;
       context.go(Routes.login);
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() => _loggingOut = false);
+      Toasts.displayToast(
+        e.code == 'requires-recent-login'
+            ? AppTexts.reLoginToDeleteAccount
+            : ErrorsHandle.getErrorMessage(context, e.toString()),
+      );
+    } on ModerationException catch (e) {
+      if (!mounted) return;
+      setState(() => _loggingOut = false);
+      if (e.code == 'cancelled') return;
       if (e.code == 'requires-recent-login') {
-        if (!mounted) return;
-        final credentials = await showDialog<Map<String, String>>(
-          context: context,
-          builder: (context) {
-            final emailController = TextEditingController(text: user.email);
-            final passwordController = TextEditingController();
-            return AlertDialog(
-              backgroundColor: HomePageTheme.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
-              ),
-              title: Text(
-                AppTexts.reLoginRequired,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: HomePageTheme.inkPrimary,
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    AppTexts.reLoginRequiredMessage,
-                    style: TextStyle(color: HomePageTheme.inkMuted),
-                  ),
-                  const SizedBox(height: 16),
-                  CustomTextField(controller: emailController),
-                  const SizedBox(height: 12),
-                  CustomTextField(
-                    controller: passwordController,
-                    obscureText: true,
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(null),
-                  child: Text(
-                    AppTexts.cancel,
-                    style: TextStyle(color: HomePageTheme.inkMuted),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop({
-                    'email': emailController.text,
-                    'password': passwordController.text,
-                  }),
-                  child: Text(
-                    AppTexts.login,
-                    style: const TextStyle(
-                      color: AppColors.primary2,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-
-        if (credentials == null) return;
-        try {
-          final credential = EmailAuthProvider.credential(
-            email: credentials['email']!,
-            password: credentials['password']!,
-          );
-          await user.reauthenticateWithCredential(credential);
-          await user.delete();
-          if (!mounted) return;
-          AppSessionReset.dispatchBlocResets(context);
-          await AppSessionReset.clearLocalCaches();
-          if (!mounted) return;
-          context.go(Routes.login);
-        } catch (err) {
-          if (!mounted) return;
-          Toasts.displayToast(
-            ErrorsHandle.getErrorMessage(context, err.toString()),
-          );
-        }
+        Toasts.displayToast(AppTexts.reLoginToDeleteAccount);
+        return;
       }
+      Toasts.displayToast(
+        e.code == 'unauthenticated'
+            ? AppTexts.loginRequiredForAction
+            : AppTexts.accountDeletionFailed,
+      );
     } catch (e) {
       debugPrint('Error: $e');
+      if (!mounted) return;
+      setState(() => _loggingOut = false);
+      Toasts.displayToast(AppTexts.accountDeletionFailed);
+    }
+  }
+
+  Future<void> _deleteAccountWithOptionalReauth(User user) async {
+    try {
+      await sl<ModerationService>().deleteAccountCompletely();
+      return;
+    } on ModerationException catch (e) {
+      if (e.code != 'requires-recent-login') rethrow;
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'requires-recent-login') rethrow;
+    }
+
+    if (!mounted) return;
+    final credentials = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) {
+        final emailController = TextEditingController(text: user.email);
+        final passwordController = TextEditingController();
+        return AlertDialog(
+          backgroundColor: HomePageTheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(HomePageTheme.radiusLg),
+          ),
+          title: Text(
+            AppTexts.reLoginRequired,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: HomePageTheme.inkPrimary,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                AppTexts.reLoginRequiredMessage,
+                style: TextStyle(color: HomePageTheme.inkMuted),
+              ),
+              const SizedBox(height: 16),
+              CustomTextField(controller: emailController),
+              const SizedBox(height: 12),
+              CustomTextField(
+                controller: passwordController,
+                obscureText: true,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(null),
+              child: Text(
+                AppTexts.cancel,
+                style: TextStyle(color: HomePageTheme.inkMuted),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop({
+                'email': emailController.text,
+                'password': passwordController.text,
+              }),
+              child: Text(
+                AppTexts.login,
+                style: const TextStyle(
+                  color: AppColors.primary2,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (credentials == null) {
+      throw const ModerationException('cancelled', 'Cancelled');
+    }
+
+    final freshUser = FirebaseAuth.instance.currentUser;
+    if (freshUser == null) {
+      throw const ModerationException('unauthenticated', 'Not signed in');
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: credentials['email']!,
+      password: credentials['password']!,
+    );
+    await freshUser.reauthenticateWithCredential(credential);
+    // After reauth, only Auth delete may remain if cleanup already finished.
+    try {
+      await freshUser.delete();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'user-disabled') return;
+      // Cleanup may have completed; retry full flow if Auth still exists.
+      if (FirebaseAuth.instance.currentUser != null) {
+        await sl<ModerationService>().deleteAccountCompletely();
+      }
     }
   }
 }
@@ -1033,6 +1090,55 @@ class _FieldLabel extends StatelessWidget {
         fontWeight: FontWeight.w600,
         fontSize: 13,
         color: HomePageTheme.inkMuted,
+      ),
+    );
+  }
+}
+
+class _SafetyActionsCard extends StatelessWidget {
+  const _SafetyActionsCard({
+    required this.onBlockedUsers,
+    required this.onGuidelines,
+    required this.onContact,
+  });
+
+  final VoidCallback onBlockedUsers;
+  final VoidCallback onGuidelines;
+  final VoidCallback onContact;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: Column(
+        children: [
+          _ActionRow(
+            icon: Icons.block_rounded,
+            title: AppTexts.blockedUsers,
+            color: HomePageTheme.inkPrimary,
+            onTap: onBlockedUsers,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Divider(color: HomePageTheme.hairline, height: 1),
+          ),
+          _ActionRow(
+            icon: Icons.menu_book_rounded,
+            title: AppTexts.communityGuidelines,
+            color: HomePageTheme.inkPrimary,
+            onTap: onGuidelines,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Divider(color: HomePageTheme.hairline, height: 1),
+          ),
+          _ActionRow(
+            icon: Icons.support_agent_rounded,
+            title: AppTexts.contactDeveloper,
+            color: HomePageTheme.inkPrimary,
+            onTap: onContact,
+          ),
+        ],
       ),
     );
   }

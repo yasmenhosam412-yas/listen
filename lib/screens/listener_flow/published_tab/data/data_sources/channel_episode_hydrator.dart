@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:liste/core/moderation/moderation_constants.dart';
 import 'package:liste/screens/listener_flow/published_tab/data/data_sources/published_flags_store.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 
@@ -35,6 +36,24 @@ class ChannelEpisodeHydrator {
   }) async {
     if (publisherId.isEmpty) return const [];
 
+    // Parent must be readable before listing episodes (Security Rules).
+    String podcastName = '';
+    try {
+      final pod = await _firestore
+          .collection(ModerationConstants.podcastsCollection)
+          .doc(publisherId)
+          .get();
+      if (!pod.exists) return const [];
+      if (!ModerationConstants.isPubliclyVisible(
+        pod.data()?[ModerationConstants.moderationStatusField]?.toString(),
+      )) {
+        return const [];
+      }
+      podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
+    } catch (_) {
+      return null;
+    }
+
     QuerySnapshot<Map<String, dynamic>> snap;
     try {
       snap = await _episodesCol(
@@ -49,14 +68,12 @@ class ChannelEpisodeHydrator {
     }
 
     final episodes = <EpisodeModel>[];
-    var podcastName = '';
-    try {
-      final pod = await _firestore.collection('podcasts').doc(publisherId).get();
-      podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
-    } catch (_) {}
     for (final doc in snap.docs) {
       try {
         final data = Map<String, dynamic>.from(doc.data());
+        final epStatus = (data[ModerationConstants.moderationStatusField] ?? '')
+            .toString();
+        if (epStatus == ModerationConstants.moderationRemoved) continue;
         data['uuid'] = doc.id;
         data['userId'] = publisherId;
         if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
@@ -112,8 +129,7 @@ class ChannelEpisodeHydrator {
     final parsed = PublishedFlagsStore.parseEpisodes(data);
     final result = <String, Map<String, dynamic>?>{};
     for (final uuid in uuids) {
-      result[uuid] =
-          parsed[uuid] ?? parsed[PublishedFlagsStore.fieldKey(uuid)];
+      result[uuid] = parsed[uuid] ?? parsed[PublishedFlagsStore.fieldKey(uuid)];
     }
     return result;
   }

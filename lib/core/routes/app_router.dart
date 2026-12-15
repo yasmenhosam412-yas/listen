@@ -11,6 +11,8 @@ import 'package:liste/screens/listener_flow/main_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/controller/home_bloc.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/search_screen.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/notifications_screen.dart';
+import 'package:liste/core/moderation/presentation/blocked_users_screen.dart';
+import 'package:liste/core/moderation/presentation/community_guidelines_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/settings_screen.dart';
 import 'package:liste/screens/listener_flow/user_profile_tab/presentation/screens/start_plan.dart';
 import 'package:liste/screens/on_boarding/on_boarding_screen.dart';
@@ -102,7 +104,8 @@ class AppRouter {
               : <String>[];
           final episodeId = state.queryParameters['episodeId'];
           final type = state.queryParameters['type'];
-          final channelId = state.queryParameters['channelId'] ??
+          final channelId =
+              state.queryParameters['channelId'] ??
               state.queryParameters['podcastId'];
           final articleId = state.queryParameters['articleId'];
           final open = state.queryParameters['open'];
@@ -189,11 +192,7 @@ class AppRouter {
           final cats = AppRouter._castGenreList(plan['cats']);
           return _slideTransition(
             state,
-            child: StartPlan(
-              cats: cats,
-              goalType: goalType,
-              target: target,
-            ),
+            child: StartPlan(cats: cats, goalType: goalType, target: target),
           );
         },
       ),
@@ -203,9 +202,7 @@ class AppRouter {
         pageBuilder: (context, state) {
           return _slideTransition(
             state,
-            child: const HomeUpgradeAlert(
-              child: TalkerHome(),
-            ),
+            child: const HomeUpgradeAlert(child: TalkerHome()),
           );
         },
       ),
@@ -313,6 +310,18 @@ class AppRouter {
             child: SettingsScreen(userModel: extra),
           );
         },
+      ),
+      GoRoute(
+        path: Routes.blockedUsers,
+        name: Routes.blockedUsers,
+        pageBuilder: (context, state) =>
+            _slideTransition(state, child: const BlockedUsersScreen()),
+      ),
+      GoRoute(
+        path: Routes.communityGuidelines,
+        name: Routes.communityGuidelines,
+        pageBuilder: (context, state) =>
+            _slideTransition(state, child: const CommunityGuidelinesScreen()),
       ),
     ],
   );

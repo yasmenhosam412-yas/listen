@@ -1,6 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:liste/core/moderation/data/moderation_service.dart';
+import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -129,7 +130,7 @@ class AccountActions extends StatelessWidget {
           AppTexts.deleteAccount,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        content: Text(AppTexts.confirmDeletionMessage),
+        content: Text(AppTexts.deleteAccountFullMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
@@ -141,22 +142,16 @@ class AccountActions extends StatelessWidget {
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              final user = FirebaseAuth.instance.currentUser;
-              if (user == null) return;
               try {
-                await user.delete();
-              } on FirebaseAuthException catch (e) {
+                await sl<ModerationService>().deleteAccountCompletely();
+              } on ModerationException catch (_) {
                 if (context.mounted) {
-                  Toasts.displayToast(
-                    e.code == 'requires-recent-login'
-                        ? AppTexts.reLoginToDeleteAccount
-                        : (e.message ?? e.code),
-                  );
+                  Toasts.displayToast(AppTexts.accountDeletionFailed);
                 }
                 return;
-              } catch (e) {
+              } catch (_) {
                 if (context.mounted) {
-                  Toasts.displayToast(e.toString());
+                  Toasts.displayToast(AppTexts.accountDeletionFailed);
                 }
                 return;
               }

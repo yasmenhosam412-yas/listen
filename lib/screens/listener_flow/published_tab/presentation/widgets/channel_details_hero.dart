@@ -1,5 +1,8 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:liste/core/moderation/presentation/content_safety_actions.dart';
 import 'package:liste/core/utils/app_colors.dart';
+import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/network_image_url_optimizer.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/models/popular_content_model.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/presentation/screens/widgets/home_page_theme.dart';
@@ -20,6 +23,9 @@ class ChannelDetailsHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final imageUrl = series.imageUrl.trim();
+    final ownerId = (series.userId ?? series.uuid).trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final showSafety = uid != null && ownerId.isNotEmpty && uid != ownerId;
 
     return SliverAppBar(
       expandedHeight: expandedHeight + topPadding * 0.25,
@@ -31,6 +37,34 @@ class ChannelDetailsHero extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       foregroundColor: HomePageTheme.inkPrimary,
       actions: [
+        if (showSafety)
+          Padding(
+            padding: const EdgeInsets.only(right: 2),
+            child: IconButton(
+              tooltip: AppTexts.contentSafety,
+              onPressed: () => showContentSafetyMenu(
+                context: context,
+                targetUserId: ownerId,
+                podcastId: ownerId,
+                displayName: series.name,
+              ),
+              icon: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.more_vert_rounded,
+                  size: 18,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: ShowWishlistIconButton(series: series, glass: true),
@@ -149,11 +183,7 @@ class _HeroFallback extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(
-          Icons.podcasts_rounded,
-          color: Colors.white38,
-          size: 72,
-        ),
+        child: Icon(Icons.podcasts_rounded, color: Colors.white38, size: 72),
       ),
     );
   }

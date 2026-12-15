@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:liste/core/moderation/data/moderation_service.dart';
+import 'package:liste/core/moderation/moderation_constants.dart';
+import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/utils/api_consts.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/data/datasourse/remote/home_datasource.dart';
 import 'package:liste/screens/listener_flow/user_home_tab/domain/entity/user_catgeories.dart';
@@ -439,25 +442,50 @@ query GetPodcastEpisodes(\$uuid: ID!, \$page: Int, \$limitPerPage: Int) {
     if (channelId.trim().isEmpty) return [];
 
     Future<List<EpisodeModel>> fromChannel(String id) async {
-      var query = firestore
+      // Read parent first: episodes_published list fails under rules when the
+      // channel is removed / under_review for non-owners.
+      String podcastName = '';
+      try {
+        final pod = await firestore.collection('podcasts').doc(id).get();
+        if (!pod.exists ||
+            !ModerationConstants.isPubliclyVisible(
+              pod
+                  .data()?[ModerationConstants.moderationStatusField]
+                  ?.toString(),
+            )) {
+          return [];
+        }
+        podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
+      } catch (_) {
+        return [];
+      }
+      if (await _isPublisherHidden(id)) return [];
+
+      final snap = await firestore
           .collection('podcasts')
           .doc(id)
           .collection('episodes_published')
-          .limit(page * limitPerPage);
-      final snap = await query.get();
+          .limit(page * limitPerPage)
+          .get();
       if (snap.docs.isEmpty) return [];
-      var podcastName = '';
-      try {
-        final pod = await firestore.collection('podcasts').doc(id).get();
-        podcastName = (pod.data()?['podcastName'] ?? '').toString().trim();
-      } catch (_) {}
       final start = (page - 1) * limitPerPage;
       if (start >= snap.docs.length) return [];
-      return snap.docs.skip(start).take(limitPerPage).map((doc) {
-        final data = _prepareFirebaseData(doc, id);
-        if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
-        return EpisodeModel.fromJson(data);
-      }).toList();
+      return snap.docs
+          .skip(start)
+          .take(limitPerPage)
+          .where((doc) {
+            final epStatus =
+                (doc.data()[ModerationConstants.moderationStatusField] ?? '')
+                    .toString();
+            return epStatus != ModerationConstants.moderationRemoved;
+          })
+          .map((doc) {
+            final data = _prepareFirebaseData(doc, id);
+            if (podcastName.isNotEmpty) data['podcastName'] = podcastName;
+            return EpisodeModel.fromJson(data);
+          })
+          .where((ep) => ep.title.trim().isNotEmpty)
+          .toList();
     }
 
     final direct = await fromChannel(channelId);
@@ -582,10 +610,7 @@ query GetPodcastSeries(\$uuid: ID!) {
       await firestore.runTransaction((tx) async {
         final existing = await tx.get(listenerRef);
         if (existing.exists) return;
-        tx.set(listenerRef, {
-          'uid': uid,
-          'at': FieldValue.serverTimestamp(),
-        });
+        tx.set(listenerRef, {'uid': uid, 'at': FieldValue.serverTimestamp()});
         tx.set(statRef, {
           'episodeUuid': episodeId,
           'title': episode.title,
@@ -640,6 +665,7 @@ query GetPodcastSeries(\$uuid: ID!) {
   Future<EpisodeModel?> _searchFirebase(String uid, String channelId) async {
     try {
       if (channelId.isNotEmpty) {
+        if (await _isPublisherHidden(channelId)) return null;
         final direct = await firestore
             .collection("podcasts")
             .doc(channelId)
@@ -654,24 +680,39 @@ query GetPodcastSeries(\$uuid: ID!) {
         }
       }
 
-      final groupUUID = await firestore
-          .collectionGroup("episodes_published")
-          .where("uuid", isEqualTo: uid)
-          .limit(1)
-          .get();
+      // Cannot add parent moderationStatus to a collectionGroup query.
+      // If the only match lives under a non-public channel, rules deny the
+      // whole query — catch and fall through.
+      try {
+        final groupUUID = await firestore
+            .collectionGroup("episodes_published")
+            .where("uuid", isEqualTo: uid)
+            .limit(1)
+            .get();
 
-      if (groupUUID.docs.isNotEmpty) {
-        final doc = groupUUID.docs.first;
-        final channelId = doc.reference.parent.parent?.id;
-        final data = _prepareFirebaseData(doc, channelId);
-        await _stampPodcastName(data, channelId);
-        return EpisodeModel.fromJson(data);
+        if (groupUUID.docs.isNotEmpty) {
+          final doc = groupUUID.docs.first;
+          final resolvedChannelId = doc.reference.parent.parent?.id;
+          if (resolvedChannelId != null &&
+              await _isPublisherHidden(resolvedChannelId)) {
+            return null;
+          }
+          final data = _prepareFirebaseData(doc, resolvedChannelId);
+          await _stampPodcastName(data, resolvedChannelId);
+          return EpisodeModel.fromJson(data);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          print('collectionGroup episodes_published skipped: $e');
+        }
       }
 
       final seriesDoc = await firestore.collection("podcasts").doc(uid).get();
       if (seriesDoc.exists) {
-        final podcastName =
-            (seriesDoc.data()?['podcastName'] ?? '').toString().trim();
+        if (await _isPublisherHidden(uid)) return null;
+        final podcastName = (seriesDoc.data()?['podcastName'] ?? '')
+            .toString()
+            .trim();
         final eps = await seriesDoc.reference
             .collection("episodes_published")
             .limit(1)
@@ -688,6 +729,22 @@ query GetPodcastSeries(\$uuid: ID!) {
       }
     }
     return null;
+  }
+
+  Future<bool> _isPublisherHidden(String publisherId) async {
+    if (publisherId.isEmpty) return false;
+    try {
+      final pod = await firestore.collection('podcasts').doc(publisherId).get();
+      if (pod.exists &&
+          !ModerationConstants.isPubliclyVisible(
+            pod.data()?[ModerationConstants.moderationStatusField]?.toString(),
+          )) {
+        return true;
+      }
+      return await sl<ModerationService>().isBlockedEitherWay(publisherId);
+    } catch (_) {
+      return false;
+    }
   }
 
   Map<String, dynamic> _prepareFirebaseData(

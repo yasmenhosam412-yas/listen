@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+import 'package:liste/core/moderation/presentation/content_safety_actions.dart';
 import 'package:liste/core/utils/app_colors.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
@@ -26,7 +27,8 @@ class ChannelInfo extends StatelessWidget {
       totalLikes += ep.stats.likesCount;
     }
 
-    final episodesCount = episodeCount ??
+    final episodesCount =
+        episodeCount ??
         series.episodes.where((e) => e.isListableEpisode).length;
 
     final genres = series.genres.where((g) => g.isNotEmpty).toList();
@@ -133,10 +135,43 @@ class ChannelInfo extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: ShowWishlistActionButton(series: series),
-                  ),
+                  Expanded(child: ShowWishlistActionButton(series: series)),
                 ],
+              ),
+              Builder(
+                builder: (context) {
+                  final ownerId = (series.userId ?? series.uuid).trim();
+                  final uid = FirebaseAuth.instance.currentUser?.uid;
+                  if (uid == null || ownerId.isEmpty || uid == ownerId) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => showContentSafetyMenu(
+                          context: context,
+                          targetUserId: ownerId,
+                          podcastId: ownerId,
+                          displayName: series.name,
+                        ),
+                        icon: Icon(
+                          Icons.flag_outlined,
+                          size: 18,
+                          color: HomePageTheme.inkMuted,
+                        ),
+                        label: Text(
+                          AppTexts.reportPodcast,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: HomePageTheme.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -246,7 +281,11 @@ class _RatingChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star_rounded, color: AppColors.amberTwo, size: 18),
+              const Icon(
+                Icons.star_rounded,
+                color: AppColors.amberTwo,
+                size: 18,
+              ),
               const SizedBox(width: 4),
               Text(
                 rating.toStringAsFixed(1),
@@ -298,7 +337,9 @@ class _ChannelActionButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            border: isPrimary ? null : Border.all(color: HomePageTheme.hairline),
+            border: isPrimary
+                ? null
+                : Border.all(color: HomePageTheme.hairline),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

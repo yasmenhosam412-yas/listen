@@ -276,11 +276,8 @@ class AppTexts {
 
   static String get continueChartTitle => 'continue_chart_title'.tr();
 
-  static String continueOfGoal(int current, int target) =>
-      'continue_of_goal'.tr(namedArgs: {
-        'current': '$current',
-        'target': '$target',
-      });
+  static String continueOfGoal(int current, int target) => 'continue_of_goal'
+      .tr(namedArgs: {'current': '$current', 'target': '$target'});
 
   static String get continueGoals => 'continue_goals'.tr();
 
@@ -320,19 +317,12 @@ class AppTexts {
     required int weekMin,
     required int streak,
     required int goal,
-  }) =>
-      'continue_plus_share_week_body'.tr(
-        namedArgs: {
-          'weekMin': '$weekMin',
-          'streak': '$streak',
-          'goal': '$goal',
-        },
-      );
-  static String get continuePlusEmptyQueue =>
-      'continue_plus_empty_queue'.tr();
+  }) => 'continue_plus_share_week_body'.tr(
+    namedArgs: {'weekMin': '$weekMin', 'streak': '$streak', 'goal': '$goal'},
+  );
+  static String get continuePlusEmptyQueue => 'continue_plus_empty_queue'.tr();
   static String get continuePlusGoalDone => 'continue_plus_goal_done'.tr();
-  static String get premiumBenefitContinue =>
-      'premium_benefit_continue'.tr();
+  static String get premiumBenefitContinue => 'premium_benefit_continue'.tr();
   static String get premiumBenefitContinueDetail =>
       'premium_benefit_continue_detail'.tr();
 
@@ -2549,4 +2539,62 @@ class AppTexts {
   static String get premiumAlwaysFree => "premium_always_free".tr();
   static String get premiumAlwaysFreeDetail =>
       "premium_always_free_detail".tr();
+
+  // UGC safety / App Store Guideline 1.2
+  static String get reportPodcast => "report_podcast".tr();
+  static String get reportUser => "report_user".tr();
+  static String get blockUser => "block_user".tr();
+  static String get unblockUser => "unblock_user".tr();
+  static String get blockedUsers => "blocked_users".tr();
+  static String get blockedUsersEmpty => "blocked_users_empty".tr();
+  static String blockUserConfirmMessage(String name) =>
+      "block_user_confirm_message".tr(namedArgs: {'name': name});
+  static String get userBlockedSuccess => "user_blocked_success".tr();
+  static String get userUnblockedSuccess => "user_unblocked_success".tr();
+  static String get cannotBlockYourself => "cannot_block_yourself".tr();
+  static String get cannotReportOwnContent => "cannot_report_own_content".tr();
+  static String get loginRequiredForAction => "login_required_for_action".tr();
+  static String get reportSheetHint => "report_sheet_hint".tr();
+  static String get reportDetailsOptional => "report_details_optional".tr();
+  static String get reportDetailsHint => "report_details_hint".tr();
+  static String get submitReport => "submit_report".tr();
+  static String get reportSubmittedSuccess => "report_submitted_success".tr();
+  static String get reportAlreadySubmitted => "report_already_submitted".tr();
+  static String get reportSelectReason => "report_select_reason".tr();
+  static String get reportReasonInappropriate =>
+      "report_reason_inappropriate".tr();
+  static String get reportReasonHarassment => "report_reason_harassment".tr();
+  static String get reportReasonHateSpeech => "report_reason_hate_speech".tr();
+  static String get reportReasonViolence => "report_reason_violence".tr();
+  static String get reportReasonSexual => "report_reason_sexual".tr();
+  static String get reportReasonCopyright => "report_reason_copyright".tr();
+  static String get reportReasonSpam => "report_reason_spam".tr();
+  static String get reportReasonOther => "report_reason_other".tr();
+  static String get communityGuidelines => "community_guidelines".tr();
+  static String get communityGuidelinesIntro =>
+      "community_guidelines_intro".tr();
+  static String get guidelineOwnContent => "guideline_own_content".tr();
+  static String get guidelineNoIllegal => "guideline_no_illegal".tr();
+  static String get guidelineNoHate => "guideline_no_hate".tr();
+  static String get guidelineNoHarassment => "guideline_no_harassment".tr();
+  static String get guidelineNoSexualExploitation =>
+      "guideline_no_sexual_exploitation".tr();
+  static String get guidelineNoSpam => "guideline_no_spam".tr();
+  static String get guidelineReportAbuse => "guideline_report_abuse".tr();
+  static String get acceptGuidelinesBeforePublish =>
+      "accept_guidelines_before_publish".tr();
+  static String get reviewGuidelines => "review_guidelines".tr();
+  static String get acceptGuidelines => "accept_guidelines".tr();
+  static String get contactDeveloper => "contact_developer".tr();
+  static String get contactDeveloperHint => "contact_developer_hint".tr();
+  static String get contactEmail => "contact_email".tr();
+  static String get contactPage => "contact_page".tr();
+  static String get viewFullGuidelines => "view_full_guidelines".tr();
+  static String get safetyAndPrivacy => "safety_and_privacy".tr();
+  static String get contentSafety => "content_safety".tr();
+  static String get deleteAccountFullMessage =>
+      "delete_account_full_message".tr();
+  static String get deletingAccount => "deleting_account".tr();
+  static String get accountDeletionFailed => "account_deletion_failed".tr();
+  static String get user => "user_label".tr();
 }

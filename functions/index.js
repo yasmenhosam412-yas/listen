@@ -1,16 +1,13 @@
 /**
- * Firebase Cloud Functions are no longer used for episode broadcasts
- * (Blaze billing required). Delivery runs on Supabase Edge Functions:
+ * Cloud Functions are optional on this project (Blaze plan required).
  *
- *   supabase/functions/deliver-episode-broadcast
+ * Spark / no-Blaze path (current):
+ *   - Report, block, guidelines, account deletion, and moderator actions
+ *     run in the Flutter app and are enforced by firestore.rules.
  *
- * See that folder's README for deploy steps.
- *
- * Keep this file so `firebase deploy --only functions` does not fail
- * if someone still has the functions config enabled.
+ * If you later upgrade to Blaze, you can restore privileged callables here.
+ * See functions/README.md.
  */
 const { initializeApp } = require('firebase-admin/app');
 
 initializeApp();
-
-// Intentionally empty — no paid Cloud Function triggers.

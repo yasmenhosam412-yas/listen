@@ -1,4 +1,4 @@
-class Routes{
+class Routes {
   static const String onbording = "/";
   static const String splash = "/splash";
   static const String login = "/login";
@@ -15,4 +15,6 @@ class Routes{
   static const String premium = "/premium";
   static const String deepLinkEpisode = "/deepLinkEpisode";
   static const String adminStories = "/admin_stories";
+  static const String blockedUsers = "/blocked_users";
+  static const String communityGuidelines = "/community_guidelines";
 }

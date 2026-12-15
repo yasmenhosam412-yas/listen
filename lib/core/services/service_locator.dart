@@ -87,6 +87,7 @@ import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/delete_e
 import 'package:liste/screens/talker_flow/podcasts_tab/domain/use_cases/update_episode_usecase.dart';
 import 'package:liste/screens/talker_flow/podcasts_tab/presentation/manager/podcast_bloc.dart';
 
+import 'package:liste/core/moderation/data/moderation_service.dart';
 import 'package:liste/core/services/elevenlabs_service.dart';
 
 import '../../screens/listener_flow/user_home_tab/domain/usecases/clear_search_history_usecase.dart';
@@ -121,6 +122,9 @@ class ServiceLocator {
 
     sl.registerLazySingleton(() => FirebaseAuth.instance);
     sl.registerLazySingleton(() => FirebaseFirestore.instance);
+    sl.registerLazySingleton<ModerationService>(
+      () => ModerationService(firestore: sl(), auth: sl()),
+    );
 
     // Web client ID (client_type: 3) is required so authenticate() returns an
     // idToken that Firebase Auth can accept.

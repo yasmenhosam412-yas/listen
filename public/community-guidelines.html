@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Community Guidelines for Rawi Podcast user-generated content.">
+  <meta name="theme-color" content="#F4F0E8">
+  <title>Community Guidelines | Rawi Podcast</title>
+  <link rel="icon" type="image/png" href="assets/icons/logo.png">
+  <link rel="stylesheet" href="assets/css/site.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="index.html"><img src="assets/icons/logo.png" alt=""><b>Rawi</b></a>
+    <nav class="nav-links">
+      <a href="index.html" data-lang-en="Home" data-lang-ar="الرئيسية">Home</a>
+      <a href="about.html" data-lang-en="About" data-lang-ar="عن راوي">About</a>
+      <a href="contact.html" data-lang-en="Contact" data-lang-ar="تواصل معنا">Contact</a>
+      <a href="community-guidelines.html" aria-current="page" data-lang-en="Guidelines" data-lang-ar="الإرشادات">Guidelines</a>
+      <button class="lang-btn" id="lang-btn" type="button">عربي</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap page-main">
+  <div class="page-intro">
+    <p class="kicker">Rawi Podcast</p>
+    <h1 data-lang-en="Community Guidelines" data-lang-ar="إرشادات المجتمع">Community Guidelines</h1>
+    <p data-lang-en="Rules for publishing and interacting with user-generated podcasts on Rawi." data-lang-ar="قواعد النشر والتفاعل مع البودكاست الذي ينشئه المستخدمون على راوي.">Rules for publishing and interacting with user-generated podcasts on Rawi.</p>
+  </div>
+  <div class="prose">
+    <h2 data-lang-en="Ownership & permissions" data-lang-ar="الملكية والأذونات">Ownership & permissions</h2>
+    <p data-lang-en="You must own the audio you upload, or have clear permission to publish it. Do not upload copyrighted material without authorization." data-lang-ar="يجب أن تملك المحتوى الصوتي الذي ترفعه، أو أن يكون لديك إذن واضح بنشره. لا ترفع مواد محمية بحقوق النشر دون تفويض.">You must own the audio you upload, or have clear permission to publish it. Do not upload copyrighted material without authorization.</p>
+    <h2 data-lang-en="Prohibited content" data-lang-ar="المحتوى المحظور">Prohibited content</h2>
+    <p data-lang-en="Illegal content, hate speech, harassment, bullying, sexually exploitative material, graphic violence, dangerous activities, spam, and misleading content are not allowed." data-lang-ar="يُحظر المحتوى غير القانوني وخطاب الكراهية والمضايقة والتنمر والاستغلال الجنسي والعنف الصريح والأنشطة الخطرة والرسائل المزعجة والمحتوى المضلل.">Illegal content, hate speech, harassment, bullying, sexually exploitative material, graphic violence, dangerous activities, spam, and misleading content are not allowed.</p>
+    <h2 data-lang-en="Reporting & blocking" data-lang-ar="الإبلاغ والحظر">Reporting & blocking</h2>
+    <p data-lang-en="Use Report Podcast / Report User in the app for abusive content. You can also block users so their content no longer appears in your discovery feeds." data-lang-ar="استخدم «الإبلاغ عن بودكاست» أو «الإبلاغ عن مستخدم» داخل التطبيق للمحتوى المسيء. يمكنك أيضاً حظر المستخدمين حتى لا يظهر محتواهم في خلاصات الاكتشاف.">Use Report Podcast / Report User in the app for abusive content. You can also block users so their content no longer appears in your discovery feeds.</p>
+    <h2 data-lang-en="Moderation" data-lang-ar="الإشراف">Moderation</h2>
+    <p data-lang-en="Reports are reviewed by the Rawi team. Violating content may be removed. Appeals and questions: contact support." data-lang-ar="تتم مراجعة البلاغات من فريق راوي. قد تتم إزالة المحتوى المخالف. للاعتراض أو الأسئلة تواصل مع الدعم.">Reports are reviewed by the Rawi team. Violating content may be removed. Appeals and questions: contact support.</p>
+    <h2 data-lang-en="Contact" data-lang-ar="تواصل معنا">Contact</h2>
+    <p><a href="mailto:yasmenhosam412@gmail.com">yasmenhosam412@gmail.com</a> · <a href="contact.html" data-lang-en="Contact page" data-lang-ar="صفحة التواصل">Contact page</a></p>
+  </div>
+</main>
+<footer>
+  <div class="wrap foot">
+    <span>© <span id="year"></span> Rawi Podcast</span>
+    <div class="foot-links">
+      <a href="privacy-policy.html" data-lang-en="Privacy" data-lang-ar="الخصوصية">Privacy</a>
+      <a href="contact.html" data-lang-en="Contact" data-lang-ar="تواصل معنا">Contact</a>
+      <a href="community-guidelines.html" aria-current="page" data-lang-en="Guidelines" data-lang-ar="الإرشادات">Guidelines</a>
+    </div>
+  </div>
+</footer>
+<script>
+const langKey='rawi-lang';
+function applyLang(lang){document.documentElement.lang=lang;document.body.dir=lang==='ar'?'rtl':'ltr';document.querySelectorAll('[data-lang-en][data-lang-ar]').forEach(el=>el.textContent=el.getAttribute(lang==='ar'?'data-lang-ar':'data-lang-en'));document.getElementById('lang-btn').textContent=lang==='ar'?'EN':'عربي';localStorage.setItem(langKey,lang);}
+let lang=localStorage.getItem(langKey)||((navigator.language||'').toLowerCase().startsWith('ar')?'ar':'en');
+document.getElementById('lang-btn').addEventListener('click',()=>{lang=lang==='ar'?'en':'ar';applyLang(lang)});document.getElementById('year').textContent=new Date().getFullYear();applyLang(lang);
+</script>
+</body>
+</html>

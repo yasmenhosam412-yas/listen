@@ -1,0 +1,554 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    // Moderators: custom claim OR users/{uid}.role.
+    // Clients cannot set their own role (see users rules).
+    // Guard missing keys — undefined property access fails the whole expression.
+    function isModerator() {
+      return isSignedIn() && (
+        (request.auth.token.keys().hasAny(['moderator'])
+          && request.auth.token.moderator == true)
+        || (request.auth.token.keys().hasAny(['admin'])
+          && request.auth.token.admin == true)
+        || (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+          && userDoc(request.auth.uid).keys().hasAny(['role'])
+          && userDoc(request.auth.uid).role in ['moderator', 'admin']
+        )
+      );
+    }
+
+    function isBlockedEitherWay(a, b) {
+      return exists(/databases/$(database)/documents/users/$(a)/blockedUsers/$(b))
+        || exists(/databases/$(database)/documents/users/$(b)/blockedUsers/$(a));
+    }
+
+    // Parent podcast doc (schema: podcasts/{userId}).
+    function podcastData(podcastId) {
+      return get(/databases/$(database)/documents/podcasts/$(podcastId)).data;
+    }
+
+    function podcastExists(podcastId) {
+      return exists(/databases/$(database)/documents/podcasts/$(podcastId));
+    }
+
+    function podcastPubliclyVisible(podcastId) {
+      return podcastExists(podcastId) && (
+        !('moderationStatus' in podcastData(podcastId))
+        || podcastData(podcastId).moderationStatus == null
+        || podcastData(podcastId).moderationStatus == ''
+        || podcastData(podcastId).moderationStatus == 'published'
+      );
+    }
+
+    function canReadPodcast(podcastId) {
+      return podcastPubliclyVisible(podcastId)
+        || isOwner(podcastId)
+        || isModerator();
+    }
+
+    function podcastNotRemoved(podcastId) {
+      return !podcastExists(podcastId)
+        || !('moderationStatus' in podcastData(podcastId))
+        || podcastData(podcastId).moderationStatus == null
+        || podcastData(podcastId).moderationStatus == ''
+        || podcastData(podcastId).moderationStatus == 'published'
+        || podcastData(podcastId).moderationStatus == 'under_review';
+    }
+
+    function validReportReason(reason) {
+      return reason in [
+        'inappropriate_content',
+        'harassment_or_bullying',
+        'hate_speech',
+        'violence_or_dangerous',
+        'sexual_content',
+        'copyright_infringement',
+        'spam_or_misleading',
+        'other'
+      ];
+    }
+
+    // Ownership checks — do not trust client-only targetUserId claims.
+    function reportTargetsValid() {
+      return request.resource.data.targetType == 'user'
+          && request.resource.data.targetId == request.resource.data.targetUserId
+        || (
+          request.resource.data.targetType == 'podcast'
+          && request.resource.data.targetId == request.resource.data.targetUserId
+          && podcastExists(request.resource.data.targetId)
+          && (
+            !('podcastId' in request.resource.data)
+            || request.resource.data.podcastId == request.resource.data.targetId
+          )
+        )
+        || (
+          request.resource.data.targetType == 'episode'
+          && request.resource.data.podcastId == request.resource.data.targetUserId
+          && exists(/databases/$(database)/documents/podcasts/$(request.resource.data.targetUserId)/episodes_published/$(request.resource.data.targetId))
+        );
+    }
+
+    function reportImmutableCoreUnchanged() {
+      return request.resource.data.reporterId == resource.data.reporterId
+        && request.resource.data.targetType == resource.data.targetType
+        && request.resource.data.targetId == resource.data.targetId
+        && request.resource.data.targetUserId == resource.data.targetUserId
+        && request.resource.data.reason == resource.data.reason;
+    }
+
+    // ---- Users ----
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId)
+        && !('role' in request.resource.data);
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role'])
+        && (
+          !('role' in request.resource.data)
+          || request.resource.data.role == resource.data.get('role', null)
+        );
+      allow delete: if isOwner(userId) || isModerator();
+
+      // Explicit only — no wildcard under users (prevents blockedUsers OR bypass).
+      match /blockedUsers/{blockedUserId} {
+        allow read: if isOwner(userId) || isOwner(blockedUserId);
+        allow create: if isOwner(userId)
+          && blockedUserId != userId
+          && request.resource.data.keys().hasOnly(['blockedUserId', 'createdAt'])
+          && request.resource.data.blockedUserId == blockedUserId;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
+      match /published_flags/{publisherId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /show_wishlist/{itemId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ---- Reports ----
+    match /reports/{reportId} {
+      allow read: if isSignedIn() && (
+        resource.data.reporterId == request.auth.uid || isModerator()
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.targetUserId is string
+        && request.resource.data.targetUserId.size() > 0
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetType in ['podcast', 'user', 'episode']
+        && validReportReason(request.resource.data.reason)
+        && request.resource.data.status == 'active'
+        && request.resource.data.reporterId != request.resource.data.targetUserId
+        && reportId == request.auth.uid + '_' + request.resource.data.targetType + '_' + request.resource.data.targetId
+        && reportTargetsValid()
+        && !exists(/databases/$(database)/documents/reports/$(reportId));
+
+      // Moderator: status decisions only.
+      allow update: if isModerator()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'updatedAt', 'resolvedBy'])
+          && request.resource.data.status in ['dismissed', 'actioned']
+          && request.resource.data.resolvedBy == request.auth.uid
+          && reportImmutableCoreUnchanged()
+        // Reporter: anonymize on account deletion (cannot change status/targets).
+        || (
+          isSignedIn()
+          && resource.data.reporterId == request.auth.uid
+          && request.resource.data.reporterId == 'deleted_user'
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.targetType == resource.data.targetType
+          && request.resource.data.targetId == resource.data.targetId
+          && request.resource.data.targetUserId == resource.data.targetUserId
+          && request.resource.data.reason == resource.data.reason
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['reporterId', 'details', 'updatedAt', 'anonymizedAt'])
+        )
+        // Reporter: re-open only after prior non-active resolution (duplicate active still blocked).
+        || (
+          isSignedIn()
+          && resource.data.reporterId == request.auth.uid
+          && resource.data.status in ['dismissed', 'actioned']
+          && request.resource.data.status == 'active'
+          && request.resource.data.reporterId == request.auth.uid
+          && validReportReason(request.resource.data.reason)
+          && request.resource.data.targetType == resource.data.targetType
+          && request.resource.data.targetId == resource.data.targetId
+          && request.resource.data.targetUserId == resource.data.targetUserId
+          && reportTargetsValid()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'reason', 'details', 'updatedAt', 'createdAt', 'podcastId'])
+        );
+
+      allow delete: if isModerator();
+    }
+
+    // ---- Moderation audit log ----
+    match /moderationActions/{actionId} {
+      allow read: if isModerator();
+      allow create: if isModerator()
+        && request.resource.data.moderatorId == request.auth.uid
+        && request.resource.data.keys().hasAll(['action', 'moderatorId', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // ---- Podcasts (schema: podcasts/{userId}) ----
+    match /podcasts/{podcastId} {
+      // get stays private for removed / under_review channels.
+      // list must succeed for signed-in discovery; the app drops non-public
+      // docs. Rules cannot filter a collection query by themselves.
+      allow get: if canReadPodcast(podcastId);
+      allow list: if isSignedIn();
+
+      allow create: if isOwner(podcastId)
+        && (
+          !('moderationStatus' in request.resource.data)
+          || request.resource.data.moderationStatus == 'published'
+        )
+        && !request.resource.data.keys().hasAny([
+          'moderationUpdatedAt',
+          'moderationUpdatedBy',
+          'previousModerationStatus'
+        ]);
+
+      // Owners cannot set removed/under_review. They may backfill
+      // moderationStatus → published when missing/empty/already published.
+      allow update: if (
+          isOwner(podcastId)
+          && podcastNotRemoved(podcastId)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny([
+                'moderationStatus',
+                'moderationUpdatedAt',
+                'moderationUpdatedBy',
+                'previousModerationStatus'
+              ])
+        )
+        || (
+          isOwner(podcastId)
+          && podcastNotRemoved(podcastId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['moderationStatus'])
+          && request.resource.data.moderationStatus == 'published'
+          && (
+            !('moderationStatus' in resource.data)
+            || resource.data.moderationStatus == null
+            || resource.data.moderationStatus == ''
+            || resource.data.moderationStatus == 'published'
+          )
+        )
+        || (
+          isModerator()
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly([
+                'moderationStatus',
+                'moderationUpdatedAt',
+                'moderationUpdatedBy',
+                'previousModerationStatus'
+              ])
+          && request.resource.data.moderationStatus in [
+            'published',
+            'under_review',
+            'removed'
+          ]
+        );
+
+      allow delete: if isOwner(podcastId) || isModerator();
+
+      // Explicit episode tree — no podcast-level wildcard (prevents OR bypass).
+      match /episodes_published/{episodeId} {
+        allow read: if canReadPodcast(podcastId);
+
+        allow create, update: if isOwner(podcastId)
+          && podcastNotRemoved(podcastId)
+          && (
+            !('moderationStatus' in request.resource.data)
+            || request.resource.data.moderationStatus == 'published'
+          );
+
+        allow delete: if isOwner(podcastId) || isModerator();
+
+        // create/update: viewer only. delete: viewer, podcast owner (account
+        // deletion / deletePodcast tree), or moderator. No extra update/read.
+        match /interactions/{viewerId} {
+          allow read: if isSignedIn() && canReadPodcast(podcastId);
+          allow create, update: if isOwner(viewerId)
+            && canReadPodcast(podcastId)
+            && !isBlockedEitherWay(request.auth.uid, podcastId);
+          allow delete: if isOwner(viewerId)
+            || isOwner(podcastId)
+            || isModerator();
+        }
+
+        match /reviews/{reviewerId} {
+          allow read: if isSignedIn() && canReadPodcast(podcastId);
+          allow create, update: if isOwner(reviewerId)
+            && canReadPodcast(podcastId)
+            && !isBlockedEitherWay(request.auth.uid, podcastId);
+          allow delete: if isOwner(reviewerId)
+            || isOwner(podcastId)
+            || isModerator();
+        }
+
+        // Soft mirror only. Rules cannot prove an increment matches an
+        // interaction transition, so this is not a trusted counter.
+        // Listeners may touch `aggregate` only; owners delete the tree.
+        match /statistics/{docId} {
+          allow read: if isSignedIn() && canReadPodcast(podcastId);
+          allow create, update: if isSignedIn()
+            && docId == 'aggregate'
+            && canReadPodcast(podcastId)
+            && !isBlockedEitherWay(request.auth.uid, podcastId);
+          allow delete: if isOwner(podcastId) || isModerator();
+        }
+
+        match /ratings/{raterId} {
+          allow read: if isSignedIn() && canReadPodcast(podcastId);
+          allow create, update: if isOwner(raterId)
+            && canReadPodcast(podcastId)
+            && !isBlockedEitherWay(request.auth.uid, podcastId);
+          allow delete: if isOwner(raterId)
+            || isOwner(podcastId)
+            || isModerator();
+        }
+      }
+
+      match /ratings/{raterId} {
+        allow read: if isSignedIn() && canReadPodcast(podcastId);
+        allow create, update: if isOwner(raterId)
+          && canReadPodcast(podcastId)
+          && !isBlockedEitherWay(request.auth.uid, podcastId);
+        allow delete: if isOwner(raterId)
+          || isOwner(podcastId)
+          || isModerator();
+      }
+
+      match /rss_notified_episodes/{episodeId} {
+        allow read, write: if isOwner(podcastId) || isModerator();
+      }
+    }
+
+    // ---- RSS registry ----
+    match /rss_feeds/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isOwner(userId);
+    }
+
+    // ---- Per-user top-level docs (doc id = uid) ----
+    match /last_listen/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    match /favs/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    match /progresses/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    match /completed/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    match /users_plans/{userId} {
+      allow read, write: if isOwner(userId);
+      match /episodes/{episodeId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    match /listen_stats/{episodeId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'episodeUuid', 'title', 'imageUrl', 'podcastName',
+          'seriesId', 'listens', 'updatedAt'
+        ]);
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'episodeUuid', 'title', 'imageUrl', 'podcastName',
+              'seriesId', 'listens', 'updatedAt'
+            ]);
+      allow delete: if false;
+      match /listeners/{listenerId} {
+        allow read: if isSignedIn();
+        allow create, update: if isOwner(listenerId);
+        allow delete: if isOwner(listenerId);
+      }
+    }
+
+    match /user_notices/{userId} {
+      allow read, write: if isOwner(userId);
+      // Fan-out writes another user's inbox. Create/update is size-limited.
+      // Only the inbox owner can delete.
+      match /items/{itemId} {
+        allow read: if isOwner(userId);
+        allow delete: if isOwner(userId);
+        allow create, update: if isSignedIn()
+          && request.resource.data.keys().hasOnly([
+            'title', 'body', 'kind', 'data', 'createdAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() < 300
+          && request.resource.data.body is string
+          && request.resource.data.body.size() < 1000
+          && request.resource.data.kind is string
+          && request.resource.data.kind.size() < 64
+          && request.resource.data.data is map;
+      }
+    }
+
+    match /ad_clicks/{docId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && docId in ['playo', 'remindery', 'pocketly']
+        && request.resource.data.keys().hasOnly(['name', 'clicks', 'updatedAt']);
+      allow update: if isSignedIn()
+        && docId in ['playo', 'remindery', 'pocketly']
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['name', 'clicks', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    function isClubEditor() {
+      return isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || (
+          resource.data.keys().hasAny(['memberIds'])
+          && resource.data.memberIds.hasAny([request.auth.uid])
+        )
+        || (
+          request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['memberIds'])
+          && request.resource.data.keys().hasAny(['memberIds'])
+          && request.resource.data.memberIds.hasAny([request.auth.uid])
+        )
+      );
+    }
+
+    function isClubParticipant(clubId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/listening_clubs/$(clubId))
+        && (
+          get(/databases/$(database)/documents/listening_clubs/$(clubId)).data.ownerId
+              == request.auth.uid
+          || (
+            get(/databases/$(database)/documents/listening_clubs/$(clubId)).data
+                .keys().hasAny(['memberIds'])
+            && request.auth.uid in get(
+              /databases/$(database)/documents/listening_clubs/$(clubId)
+            ).data.memberIds
+          )
+        );
+    }
+
+    match /listening_clubs/{clubId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds.hasAny([request.auth.uid]);
+      allow update: if isClubEditor();
+      allow delete: if isSignedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      match /days/{dayId} {
+        allow read: if isSignedIn();
+        allow write: if isClubParticipant(clubId);
+      }
+    }
+
+    match /listening_challenges/{docId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.hostId == request.auth.uid
+        && request.resource.data.participantIds.hasAll([request.auth.uid]);
+      allow update: if isSignedIn()
+        && resource.data.keys().hasAny(['participantIds'])
+        && resource.data.participantIds.hasAny([request.auth.uid]);
+      allow delete: if false;
+    }
+
+    match /daily_head_to_head/{docId} {
+      allow read: if isSignedIn();
+      // Pairing writes the caller's lock and the opponent's lock together.
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          'challengeId', 'dayKey', 'createdAt'
+        ])
+        && request.resource.data.challengeId is string
+        && request.resource.data.dayKey is string;
+      allow update, delete: if false;
+    }
+
+    match /listener_cheers/{docId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.fromId == request.auth.uid
+        && request.resource.data.toId is string
+        && request.resource.data.toId != request.auth.uid
+        && docId.size() > request.auth.uid.size() + 1
+        && docId[0:request.auth.uid.size()] == request.auth.uid
+        && docId[request.auth.uid.size():request.auth.uid.size() + 1] == '_';
+      allow update, delete: if false;
+    }
+
+    match /listening_leaderboard/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner(docId)
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if isOwner(docId);
+    }
+
+    match /notification_broadcasts/{docId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.publisherUserId == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.publisherUserId == request.auth.uid
+        && request.resource.data.publisherUserId == request.auth.uid;
+      allow delete: if isSignedIn()
+        && resource.data.publisherUserId == request.auth.uid;
+    }
+
+    // Home rails. Every signed-in listener reads the same doc.
+    // The dashboard writes only the id lists.
+    match /app_config/{docId} {
+      allow read: if isSignedIn() && docId == 'home_recommendations';
+      allow create: if isSignedIn()
+        && docId == 'home_recommendations'
+        && request.resource.data.keys().hasOnly([
+          'podcastIds', 'episodeIds', 'updatedAt'
+        ])
+        && request.resource.data.podcastIds is list
+        && request.resource.data.episodeIds is list
+        && request.resource.data.podcastIds.size() <= 40
+        && request.resource.data.episodeIds.size() <= 40;
+      allow update: if isSignedIn()
+        && docId == 'home_recommendations'
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['podcastIds', 'episodeIds', 'updatedAt'])
+        && request.resource.data.podcastIds is list
+        && request.resource.data.episodeIds is list;
+      allow delete: if false;
+    }
+
+    // Deny-by-default for anything else.
+  }
+}

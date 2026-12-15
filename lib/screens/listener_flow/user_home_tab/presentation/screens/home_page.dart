@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -639,9 +640,10 @@ class PodcastHomePageAllCategoriesState
                                   onSelectNew: widget.onSelectNew,
                                 ),
                               ),
-                              const SliverToBoxAdapter(
-                                child: HomeAppsBannerCarousel(),
-                              ),
+                              if (defaultTargetPlatform == TargetPlatform.android)
+                                const SliverToBoxAdapter(
+                                  child: HomeAppsBannerCarousel(),
+                                ),
                               SliverToBoxAdapter(
                                 child: Padding(
                                   padding: const EdgeInsets.fromLTRB(

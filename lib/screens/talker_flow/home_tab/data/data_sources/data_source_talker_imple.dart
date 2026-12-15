@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:liste/core/helpers/save_image_cloudinary.dart';
+import 'package:liste/core/moderation/moderation_constants.dart';
 import 'package:liste/core/utils/enums.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/data_sources/data_source_home_talker.dart';
 import 'package:liste/screens/talker_flow/home_tab/data/models/podcast_episode_publish.dart';
@@ -65,7 +66,10 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
           .doc(userId)
           .collection("episodes_published")
           .doc(updatedPodcastData.uuid)
-          .set(updatedPodcastData.toFirestoreDocument(), SetOptions(merge: true));
+          .set({
+            ...updatedPodcastData.toFirestoreDocument(),
+            'moderationStatus': ModerationConstants.moderationPublished,
+          }, SetOptions(merge: true));
 
       if (updatedPodcastData.contentType == ContentType.rss &&
           mediaUrl.trim().isNotEmpty) {
@@ -73,6 +77,7 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         await firebaseFirestore.collection('podcasts').doc(userId).set({
           'rssFeedUrl': mediaUrl.trim(),
           'rssNotifyWatermarkMs': nowMs,
+          'moderationStatus': ModerationConstants.moderationPublished,
         }, SetOptions(merge: true));
         await firebaseFirestore.collection('rss_feeds').doc(userId).set({
           'publisherUserId': userId,
@@ -126,18 +131,16 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
       imagePath = await CloudinaryService.uploadImage(imagePath);
     }
 
-    await firebaseFirestore
-        .collection("podcasts")
-        .doc(userId)
-        .set(
-          PodcastModel(
-            podcastImage: imagePath,
-            podcastName: podcastData.podcastName,
-            podcastDesc: podcastData.podcastDesc,
-            podcastCategory: podcastData.podcastCategory,
-            podcastId: userId,
-          ).toJson(),
-        );
+    await firebaseFirestore.collection("podcasts").doc(userId).set({
+      ...PodcastModel(
+        podcastImage: imagePath,
+        podcastName: podcastData.podcastName,
+        podcastDesc: podcastData.podcastDesc,
+        podcastCategory: podcastData.podcastCategory,
+        podcastId: userId,
+      ).toJson(),
+      'moderationStatus': ModerationConstants.moderationPublished,
+    });
   }
 
   @override
@@ -177,7 +180,17 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
         .get();
 
     if (result.exists && result.data() != null) {
-      return PodcastModel.fromJson(result.data()!);
+      final data = result.data()!;
+      // Backfill so discovery fallback `== published` can see legacy channels.
+      final status = (data['moderationStatus'] ?? '').toString().trim();
+      if (status.isEmpty) {
+        try {
+          await result.reference.set({
+            'moderationStatus': ModerationConstants.moderationPublished,
+          }, SetOptions(merge: true));
+        } catch (_) {}
+      }
+      return PodcastModel.fromJson(data);
     } else {
       return null;
     }
@@ -209,7 +222,9 @@ class DataSourceTalkerImpl extends DataSourceHomeTalker {
     }
 
     await _deleteCollectionInBatches(podcastRef.collection("ratings"));
-    await _deleteCollectionInBatches(podcastRef.collection("rss_notified_episodes"));
+    await _deleteCollectionInBatches(
+      podcastRef.collection("rss_notified_episodes"),
+    );
 
     await podcastRef.delete();
   }

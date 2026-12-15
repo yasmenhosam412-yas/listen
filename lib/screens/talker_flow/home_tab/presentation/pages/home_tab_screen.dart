@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liste/core/moderation/presentation/guidelines_gate.dart';
 import 'package:liste/core/monetization/creator_access.dart';
 import 'package:liste/core/monetization/monetization_config.dart';
 import 'package:liste/core/monetization/premium_cubit.dart';
@@ -99,21 +100,13 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     }
   }
 
-
   Future<void> _pickFile() async {
     final isAudio = _contentType == ContentType.audio;
     final result = await FilePicker.platform.pickFiles(
       type: isAudio ? FileType.audio : FileType.custom,
       allowedExtensions: isAudio
           ? null
-          : const [
-              'mp4',
-              'mov',
-              'm4v',
-              'webm',
-              'mkv',
-              'avi',
-            ],
+          : const ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi'],
     );
 
     if (result?.files.single.path != null) {
@@ -124,8 +117,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     }
   }
 
-
-  void _publish(ListeningCategory category, int publishedCount) {
+  Future<void> _publish(ListeningCategory category, int publishedCount) async {
     final hasTitle = _titleController.text.trim().isNotEmpty;
     final hasDesc = _descriptionController.text.trim().isNotEmpty;
     final hasImage = _selectedImage != null;
@@ -163,6 +155,9 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
     )) {
       return;
     }
+
+    if (!await ensureCommunityGuidelinesAccepted(context)) return;
+    if (!mounted) return;
 
     var categoryName = _categoryController.text.trim().replaceAll(
       RegExp(r'\s+'),
@@ -375,74 +370,88 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                   builder: (context, premiumState) {
                                     final atLimit =
                                         !CreatorAccess.canPublishEpisode(
-                                      context,
-                                      podcastState.published.length,
-                                    );
-                                    return CreateEpisodeBody(
-                                  contentType: _contentType,
-                                  selectedImage: _selectedImage,
-                                  selectedFile: _selectedFile,
-                                  titleController: _titleController,
-                                  descriptionController:
-                                      _descriptionController,
-                                  driveLinkController: _driveLinkController,
-                                  categoryController: _categoryController,
-                                  existingCategories: _existingEpisodeCategories(
-                                    podcastState.published,
-                                    state.podcastModel?.podcastCategory,
-                                  ),
-                                  isPublishing: isActionLoading,
-                                  episodeQuotaLabel: context
-                                          .read<PremiumCubit>()
-                                          .unlocksNonCore
-                                      ? null
-                                      : AppTexts.premiumCreatorEpisodeQuota(
+                                          context,
                                           podcastState.published.length,
-                                          MonetizationConfig
-                                              .freeCreatorEpisodeLimit,
-                                        ),
-                                  onQuotaTap: context
-                                          .read<PremiumCubit>()
-                                          .unlocksNonCore
-                                      ? null
-                                      : () => CreatorAccess.openPaywall(context),
-                                  rssLocked: !CreatorAccess.canUseRss(context),
-                                  onRssLocked: () => CreatorAccess.guardEpisode(
-                                    context,
-                                    publishedCount: podcastState.published.length,
-                                    isRss: true,
-                                  ),
-                                  publishLocked: atLimit,
-                                  onPublishLocked: () =>
-                                      CreatorAccess.guardEpisode(
-                                    context,
-                                    publishedCount:
-                                        podcastState.published.length,
-                                    isRss: _contentType == ContentType.rss,
-                                  ),
-                                  onTypeChanged: (t) => setState(() {
-                                    _contentType = t;
-                                    _selectedFile = null;
-                                  }),
-                                  onPickImage: _pickImage,
-                                  onPickFile: _pickFile,
-                                  onPublish: () {
-                                    if (state.podcastModel?.podcastCategory !=
-                                        null) {
-                                      _publish(
-                                        state.podcastModel!.podcastCategory!,
-                                        podcastState.published.length,
-                                      );
-                                    }
-                                  },
-                                  onDriveLinkChanged: (v) =>
-                                      _driveLinkController.text = v,
-                                  extra: PremiumPublishOptions(
-                                    scheduledAt: _scheduledAt,
-                                    onSchedule: (v) =>
-                                        setState(() => _scheduledAt = v),
-                                  ),
-                                );
+                                        );
+                                    return CreateEpisodeBody(
+                                      contentType: _contentType,
+                                      selectedImage: _selectedImage,
+                                      selectedFile: _selectedFile,
+                                      titleController: _titleController,
+                                      descriptionController:
+                                          _descriptionController,
+                                      driveLinkController: _driveLinkController,
+                                      categoryController: _categoryController,
+                                      existingCategories:
+                                          _existingEpisodeCategories(
+                                            podcastState.published,
+                                            state.podcastModel?.podcastCategory,
+                                          ),
+                                      isPublishing: isActionLoading,
+                                      episodeQuotaLabel:
+                                          context
+                                              .read<PremiumCubit>()
+                                              .unlocksNonCore
+                                          ? null
+                                          : AppTexts.premiumCreatorEpisodeQuota(
+                                              podcastState.published.length,
+                                              MonetizationConfig
+                                                  .freeCreatorEpisodeLimit,
+                                            ),
+                                      onQuotaTap:
+                                          context
+                                              .read<PremiumCubit>()
+                                              .unlocksNonCore
+                                          ? null
+                                          : () => CreatorAccess.openPaywall(
+                                              context,
+                                            ),
+                                      rssLocked: !CreatorAccess.canUseRss(
+                                        context,
+                                      ),
+                                      onRssLocked: () =>
+                                          CreatorAccess.guardEpisode(
+                                            context,
+                                            publishedCount:
+                                                podcastState.published.length,
+                                            isRss: true,
+                                          ),
+                                      publishLocked: atLimit,
+                                      onPublishLocked: () =>
+                                          CreatorAccess.guardEpisode(
+                                            context,
+                                            publishedCount:
+                                                podcastState.published.length,
+                                            isRss:
+                                                _contentType == ContentType.rss,
+                                          ),
+                                      onTypeChanged: (t) => setState(() {
+                                        _contentType = t;
+                                        _selectedFile = null;
+                                      }),
+                                      onPickImage: _pickImage,
+                                      onPickFile: _pickFile,
+                                      onPublish: () {
+                                        if (state
+                                                .podcastModel
+                                                ?.podcastCategory !=
+                                            null) {
+                                          _publish(
+                                            state
+                                                .podcastModel!
+                                                .podcastCategory!,
+                                            podcastState.published.length,
+                                          );
+                                        }
+                                      },
+                                      onDriveLinkChanged: (v) =>
+                                          _driveLinkController.text = v,
+                                      extra: PremiumPublishOptions(
+                                        scheduledAt: _scheduledAt,
+                                        onSchedule: (v) =>
+                                            setState(() => _scheduledAt = v),
+                                      ),
+                                    );
                                   },
                                 );
                               },
@@ -458,7 +467,7 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                               onPickImage: _pickImage,
                               onCategoryChanged: (v) =>
                                   setState(() => selectedCategory = v),
-                              onCreateChannel: () {
+                              onCreateChannel: () async {
                                 if (_titleController.text.isEmpty ||
                                     _descriptionController.text.isEmpty ||
                                     (selectedCategory == null &&
@@ -478,20 +487,30 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                   return;
                                 }
 
+                                if (!_isEditingChannel &&
+                                    !await ensureCommunityGuidelinesAccepted(
+                                      context,
+                                    )) {
+                                  return;
+                                }
+                                if (!context.mounted) return;
+
                                 context.read<HomeTalkerBloc>().add(
                                   _isEditingChannel
                                       ? UpdatePodcastEvent(
                                           podcastModel: PodcastModel(
                                             podcastImage:
                                                 _selectedImage?.path ??
-                                                state.podcastModel
+                                                state
+                                                    .podcastModel
                                                     ?.podcastImage,
                                             podcastName: _titleController.text,
                                             podcastDesc:
                                                 _descriptionController.text,
                                             podcastCategory:
                                                 selectedCategory ??
-                                                state.podcastModel
+                                                state
+                                                    .podcastModel
                                                     ?.podcastCategory,
                                             podcastId:
                                                 state.podcastModel?.podcastId,
@@ -551,7 +570,8 @@ class _PublishTabScreenState extends State<PublishTabScreen> {
                                     child: LinearProgressIndicator(
                                       minHeight: 6,
                                       color: HomePageTheme.inkPrimary,
-                                      backgroundColor: HomePageTheme.surfaceMuted,
+                                      backgroundColor:
+                                          HomePageTheme.surfaceMuted,
                                     ),
                                   ),
                                 ],
