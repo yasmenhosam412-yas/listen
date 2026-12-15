@@ -5,7 +5,7 @@
 workflows:
 
   # ==========================================
-  # 1. iOS Unsigned Build - Testing Only
+  # 1. iOS Unsigned Build - Physical Device
   # ==========================================
   ios-unsigned-test:
     name: Rawi iOS - Unsigned Test
@@ -36,7 +36,38 @@ workflows:
 
 
   # ==========================================
-  # 2. iOS App Store / TestFlight Release
+  # 2. iOS Simulator - Remote Testing
+  # ==========================================
+  ios-simulator:
+    name: Rawi iOS Simulator
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+
+    environment:
+      flutter: 3.47.9
+      xcode: 26.2
+      cocoapods: default
+
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          flutter pub get
+
+      - name: Install CocoaPods
+        script: |
+          find . -name "Podfile" -execdir pod install \;
+
+      - name: Build iOS Simulator app
+        script: |
+          flutter build ios --simulator --debug
+
+    artifacts:
+      - build/ios/iphonesimulator/Runner.app
+      - /tmp/xcodebuild_logs/*.log
+
+
+  # ==========================================
+  # 3. iOS App Store / TestFlight Release
   # Requires Apple Developer Account
   # ==========================================
   ios-app-store:
