@@ -63,3 +63,5 @@ app.*.map.json
 firestore-debug.log
 firebase-debug.log
 ui-debug.log
+
+Runner.app.zip
