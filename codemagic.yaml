@@ -68,7 +68,6 @@ workflows:
 
   # ==========================================
   # 3. iOS App Store / TestFlight Release
-  # Requires Apple Developer Account
   # ==========================================
   ios-app-store:
     name: iOS App Store
@@ -78,6 +77,14 @@ workflows:
     integrations:
       app_store_connect: rawi
 
+    environment:
+      vars:
+        BUNDLE_ID: com.yasmen.liste
+
+      flutter: 3.47.9
+      xcode: 26.2
+      cocoapods: default
+
     triggering:
       events:
         - tag
@@ -85,15 +92,11 @@ workflows:
         - pattern: "v*"
           include: true
 
-    environment:
-      vars:
-        BUNDLE_ID: com.yasmen.liste
-
-      flutter: stable
-      xcode: latest
-      cocoapods: default
-
     scripts:
+
+      # ----------------------------------------
+      # Step 1: App Store Code Signing
+      # ----------------------------------------
       - name: Set up App Store code signing
         script: |
           keychain initialize
@@ -107,31 +110,83 @@ workflows:
 
           xcode-project use-profiles
 
+
+      # ----------------------------------------
+      # Step 2: Flutter Dependencies
+      # ----------------------------------------
       - name: Flutter packages
         script: |
           flutter pub get
 
+
+      # ----------------------------------------
+      # Step 3: CocoaPods
+      # ----------------------------------------
       - name: Install CocoaPods
         script: |
           find . -name "Podfile" -execdir pod install \;
 
-      - name: Build the App Store IPA
-        script: |
-          BUILD_ARGS=()
 
-          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
-            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID")
-            BUILD_ARGS+=(--build-number=$((LATEST + 1)))
+      # ----------------------------------------
+      # Step 4: Calculate Unique Build Number
+      # ----------------------------------------
+      - name: Calculate iOS Build Number
+        script: |
+          set -e
+
+          PUBSPEC_BUILD=$(awk -F'+' '/^version:/ {
+            gsub(/[[:space:]]/, "", $2);
+            print $2
+          }' pubspec.yaml)
+
+          if ! [[ "$PUBSPEC_BUILD" =~ ^[0-9]+$ ]]; then
+            echo "ERROR: Invalid build number in pubspec.yaml"
+            exit 1
           fi
 
+          LATEST=0
+
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          fi
+
+          if ! [[ "$LATEST" =~ ^[0-9]+$ ]]; then
+            LATEST=0
+          fi
+
+          if [ "$PUBSPEC_BUILD" -gt "$LATEST" ]; then
+            NEXT="$PUBSPEC_BUILD"
+          else
+            NEXT=$((LATEST + 1))
+          fi
+
+          echo "=================================="
+          echo "Pubspec Build Number: $PUBSPEC_BUILD"
+          echo "Latest TestFlight Build: $LATEST"
+          echo "New Build Number: $NEXT"
+          echo "=================================="
+
+          echo "IOS_BUILD_NUMBER=$NEXT" >> $CM_ENV
+
+
+      # ----------------------------------------
+      # Step 5: Build App Store IPA
+      # ----------------------------------------
+      - name: Build the App Store IPA
+        script: |
+          set -e
+
           flutter build ipa --release \
-            "${BUILD_ARGS[@]}" \
+            --build-number="$IOS_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
 
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
 
+    # ------------------------------------------
+    # Step 6: Publish to App Store Connect
+    # ------------------------------------------
     publishing:
       app_store_connect:
         auth: integration
