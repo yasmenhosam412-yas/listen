@@ -10,6 +10,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasource_impl.dart';
 import 'package:liste/screens/auth/data/datasource/local/auth_local_datasourse.dart';
+import 'package:liste/screens/auth/data/datasource/remote/apple_sign_in_client.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasourse_impl.dart';
 import 'package:liste/screens/auth/data/repositories/user_repository_impl.dart';
@@ -19,6 +20,7 @@ import 'package:liste/screens/auth/domain/usecases/forget_pass_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/get_user_type_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
+import 'package:liste/screens/auth/domain/usecases/user_login_with_apple_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_with_google_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_bloc.dart';
@@ -133,6 +135,9 @@ class ServiceLocator {
     final googleSignIn = GoogleSignIn.instance;
     await googleSignIn.initialize(serverClientId: googleServerClientId);
     sl.registerLazySingleton<GoogleSignIn>(() => googleSignIn);
+    sl.registerLazySingleton<AppleSignInClient>(
+      () => const AppleSignInClientImpl(),
+    );
 
     // 🔵 Performance: Configure Dio with timeouts and Smart Retry
     final dio = Dio(
@@ -164,6 +169,7 @@ class ServiceLocator {
         auth: sl(),
         firestore: sl(),
         googleSignIn: sl(),
+        appleSignInClient: sl(),
       ),
     );
 
@@ -222,6 +228,9 @@ class ServiceLocator {
     sl.registerLazySingleton(() => UserLoginUseCase(userRepository: sl()));
     sl.registerLazySingleton(
       () => UserLoginWithGoogleUseCase(userRepository: sl()),
+    );
+    sl.registerLazySingleton(
+      () => UserLoginWithAppleUseCase(userRepository: sl()),
     );
     sl.registerLazySingleton(() => UserForgetPassUseCase(userRepository: sl()));
     sl.registerLazySingleton(() => AutoLoginUseCase(userRepository: sl()));
@@ -306,6 +315,7 @@ class ServiceLocator {
         userSignupUseCase: sl(),
         userLoginUseCase: sl(),
         userLoginWithGoogleUseCase: sl(),
+        userLoginWithAppleUseCase: sl(),
         userForgetPassUseCase: sl(),
         autoLoginUseCase: sl(),
         saveUserDatalocalUseCase: sl(),

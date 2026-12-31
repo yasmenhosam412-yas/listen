@@ -2,13 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:liste/screens/auth/data/datasource/remote/apple_sign_in_client.dart';
 import 'package:liste/screens/auth/data/datasource/remote/auth_remote_datasource.dart';
+import 'package:liste/screens/auth/data/helpers/apple_sign_in_nonce.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/forget_pass_entity.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/entities/login_entity.dart';
 import 'package:liste/screens/auth/domain/entities/signup_entity.dart';
 import 'package:liste/screens/auth/domain/entities/user_entity.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../../core/helpers/save_image_cloudinary.dart';
 
@@ -16,11 +19,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   final FirebaseAuth auth;
   final FirebaseFirestore firestore;
   final GoogleSignIn googleSignIn;
+  final AppleSignInClient appleSignInClient;
 
   AuthRemoteDataSourceImpl({
     required this.auth,
     required this.firestore,
     required this.googleSignIn,
+    required this.appleSignInClient,
   });
 
   @override
@@ -63,9 +68,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         email: data['email']?.toString() ?? '',
         image: data['image']?.toString() ?? '',
         type: data['type']?.toString() ?? '',
-        listeningCategories: (data['categories'] as List?)
-                ?.map((e) => e.toString())
-                .toList() ??
+        listeningCategories:
+            (data['categories'] as List?)?.map((e) => e.toString()).toList() ??
             const [],
         coachId: (data['coachId'] ?? '').toString(),
       );
@@ -233,8 +237,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     if (idToken == null || idToken.isEmpty) {
       throw FirebaseAuthException(
         code: 'invalid-credential',
-        message:
-            'Missing Google ID token. Check serverClientId configuration.',
+        message: 'Missing Google ID token. Check serverClientId configuration.',
       );
     }
 
@@ -273,9 +276,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         email: data['email']?.toString() ?? user.email ?? '',
         image: data['image']?.toString() ?? user.photoURL ?? '',
         type: accountType,
-        listeningCategories: (data['categories'] as List?)
-                ?.map((e) => e.toString())
-                .toList() ??
+        listeningCategories:
+            (data['categories'] as List?)?.map((e) => e.toString()).toList() ??
             const [],
         coachId: (data['coachId'] ?? '').toString(),
       );
@@ -335,5 +337,146 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     }
     throw e;
+  }
+
+  @override
+  Future<UserModel> loginWithApple({String type = ''}) async {
+    try {
+      return await _loginWithAppleInternal(type: type);
+    } on SignInWithAppleAuthorizationException catch (e) {
+      if (e.code == AuthorizationErrorCode.canceled) {
+        throw FirebaseAuthException(
+          code: 'apple_sign_in_canceled',
+          message: e.message,
+        );
+      }
+      if (kDebugMode) {
+        print('Apple login SignInWithAppleAuthorizationException: ${e.code}');
+      }
+      throw FirebaseAuthException(
+        code: 'apple_sign_in_failed',
+        message: e.message,
+      );
+    } on SignInWithAppleNotSupportedException catch (e) {
+      throw FirebaseAuthException(
+        code: 'apple_sign_in_unavailable',
+        message: e.message,
+      );
+    } on FirebaseAuthException catch (e) {
+      if (kDebugMode) {
+        print('Apple login FirebaseAuthException: ${e.code} — ${e.message}');
+      }
+      rethrow;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Apple login error: $e');
+      }
+      rethrow;
+    }
+  }
+
+  Future<UserModel> _loginWithAppleInternal({required String type}) async {
+    final rawNonce = generateAppleSignInNonce();
+    final hashedNonce = sha256OfAppleSignInNonce(rawNonce);
+
+    final appleCredential = await appleSignInClient.getCredential(
+      hashedNonce: hashedNonce,
+    );
+
+    final identityToken = requireAppleIdentityToken(
+      appleCredential.identityToken,
+    );
+
+    // Flutter equivalent of native OAuthProvider.appleCredential.
+    final oauthCredential = AppleAuthProvider.credentialWithIDToken(
+      identityToken,
+      rawNonce,
+      AppleFullPersonName(
+        givenName: appleCredential.givenName,
+        familyName: appleCredential.familyName,
+      ),
+    );
+
+    final UserCredential result;
+    try {
+      result = await auth.signInWithCredential(oauthCredential);
+    } on FirebaseAuthException catch (e) {
+      if (_isAccountCollision(e.code)) {
+        throw FirebaseAuthException(
+          code: 'account-exists-with-different-credential',
+          message: e.message,
+        );
+      }
+      rethrow;
+    }
+
+    final user = result.user;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Failed to login with Apple',
+      );
+    }
+
+    final appleName = appleDisplayName(
+      givenName: appleCredential.givenName,
+      familyName: appleCredential.familyName,
+    );
+    if (appleName.isNotEmpty &&
+        (user.displayName == null || user.displayName!.trim().isEmpty)) {
+      try {
+        await user.updateDisplayName(appleName);
+      } catch (_) {}
+    }
+
+    final userDoc = await firestore.collection('users').doc(user.uid).get();
+
+    if (userDoc.exists) {
+      final data = userDoc.data()!;
+      var accountType = (data['type'] as String?) ?? '';
+
+      if (accountType.isEmpty && type.isNotEmpty) {
+        await firestore.collection('users').doc(user.uid).update({
+          'type': type,
+        });
+        accountType = type;
+      }
+
+      final storedUsername = data['username']?.toString() ?? '';
+      final storedEmail = data['email']?.toString() ?? '';
+
+      return UserModel(
+        id: data['uid']?.toString() ?? user.uid,
+        username: storedUsername.isNotEmpty
+            ? storedUsername
+            : (user.displayName ?? appleName),
+        email: storedEmail.isNotEmpty
+            ? storedEmail
+            : (user.email ?? appleCredential.email ?? ''),
+        image: data['image']?.toString() ?? user.photoURL ?? '',
+        type: accountType,
+        listeningCategories:
+            (data['categories'] as List?)?.map((e) => e.toString()).toList() ??
+            const [],
+        coachId: (data['coachId'] ?? '').toString(),
+      );
+    }
+
+    final userData = UserEntity(
+      id: user.uid,
+      username: appleName.isNotEmpty ? appleName : (user.displayName ?? ''),
+      email: user.email ?? appleCredential.email ?? '',
+      image: user.photoURL ?? '',
+      type: type,
+      listeningCategories: [],
+    );
+
+    return await saveUserData(userData);
+  }
+
+  bool _isAccountCollision(String code) {
+    return code == 'account-exists-with-different-credential' ||
+        code == 'credential-already-in-use' ||
+        code == 'email-already-in-use';
   }
 }

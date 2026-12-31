@@ -24,6 +24,8 @@ import 'package:liste/core/utils/enums.dart';
 import 'package:liste/core/utils/toasts.dart';
 import 'package:liste/core/widgets/custom_text_field.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:liste/screens/auth/data/datasource/remote/apple_sign_in_client.dart';
+import 'package:liste/screens/auth/data/helpers/apple_firebase_reauth.dart';
 import 'package:liste/screens/auth/data/models/user_model.dart';
 import 'package:liste/screens/auth/domain/entities/local_user_data_entity.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
@@ -343,6 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() => _loggingOut = true);
     try {
+      await _revokeAppleTokenForDeletion(user);
       await _deleteAccountWithOptionalReauth(user);
       if (!mounted) return;
       AppSessionReset.dispatchBlocResets(context);
@@ -378,6 +381,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _revokeAppleTokenForDeletion(User user) async {
+    if (!userHasAppleProvider(user)) return;
+    try {
+      await revokeAppleTokenIfNeeded(
+        user: user,
+        appleSignInClient: sl<AppleSignInClient>(),
+      );
+    } catch (e) {
+      if (isAppleAuthorizationCanceled(e)) {
+        throw const ModerationException('cancelled', 'Cancelled');
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _deleteAccountWithOptionalReauth(User user) async {
     try {
       await sl<ModerationService>().deleteAccountCompletely();
@@ -389,6 +407,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     if (!mounted) return;
+
+    if (userHasAppleProvider(user)) {
+      try {
+        final authorizationCode = await reauthenticateWithApple(
+          user: FirebaseAuth.instance.currentUser ?? user,
+          appleSignInClient: sl<AppleSignInClient>(),
+        );
+        if (authorizationCode.isNotEmpty) {
+          try {
+            await FirebaseAuth.instance.revokeTokenWithAuthorizationCode(
+              authorizationCode,
+            );
+          } catch (_) {}
+        }
+      } catch (e) {
+        if (isAppleAuthorizationCanceled(e)) {
+          throw const ModerationException('cancelled', 'Cancelled');
+        }
+        rethrow;
+      }
+
+      final appleUser = FirebaseAuth.instance.currentUser;
+      if (appleUser == null) {
+        throw const ModerationException('unauthenticated', 'Not signed in');
+      }
+      try {
+        await appleUser.delete();
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'user-not-found' || e.code == 'user-disabled') return;
+        if (FirebaseAuth.instance.currentUser != null) {
+          await sl<ModerationService>().deleteAccountCompletely();
+        }
+      }
+      return;
+    }
+
     final credentials = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) {

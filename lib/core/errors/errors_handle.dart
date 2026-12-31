@@ -5,8 +5,19 @@ class ErrorsHandle {
   static String getErrorMessage(BuildContext context, String errorCode) {
     errorCode = errorCode.toLowerCase();
 
-    if (errorCode.contains("invalid-email")) {
+    if (errorCode.contains("apple_sign_in_canceled") ||
+        errorCode.contains("authorizationerrorcode.canceled")) {
+      return "";
+    } else if (errorCode.contains("invalid-email")) {
       return AppTexts.invalidEmail;
+    } else if (errorCode.contains("account-exists-with-different-credential") ||
+        errorCode.contains("credential-already-in-use")) {
+      return AppTexts.accountExistsWithDifferentCredential;
+    } else if (errorCode.contains("apple_sign_in_unavailable")) {
+      return AppTexts.appleSignInUnavailable;
+    } else if (errorCode.contains("apple_missing_identity_token") ||
+        errorCode.contains("apple_sign_in_failed")) {
+      return AppTexts.appleSignInFailed;
     } else if (errorCode.contains("wrong-password") ||
         errorCode.contains("invalid-credential") ||
         errorCode.contains("invalid-login-credentials")) {

@@ -53,6 +53,15 @@ class LoginWithGoogleEvent extends AuthEvent {
   List<Object?> get props => [type];
 }
 
+class LoginWithAppleEvent extends AuthEvent {
+  final String type;
+
+  const LoginWithAppleEvent({required this.type});
+
+  @override
+  List<Object?> get props => [type];
+}
+
 class ForgetPassEvent extends AuthEvent {
   final String email;
 

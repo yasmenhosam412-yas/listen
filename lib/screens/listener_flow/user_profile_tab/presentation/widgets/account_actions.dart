@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:liste/core/moderation/data/moderation_service.dart';
@@ -5,6 +6,8 @@ import 'package:liste/core/services/service_locator.dart';
 import 'package:liste/core/session/app_session_reset.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/toasts.dart';
+import 'package:liste/screens/auth/data/datasource/remote/apple_sign_in_client.dart';
+import 'package:liste/screens/auth/data/helpers/apple_firebase_reauth.dart';
 import '../../../../../core/routes/routes.dart';
 import '../../../../../core/utils/app_text_styles.dart';
 
@@ -143,13 +146,22 @@ class AccountActions extends StatelessWidget {
             onPressed: () async {
               Navigator.pop(dialogContext);
               try {
+                final user = FirebaseAuth.instance.currentUser;
+                if (user != null && userHasAppleProvider(user)) {
+                  await revokeAppleTokenIfNeeded(
+                    user: user,
+                    appleSignInClient: sl<AppleSignInClient>(),
+                  );
+                }
                 await sl<ModerationService>().deleteAccountCompletely();
-              } on ModerationException catch (_) {
+              } on ModerationException catch (e) {
+                if (e.code == 'cancelled') return;
                 if (context.mounted) {
                   Toasts.displayToast(AppTexts.accountDeletionFailed);
                 }
                 return;
-              } catch (_) {
+              } catch (e) {
+                if (isAppleAuthorizationCanceled(e)) return;
                 if (context.mounted) {
                   Toasts.displayToast(AppTexts.accountDeletionFailed);
                 }

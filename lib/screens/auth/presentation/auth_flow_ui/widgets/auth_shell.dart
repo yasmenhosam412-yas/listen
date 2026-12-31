@@ -4,6 +4,7 @@ import 'package:liste/core/utils/app_text_styles.dart';
 import 'package:liste/core/utils/app_texts.dart';
 import 'package:liste/core/utils/paddings.dart';
 import 'package:liste/screens/auth/presentation/auth_flow_ui/widgets/auth_form_widgets.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 /// Shared immersive chrome for login / signup / forgot-password.
 class AuthShell extends StatelessWidget {
@@ -113,35 +114,40 @@ class AuthShell extends StatelessWidget {
                         ShaderMask(
                           shaderCallback: (bounds) => LinearGradient(
                             colors: isDark
-                                ? [Colors.white, Colors.white.withValues(alpha: 0.85)]
+                                ? [
+                                    Colors.white,
+                                    Colors.white.withValues(alpha: 0.85),
+                                  ]
                                 : [Colors.black87, Colors.black54],
                           ).createShader(bounds),
                           child: Text(
                             title,
-                            style: (isDark
-                                    ? AppTextStyles.font16White
-                                    : AppTextStyles.font16Black)
-                                .copyWith(
-                              fontSize: 30,
-                              height: 1.15,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
+                            style:
+                                (isDark
+                                        ? AppTextStyles.font16White
+                                        : AppTextStyles.font16Black)
+                                    .copyWith(
+                                      fontSize: 30,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.5,
+                                    ),
                           ),
                         ),
                         const SizedBox(height: 10),
                         Text(
                           subtitle,
-                          style: (isDark
-                                  ? AppTextStyles.font14White
-                                  : AppTextStyles.font14Black)
-                              .copyWith(
-                            fontSize: 15,
-                            height: 1.5,
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.65)
-                                : Colors.black.withValues(alpha: 0.50),
-                          ),
+                          style:
+                              (isDark
+                                      ? AppTextStyles.font14White
+                                      : AppTextStyles.font14Black)
+                                  .copyWith(
+                                    fontSize: 15,
+                                    height: 1.5,
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.65)
+                                        : Colors.black.withValues(alpha: 0.50),
+                                  ),
                         ),
                         const SizedBox(height: AppPadding.xlarge),
                         child,
@@ -246,6 +252,62 @@ class AuthGradientButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class AuthAppleButton extends StatelessWidget {
+  const AuthAppleButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.isLoading = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final enabled = onPressed != null && !isLoading;
+
+    return SizedBox(
+      height: 56,
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SignInWithAppleButton(
+            onPressed: enabled ? onPressed : null,
+            text: label,
+            height: 56,
+            style: isDark
+                ? SignInWithAppleButtonStyle.white
+                : SignInWithAppleButtonStyle.black,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          if (isLoading)
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  color: (isDark ? Colors.white : Colors.black).withValues(
+                    alpha: 0.55,
+                  ),
+                ),
+                child: Center(
+                  child: AuthLoadingIndicator(
+                    color: isDark ? Colors.black : Colors.white,
+                    size: 22,
+                    style: AuthLoaderStyle.ring,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -432,13 +494,12 @@ class AuthLinkRow extends StatelessWidget {
         child: Text.rich(
           textAlign: TextAlign.center,
           TextSpan(
-            style: (isDark
-                    ? AppTextStyles.font14White
-                    : AppTextStyles.font14Black)
-                .copyWith(
-              fontSize: 14,
-              color: isDark ? Colors.white60 : Colors.black54,
-            ),
+            style:
+                (isDark ? AppTextStyles.font14White : AppTextStyles.font14Black)
+                    .copyWith(
+                      fontSize: 14,
+                      color: isDark ? Colors.white60 : Colors.black54,
+                    ),
             children: [
               TextSpan(text: prompt),
               TextSpan(
@@ -457,10 +518,7 @@ class AuthLinkRow extends StatelessWidget {
 }
 
 class _BrandMark extends StatelessWidget {
-  const _BrandMark({
-    required this.accent,
-    required this.accentSecondary,
-  });
+  const _BrandMark({required this.accent, required this.accentSecondary});
 
   final Color accent;
   final Color accentSecondary;
@@ -530,9 +588,7 @@ class _HeroIconBadge extends StatelessWidget {
         height: 68,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: LinearGradient(
-            colors: [accent, accentSecondary],
-          ),
+          gradient: LinearGradient(colors: [accent, accentSecondary]),
           boxShadow: [
             BoxShadow(
               color: accent.withValues(alpha: 0.35),
@@ -571,9 +627,7 @@ class _GlassIconButton extends StatelessWidget {
             color: isDark
                 ? Colors.white.withValues(alpha: 0.08)
                 : Colors.white.withValues(alpha: 0.85),
-            border: Border.all(
-              color: isDark ? Colors.white12 : Colors.black12,
-            ),
+            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
           ),
           child: Icon(
             icon,
@@ -600,9 +654,7 @@ class _GlowOrb extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ),
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );

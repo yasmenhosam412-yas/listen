@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -57,6 +58,19 @@ class _LoginState extends State<Login> {
   void _submitGoogleLogin(BuildContext context) {
     FocusScope.of(context).unfocus();
     context.read<AuthBloc>().add(LoginWithGoogleEvent(type: _selectedType));
+  }
+
+  void _submitAppleLogin(BuildContext context) {
+    FocusScope.of(context).unfocus();
+    final appleSupported =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS);
+    if (!appleSupported) {
+      Toasts.displayToast(AppTexts.appleSignInUnavailable);
+      return;
+    }
+    context.read<AuthBloc>().add(LoginWithAppleEvent(type: _selectedType));
   }
 
   void _navigateAfterLogin(BuildContext context, AuthState state) {
@@ -181,8 +195,9 @@ class _LoginState extends State<Login> {
                           label: AppTexts.login,
                           icon: Icons.arrow_forward_rounded,
                           isLoading: isLoading,
-                          onPressed:
-                              isLoading ? null : () => _submitEmailLogin(context),
+                          onPressed: isLoading
+                              ? null
+                              : () => _submitEmailLogin(context),
                         ),
                       ],
                     ),
@@ -190,10 +205,19 @@ class _LoginState extends State<Login> {
                   const SizedBox(height: AppPadding.large),
                   AuthOrDivider(label: AppTexts.orContinueWith),
                   const SizedBox(height: AppPadding.large),
+                  AuthAppleButton(
+                    label: AppTexts.loginWithApple,
+                    isLoading: isLoading,
+                    onPressed: isLoading
+                        ? null
+                        : () => _submitAppleLogin(context),
+                  ),
+                  const SizedBox(height: AppPadding.medium),
                   AuthGoogleButton(
                     label: AppTexts.loginWithGoogle,
-                    onPressed:
-                        isLoading ? null : () => _submitGoogleLogin(context),
+                    onPressed: isLoading
+                        ? null
+                        : () => _submitGoogleLogin(context),
                   ),
                 ],
               ),

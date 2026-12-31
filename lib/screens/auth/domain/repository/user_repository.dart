@@ -12,6 +12,8 @@ abstract class UserRepository {
 
   Future<Either<Failure, UserModel>> userLoginWithGoogle({String type = ''});
 
+  Future<Either<Failure, UserModel>> userLoginWithApple({String type = ''});
+
   Future<Either<Failure, UserModel>> userSignup(SignupEntity signupData);
 
   Future<Either<Failure, String>> userForgetPass(

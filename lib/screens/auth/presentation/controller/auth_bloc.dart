@@ -11,6 +11,7 @@ import 'package:liste/screens/auth/domain/usecases/forget_pass_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/get_user_type_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/save_userdata_local_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_usecase.dart';
+import 'package:liste/screens/auth/domain/usecases/user_login_with_apple_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_login_with_google_usecase.dart';
 import 'package:liste/screens/auth/domain/usecases/user_signup_usecase.dart';
 import 'package:liste/screens/auth/presentation/controller/auth_event.dart';
@@ -20,6 +21,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final UserSignupUseCase userSignupUseCase;
   final UserLoginUseCase userLoginUseCase;
   final UserLoginWithGoogleUseCase userLoginWithGoogleUseCase;
+  final UserLoginWithAppleUseCase userLoginWithAppleUseCase;
   final UserForgetPassUseCase userForgetPassUseCase;
   final AutoLoginUseCase autoLoginUseCase;
   final SaveUserDatalocalUseCase saveUserDatalocalUseCase;
@@ -29,6 +31,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     required this.userSignupUseCase,
     required this.userLoginUseCase,
     required this.userLoginWithGoogleUseCase,
+    required this.userLoginWithAppleUseCase,
     required this.userForgetPassUseCase,
     required this.autoLoginUseCase,
     required this.saveUserDatalocalUseCase,
@@ -93,11 +96,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           emit(AuthState(requestState: RequestState.error, error: l.message));
         },
         (r) async {
-          await _emitLoginSuccess(
-            emit,
-            user: r,
-            selectedType: event.type,
-          );
+          await _emitLoginSuccess(emit, user: r, selectedType: event.type);
+        },
+      );
+    });
+
+    on<LoginWithAppleEvent>((event, emit) async {
+      if (state.requestState == RequestState.loading) return;
+      emit(AuthState(requestState: RequestState.loading));
+      final result = await userLoginWithAppleUseCase.call(type: event.type);
+      await result.fold(
+        (l) async {
+          if (_isAppleSignInCanceled(l.message)) {
+            emit(AuthState());
+            return;
+          }
+          emit(AuthState(requestState: RequestState.error, error: l.message));
+        },
+        (r) async {
+          await _emitLoginSuccess(emit, user: r, selectedType: event.type);
         },
       );
     });
@@ -218,4 +235,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// Auth only supports listener and talker. Legacy writer accounts map to talker.
   static String _normalizedAuthType(String type) =>
       type == 'writer' ? 'talker' : type;
+
+  static bool _isAppleSignInCanceled(String error) {
+    final normalized = error.toLowerCase();
+    return normalized.contains('apple_sign_in_canceled') ||
+        normalized.contains('authorizationerrorcode.canceled');
+  }
 }

@@ -9,6 +9,7 @@ import '../../../domain/entities/forget_pass_entity.dart';
 abstract class AuthRemoteDataSource {
   Future<UserModel> login(LoginEntity loginData);
   Future<UserModel> loginWithGoogle({String type = ''});
+  Future<UserModel> loginWithApple({String type = ''});
   Future<UserModel> signup(SignupEntity signupData);
   Future<void> forgetPassword(ForgetPassEntity forgetPassData);
   Future<UserModel> saveUserData(UserEntity userEntity);

@@ -58,6 +58,20 @@ class UserRepositoryImpl extends UserRepository {
     }
   }
 
+  @override
+  Future<Either<Failure, UserModel>> userLoginWithApple({
+    String type = '',
+  }) async {
+    try {
+      final user = await remoteDataSource.loginWithApple(type: type);
+      return Right(user);
+    } on FirebaseException catch (e) {
+      return Left(ServerFailure(_firebaseFailureCode(e)));
+    } catch (e) {
+      return Left(ServerFailure(_extractFailureCode(e)));
+    }
+  }
+
   String _firebaseFailureCode(FirebaseException e) =>
       e.code.isNotEmpty ? e.code : e.toString();
 
@@ -65,7 +79,7 @@ class UserRepositoryImpl extends UserRepository {
   String _extractFailureCode(Object e) {
     final raw = e.toString();
     final match = RegExp(
-      r'\[(?:firebase_auth|cloud_firestore|google_sign_in)/([^\]]+)\]',
+      r'\[(?:firebase_auth|cloud_firestore|google_sign_in|sign_in_with_apple)/([^\]]+)\]',
       caseSensitive: false,
     ).firstMatch(raw);
     if (match != null) return match.group(1)!;

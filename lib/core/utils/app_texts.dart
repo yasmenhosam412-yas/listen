@@ -13,6 +13,8 @@ class AppTexts {
 
   static String get loginWithGoogle => "login_with_google".tr();
 
+  static String get loginWithApple => "login_with_apple".tr();
+
   static String get orContinueWith => "or_continue_with".tr();
 
   static String get enterCredentials => "enterCredentials".tr();
@@ -122,6 +124,13 @@ class AppTexts {
       'google_sign_in_config_error'.tr();
 
   static String get googleSignInCanceled => 'google_sign_in_canceled'.tr();
+
+  static String get appleSignInFailed => 'apple_sign_in_failed'.tr();
+
+  static String get appleSignInUnavailable => 'apple_sign_in_unavailable'.tr();
+
+  static String get accountExistsWithDifferentCredential =>
+      'account_exists_with_different_credential'.tr();
 
   static String get weakPassword => 'weak_password'.tr();
 
