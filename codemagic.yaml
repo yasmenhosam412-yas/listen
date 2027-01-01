@@ -1,4 +1,3 @@
-
 # Rawi Podcast - Codemagic CI/CD
 # Bundle ID: com.yasmen.liste
 
@@ -24,7 +23,8 @@ workflows:
 
       - name: Install CocoaPods
         script: |
-          find . -name "Podfile" -execdir pod install \;
+          cd ios
+          pod install
 
       - name: Build iOS without code signing
         script: |
@@ -55,7 +55,8 @@ workflows:
 
       - name: Install CocoaPods
         script: |
-          find . -name "Podfile" -execdir pod install \;
+          cd ios
+          pod install
 
       - name: Build iOS Simulator app
         script: |
@@ -99,6 +100,8 @@ workflows:
       # ----------------------------------------
       - name: Set up App Store code signing
         script: |
+          set -e
+
           keychain initialize
 
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
@@ -110,22 +113,24 @@ workflows:
 
           xcode-project use-profiles
 
+          echo "Code signing setup completed"
 
       # ----------------------------------------
       # Step 2: Flutter Dependencies
       # ----------------------------------------
       - name: Flutter packages
         script: |
+          set -e
           flutter pub get
-
 
       # ----------------------------------------
       # Step 3: CocoaPods
       # ----------------------------------------
       - name: Install CocoaPods
         script: |
-          find . -name "Podfile" -execdir pod install \;
-
+          set -e
+          cd ios
+          pod install
 
       # ----------------------------------------
       # Step 4: Calculate Unique Build Number
@@ -160,14 +165,11 @@ workflows:
             NEXT=$((LATEST + 1))
           fi
 
-          echo "=================================="
           echo "Pubspec Build Number: $PUBSPEC_BUILD"
           echo "Latest TestFlight Build: $LATEST"
           echo "New Build Number: $NEXT"
-          echo "=================================="
 
           echo "IOS_BUILD_NUMBER=$NEXT" >> $CM_ENV
-
 
       # ----------------------------------------
       # Step 5: Build App Store IPA
@@ -176,9 +178,14 @@ workflows:
         script: |
           set -e
 
-          flutter build ipa --release \
+          echo "Building Rawi Podcast App Store IPA..."
+
+          flutter build ipa \
+            --release \
             --build-number="$IOS_BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist
+
+          echo "IPA build completed"
 
     artifacts:
       - build/ios/ipa/*.ipa
