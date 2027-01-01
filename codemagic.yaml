@@ -1,10 +1,11 @@
+
 # Rawi Podcast - Codemagic CI/CD
 # Bundle ID: com.yasmen.liste
 
 workflows:
 
   # ==========================================
-  # 1. iOS Unsigned Build - Physical Device
+  # 1. iOS Unsigned Build - Device Testing
   # ==========================================
   ios-unsigned-test:
     name: Rawi iOS - Unsigned Test
@@ -12,23 +13,26 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      flutter: stable
-      xcode: latest
+      flutter: 3.47.9
+      xcode: 26.2
       cocoapods: default
 
     scripts:
       - name: Get Flutter packages
         script: |
+          set -e
           flutter pub get
 
       - name: Install CocoaPods
         script: |
+          set -e
           cd ios
           pod install
 
       - name: Build iOS without code signing
         script: |
-          flutter build ios --debug --no-codesign
+          set -e
+          flutter build ios --debug --no-codesign -t lib/main.dart
 
     artifacts:
       - build/ios/iphoneos/**/*.app
@@ -36,7 +40,7 @@ workflows:
 
 
   # ==========================================
-  # 2. iOS Simulator - Remote Testing
+  # 2. iOS Simulator
   # ==========================================
   ios-simulator:
     name: Rawi iOS Simulator
@@ -51,16 +55,19 @@ workflows:
     scripts:
       - name: Get Flutter packages
         script: |
+          set -e
           flutter pub get
 
       - name: Install CocoaPods
         script: |
+          set -e
           cd ios
           pod install
 
       - name: Build iOS Simulator app
         script: |
-          flutter build ios --simulator --debug
+          set -e
+          flutter build ios --simulator --debug -t lib/main.dart
 
     artifacts:
       - build/ios/iphonesimulator/Runner.app
@@ -68,10 +75,10 @@ workflows:
 
 
   # ==========================================
-  # 3. iOS App Store / TestFlight Release
+  # 3. iOS App Store / TestFlight
   # ==========================================
   ios-app-store:
-    name: iOS App Store
+    name: Rawi Podcast - TestFlight
     max_build_duration: 120
     instance_type: mac_mini_m2
 
@@ -79,24 +86,38 @@ workflows:
       app_store_connect: Codemagic-Rawi
 
     environment:
-      vars:
-        BUNDLE_ID: com.yasmen.liste
-
       flutter: 3.47.9
       xcode: 26.2
       cocoapods: default
 
-    triggering:
-      events:
-        - tag
-      tag_patterns:
-        - pattern: "v*"
-          include: true
+      vars:
+        BUNDLE_ID: com.yasmen.liste
+
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.yasmen.liste
 
     scripts:
 
       # ----------------------------------------
-      # Step 1: App Store Code Signing
+      # Step 1: Install dependencies
+      # ----------------------------------------
+      - name: Flutter packages
+        script: |
+          set -e
+          flutter pub get
+
+      # ----------------------------------------
+      # Step 2: Install CocoaPods
+      # ----------------------------------------
+      - name: Install CocoaPods
+        script: |
+          set -e
+          cd ios
+          pod install
+
+      # ----------------------------------------
+      # Step 3: Configure code signing
       # ----------------------------------------
       - name: Set up App Store code signing
         script: |
@@ -116,24 +137,7 @@ workflows:
           echo "Code signing setup completed"
 
       # ----------------------------------------
-      # Step 2: Flutter Dependencies
-      # ----------------------------------------
-      - name: Flutter packages
-        script: |
-          set -e
-          flutter pub get
-
-      # ----------------------------------------
-      # Step 3: CocoaPods
-      # ----------------------------------------
-      - name: Install CocoaPods
-        script: |
-          set -e
-          cd ios
-          pod install
-
-      # ----------------------------------------
-      # Step 4: Calculate Unique Build Number
+      # Step 4: Calculate build number
       # ----------------------------------------
       - name: Calculate iOS Build Number
         script: |
@@ -152,7 +156,8 @@ workflows:
           LATEST=0
 
           if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
-            LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+            LATEST=$(app-store-connect get-latest-testflight-build-number \
+              "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
           fi
 
           if ! [[ "$LATEST" =~ ^[0-9]+$ ]]; then
@@ -169,30 +174,37 @@ workflows:
           echo "Latest TestFlight Build: $LATEST"
           echo "New Build Number: $NEXT"
 
-          echo "IOS_BUILD_NUMBER=$NEXT" >> $CM_ENV
+          echo "IOS_BUILD_NUMBER=$NEXT" >> "$CM_ENV"
 
       # ----------------------------------------
-      # Step 5: Build App Store IPA
+      # Step 5: Build IPA
       # ----------------------------------------
-      - name: Build the App Store IPA
+      - name: Build App Store IPA
         script: |
           set -e
 
-          echo "Building Rawi Podcast App Store IPA..."
+          echo "Building Rawi Podcast IPA..."
 
           flutter build ipa \
             --release \
-            --build-number="$IOS_BUILD_NUMBER" \
-            --export-options-plist=/Users/builder/export_options.plist
+            --build-number="$IOS_BUILD_NUMBER"
 
           echo "IPA build completed"
 
+          ls -lh build/ios/ipa/
+
+          if ! ls build/ios/ipa/*.ipa >/dev/null 2>&1; then
+            echo "ERROR: IPA file was not generated"
+            exit 1
+          fi
+
     artifacts:
       - build/ios/ipa/*.ipa
+      - build/ios/archive/*.xcarchive
       - /tmp/xcodebuild_logs/*.log
 
     # ------------------------------------------
-    # Step 6: Publish to App Store Connect
+    # Step 6: Publish to TestFlight
     # ------------------------------------------
     publishing:
       app_store_connect:
