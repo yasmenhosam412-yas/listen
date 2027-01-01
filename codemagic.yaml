@@ -86,16 +86,15 @@ workflows:
       app_store_connect: Codemagic-Rawi
 
     environment:
+      groups:
+        - secrets
+
       flutter: 3.47.9
       xcode: 26.2
       cocoapods: default
 
       vars:
         BUNDLE_ID: com.yasmen.liste
-
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.yasmen.liste
 
     scripts:
 
@@ -123,12 +122,19 @@ workflows:
         script: |
           set -e
 
+          if [ -z "${CERTIFICATE_PRIVATE_KEY:-}" ]; then
+            echo "ERROR: CERTIFICATE_PRIVATE_KEY is missing."
+            echo "Add a 2048-bit RSA private key as a secret Codemagic environment variable named CERTIFICATE_PRIVATE_KEY."
+            exit 1
+          fi
+
           keychain initialize
 
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create \
-            --strict-match-identifier
+            --strict-match-identifier \
+            --certificate-key=@env:CERTIFICATE_PRIVATE_KEY
 
           keychain add-certificates
 
@@ -187,7 +193,8 @@ workflows:
 
           flutter build ipa \
             --release \
-            --build-number="$IOS_BUILD_NUMBER"
+            --build-number="$IOS_BUILD_NUMBER" \
+            --export-options-plist=/Users/builder/export_options.plist
 
           echo "IPA build completed"
 
